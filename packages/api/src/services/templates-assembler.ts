@@ -31,6 +31,7 @@ export interface AssembleTemplatesOutput {
 }
 
 const TEMPLATES_SUBDIR = join('.atlas', 'templates');
+const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export async function assembleTemplates(
     input: AssembleTemplatesInput,
@@ -50,6 +51,8 @@ export async function assembleTemplates(
 
     const templatePaths: string[] = [];
     for (const row of rows) {
+        // A config-repo restore can write any filename: a path would escape the worktree.
+        if (!SAFE_FILENAME.test(row.filename)) continue;
         const target = join(templatesDir, row.filename);
         writeFileSync(target, row.body_md, 'utf8');
         templatePaths.push(target);

@@ -66,7 +66,7 @@ beforeAll(async () => {
         const { method } = req.params as { method: string };
         const body = (req.body ?? {}) as Record<string, unknown>;
         calls.push({ method, auth: String(req.headers.authorization), body });
-        if (method === 'auth.test') return failAuth ? { ok: false, error: 'invalid_auth' } : { ok: true, team: 'Acme' };
+        if (method === 'auth.test') return failAuth ? { ok: false, error: 'invalid_auth' } : { ok: true, team: 'Acme', team_id: 'T1' };
         if (method === 'apps.connections.open') return { ok: true, url: `ws://127.0.0.1:${(slack.server.address() as AddressInfo).port}/socket` };
         if (method === 'users.info') return { ok: true, user: { profile: { email: emails[String(body['user'])] } } };
         return { ok: true };
@@ -105,7 +105,7 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-const APP = { botToken: 'xoxb-bot', appToken: 'xapp-app' };
+const APP = { botToken: 'xoxb-bot', appToken: 'xapp-app', teamId: null };
 const posts = () => calls.filter((c) => c.method === 'chat.postMessage').map((c) => c.body);
 const texts = () => posts().map((b) => String(b['text']));
 const dm = (user: string, text: string, extra: Record<string, unknown> = {}): ISlackEnvelope => ({
@@ -122,8 +122,9 @@ describe('Slack app settings', () => {
         expect(await getSlackAppSettings()).toEqual({ configured: false, team_name: null });
         expect(await setSlackApp('xoxb-new', 'xapp-new')).toEqual({ configured: true, team_name: 'Acme' });
         expect(calls.at(-1)).toMatchObject({ method: 'auth.test', auth: 'Bearer xoxb-new' });
-        const row = await testDb.selectFrom('org_settings').select(['slack_bot_token_enc']).executeTakeFirstOrThrow();
+        const row = await testDb.selectFrom('org_settings').select(['slack_bot_token_enc', 'slack_team_id']).executeTakeFirstOrThrow();
         expect(row.slack_bot_token_enc).not.toContain('xoxb-new');
+        expect(row.slack_team_id).toBe('T1');
         failAuth = true;
         await expect(setSlackApp('xoxb-bad', 'xapp-x')).rejects.toThrow(/Slack refused the bot token: Slack API error 200: invalid_auth/);
         expect(slackApiBase()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api$/);
@@ -173,6 +174,22 @@ describe('Slack DMs', () => {
             expect.stringMatching(/^Hi! I am the Atlas Assistant/),
         ]);
         expect(await conversationsService.list(ADMIN)).toEqual([]);
+    });
+
+    it('drops events from another workspace once the app’s workspace is known', async () => {
+        const app1 = { ...APP, teamId: 'T1' };
+        const from = (team_id: string | undefined, user_team?: string): ISlackEnvelope => {
+            const e = dm('U1', 'hello', user_team ? { user_team } : {});
+            return { ...e, payload: { ...e.payload, ...(team_id ? { team_id } : {}) } };
+        };
+        await handleEnvelope(app1, from('T2'), log);
+        await handleEnvelope(app1, from('T1', 'T2'), log);
+        await handleEnvelope(app1, from(undefined), log);
+        await handleEnvelope(app1, { type: 'interactive', payload: { type: 'block_actions', team: { id: 'T2' }, user: { id: 'U1' }, actions: [{ action_id: 'approve', value: 'x' }] } }, log);
+        expect(posts()).toEqual([]);
+        expect(log.warn).toHaveBeenCalledWith({ team_id: 'T2' }, '[assistant] Slack event from another workspace dropped');
+        await handleEnvelope(app1, from('T1', 'T1'), log);
+        expect(texts()).toEqual([expect.stringMatching(/^Hi! I am the Atlas Assistant/)]);
     });
 
     it('ignores the app’s own posts, edits, channels and empty messages', async () => {
@@ -283,15 +300,30 @@ describe('Socket Mode', () => {
         startSlackInbound(log);
         await vi.waitFor(() => expect(sockets).toHaveLength(1));
         expect(calls.find((c) => c.method === 'apps.connections.open')?.auth).toBe('Bearer xapp-app');
+        // An app saved before migration 056 learns its workspace before it listens.
+        expect((await testDb.selectFrom('org_settings').select('slack_team_id').executeTakeFirstOrThrow()).slack_team_id).toBe('T1');
         sockets[0]?.send('not json');
-        sockets[0]?.send(JSON.stringify(dm('U1', 'hello over socket')));
+        sockets[0]?.send(JSON.stringify(dm('U2', 'from another workspace')));
+        const own = dm('U1', 'hello over socket');
+        sockets[0]?.send(JSON.stringify({ ...own, payload: { ...own.payload, team_id: 'T1' } }));
         await vi.waitFor(() => expect(acks).toContain('e1'));
         await vi.waitFor(() => expect(texts()).toContain('Over the socket.'));
+        expect(texts().some((t) => t.includes('stranger@else.where'))).toBe(false);
         // Slack asks for a refresh: Atlas closes and opens a new connection.
         sockets[0]?.send(JSON.stringify({ envelope_id: 'd1', type: 'disconnect' }));
         await vi.waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5000 });
         restartSlackInbound(log);
         await vi.waitFor(() => expect(sockets).toHaveLength(3), { timeout: 5000 });
+    });
+
+    it('does not listen while auth.test cannot name the workspace', async () => {
+        failAuth = true;
+        sockets = [];
+        startSlackInbound(log);
+        await vi.waitFor(() => expect(log.warn).toHaveBeenCalledWith(expect.anything(), '[assistant] Slack auth.test failed; not listening until it names the workspace'));
+        await new Promise((r) => setTimeout(r, 200));
+        expect(sockets).toEqual([]);
+        expect(calls.some((c) => c.method === 'apps.connections.open')).toBe(false);
     });
 
     it('waits while the assistant or the Slack app is not set up, and restarts only a running loop', async () => {

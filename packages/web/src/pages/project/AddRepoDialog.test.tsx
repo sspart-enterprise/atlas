@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProviders.js';
 import { makeOrgSettings, makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import * as apiModule from '../../api/api.js';
 import { Toast } from '../../components/Toast.js';
@@ -37,7 +37,7 @@ afterEach(() => {
 
 // Link (the default) lists repos; these tests drive the Advanced clone path with a pasted URL.
 async function renderDialog(onClose = vi.fn()) {
-    renderWithProviders(
+    renderAsAdmin(
         <>
             <AddRepoDialog projectId="p1" onClose={onClose} />
             <Toast />
@@ -74,7 +74,7 @@ describe('AddRepoDialog', () => {
             })
         );
         const onClose = vi.fn();
-        renderWithProviders(<AddRepoDialog projectId="p1" onClose={onClose} />);
+        renderAsAdmin(<AddRepoDialog projectId="p1" onClose={onClose} />);
         fireEvent.click(await screen.findByRole('button', { name: /acme/ }));
         fireEvent.click(await screen.findByRole('button', { name: /^web/ }));
         expect(query).toContain('project_id=p1');
@@ -113,7 +113,7 @@ describe('AddRepoDialog', () => {
             })
         );
         const onClose = vi.fn();
-        renderWithProviders(<AddRepoDialog projectId="p1" onClose={onClose} />);
+        renderAsAdmin(<AddRepoDialog projectId="p1" onClose={onClose} />);
         fireEvent.click(await screen.findByRole('button', { name: 'My GitHub' }));
         fireEvent.click(await screen.findByRole('button', { name: /^engine/ }));
         const link = screen.getByRole('button', { name: 'Link repo' });
@@ -385,6 +385,24 @@ describe('AddRepoDialog', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /edit details/i }));
         expect(url()).toHaveValue('https://github.com/acme/web.git');
+    });
+
+    it('a member is offered no server folder and no Generic credential (org admins only)', async () => {
+        server.use(
+            http.get(`${BASE}/credentials`, () =>
+                HttpResponse.json([CREDENTIAL, { ...CREDENTIAL, id: 'cred-gen', label: 'Gen', host: 'generic' }])
+            )
+        );
+        renderAsMember(<AddRepoDialog projectId="p1" onClose={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+        expect(screen.queryByRole('button', { name: /use existing folder/i })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Clone on the server' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Paste URL instead' }));
+        fireEvent.change(url(), { target: { value: 'https://git.example.com/acme/web.git' } });
+        expect(
+            await screen.findByText('Add a Generic git credential in Admin → Service credentials first.')
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/Gen\b/)).toBeNull();
     });
 
     it('connect mode: needs a folder, then verifies and adds the existing clone', async () => {

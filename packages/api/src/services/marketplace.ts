@@ -187,7 +187,8 @@ export const marketplaceService = {
         if (input.category) q = q.where('category', '=', input.category);
         if (input.kind_slug) q = q.where('kind_slug', '=', input.kind_slug);
         if (input.query && input.query.trim() !== '') {
-            const needle = `%${input.query.trim().toLowerCase()}%`;
+            // Postgres' default LIKE escape is `\`, so the user's `%` and `_` match themselves.
+            const needle = `%${input.query.trim().toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
             q = q.where((eb) =>
                 eb.or([
                     eb(eb.fn('lower', ['name']), 'like', needle),

@@ -12,13 +12,13 @@ const MONO = '"JetBrains Mono", monospace';
 // - Raw HTML is never rendered (react-markdown's default; no rehype-raw), it
 //   shows as text.
 // - Links: only http(s), mailto and same-origin `/path` keep their href. A
-//   `javascript:` / `data:` / `vbscript:` / protocol-relative `//host` link
+//   `javascript:` / `data:` / `vbscript:` / protocol-relative `//host` (or `/\host`, which browsers read the same) link
 //   renders as its plain text, since it would run in the Owner's origin.
 // - Images: only Atlas's own copies of Jira attachments render; any other
 //   image URL shows its alt text, so a description can't load third-party
 //   images.
 const isSafeHref = (href: string): boolean =>
-    /^https?:\/\//i.test(href) || /^mailto:/i.test(href) || /^\/(?!\/)/.test(href);
+    /^https?:\/\//i.test(href) || /^mailto:/i.test(href) || /^\/(?![/\\])/.test(href);
 const isJiraAttachment = (src: string): boolean => /^\/api\/jira-attachments\/[^/?#]+$/.test(src);
 
 const body = { fontSize: 13.5, lineHeight: 1.7, color: ATLAS_PALETTE.slate80 } as const;

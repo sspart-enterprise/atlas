@@ -14,6 +14,9 @@ vi.mock('./external-notifications.js', () => ({
     sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (sendExternal)(r.id, r.message, key); },
 }));
 
+// The connect-time guard (guarded-fetch.test.ts) speaks node:https; here Jira is the stubbed global fetch.
+vi.mock('./guarded-fetch.js', () => ({ guardedFetch: (url: string, init: RequestInit) => fetch(url, init) }));
+
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { commentsService } from './comments.js';
@@ -2012,6 +2015,23 @@ describe('jira bridge v2 — scenario matrix', () => {
     });
 });
 
+describe('jira bridge attachments — hostile Jira answers', () => {
+    it('never downloads a link off the connected site, and keeps a ".." issue key inside the attachments folder', async () => {
+        const i = issue('..', ['development']);
+        i.fields['attachment'] = [
+            { id: '90', filename: 'meta', mimeType: 'text/plain', size: 10, content: 'http://169.254.169.254/latest/meta-data/' },
+            { id: '91', filename: '..', mimeType: 'text/plain', size: 10, content: `${SITE}/secure/attachment/91/x` },
+        ];
+        issues = [i];
+        await configure();
+        await jiraSync.syncNow(ME);
+        expect(fakeFetch.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('169.254'))).toEqual([]);
+        const rows = await testDb.selectFrom('jira_attachments').select(['id', 'path']).orderBy('id').execute();
+        expect(rows.map((r) => r.id)).toEqual(['91']);
+        expect(rows[0]?.path).toMatch(/jira-attachments[/\\]file[/\\]91-file$/);
+    });
+});
+
 describe('jira bridge attachments — edge cases', () => {
     it('a declared size over the cap is not copied even when Jira under-reports it in the issue', async () => {
         const realFetch = fakeFetch.getMockImplementation()!;
@@ -2082,9 +2102,9 @@ describe('jiraErrorText', () => {
         );
     });
 
-    it('passes a non-JSON body through, trimmed', () => {
-        expect(jiraErrorText('<html>Bad gateway</html>')).toBe('<html>Bad gateway</html>');
-        expect(jiraErrorText('x'.repeat(400))).toHaveLength(300);
+    it("never repeats a body that is not Jira's error JSON (the site URL may name any server)", () => {
+        expect(jiraErrorText('<html>internal admin page</html>')).toBe('');
+        expect(jiraErrorText(JSON.stringify({ errorMessages: ['x'.repeat(400)] }))).toHaveLength(300);
     });
 });
 
@@ -2672,7 +2692,18 @@ describe('jira bridge — personal sources (migration 044)', () => {
 
     it('a JQL Jira rejects is refused on save, checked as scope AND query', async () => {
         const source = await personal();
-        await expect(jiraSync.setMyQuery(BOB, source.id, 'labels = (x')).rejects.toThrow(/Jira rejects this JQL/);
+        await expect(jiraSync.setMyQuery(BOB, source.id, 'nosuchfield = x')).rejects.toThrow(/Jira rejects this JQL/);
+    });
+
+    it("refuses a query that closes the scope's parenthesis, and never syncs one saved before the check", async () => {
+        const source = await personal();
+        for (const escape of ['x) OR (project is not EMPTY', 'labels = x ORDER BY rank) OR (project is not EMPTY', '(labels = x ORDER BY rank) OR (project is not EMPTY)', 'summary ~ "a\\") OR (project is not EMPTY']) {
+            await expect(jiraSync.setMyQuery(BOB, source.id, escape)).rejects.toMatchObject({ status: 400, message: expect.stringContaining("inside the source's scope") });
+        }
+        expect(() => personalJql('project = ATL', 'x) OR (y')).toThrow(/inside the source's scope/);
+        await testDb.updateTable('jira_user_queries').set({ jql: 'x) OR (project is not EMPTY' }).where('user_id', '=', BOB).execute();
+        await jiraSync.syncNow(BOB).catch(() => undefined);
+        expect(searchJql()).toEqual([]);
     });
     it("queues on the member's own workflow when they pick one, and the preview names who owns a match", async () => {
         const source = await personal();

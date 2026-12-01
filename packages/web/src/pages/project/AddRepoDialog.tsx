@@ -20,6 +20,7 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useCloneJob } from '../../hooks/useCloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
 import {
@@ -84,7 +85,11 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const navigate = useNavigate();
     const qc = useQueryClient();
     const toast = useToast();
-    const { data: credentials = [] } = useCredentials();
+    const { data: allCredentials = [] } = useCredentials();
+    // The server refuses a member a Generic credential (it fits any host) and
+    // a server folder (connect): org admins only.
+    const isOrgAdmin = useCurrentUser()?.org_role === 'admin';
+    const credentials = isOrgAdmin ? allCredentials : allCredentials.filter((c) => c.host !== 'generic');
     const settingsQuery = useSettings();
     const settings = settingsQuery.data;
     // Until settings answer the hosts are unknown: a GitLab URL would read as
@@ -476,7 +481,9 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 >
                                     <ToggleButton value="link">Link only</ToggleButton>
                                     <ToggleButton value="clone">Clone on the server</ToggleButton>
-                                    <ToggleButton value="connect">Use existing folder</ToggleButton>
+                                    {isOrgAdmin && (
+                                        <ToggleButton value="connect">Use existing folder</ToggleButton>
+                                    )}
                                 </ToggleButtonGroup>
                                 <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                                     {mode === 'link'

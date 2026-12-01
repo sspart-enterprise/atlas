@@ -5,6 +5,12 @@ import { normalizeStatusInput } from '../status-machine/index.js';
 import { BRANCH_PREFIX_RE_SOURCE } from '../constants/index.js';
 
 export const AgentCliSchema = z.enum(AGENT_CLIS);
+// On Windows the CLI is spawned as `cmd.exe /c <bin> ...args` and node-pty only quotes args with spaces,
+// so a model name must not carry a cmd metacharacter (`sonnet&calc` would run a second command).
+export const MODEL_NAME_RE = /^[A-Za-z0-9._:/\[\]@-]+$/;
+const ModelNameSchema = z.string().min(1).max(80).regex(MODEL_NAME_RE, 'Not a model name');
+// Stored links are rendered as hrefs, so a `javascript:` URL must never get in.
+const HttpUrlSchema = z.string().url().max(2_000).regex(/^https?:\/\//i, 'Use an http(s) URL');
 export const AgentStatusSchema = z.enum(['active', 'inactive']);
 export const AgentCategorySchema = z.enum(['software-dev', 'marketing', 'content', 'design']);
 // Task 6 — reasoning-effort knob. Both `claude` and `copilot` CLIs accept
@@ -86,7 +92,7 @@ const AgentCoreFieldsSchema = {
     name: z.string().min(1).max(100),
     category: AgentCategorySchema,
     cli: AgentCliSchema,
-    model: z.string().min(1),
+    model: ModelNameSchema,
     // Task 6 — reasoning-effort knob. Required with a sensible default so
     // every agent record carries one value; spawn args pick it up
     // unconditionally for both CLIs.
@@ -121,7 +127,7 @@ export const UpdateAgentSchema = z
         name: z.string().min(1).max(100).optional(),
         category: AgentCategorySchema.optional(),
         cli: AgentCliSchema.optional(),
-        model: z.string().min(1).optional(),
+        model: ModelNameSchema.optional(),
         effort: AgentEffortSchema.optional(),
         framework: z.string().optional(),
         prompt_md: z.string().optional(),
@@ -295,7 +301,7 @@ export const UpdateTaskSchema = z
         priority: IssuePrioritySchema.optional(),
         reporter_agent_id: z.string().nullable().optional(),
         spec_md: z.string().nullable().optional(),
-        pr_url: z.string().nullable().optional(),
+        pr_url: HttpUrlSchema.nullable().optional(),
         // The Owner can point a Task at an existing branch; null clears it.
         worktree_branch: WORKTREE_BRANCH_SCHEMA.nullable().optional(),
         labels: ItemLabelsOptionalSchema,
@@ -343,7 +349,7 @@ export const CreateIssueLinkSchema = z.object({
 // the CHECK constraint + add the value here when adding a new kind.
 export const CreateItemExternalLinkSchema = z.object({
     link_kind: z.enum(['pull_request']),
-    url: z.string().url().max(2_000),
+    url: HttpUrlSchema,
     // Optional metadata. The orchestrator passes the title it fetched via
     // `gh pr view`; manual UI submissions can leave it null and the server
     // attempts a best-effort `gh pr view` lookup.
@@ -552,7 +558,7 @@ export const UpdateConfigRepoSchema = z
     .object({
         repo_url: z.string().trim().min(1).max(2_000).nullable(),
         credential_id: z.string().min(1).nullable(),
-        branch: z.string().trim().min(1).max(200).regex(/^[\w./-]+$/, 'Not a branch name'),
+        branch: z.string().trim().min(1).max(200).regex(/^(?!-)[\w./-]+$/, 'Not a branch name'),
         interval_minutes: z.number().int().min(5).max(10_080),
     })
     .strict();
@@ -630,7 +636,12 @@ export const UpdatePreferencesSchema = z
         notify_provider: ExternalNotificationProviderSchema,
         notify_token: z.string().min(1).nullable(),
         notify_chat_id: z.string().min(1).nullable(),
-        notify_webhook: z.string().min(1).nullable(),
+        // Plain http only on loopback (a local test double); the API refuses even that outside tests.
+        notify_webhook: z
+            .string()
+            .url()
+            .regex(/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$))/i, 'The webhook URL must use https')
+            .nullable(),
         notify_event_toggles: z.record(z.string(), z.boolean()),
         quiet_hours_from: z.string().regex(HH_MM).nullable(),
         quiet_hours_to: z.string().regex(HH_MM).nullable(),
@@ -956,7 +967,7 @@ export const UpdateProfileSchema = z.object({
 
 export const CreateCliModelSchema = z.object({
     cli: AgentCliSchema,
-    model_name: z.string().min(1).max(80),
+    model_name: ModelNameSchema,
     note: z.string().max(120).nullable().default(null),
 });
 
@@ -1167,7 +1178,7 @@ export const TestAzdoUserQuerySchema = /* @__PURE__ */ z.object({ wiql: AZDO_WIQ
 export const SetAssistantSettingsSchema = /* @__PURE__ */ z
     .object({
         provider: z.enum(['anthropic', 'openai', 'ollama']),
-        model: z.string().trim().min(1).max(200),
+        model: z.string().trim().min(1).max(200).regex(MODEL_NAME_RE, 'Not a model name'),
         api_key: z.string().trim().min(1).max(500).optional(),
         /** Omitted keeps the stored cap; null removes it. */
         daily_token_limit: z.number().int().min(1).max(100_000_000).nullable().optional(),
@@ -1517,9 +1528,15 @@ export const CliSessionCreateSchema = z
         // when the project has exactly one repo.
         repo_id: z.string().min(1).max(200).optional(),
         title: z.string().min(1).max(200).optional(),
-        branch_name: z.string().min(1).max(200).optional(),
+        // Runner terminals take a plain name (local mode re-checks the worktree pattern); this only keeps it a git ref that can't be read as an option.
+        branch_name: z
+            .string()
+            .min(1)
+            .max(200)
+            .regex(/^(?![-./])(?!.*(?:\.\.|\/\/|\/\.|@\{))[A-Za-z0-9._/-]+(?<![./]|\.lock)$/, 'Not a branch name')
+            .optional(),
         initial_prompt: z.string().max(8_000).optional(),
-        model: z.string().min(1).max(80).optional(),
+        model: ModelNameSchema.optional(),
         item_id: z.string().min(1).max(200).optional(),
         cli: AgentCliSchema.default('claude'),
         // Which of the caller's runners hosts the PTY (runner mode); default: the least busy one.
@@ -1542,7 +1559,7 @@ export const CliSessionStandaloneCreateSchema = z
         credential_id: z.string().min(1).max(200).optional(),
         title: z.string().min(1).max(200).optional(),
         initial_prompt: z.string().max(8_000).optional(),
-        model: z.string().min(1).max(80).optional(),
+        model: ModelNameSchema.optional(),
         cli: AgentCliSchema.default('claude'),
         // Runner mode: the folder is on this runner's machine (picked through its `local.rpc`).
         runner_id: z.string().min(1).max(200).optional(),

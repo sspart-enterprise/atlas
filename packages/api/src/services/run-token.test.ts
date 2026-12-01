@@ -68,9 +68,9 @@ describe('run tokens', () => {
     it('needs no Origin for writes (a browser never sends it ambiently)', async () => {
         const res = await app.inject({
             method: 'POST',
-            url: '/api/scratch-pad',
+            url: '/api/agents/agent-a/compile-prompt',
             headers: { authorization: `Bearer ${mintRunToken(claims, 60_000)}` },
-            payload: { title: 't', body_md: 'b' },
+            payload: {},
         });
         expect([401, 403]).not.toContain(res.statusCode);
     });

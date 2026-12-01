@@ -184,7 +184,9 @@ describe('personal targets', () => {
         const p = rq({ params: { id: 'agent-coder' } });
         await expect(c(p, user(alice, true))).resolves.toBeUndefined();
         await expect(c(p, run())).resolves.toBeUndefined();
-        await expect(c(p, run({ agent_id: 'agent-x' }, alice, true))).resolves.toBeUndefined();
+        // An org admin's agent run must not plant lessons in another agent's prompt; their Assistant turn may.
+        await expect(c(p, run({ agent_id: 'agent-x' }, alice, true))).rejects.toMatchObject({ status: 403 });
+        await expect(c(p, run({ agent_id: '', via: 'assistant' }, alice, true))).resolves.toBeUndefined();
         await expect(c(p, run({ agent_id: 'agent-x' }))).rejects.toMatchObject({ status: 403 });
         await expect(c(p, user(bob))).rejects.toMatchObject({ status: 403 });
     });
@@ -203,6 +205,7 @@ describe('agent run writes', () => {
         await expect(c(p, user(bob, true))).resolves.toBeUndefined();
         await expect(c(p, user(bob))).rejects.toMatchObject({ status: 403 });
         await expect(c(p, run())).rejects.toMatchObject({ status: 403 });
+        await expect(c(p, run({}, bob, true))).rejects.toMatchObject({ status: 403 });
         await expect(c(rq({ params: { id: 'gone' } }), user(bob))).resolves.toBeUndefined();
         await expect(c(rq({ params: {} }), user(bob))).resolves.toBeUndefined();
     });
@@ -256,5 +259,52 @@ describe('Wave 11 run-token refusals', () => {
     ])('%s refuses a run token and lets a person through', async (key, message) => {
         await expect(check(key)(rq({}), 'admin', run())).rejects.toMatchObject({ status: 403, message });
         await expect(check(key)(rq({}), 'admin', user(alice))).resolves.toBeUndefined();
+    });
+});
+
+describe('run-token rules on org-admin and personal writes', () => {
+    const assistant = (userId: string, orgAdmin = false) => run({ agent_id: '', project_id: null, via: 'assistant' }, userId, orgAdmin);
+
+    it.each(['POST /api/agents', 'PATCH /api/agents/:id', 'DELETE /api/agents/:id', 'PUT /api/agents/:id/checklists', 'POST /api/marketplace/agents/:id/install'])(
+        '%s: an org admin or their Assistant turn, never an agent or terminal of theirs',
+        async (key) => {
+            const c = custom(key).custom;
+            await expect(c(rq({}), user(alice, true))).resolves.toBeUndefined();
+            await expect(c(rq({}), assistant(alice, true))).resolves.toBeUndefined();
+            await expect(c(rq({}), run({}, alice, true))).rejects.toMatchObject({ status: 403, message: 'A run token cannot do org-admin work' });
+            await expect(c(rq({}), assistant(bob))).rejects.toMatchObject({ status: 403, message: 'Org admins only' });
+        },
+    );
+
+    it.each(['POST /api/reminders', 'PATCH /api/reminders/:id', 'DELETE /api/reminders/:id', 'POST /api/reminders/:id/snooze', 'POST /api/notifications/send-external'])(
+        '%s: the person, or a run or chat token that names its user; never a run nobody started',
+        async (key) => {
+            const c = custom(key).custom;
+            await expect(c(rq({}), user(alice))).resolves.toBeUndefined();
+            await expect(c(rq({}), assistant(alice))).resolves.toBeUndefined();
+            await expect(c(rq({}), run({}, alice))).resolves.toBeUndefined();
+            await expect(c(rq({}), run({ agent_id: '' }, alice))).resolves.toBeUndefined();
+            await expect(c(rq({}), run())).rejects.toMatchObject({ status: 403 });
+        },
+    );
+
+    it('the scratch pad, folder probe and host terminal are signed-in only', () => {
+        for (const key of ['GET /api/scratch-pad', 'POST /api/scratch-pad', 'PATCH /api/scratch-pad/:id', 'DELETE /api/scratch-pad/:id']) expect(ROUTE_RULES[key]).toBe('user');
+        expect(ROUTE_RULES['GET /api/projects/folder-origin']).toBe('org_admin');
+        // The handler requires an org admin only in local mode (a shell on the API host); on a runner it is the caller's own machine.
+        expect(ROUTE_RULES['POST /api/cli/sessions/standalone']).toBe('user');
+    });
+});
+
+describe('compile-prompt reads the named item under its project', () => {
+    it('resolves the body issue_id to its project and work-scope target; no item is the agent alone', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        const r = project('POST /api/agents/:id/compile-prompt');
+        expect(r.min).toBe('viewer');
+        await expect(r.project(rq({ body: { issue_type: 'task', issue_id: task } }))).resolves.toBe('p1');
+        await expect(r.scope!(rq({ body: { issue_id: task } }))).resolves.toEqual({ ownerUserId: alice, projectId: 'p1' });
+        await expect(r.project(rq({ body: {} }))).resolves.toBeUndefined();
+        await expect(r.project(rq({ body: { issue_id: 'missing' } }))).resolves.toBeUndefined();
     });
 });

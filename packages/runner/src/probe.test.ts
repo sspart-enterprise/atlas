@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
     present: new Set<string>(),
     ghLoggedIn: true,
     glabLoggedIn: true,
-    calls: [] as Array<{ bin: string; shell: boolean; args: string[] }>,
+    calls: [] as Array<{ bin: string; verbatim: boolean; args: string[] }>,
     /** A tool found only when the spawn's PATH carries this folder (the env file's PATH). */
     onEnvPath: new Map<string, string>(),
     /** A tool that prints its version on stderr (`java -version`). */
@@ -20,11 +20,11 @@ vi.mock('node:child_process', async (importOriginal) => {
     const real = await importOriginal<typeof ChildProcess>();
     const { promisify } = await import('node:util');
     const execFile = Object.assign(() => undefined, {
-        [promisify.custom]: async (file: string, fileArgs: string[], opts: { shell: boolean; env?: NodeJS.ProcessEnv }) => {
-            // Shell + an args array is deprecated (DEP0190): a shell call gets one command line and no args.
-            if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
-            const [bin = '', ...args] = opts.shell ? file.split(' ') : [file, ...fileArgs];
-            h.calls.push({ bin, shell: opts.shell, args });
+        [promisify.custom]: async (file: string, fileArgs: string[], opts: { windowsVerbatimArguments: boolean; env?: NodeJS.ProcessEnv }) => {
+            // On Windows cmd.exe gets one verbatim command line: `/d /v:off /s /c "<line>"`.
+            const line = opts.windowsVerbatimArguments ? (fileArgs[0] ?? '').replace(/^\/d \/v:off \/s \/c "(.*)"$/s, '$1') : null;
+            const [bin = '', ...args] = line !== null ? line.split(' ') : [file, ...fileArgs];
+            h.calls.push({ bin, verbatim: opts.windowsVerbatimArguments, args });
             if (h.stubs.has(bin)) throw Object.assign(new Error('Unable to locate a Java Runtime.'), { code: 1 });
             const dir = h.onEnvPath.get(bin);
             if (!h.present.has(bin) && !(dir && opts.env?.['PATH']?.split(':').includes(dir))) throw new Error(`${bin}: not found`);
@@ -79,7 +79,7 @@ describe('probeCapabilities', () => {
             env_file: '',
             probed_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
         });
-        expect(h.calls.every((c) => c.shell === (realPlatform === 'win32'))).toBe(true);
+        expect(h.calls.every((c) => c.verbatim === (realPlatform === 'win32'))).toBe(true);
     });
 
     it('marks gh logged out, and missing CLIs as absent with no login to check', async () => {
@@ -200,10 +200,15 @@ describe('probeCapabilities: toolchains and env (W11 Task 3)', () => {
 describe('shellSpawn', () => {
     it('on Windows quotes arguments that cmd.exe would split or interpret', () => {
         Object.defineProperty(process, 'platform', { value: 'win32' });
-        expect(shellSpawn('C:/Program Files/claude.cmd', ['--version', 'a"b'])).toEqual({
-            file: '"C:/Program Files/claude.cmd" --version "a\\"b"',
-            args: [],
-            shell: true,
+        expect(shellSpawn('C:/Program Files/claude.cmd', ['--version', 'sonnet&calc', 'a|b', 'C:\\my dir\\', '', 'fix it!'])).toEqual({
+            file: process.env['ComSpec'] ?? 'cmd.exe',
+            args: ['/d /v:off /s /c ""C:/Program Files/claude.cmd" --version "sonnet&calc" "a|b" "C:\\my dir\\\\" "" "fix it!""'],
+            verbatim: true,
         });
+    });
+
+    it.each(['a"b', '%PATH%', 'a\nb', 'a\rb'])('on Windows refuses %j, which no cmd.exe quoting makes literal', (arg) => {
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        expect(() => shellSpawn('claude', [arg])).toThrow(/Refusing a Windows command argument/);
     });
 });

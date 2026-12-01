@@ -13,6 +13,7 @@ import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem, insertAgent } from '../../tests/_items.js';
 import { connectFake, makeSharedRunner } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from './runner-rpc.js';
+import { tryWithAdvisoryLock, withAdvisoryLock } from './cluster-lock.js';
 
 const base = {
     name: 'PO Writer',
@@ -167,6 +168,15 @@ describe('agentMemoryService', () => {
     it('fileName slugifies the agent name', async () => {
         const a = await agentsService.create({ ...base, name: 'UI / UX Designer' });
         expect(agentMemoryService.fileName(a)).toBe('ui-ux-designer.memory.md');
+    });
+
+    it('regenerate skips while another session holds the agent\'s lock, and leaves the lock free after', async () => {
+        const a = await agentsService.create(base);
+        const before = await agentMemoryService.put(a.id, 'manual draft');
+        const skipped = await withAdvisoryLock(`agent-memory:${a.id}`, () => agentMemoryService.regenerate(a.id));
+        expect(skipped.version).toBe(before.version);
+        expect((await agentMemoryService.regenerate(a.id)).version).toBeGreaterThan(before.version);
+        expect(await tryWithAdvisoryLock(`agent-memory:${a.id}`, async () => undefined)).toBe(true);
     });
 
     it('regenerate throws when agent is missing', async () => {

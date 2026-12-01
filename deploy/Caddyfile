@@ -1,4 +1,13 @@
 :8080 {
+	# The replicas send these (and the CSP) themselves; `?` only fills in a
+	# missing one, so a proxy-generated error page is not left frameable.
+	header {
+		?X-Frame-Options DENY
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
 	reverse_proxy atlas-1:8080 atlas-2:8080 {
 		lb_policy least_conn
 		lb_try_duration 10s

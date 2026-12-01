@@ -143,3 +143,24 @@ describe('agent-bundle pack/unpack', () => {
         expect(out.prompt_md).toBe('# Hello\n');
     });
 });
+
+describe('agent-bundle zip bombs', () => {
+    it('refuses a bundle that unpacks to more than 20 MB', async () => {
+        const zip = await JSZip.loadAsync(await packAgentBundle(FIXTURE));
+        zip.file('prompt.md', '0'.repeat(21 * 1024 * 1024));
+        const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+        await expect(unpackAgentBundle(buf)).rejects.toThrow(/more than 20 MB/);
+    });
+
+    it('stops inflating an entry whose header understates its size', async () => {
+        const zip = await JSZip.loadAsync(await packAgentBundle(FIXTURE));
+        zip.file('prompt.md', '0'.repeat(1024 * 1024));
+        const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+        // Rewrite prompt.md's central-directory entry to claim 10 bytes unpacked.
+        for (let i = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])); i >= 0; i = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), i + 4)) {
+            const nameLen = buf.readUInt16LE(i + 28);
+            if (buf.toString('utf8', i + 46, i + 46 + nameLen) === 'prompt.md') buf.writeUInt32LE(10, i + 24);
+        }
+        await expect(unpackAgentBundle(buf)).rejects.toThrow(/'prompt.md' unpacks to more than its zip header says/);
+    });
+});

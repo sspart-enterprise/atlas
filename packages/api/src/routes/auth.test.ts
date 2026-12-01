@@ -5,6 +5,7 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { TEST_ORIGIN, createTestUser, runAs } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { hashPassword } from '../services/passwords.js';
+import { loginLocal } from '../services/auth.js';
 import { createUser } from '../services/users.js';
 import { decrypt } from '../services/crypto.js';
 import { insertAgent } from '../../tests/_items.js';
@@ -200,6 +201,25 @@ describe('PUT /api/admin/sso', () => {
     });
 });
 
+describe('PUT /api/admin/sso: changing the OIDC issuer', () => {
+    it("scopes bare legacy subjects to the old issuer, so the new IdP's same `sub` cannot match them", async () => {
+        const { cookie } = await createTestUser({ org_role: 'admin' });
+        const put = (issuer: string) =>
+            app.inject({ method: 'PUT', url: '/api/admin/sso', payload: { issuer, client_id: 'atlas', client_secret: 's', allowed_domains: ['example.com'], admin_group: 'g' }, headers: { cookie, origin: TEST_ORIGIN } });
+        expect((await put('https://old-idp.test')).statusCode).toBe(200);
+        const legacy = await createTestUser();
+        const scoped = await createTestUser();
+        await testDb.updateTable('users').set({ oidc_subject: 'ada-sub' }).where('id', '=', legacy.user.id).execute();
+        await testDb.updateTable('users').set({ oidc_subject: 'https://old-idp.test|bob-sub' }).where('id', '=', scoped.user.id).execute();
+        expect((await put('https://old-idp.test')).statusCode).toBe(200);
+        const subjectOf = async (id: string) => (await testDb.selectFrom('users').select('oidc_subject').where('id', '=', id).executeTakeFirstOrThrow()).oidc_subject;
+        expect(await subjectOf(legacy.user.id)).toBe('ada-sub');
+        expect((await put('https://new-idp.test')).statusCode).toBe(200);
+        expect(await subjectOf(legacy.user.id)).toBe('https://old-idp.test|ada-sub');
+        expect(await subjectOf(scoped.user.id)).toBe('https://old-idp.test|bob-sub');
+    });
+});
+
 describe('break-glass login abuse controls', () => {
     it('audits a failed login with the email, never the password', async () => {
         await breakGlass();
@@ -218,6 +238,18 @@ describe('break-glass login abuse controls', () => {
         expect(locked.headers['set-cookie']).toBeUndefined();
     });
 
+    it('locks an address that sprays many emails; another address with the right password still signs in', async () => {
+        await breakGlass();
+        const attempt = (email: string, password: string, ip: string) => loginLocal(email, password, { ip, user_agent: null });
+        for (let i = 0; i < 50; i++) {
+            await expect(attempt(`user${i}@example.com`, 'wrong password!!', '203.0.113.7')).rejects.toMatchObject({ kind: 'unauthorized' });
+        }
+        await expect(attempt('admin@example.com', PASSWORD, '203.0.113.7')).rejects.toMatchObject({ kind: 'rate_limited' });
+        // Failures for one email from many addresses lock nobody out of their account.
+        for (let i = 0; i < 30; i++) await expect(attempt('admin@example.com', 'wrong password!!', `198.51.100.${i}`)).rejects.toMatchObject({ kind: 'unauthorized' });
+        await expect(attempt('admin@example.com', PASSWORD, '192.0.2.1')).resolves.toMatchObject({ user: { email: 'admin@example.com' } });
+    });
+
     it('keeps the lockout in the database, so another replica or a restart still refuses', async () => {
         await breakGlass();
         for (let i = 0; i < 10; i++) await login('admin@example.com', `wrong password ${i}!`);
@@ -232,9 +264,12 @@ describe('break-glass login abuse controls', () => {
         await breakGlass();
         await testDb.insertInto('login_failures').values({ key: 'old|x@example.com', failed_at: sql`now() - interval '16 minutes'` as never }).execute();
         await login('admin@example.com', 'wrong password!!');
-        expect(await testDb.selectFrom('login_failures').select('key').execute()).toEqual([{ key: '127.0.0.1|admin@example.com' }]);
+        expect(await testDb.selectFrom('login_failures').select('key').orderBy('key').execute()).toEqual([
+            { key: '127.0.0.1|*' },
+            { key: '127.0.0.1|admin@example.com' },
+        ]);
         expect((await login('admin@example.com', PASSWORD)).statusCode).toBe(200);
-        expect(await testDb.selectFrom('login_failures').select('key').execute()).toEqual([]);
+        expect(await testDb.selectFrom('login_failures').select('key').execute()).toEqual([{ key: '127.0.0.1|*' }]);
     });
 });
 

@@ -14,6 +14,7 @@ import {
     runSpendCols,
     scopeProjects,
     scopeProjectsOrNull,
+    viewerOf,
     visibleProjectIds,
     visibleWhere,
     workflowRunWorkCols,
@@ -49,11 +50,22 @@ describe('subjects', () => {
 
     it("a run acts as its user while they are active, confined to the run's project", async () => {
         const { user } = await createTestUser({ org_role: 'admin' });
-        await expect(requireProjectRole(runP({ user_id: user.id, project_id: 'p1' }), 'p1', 'admin')).resolves.toBe('admin');
+        await expect(requireProjectRole(runP({ user_id: user.id, project_id: 'p1' }), 'p1', 'member')).resolves.toBe('member');
         await expect(requireProjectRole(runP({ user_id: user.id, project_id: 'p1' }), 'p2', 'viewer')).rejects.toMatchObject({ status: 404 });
         await testDb.updateTable('users').set({ status: 'deactivated' } as never).where('id', '=', user.id).execute();
         await expect(requireProjectRole(runP({ user_id: user.id }), 'p1', 'viewer')).rejects.toMatchObject({ status: 403 });
         await expect(requireProjectRole(runP({ user_id: 'no-such-user' }), 'p1', 'viewer')).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('an org admin’s agent run is no org admin: no project admin, no viewerOf bypass; their Assistant turn still is', async () => {
+        const { user } = await createTestUser({ org_role: 'admin' });
+        await expect(requireProjectRole(runP({ user_id: user.id, project_id: 'p1' }), 'p1', 'admin')).rejects.toMatchObject({ status: 403 });
+        await expect(requireProjectRole(runP({ user_id: user.id }), 'p2', 'admin')).rejects.toMatchObject({ status: 403 });
+        await expect(viewerOf(runP({ user_id: user.id, project_id: 'p1' }))).resolves.toEqual({ id: user.id, orgAdmin: false });
+        await expect(viewerOf(rq({ kind: 'user', user }))).resolves.toEqual({ id: user.id, orgAdmin: true });
+        await expect(requireProjectRole(runP({ user_id: user.id, agent_id: '', via: 'assistant' }), 'p2', 'admin')).resolves.toBe('admin');
+        await testDb.insertInto('project_members').values({ project_id: 'p1', user_id: user.id, role: 'admin' }).execute();
+        await expect(requireProjectRole(runP({ user_id: user.id, project_id: 'p1' }), 'p1', 'admin')).resolves.toBe('admin');
     });
 
     it('a member run of a non-admin user gets their membership role; too low is 403', async () => {
@@ -131,6 +143,18 @@ describe('the preHandler', () => {
         expect((await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization } })).statusCode).toBe(403);
         const { cookie } = await createTestUser();
         expect((await app.inject({ method: 'HEAD', url: '/api/auth/me', headers: { cookie } })).statusCode).toBe(200);
+    });
+
+    it('an org admin’s run token is refused on an org_admin route; the admin in person is not', async () => {
+        const { user, cookie } = await createTestUser({ org_role: 'admin' });
+        await insertAgent();
+        await testDb.insertInto('agent_runs').values({ id: 'adm-run', agent_id: 'agent-coder', project_id: null, status: 'in_progress' } as never).execute();
+        const { mintRunToken } = await import('./run-token.js');
+        const authorization = `Bearer ${mintRunToken({ run_id: 'adm-run', agent_id: 'agent-coder', user_id: user.id, project_id: null }, 60_000)}`;
+        const res = await app.inject({ method: 'GET', url: '/api/admin/users', headers: { authorization } });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toContain('run token cannot do org-admin work');
+        expect((await app.inject({ method: 'GET', url: '/api/admin/users', headers: { cookie } })).statusCode).toBe(200);
     });
 
     it('a runner token opens nothing but the gateway', async () => {

@@ -44,7 +44,7 @@ describe('GET /api/_perf/process (W9 T1)', () => {
         await closeTestDb();
     });
 
-    it("returns the process stats to an org admin (and an admin's run token) and refuses member, other run, runner and SCIM tokens", async () => {
+    it("returns the process stats to an org admin and refuses member, run (even an admin's), runner and SCIM tokens", async () => {
         await truncateAll();
         const res = await app.inject({ method: 'GET', url: '/api/_perf/process', headers: { cookie: await ensureTestSession('admin') } });
         expect(res.statusCode).toBe(200);
@@ -53,7 +53,7 @@ describe('GET /api/_perf/process (W9 T1)', () => {
         await insertAgent({ id: 'agent-x' });
         const refused = [{ cookie: await ensureTestSession('member') }, await runAs('agent-x'), await runnerBearer(), await scimBearer()];
         for (const headers of refused) expect((await app.inject({ method: 'GET', url: '/api/_perf/process', headers })).statusCode).toBe(403);
-        // W9 progress.md ruling: an org admin's run token may read it (plain org_admin rule; numbers only).
-        expect((await app.inject({ method: 'GET', url: '/api/_perf/process', headers: await adminRunAs('agent-x') })).statusCode).toBe(200);
+        // org_admin refuses run tokens, an org admin's included.
+        expect((await app.inject({ method: 'GET', url: '/api/_perf/process', headers: await adminRunAs('agent-x') })).statusCode).toBe(403);
     });
 });

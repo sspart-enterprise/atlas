@@ -36,11 +36,11 @@ export async function subTasksRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         if (!(await tasksService.get(id))) return reply.status(404).send({ error: 'Task not found' });
         const actor = principalAgentId(req);
-        // The path wins over any body `task_id`; the header agent is the
-        // default reporter, an explicit body value wins.
+        // The path wins over any body `task_id`; a run's agent is the
+        // reporter, whatever its body says; a person picks one.
         const body = CreateSubTaskSchema.parse({
-            reporter_agent_id: actor,
             ...(req.body as object),
+            ...(actor ? { reporter_agent_id: actor } : {}),
             task_id: id,
         });
         return reply.status(201).send(await subTasksService.create(body, actor));

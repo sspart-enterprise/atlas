@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { gitInvokeEnv } from './git-env.js';
+import { gitInvokeEnv, hostEnv } from './git-env.js';
 
 describe('gitInvokeEnv', () => {
     it('returns GCM-silencing env vars without GIT_CONFIG_GLOBAL when path is null', () => {
@@ -43,5 +43,17 @@ describe('gitInvokeEnv', () => {
         expect(env['CLAUDE_CODE_CHILD_SESSION']).toBeUndefined();
         // Owner configuration is not session identity — it stays.
         expect(env['CLAUDE_CONFIG_DIR']).toBe('/home/me/.claude-work');
+    });
+
+    it("keeps the API server's secrets out of every child, and CLI auth and PATH in", () => {
+        for (const k of ['ATLAS_MASTER_KEY', 'ATLAS_LICENSE', 'ATLAS_ASSISTANT_LIVE_KEY', 'DATABASE_URL', 'TEST_DATABASE_URL', 'POSTGRES_PASSWORD', 'PGPASSWORD']) vi.stubEnv(k, 'secret');
+        vi.stubEnv('ANTHROPIC_API_KEY', 'cli-key');
+        vi.stubEnv('ATLAS_EXECUTION', 'local');
+        const env = hostEnv();
+        expect(Object.values(env)).not.toContain('secret');
+        expect(env['ANTHROPIC_API_KEY']).toBe('cli-key');
+        expect(env['ATLAS_EXECUTION']).toBe('local');
+        expect(env['PATH']).toBe(process.env['PATH']);
+        expect(gitInvokeEnv(null)['DATABASE_URL']).toBeUndefined();
     });
 });

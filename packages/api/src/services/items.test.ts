@@ -319,6 +319,11 @@ describe('searchItems', () => {
         expect(typeof results[0]?.rank).toBe('number');
     });
 
+    it('a % or _ in the query matches itself, not every title', async () => {
+        expect(await searchItems({ q: '%' })).toEqual([]);
+        expect(await searchItems({ q: '_' })).toEqual([]);
+    });
+
     it('combined type + status filter', async () => {
         const results = await searchItems({ types: ['task'], status: 'done' });
         expect(results).toHaveLength(1);

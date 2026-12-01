@@ -13,7 +13,7 @@ import type {
     UpdateJiraConfigSchema,
 } from '@atlas/shared';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { ISSUE_STATUSES } from '@atlas/shared';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
@@ -21,10 +21,12 @@ import { ApiError } from '../utils/errors.js';
 import { commentsService } from './comments.js';
 import { dataDir } from './crypto.js';
 import { externalLinks } from './external-links.js';
+import { guardedFetch } from './guarded-fetch.js';
 import { notificationsService } from './notifications.js';
 import { sendExternalForEach } from './external-notifications.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
+import { balancedClause } from './query-clause.js';
 import { tasksService } from './tasks.js';
 import { type TrackerBridge, assertTaskWorkflow, milestoneLine, quoteUntrusted, taskPullRequests } from './tracker-common.js';
 import { open, seal } from './user-preferences.js';
@@ -235,7 +237,8 @@ export function jiraErrorText(raw: string): string {
     } catch {
         // Not JSON: an HTML error page or plain text.
     }
-    return raw.slice(0, 300);
+    // Only Jira's own error shape is repeated: a site URL can name any server, and its page is not ours to echo.
+    return '';
 }
 
 async function jiraFetch<T>(
@@ -245,7 +248,7 @@ async function jiraFetch<T>(
 ): Promise<T> {
     let res: Response;
     try {
-        res = await fetch(c.api_base + path, {
+        res = await guardedFetch(c.api_base + path, {
             method: init.method ?? 'GET',
             headers: {
                 Authorization: c.auth,
@@ -253,7 +256,7 @@ async function jiraFetch<T>(
                 ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
             },
             ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-            signal: AbortSignal.timeout(15_000),
+            timeoutMs: 15_000,
         });
     } catch (err) {
         throw new ApiError('upstream_unavailable', `Jira is unreachable: ${errMsg(err)}`, 502);
@@ -272,7 +275,7 @@ async function jiraFetch<T>(
             throw new ApiError('rate_limited', 'Jira rate limit hit; the next sync retries', 502);
         if (res.status >= 500)
             throw new ApiError('upstream_unavailable', `Jira ${res.status} on ${where}`, 502);
-        throw new ApiError('validation_error', `Jira ${res.status} on ${where}: ${detail}`, 400);
+        throw new ApiError('validation_error', `Jira ${res.status} on ${where}${detail ? `: ${detail}` : ''}`, 400);
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
@@ -757,7 +760,11 @@ function jiraAttachmentsDir(): string {
     return join(dataDir(), 'jira-attachments');
 }
 
-const safeName = (name: string) => name.replace(/[^\w.\- ]+/g, '_').slice(0, 150) || 'file';
+// A name of dots alone (`.`, `..`) would name this folder or its parent.
+const safeName = (name: string) => {
+    const s = name.replace(/[^\w.\- ]+/g, '_').slice(0, 150);
+    return /^\.*$/.test(s) ? 'file' : s;
+};
 
 /**
  * Copy each file on the issue that Atlas doesn't hold yet (once per Jira
@@ -799,9 +806,11 @@ async function syncAttachments(c: Creds, issue: JiraIssue): Promise<string[]> {
                 await db.insertInto('jira_attachments').values({ ...row, path: null, skipped_reason: 'over 25 MB' }).execute();
                 continue;
             }
-            const dir = join(jiraAttachmentsDir(), safeName(issue.key));
-            mkdirSync(dir, { recursive: true });
+            const root = resolve(jiraAttachmentsDir());
+            const dir = join(root, safeName(issue.key));
             const path = join(dir, `${safeName(id)}-${safeName(filename)}`);
+            if (!resolve(path).startsWith(root + sep)) throw new Error('its name points outside the attachments folder');
+            mkdirSync(dir, { recursive: true });
             writeFileSync(path, bytes);
             await db.insertInto('jira_attachments').values({ ...row, size: bytes.byteLength, path, skipped_reason: null }).execute();
         } catch (err) {
@@ -813,13 +822,23 @@ async function syncAttachments(c: Creds, issue: JiraIssue): Promise<string[]> {
 
 /** Download a Jira attachment's bytes; null when over the size cap. */
 async function jiraDownload(c: Creds, url: string): Promise<Uint8Array | null> {
+    // The link comes from the Jira server's answer: only follow it (with the user's credentials) to that same Jira.
+    let origin: string;
+    try {
+        origin = new URL(url).origin;
+    } catch {
+        throw new Error('its link is not a URL');
+    }
+    if (origin !== new URL(c.site_url).origin && origin !== new URL(c.api_base).origin) throw new Error(`its link is not on ${c.site_url}`);
     // An OAuth token only opens the API gateway, so a site URL is rewritten onto it.
-    const target = c.api_base !== c.site_url && url.startsWith(c.site_url + '/') ? c.api_base + url.slice(c.site_url.length) : url;
+    const target = new URL(c.api_base !== c.site_url && url.startsWith(c.site_url + '/') ? c.api_base + url.slice(c.site_url.length) : url);
+    // Jira Cloud answers a download with a redirect to its media service unless asked not to; redirects are never followed.
+    target.searchParams.set('redirect', 'false');
     let res: Response;
     try {
-        res = await fetch(target, {
+        res = await guardedFetch(target.href, {
             headers: { Authorization: c.auth },
-            signal: AbortSignal.timeout(60_000),
+            timeoutMs: 60_000,
         });
     } catch (err) {
         throw new ApiError('upstream_unavailable', `Could not reach Jira: ${errMsg(err)}`, 502);
@@ -1172,6 +1191,10 @@ function splitOrderBy(jql: string): [string, string] {
 export function personalJql(scope: string, mine: string): string {
     const [scopeFilter, scopeOrder] = splitOrderBy(scope);
     const [mineFilter, mineOrder] = splitOrderBy(mine);
+    // Each half on its own: an ORDER BY split inside a parenthesis would leave the filter half open and the rest outside the scope.
+    if (!balancedClause(mineFilter, 'backslash') || !balancedClause(mineOrder, 'backslash')) {
+        throw new ApiError('validation_error', "Your query must stay inside the source's scope: unbalanced parentheses or quotes, or a backslash outside quotes", 400);
+    }
     return `(${scopeFilter}) AND (${mineFilter})${mineOrder || scopeOrder}`;
 }
 
@@ -1181,7 +1204,7 @@ export function personalJql(scope: string, mine: string): string {
  * with the composed JQL and them as owner. A personal source imports nothing
  * for its creator by itself.
  */
-export async function sourcesOf(ownerId: string): Promise<IJiraSource[]> {
+async function sourcesOf(ownerId: string): Promise<IJiraSource[]> {
     const mine = new Map(
         (
             await db
@@ -1195,9 +1218,13 @@ export async function sourcesOf(ownerId: string): Promise<IJiraSource[]> {
         if (!s.personal) return s.owner_user_id === ownerId ? [s] : [];
         const q = mine.get(s.id);
         // The member's own workflow, else the source's team one.
-        return q === undefined
-            ? []
-            : [{ ...s, jql: personalJql(s.jql, q.jql), owner_user_id: ownerId, workflow_id: q.workflow_id ?? s.workflow_id }];
+        if (q === undefined) return [];
+        try {
+            return [{ ...s, jql: personalJql(s.jql, q.jql), owner_user_id: ownerId, workflow_id: q.workflow_id ?? s.workflow_id }];
+        } catch {
+            // A query saved before personalJql refused unbalanced ones: never synced, so it can't widen the scope.
+            return [];
+        }
     });
 }
 

@@ -326,7 +326,7 @@ describe('create routes — run-token attribution', () => {
         expect((await createdEvent(item.id)).actor_agent_id).toBe('agent-coder');
     });
 
-    it('keeps an explicit body reporter but still credits the run token agent as actor', async () => {
+    it('a run cannot name another agent as reporter: its own agent is reporter and actor', async () => {
         await insertAgent({ id: 'agent-po-writer' });
         const res = await app.inject({
             method: 'POST',
@@ -335,7 +335,7 @@ describe('create routes — run-token attribution', () => {
             payload: { title: 'S', reporter_agent_id: 'agent-coder' },
         });
         const item = JSON.parse(res.body) as { id: string; reporter_agent_id: string | null };
-        expect(item.reporter_agent_id).toBe('agent-coder');
+        expect(item.reporter_agent_id).toBe('agent-po-writer');
         expect((await createdEvent(item.id)).actor_agent_id).toBe('agent-po-writer');
     });
 

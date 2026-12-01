@@ -10,7 +10,7 @@ import { actingUserId, requireOrgAdmin, requireUser } from '../services/principa
 import { executionMode } from '../services/runner-exec.js';
 import { revealOnRunner } from '../services/runner-local.js';
 import { startSetupTest } from '../services/setup-test.js';
-import { keepVisible, visibleProjectIds, workScope } from '../services/authz.js';
+import { keepVisible, viewerOf, visibleProjectIds, workScope } from '../services/authz.js';
 import { projectsService, PrefixCollisionError } from '../services/projects.js';
 import { projectReposService } from '../services/project-repos.js';
 import { projectHealth } from '../services/agent-scorecard.js';
@@ -25,6 +25,7 @@ import { credentialsService } from '../services/credentials.js';
 import { providerFor } from '../services/git-providers/index.js';
 import { gitAuthHeader } from '../services/git-providers/provider-id.js';
 import { projectEnvFileService, repoEnvFileService, UnknownEnvKeyError, type EnvSaveRow } from '../services/project-env-file.js';
+import { orgOnlyKeyAfterEnvSave } from '../services/project-setup-runner.js';
 import {
     folderExists,
     hasGitDir,
@@ -44,6 +45,20 @@ import {
 
 /** The Health card's window; its label says "30 d". */
 const PROJECT_HEALTH_DAYS = 30;
+
+/** A folder's `remote.origin.url` can carry a token (`https://user:token@host/…`, or `https://token@host/…`). */
+function withoutUserinfo(url: string): string {
+    try {
+        const u = new URL(url);
+        // An ssh URL's user (`ssh://git@host/…`) is the account, not a secret.
+        if (u.protocol === 'https:' || u.protocol === 'http:') u.username = '';
+        u.password = '';
+        return u.toString();
+    } catch {
+        // scp-style `git@host:repo` is not a URL and holds no secret.
+        return url;
+    }
+}
 
 export async function projectsRoutes(app: FastifyInstance) {
     app.get('/api/projects', async (req, reply) =>
@@ -261,7 +276,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         if (!folderExists(path)) return reply.send({ origin: null });
         if (!hasGitDir(path)) return reply.send({ origin: null });
         const origin = await readFolderOrigin(path);
-        return reply.send({ origin });
+        return reply.send({ origin: origin && withoutUserinfo(origin) });
     });
 
     // Folder → git → not already registered → origin matches → credential can
@@ -298,7 +313,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 error: {
                     ok: false,
                     checks,
-                    folder_origin: folderOrigin,
+                    folder_origin: folderOrigin && withoutUserinfo(folderOrigin),
                     head_branch: head?.branch ?? null,
                     head_sha: head?.sha ?? null,
                     error_kind: 'origin_mismatch',
@@ -356,7 +371,10 @@ export async function projectsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const body = CreateProjectRepoSchema.parse(req.body);
         providerFor(body.repo_url).assertRepoUrl(body.repo_url);
-        await projectReposService.assertCredentialFits(body.credential_id, body.repo_url);
+        const { orgAdmin } = await viewerOf(req);
+        // Connect probes a folder on the API host, as folder-origin does.
+        if (body.mode === 'connect' && !orgAdmin) throw new ApiError('forbidden', 'Only an org admin can connect a folder on the server', 403);
+        await projectReposService.assertCredentialFits(body.credential_id, body.repo_url, orgAdmin);
         await projectReposService.assertNameFree(id, body.name);
         if (body.mode === 'link') {
             const reach = await reachRemote(body);
@@ -440,7 +458,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     app.patch('/api/projects/:id/repos/:repoId', async (req, reply) => {
         const { id, repoId } = req.params as { id: string; repoId: string };
         const body = UpdateProjectRepoSchema.parse(req.body);
-        return reply.send(await projectReposService.update(id, repoId, body));
+        return reply.send(await projectReposService.update(id, repoId, body, (await viewerOf(req)).orgAdmin));
     });
 
     app.delete('/api/projects/:id/repos/:repoId', async (req, reply) => {
@@ -628,6 +646,17 @@ export async function projectsRoutes(app: FastifyInstance) {
             next.push(hasKeep ? { key: v.key, keep: v.keep as string } : { key: v.key, value: v.value as string });
         }
 
+        if (!(await viewerOf(req)).orgAdmin) {
+            const repoId = scope.store === repoEnvFileService ? scope.ownerId : null;
+            const key = await orgOnlyKeyAfterEnvSave(scope.projectId, repoId, next.map((r) => r.key));
+            if (key) {
+                throw new ApiError(
+                    'forbidden',
+                    `\${variable.${key}} in a setup script would then read the org shared secret: only an org admin can make that change. Keep ${key} in this project's or repo's secrets, or remove it from the setup script first.`,
+                    403,
+                );
+            }
+        }
         const before = await scope.store.dbList(scope.ownerId);
         const oldValue = new Map(before.map((v) => [v.key, v.value]));
         try {

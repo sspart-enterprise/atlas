@@ -41,6 +41,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
+import type * as GitEnv from './git-env.js';
 
 // ── Hoist mutable mock state so the vi.mock factories can close over them ───
 // vi.mock() calls are hoisted to the top of the compiled output by Vitest's
@@ -101,9 +102,10 @@ vi.mock('./external-notifications.js', () => {
         sendExternalForEach: async (rows: Array<{ id: number; message: string }>, key?: string) => { for (const r of rows) await (send)(r.id, r.message, key); },
     };
 });
-vi.mock('./git-env.js', () => ({
-    gitInvokeEnv: vi.fn((_path: string | null) => ({ ...process.env })),
-}));
+vi.mock('./git-env.js', async (importOriginal) => {
+    const { hostEnv } = await importOriginal<typeof GitEnv>();
+    return { gitInvokeEnv: vi.fn((_path: string | null) => hostEnv()) };
+});
 vi.mock('./git-credentials.js', () => ({
     cleanupGitConfig: vi.fn(),
     buildGitConfig: vi.fn().mockResolvedValue(null),
@@ -306,6 +308,27 @@ describe('startSession', () => {
             expect.objectContaining({ cols: 120, rows: 30 }),
         );
         pauseSession(id);
+    });
+
+    it('keeps the API server secrets out of the PTY env, and PATH and CLI auth in', () => {
+        // DATABASE_URL and ATLAS_MASTER_KEY are the test run's own: read, never overwritten.
+        const keys = ['PGPASSWORD', 'POSTGRES_PASSWORD', 'ANTHROPIC_API_KEY'];
+        const saved = keys.map((k) => process.env[k]);
+        for (const k of keys) process.env[k] = `v-${k}`;
+        try {
+            const id = freshId();
+            startSession({ sessionId: id, cli: 'claude', worktreePath: '/tmp', cliSessionId: id, model: 'claude-opus-4-7' });
+            const env = (vi.mocked(ptySpawn).mock.calls.at(-1)?.[2] as { env: NodeJS.ProcessEnv }).env;
+            expect(env).not.toHaveProperty('ATLAS_MASTER_KEY');
+            expect(env).not.toHaveProperty('DATABASE_URL');
+            expect(env).not.toHaveProperty('POSTGRES_PASSWORD');
+            expect(env).not.toHaveProperty('PGPASSWORD');
+            expect(env['ANTHROPIC_API_KEY']).toBe('v-ANTHROPIC_API_KEY');
+            expect(env['PATH']).toBe(process.env['PATH']);
+            pauseSession(id);
+        } finally {
+            keys.forEach((k, i) => (saved[i] === undefined ? delete process.env[k] : (process.env[k] = saved[i])));
+        }
     });
 
     it('sets autoPromptPending=true when initialPrompt is provided', () => {

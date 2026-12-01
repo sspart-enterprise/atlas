@@ -43,7 +43,7 @@ vi.mock('./events-log.js', () => ({
 }));
 
 // Imported after the mocks so the module picks up our wired execFile.
-const { redactSecretValues, runProjectSetup, setupScriptFor, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
+const { orgOnlySecretKey, redactSecretValues, runProjectSetup, setupScriptFor, sweepOrphanSetupTmpfiles } = await import('./project-setup-runner.js');
 
 const isWindows = process.platform === 'win32';
 const SCRIPT_KEY = isWindows ? 'setup_ps1_body' : 'setup_sh_body';
@@ -80,6 +80,8 @@ async function insertProject(setupBody: string | null): Promise<string> {
         clone_status: 'ready',
         setup_sh_body: '',
         setup_ps1_body: '',
+        // As an org admin saved it: these tests substitute org secrets.
+        setup_by_org_admin: true,
         position: 0,
     };
     if (setupBody !== null) repo[SCRIPT_KEY] = setupBody;
@@ -487,6 +489,19 @@ describe('setupScriptFor', () => {
         expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo org-a project-b repo-c' });
     });
 
+    it("a project admin's script reads no org secret, even one created after it was saved", async () => {
+        const projectId = await insertProject(null);
+        const { projectReposService } = await import('./project-repos.js');
+        await projectReposService.update(projectId, projectId, { setup_sh_body: 'echo ${variable.LATER}' }, false);
+        await environmentSecretsService.replaceAll([{ key: 'LATER', value: 'org-later-secret' }]);
+        expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: false, kind: 'unknown_secret' });
+        await projectEnvFileService.dbUpsert(projectId, [{ key: 'LATER', value: 'project-value' }]);
+        expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo project-value' });
+        await projectEnvFileService.dbUpsert(projectId, []);
+        await projectReposService.update(projectId, projectId, { setup_sh_body: 'echo ${variable.LATER}' }, true);
+        expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo org-later-secret' });
+    });
+
     it("picks the blob for the runner's OS, not this machine's", async () => {
         const projectId = await insertProject(null);
         await testDb
@@ -496,5 +511,17 @@ describe('setupScriptFor', () => {
             .execute();
         expect(await setupScriptFor(projectId, projectId, true)).toMatchObject({ ok: true, script: 'Write-Output ps1' });
         expect(await setupScriptFor(projectId, projectId, false)).toMatchObject({ ok: true, script: 'echo sh' });
+    });
+
+    it('orgOnlySecretKey names a key only the org defines, past unknown and project/repo keys', async () => {
+        const projectId = await insertProject(null);
+        await environmentSecretsService.replaceAll([
+            { key: 'ORG', value: 'org-secret' },
+            { key: 'SHADOWED', value: 'org-shadowed' },
+        ]);
+        await projectEnvFileService.dbUpsert(projectId, [{ key: 'SHADOWED', value: 'p' }]);
+        await repoEnvFileService.dbUpsert(projectId, [{ key: 'REPO', value: 'r' }]);
+        expect(await orgOnlySecretKey(projectId, projectId, 'echo ${variable.SHADOWED} ${variable.REPO} ${variable.NOWHERE}')).toBeNull();
+        expect(await orgOnlySecretKey(projectId, projectId, 'echo ${variable.NOWHERE} ${variable.REPO}\n${variable.ORG}')).toBe('ORG');
     });
 });

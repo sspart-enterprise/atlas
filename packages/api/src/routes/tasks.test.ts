@@ -395,6 +395,17 @@ describe('POST /api/tasks — run-token attribution', () => {
             .executeTakeFirstOrThrow();
         expect(ev.actor_agent_id).toBe('agent-coder');
     });
+
+    it('a run cannot name another agent as reporter', async () => {
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/tasks',
+            headers: await runAs('agent-coder'),
+            payload: { project_id: 'p1', title: 'Spoofed', reporter_agent_id: 'agent-other' },
+        });
+        expect(res.statusCode).toBe(201);
+        expect((JSON.parse(res.body) as { reporter_agent_id: string | null }).reporter_agent_id).toBe('agent-coder');
+    });
 });
 
 describe('override status changes are audited', () => {

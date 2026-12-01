@@ -7,7 +7,7 @@ import { runSetup, writeFiles } from './agent-run.js';
 import { withJobEnv } from './env-file.js';
 import { ensureGeminiAtlasServer, geminiSessionResumable } from './gemini-home.js';
 import { checkoutLayout } from './layout.js';
-import { cliBinary } from './probe.js';
+import { CMD_SWITCHES, cliBinary, quoteForCmd } from './probe.js';
 import { createScreenState, type IScreenState, type IWindowsPtyInfo } from './screen-state.js';
 
 // `terminal`: the PTY runs here, on the user's machine, and its
@@ -30,9 +30,10 @@ const PTY_WINDOWS = windowsPtyInfo();
 const PTY_INFO_FRAME = JSON.stringify({ cmd: 'ptyInfo', ...(PTY_WINDOWS ? { windowsPty: PTY_WINDOWS } : {}) });
 
 /** npm@7 `.cmd` shims need cmd.exe to parse them; a concrete path or .exe spawns directly. */
-function windowsSpawn(binary: string, args: string[]): { binary: string; args: string[] } {
+function windowsSpawn(binary: string, args: string[]): { binary: string; args: string[] | string } {
     if (process.platform !== 'win32' || /[\\/]/.test(binary) || binary.toLowerCase().endsWith('.exe')) return { binary, args };
-    return { binary: 'cmd.exe', args: ['/c', binary, ...args] };
+    // One verbatim command line: node-pty only quotes args with spaces, so `&` in an arg would start a second command.
+    return { binary: 'cmd.exe', args: `${CMD_SWITCHES} "${[binary, ...args].map(quoteForCmd).join(' ')}"` };
 }
 
 // node-pty on macOS/Linux spawns a missing binary without throwing (the child
@@ -257,10 +258,10 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
 
         ctx.allowToken(p.session_token);
         const bin = cliBinary(p.cli);
-        const spec = windowsSpawn(bin, args);
         let pty: IPty;
         try {
             if (!onPath(bin)) throw new Error(`ENOENT: ${bin}`);
+            const spec = windowsSpawn(bin, args);
             pty = ptySpawn(spec.binary, spec.args, {
                 name: 'xterm-256color',
                 cols: TERMINAL_COLS,

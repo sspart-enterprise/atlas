@@ -190,7 +190,10 @@ export async function finishOidcLogin(
     const { user, teamsChanged } = await provisionSsoUser(
         {
             protocol: 'oidc',
-            subject: claims.sub,
+            // Scoped by issuer like SAML's, so switching IdPs cannot match a `sub` the old one issued.
+            subject: `${claims.iss}|${claims.sub}`,
+            // A bare `sub` is only this issuer's: one stored under an earlier issuer was scoped to it when the issuer changed.
+            ...(o.oidc_issuer && claims.iss.replace(/\/+$/, '') === o.oidc_issuer.replace(/\/+$/, '') ? { legacySubject: claims.sub } : {}),
             email: typeof claims['email'] === 'string' ? claims['email'] : '',
             name: typeof claims['name'] === 'string' ? claims['name'] : null,
             groups,

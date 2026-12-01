@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
@@ -7,6 +8,15 @@ import type { FastifyInstance } from 'fastify';
 // The server image serves the built web bundle and the API on one
 // origin, so there is no CORS and the session cookie is first-party.
 const DEFAULT_DIST = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'web', 'dist');
+
+/** CSP sources for index.html's inline scripts (the theme boot script), so script-src needs no 'unsafe-inline'. */
+export function inlineScriptHashes(distDir: string = DEFAULT_DIST): string[] {
+    const index = join(distDir, 'index.html');
+    if (!existsSync(index)) return [];
+    return [...readFileSync(index, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+        ([, body]) => `'sha256-${createHash('sha256').update(body ?? '').digest('base64')}'`,
+    );
+}
 
 /** Serve `distDir` with an SPA fallback. False (and nothing registered) when it has no index.html. */
 export async function registerStaticWeb(app: FastifyInstance, distDir: string = DEFAULT_DIST): Promise<boolean> {

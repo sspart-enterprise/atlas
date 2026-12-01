@@ -129,7 +129,7 @@ describe('terminal host on other platforms', () => {
         const old = await load('win32', '10.0.17134');
         await old.host.run(payload('claude'));
         expect(h.spawned[0]?.file).toBe('cmd.exe');
-        expect(h.spawned[0]?.args.slice(0, 4)).toEqual(['/c', 'claude', '--session-id', 'c']);
+        expect(h.spawned[0]?.args).toMatch(/^\/d \/v:off \/s \/c "claude --session-id c /);
         old.host.attach('s-1', 'v');
         expect(ptyInfo(old.sent)).toEqual({ cmd: 'ptyInfo', windowsPty: { backend: 'winpty', buildNumber: 17134 } });
 
@@ -154,7 +154,15 @@ describe('terminal host on other platforms', () => {
         process.env['PATHEXT'] = '.COM;.cmd';
         const { host } = await load('win32', '10.0.26200');
         await host.run(payload('claude'));
-        expect(h.spawned[0]?.args.slice(0, 2)).toEqual(['/c', 'claude']);
+        expect(h.spawned[0]?.args).toMatch(/^\/d \/v:off \/s \/c "claude /);
+    });
+
+    it('quotes a cmd metacharacter in a Windows terminal argument instead of running a second command', async () => {
+        delete process.env['ATLAS_CLAUDE_BINARY'];
+        const { host } = await load('win32', '10.0.26200');
+        await host.run({ ...payload('claude'), model: 'sonnet&calc' });
+        expect(h.spawned[0]?.args).toContain('--model "sonnet&calc"');
+        await expect(host.run({ ...payload('claude', 's-2'), model: '%COMSPEC%' })).rejects.toThrow(/Refusing a Windows command argument/);
     });
 
     it('reports a spawn failure that is not a missing binary, and survives a PTY that will not die', async () => {

@@ -7,6 +7,7 @@ import { db } from '../db/kysely-client.js';
 import { mergeSecrets, REDACT_MIN_LENGTH, referencedValues, substitute, UnknownSecretError } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
+import { hostEnv } from './git-env.js';
 
 // 2026-06-10 — Per-project setup script runner. Sits between worktree
 // staging and `spawnCli` in the orchestrator. If the script exits
@@ -21,9 +22,9 @@ import { projectEnvFileService, repoEnvFileService } from './project-env-file.js
 //   - Secrets are NOT passed via `process.env` to the child. They are
 //     inlined into the script body before exec. Two reasons:
 //     (1) the placeholder syntax already lets the author choose which
-//         keys land where, and (2) `env: { ...process.env }` keeps the
-//         child process matching the rest of the orchestrator's spawn
-//         pattern without leaking `GIT_CONFIG_GLOBAL` auth creds.
+//         keys land where, and (2) `hostEnv()` keeps the child process
+//         matching the rest of the orchestrator's spawn pattern without
+//         leaking `GIT_CONFIG_GLOBAL` auth creds or the server's secrets.
 //   - Output (stdout+stderr) is mask-redacted before being stored:
 //     every secret value (length >= 4) is replaced with `***` so an
 //     accidental `echo $VAR` in the user's script doesn't surface a
@@ -84,7 +85,8 @@ export async function setupScriptFor(
     const blob = windows ? repo.setup_ps1_body : repo.setup_sh_body;
     if (!blob || blob.trim() === '') return { ok: true, script: null, secrets: new Map(), referenced: [] };
     const merged = mergeSecrets(
-        await environmentSecretsService.decryptAll(),
+        // A project admin's script reads project and repo secrets only, whatever org secrets exist now or later.
+        repo.setup_by_org_admin ? await environmentSecretsService.decryptAll() : undefined,
         new Map((await projectEnvFileService.dbList(projectId)).map((v) => [v.key, v.value])),
         new Map((await repoEnvFileService.dbList(repoId)).map((v) => [v.key, v.value])),
     );
@@ -93,6 +95,70 @@ export async function setupScriptFor(
     } catch (err) {
         if (err instanceof UnknownSecretError) return { ok: false, kind: 'unknown_secret', output: err.message };
         throw err;
+    }
+}
+
+/**
+ * The first `${variable.KEY}` in `script` that only an org-wide secret
+ * defines, or null. `setupScriptFor` substitutes every org secret, so a
+ * project admin naming one in their script would ship its value to a run they
+ * control; only an org admin may. A key defined nowhere is the run's
+ * `unknown_secret`, not this.
+ */
+export async function orgOnlySecretKey(projectId: string, repoId: string, script: string): Promise<string | null> {
+    const org = await orgSecretKeys();
+    const local = [...(await projectEnvFileService.dbListMetadata(projectId)), ...(await repoEnvFileService.dbListMetadata(repoId))].map((v) => v.key);
+    return orgOnlyKeysIn(script, org, local)[0] ?? null;
+}
+
+/**
+ * Saving a project's (`repoId` null) or a repo's secrets as `keys`: the first
+ * key a setup script of that project would newly read from an org secret, or
+ * null. Deleting a project/repo key that shadowed an org secret is the same
+ * read as naming the org key in the script, so a project admin may not.
+ * A script that already read an org secret (an org admin wrote it) does not
+ * block the save; only an org admin's script reads org secrets at all.
+ */
+export async function orgOnlyKeyAfterEnvSave(projectId: string, repoId: string | null, keys: readonly string[]): Promise<string | null> {
+    const org = await orgSecretKeys();
+    const projectNow = (await projectEnvFileService.dbListMetadata(projectId)).map((v) => v.key);
+    const repos = await db
+        .selectFrom('project_repos')
+        .select(['id', 'setup_sh_body', 'setup_ps1_body'])
+        .where('project_id', '=', projectId)
+        // A project admin's script reads no org secret at all (setupScriptFor).
+        .where('setup_by_org_admin', '=', true)
+        .$if(repoId !== null, (q) => q.where('id', '=', repoId ?? ''))
+        .execute();
+    for (const repo of repos) {
+        const script = `${repo.setup_sh_body ?? ''}\n${repo.setup_ps1_body ?? ''}`;
+        if (!script.includes('${variable.')) continue;
+        const repoNow = (await repoEnvFileService.dbListMetadata(repo.id)).map((v) => v.key);
+        const before = new Set(orgOnlyKeysIn(script, org, [...projectNow, ...repoNow]));
+        const after = orgOnlyKeysIn(script, org, repoId === null ? [...keys, ...repoNow] : [...projectNow, ...keys]);
+        const added = after.find((k) => !before.has(k));
+        if (added) return added;
+    }
+    return null;
+}
+
+async function orgSecretKeys(): Promise<Set<string>> {
+    return new Set((await environmentSecretsService.listMetadata()).map((s) => s.key));
+}
+
+function orgOnlyKeysIn(script: string, org: ReadonlySet<string>, localKeys: readonly string[]): string[] {
+    const local = new Map(localKeys.map((k) => [k, '']));
+    const found: string[] = [];
+    // `substitute` reports one missing key at a time: stub each and look again.
+    for (;;) {
+        try {
+            substitute(script, local);
+            return found;
+        } catch (err) {
+            if (!(err instanceof UnknownSecretError)) throw err;
+            if (org.has(err.key)) found.push(err.key);
+            local.set(err.key, '');
+        }
     }
 }
 
@@ -123,7 +189,7 @@ export async function runProjectSetup(opts: {
         try {
             await execFileAsync(bin, args, {
                 cwd: opts.worktreePath,
-                env: { ...process.env },
+                env: hostEnv(),
                 timeout: timeoutMs,
                 maxBuffer: MAX_BUFFER,
                 windowsHide: true,

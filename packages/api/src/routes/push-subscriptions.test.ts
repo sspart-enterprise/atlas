@@ -20,7 +20,7 @@ vi.mock('web-push', () => ({
     },
 }));
 
-import { buildTestApp } from '../../tests/_auth.js';
+import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
 let app: FastifyInstance;
@@ -116,6 +116,14 @@ describe('push-subscriptions routes', () => {
             .selectAll()
             .execute();
         expect(rows).toHaveLength(0);
+    });
+
+    it('POST /api/push-subscriptions/unsubscribe leaves another user’s subscription alone', async () => {
+        const other = await createTestUser();
+        await testDb.insertInto('push_subscriptions').values({ user_id: other.user.id, endpoint: SUB.endpoint, p256dh: SUB.p256dh, auth: SUB.auth }).execute();
+        const res = await app.inject({ method: 'POST', url: '/api/push-subscriptions/unsubscribe', payload: { endpoint: SUB.endpoint } });
+        expect(res.statusCode).toBe(204);
+        expect(await testDb.selectFrom('push_subscriptions').select('user_id').execute()).toEqual([{ user_id: other.user.id }]);
     });
 
     it('POST /api/push-subscriptions/subscribe rejects bad input', async () => {

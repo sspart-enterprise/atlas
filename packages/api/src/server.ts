@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import websocket from '@fastify/websocket';
@@ -73,6 +75,8 @@ import { runnersRoutes } from './routes/runners.js';
 import { onboardingRoutes } from './routes/onboarding.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { registerCompression } from './plugins/compression.js';
+import { inlineScriptHashes } from './plugins/static-web.js';
+import { isTestRun } from './services/git-providers/host-env.js';
 import { sql } from 'kysely';
 import { db } from './db/kysely-client.js';
 import { replicaId, replicaState } from './services/replica.js';
@@ -241,6 +245,53 @@ export function resolveTrustProxy(raw: string | undefined): boolean | string[] {
     return v.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+// The unauthenticated endpoints, per client address.
+// ponytail: in-memory per replica, so N replicas admit N times these; the
+// cluster-wide sign-in limit is the login_failures lockout (services/auth.ts).
+const PUBLIC_RATE_LIMITS: Readonly<Record<string, { max: number; timeWindow: string }>> = {
+    'POST /api/auth/login': { max: 30, timeWindow: '1 minute' },
+    'POST /api/setup': { max: 10, timeWindow: '1 minute' },
+    'POST /api/runners/device-code': { max: 20, timeWindow: '1 minute' },
+    // `atlas-runner configure` polls every 3 s (POLL_INTERVAL_S) and gives up
+    // on a 429: room for about 20 runners configuring behind one address.
+    'POST /api/runners/device-code/token': { max: 400, timeWindow: '1 minute' },
+};
+
+/** The security headers on every response, the built web app's CSP included (the API serves it, plugins/static-web.ts). */
+async function registerSecurityHeaders(server: FastifyInstance): Promise<void> {
+    const origin = new URL(publicOrigin());
+    const https = origin.protocol === 'https:';
+    await server.register(helmet, {
+        contentSecurityPolicy: {
+            useDefaults: false,
+            directives: {
+                defaultSrc: ["'self'"],
+                baseUri: ["'self'"],
+                objectSrc: ["'none'"],
+                frameAncestors: ["'none'"],
+                formAction: ["'self'"],
+                scriptSrc: ["'self'", ...inlineScriptHashes()],
+                scriptSrcAttr: ["'none'"],
+                // Emotion (MUI) and xterm inject <style> tags and style attributes at runtime.
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                // Imported Jira text shows its attachment images from the customer's Jira.
+                imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+                fontSrc: ["'self'", 'data:'],
+                // Older Safari does not match ws(s): against 'self' (the terminal WebSocket).
+                connectSrc: ["'self'", `${https ? 'wss' : 'ws'}://${origin.host}`],
+                workerSrc: ["'self'"],
+                // On a plain-http install this would send every asset request to an https port that isn't there.
+                ...(https ? { upgradeInsecureRequests: [] } : {}),
+            },
+        },
+        frameguard: { action: 'deny' },
+        // Not no-referrer: under it a browser sends `Origin: null` on same-origin
+        // POSTs, which the principal hook's CSRF check refuses.
+        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        hsts: https,
+    });
+}
+
 /**
  * Constructs the Fastify app: registers CORS, swagger, every route plugin,
  * and the timestamp-normalisation pre-serialization hook. Does NOT seed the
@@ -326,6 +377,17 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     });
 
     registerCompression(server);
+
+    // Before the principal hook, so a 401/403 it sends carries the headers too.
+    await registerSecurityHeaders(server);
+
+    // Before @fastify/rate-limit's own onRoute hook, which reads config.rateLimit.
+    server.addHook('onRoute', (route) => {
+        const limit = [route.method].flat().map((m) => PUBLIC_RATE_LIMITS[`${m} ${route.url}`]).find(Boolean);
+        if (limit) route.config = { ...route.config, rateLimit: limit };
+    });
+    // api tests and e2e sign in far more often than any person.
+    await server.register(rateLimit, { global: false, allowList: () => isTestRun() });
 
     // Every /api request resolves a principal (session cookie or
     // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.

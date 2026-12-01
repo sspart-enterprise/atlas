@@ -198,6 +198,13 @@ describe('config repo', () => {
         await expect(restoreNow(actor)).rejects.toThrow(/no Atlas backup/);
     });
 
+    it('never reads a branch as a git option', async () => {
+        const marker = join(remote, 'pwned');
+        await updateConfigRepo({ repo_url: `file://${remote}`, credential_id: null, branch: `--upload-pack=touch ${marker}`, interval_minutes: 5 }, actor);
+        await expect(restoreNow(actor)).rejects.toThrow(/invalid refspec/);
+        expect(() => readFileSync(marker)).toThrow();
+    });
+
     it('refuses an http:// URL and a deleted credential on save', async () => {
         await expect(updateConfigRepo({ repo_url: 'http://github.com/acme/c.git', credential_id: 'x', branch: 'main', interval_minutes: 5 }, actor)).rejects.toThrow(/https:/);
         await expect(updateConfigRepo({ repo_url: 'https://github.com/acme/c.git', credential_id: 'gone', branch: 'main', interval_minutes: 5 }, actor)).rejects.toThrow(/no longer exists/);

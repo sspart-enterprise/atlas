@@ -35,6 +35,7 @@ export async function usersRoutes(app: FastifyInstance) {
     });
 
     app.post('/api/admin/users', async (req, reply) => {
+        requireOrgAdmin(req);
         const body = AdminCreateUserSchema.parse(req.body);
         return reply.status(201).send(toPublicUser(await adminCreateUser(req, body)));
     });

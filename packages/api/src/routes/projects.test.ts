@@ -559,6 +559,16 @@ describe('GET /api/projects/folder-origin', () => {
         expect(res.statusCode).toBe(200);
         expect(JSON.parse(res.body)).toMatchObject({ origin: 'https://github.com/org/repo.git' });
     });
+
+    it('is for org admins only and never returns a token from the origin URL', async () => {
+        const { readFolderOrigin } = await import('../services/git-verify.js');
+        (readFolderOrigin as ReturnType<typeof vi.fn>).mockResolvedValueOnce(['https://bot', 's3cret@git.example.com/acme/r.git'].join(':'));
+        const res = await app.inject({ method: 'GET', url: '/api/projects/folder-origin?path=/some/path' });
+        expect(res.json()).toEqual({ origin: 'https://git.example.com/acme/r.git' });
+        const member = await createTestUser();
+        const denied = await app.inject({ method: 'GET', url: '/api/projects/folder-origin?path=/some/path', headers: { cookie: member.cookie } });
+        expect(denied.statusCode).toBe(403);
+    });
 });
 
 describe('POST /api/projects/:id/repos/:repoId/reveal', () => {
@@ -1391,6 +1401,85 @@ describe('project repos (ADR 0018)', () => {
         });
         expect(ok.statusCode).toBe(202);
         expect((startClone as ReturnType<typeof vi.fn>).mock.calls.length).toBe(cloneCalls + 1);
+    });
+
+    it('a project admin who is not an org admin cannot point a Generic credential at a host', async () => {
+        await insertProject('p1', 'ATL', { name: 'Dhe Quest', git_path: '/ws/dhe', git_url: 'https://git.example.com/acme/core' });
+        await insertCredentialOf('cred-gen', 'gen-pat', 'generic');
+        const padmin = await createTestUser();
+        await addMember('p1', padmin.user.id, 'admin');
+        const headers = { cookie: padmin.cookie };
+        const link = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/repos',
+            headers,
+            payload: { mode: 'link', name: 'web', repo_url: 'https://attacker.example/acme/x.git', credential_id: 'cred-gen' },
+        });
+        expect(link.statusCode).toBe(403);
+        const swap = await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', headers, payload: { credential_id: 'cred-gen' } });
+        expect(swap.statusCode).toBe(403);
+    });
+
+    it('a project admin who is not an org admin cannot connect a server folder', async () => {
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
+        await insertTestCredential('cred-1');
+        const padmin = await createTestUser();
+        await addMember('p1', padmin.user.id, 'admin');
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/projects/p1/repos',
+            headers: { cookie: padmin.cookie },
+            payload: { mode: 'connect', name: 'web', folder_path: '/etc', repo_url: 'https://github.com/org/repo', credential_id: 'cred-1' },
+        });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('Only an org admin can connect a folder on the server');
+        expect(res.json()).not.toHaveProperty('checks');
+    });
+
+    it('a project admin who is not an org admin cannot name an org-only secret in a setup script', async () => {
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
+        const { environmentSecretsService } = await import('../services/environment-secrets.js');
+        const { projectEnvFileService } = await import('../services/project-env-file.js');
+        await environmentSecretsService.replaceAll([{ key: 'ORG_TOKEN', value: 'org-secret' }, { key: 'NPM_TOKEN', value: 'org-npm' }]);
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'NPM_TOKEN', value: 'project-npm' }]);
+        const padmin = await createTestUser();
+        await addMember('p1', padmin.user.id, 'admin');
+        const headers = { cookie: padmin.cookie };
+        const refused = await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', headers, payload: { setup_sh_body: 'echo ${variable.ORG_TOKEN}' } });
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json().error).toContain('ORG_TOKEN');
+        const own = await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', headers, payload: { setup_sh_body: 'echo ${variable.NPM_TOKEN}' } });
+        expect(own.statusCode).toBe(200);
+        // An org admin may use any org secret.
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', payload: { setup_ps1_body: 'echo ${variable.ORG_TOKEN}' } })).statusCode).toBe(200);
+    });
+
+    it('a project admin who is not an org admin cannot drop a project or repo secret that shadows an org secret an org admin’s setup script uses', async () => {
+        await insertProject('p1', 'ATL', { git_path: '/ws/core' });
+        const { environmentSecretsService } = await import('../services/environment-secrets.js');
+        const { projectEnvFileService, repoEnvFileService } = await import('../services/project-env-file.js');
+        await environmentSecretsService.replaceAll([{ key: 'NPM_TOKEN', value: 'org-npm' }, { key: 'REPO_TOKEN', value: 'org-repo' }]);
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'NPM_TOKEN', value: 'project-npm' }]);
+        await repoEnvFileService.dbUpsert('p1', [{ key: 'REPO_TOKEN', value: 'repo-token' }]);
+        const padmin = await createTestUser();
+        await addMember('p1', padmin.user.id, 'admin');
+        const headers = { cookie: padmin.cookie };
+        const script = { setup_sh_body: 'echo ${variable.NPM_TOKEN}', setup_ps1_body: 'echo ${variable.REPO_TOKEN}' };
+        // Saved by the org admin: the only kind of script that reads org secrets (migration 057).
+        expect((await app.inject({ method: 'PATCH', url: '/api/projects/p1/repos/p1', payload: script })).statusCode).toBe(200);
+
+        const dropProject = await app.inject({ method: 'PUT', url: '/api/projects/p1/env', headers, payload: { vars: [] } });
+        expect(dropProject.statusCode).toBe(403);
+        expect(dropProject.json().error).toContain('NPM_TOKEN');
+        const dropRepo = await app.inject({ method: 'PUT', url: '/api/projects/p1/repos/p1/env', headers, payload: { vars: [{ key: 'OTHER', value: 'x' }] } });
+        expect(dropRepo.statusCode).toBe(403);
+        expect(dropRepo.json().error).toContain('REPO_TOKEN');
+        expect((await projectEnvFileService.dbListMetadata('p1')).map((v) => v.key)).toEqual(['NPM_TOKEN']);
+        // Keeping the shadowing key is fine.
+        const kept = await app.inject({ method: 'PUT', url: '/api/projects/p1/env', headers, payload: { vars: [{ key: 'NPM_TOKEN', keep: 'NPM_TOKEN' }, { key: 'EXTRA', value: 'e' }] } });
+        expect(kept.statusCode).toBe(200);
+        // An org admin may let the script fall back to the org secret.
+        expect((await app.inject({ method: 'PUT', url: '/api/projects/p1/env', payload: { vars: [] } })).statusCode).toBe(200);
     });
 
     async function insertCredentialOf(id: string, label: string, host: 'github' | 'gitlab' | 'generic') {

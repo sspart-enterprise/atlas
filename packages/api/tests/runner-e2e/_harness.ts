@@ -195,7 +195,7 @@ export async function queueTask(projectId: string, workflowId: string, ownerId: 
 
 /** A repo's setup script, the same body for both OSes (`''` clears it). `${variable.KEY}` resolves from the org and project secrets. */
 export async function setupScript(repoId: string, body: string): Promise<void> {
-    await testDb.updateTable('project_repos').set({ setup_sh_body: body, setup_ps1_body: body }).where('id', '=', repoId).execute();
+    await testDb.updateTable('project_repos').set({ setup_sh_body: body, setup_ps1_body: body, setup_by_org_admin: true }).where('id', '=', repoId).execute();
 }
 
 export async function runOf(itemId: string) {

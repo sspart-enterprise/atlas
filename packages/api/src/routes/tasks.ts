@@ -65,8 +65,8 @@ export async function tasksRoutes(app: FastifyInstance) {
 
     app.post('/api/tasks', async (req, reply) => {
         const actor = principalAgentId(req);
-        // The header agent is the default reporter; an explicit body value wins.
-        const body = CreateTaskSchema.parse({ reporter_agent_id: actor, ...(req.body as object) });
+        // A run's agent is the reporter, whatever its body says; a person picks one.
+        const body = CreateTaskSchema.parse({ ...(req.body as object), ...(actor ? { reporter_agent_id: actor } : {}) });
         return reply.status(201).send(await tasksService.create(body, actor));
     });
 
