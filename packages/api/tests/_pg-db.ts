@@ -318,7 +318,9 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
             teams_app_id=NULL, teams_app_password_enc=NULL, teams_tenant_id=NULL,
             config_repo_url=NULL, config_repo_credential_id=NULL, config_repo_branch=DEFAULT, config_repo_interval_minutes=DEFAULT,
             config_repo_last_sync_at=NULL, config_repo_last_ok=NULL, config_repo_last_message=NULL, config_repo_last_commit=NULL, config_repo_last_hash=NULL,
-            oauth_atlassian_client_id=NULL, oauth_atlassian_secret_enc=NULL, oauth_github_client_id=NULL, oauth_github_secret_enc=NULL
+            oauth_atlassian_client_id=NULL, oauth_atlassian_secret_enc=NULL, oauth_github_client_id=NULL, oauth_github_secret_enc=NULL,
+            oauth_azure_devops_client_id=NULL, oauth_azure_devops_secret_enc=NULL, oauth_azure_devops_tenant=NULL,
+            oauth_linear_client_id=NULL, oauth_linear_secret_enc=NULL, oauth_asana_client_id=NULL, oauth_asana_secret_enc=NULL
         WHERE id=1
     `.execute(db);
     // Reference data, not test data — see reseedCliModels above.
