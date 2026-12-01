@@ -37,10 +37,10 @@ const RUN_STATUSES: Record<RunStatus, true> = {
 const OUTPUT_TEXT_LIST_SQL = sql<string | null>`left(r.output_text, 100)`;
 
 const RunBodySchema = z.object({
-    agent_id: z.string().optional(),
-    issue_type: z.string().optional(),
-    issue_id: z.string().optional(),
-    project_id: z.string().optional(),
+    agent_id: z.string().nullish(),
+    issue_type: z.string().nullish(),
+    issue_id: z.string().nullish(),
+    project_id: z.string().nullish(),
 });
 
 export async function runRoutes(app: FastifyInstance) {

@@ -509,6 +509,13 @@ describe('POST /api/agents/:id/compile-prompt', () => {
         expect(res.statusCode).toBe(200);
     });
 
+    it('takes the null item fields the Run now dialog sends, and refuses a non-string id', async () => {
+        await insertAgent({ id: 'agent-freedom' });
+        const url = '/api/agents/agent-freedom/compile-prompt';
+        expect((await app.inject({ method: 'POST', url, payload: { issue_type: null, issue_id: null } })).statusCode).toBe(200);
+        expect((await app.inject({ method: 'POST', url, payload: { issue_type: 'task', issue_id: ['ATL-1'] } })).statusCode).toBe(400);
+    });
+
     it('returns 404 when agent does not exist', async () => {
         const res = await app.inject({
             method: 'POST',

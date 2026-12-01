@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertProject } from '../../tests/_items.js';
 import { buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { daysFrom, testLicense } from '../../tests/_license.js';
 import { loadLicense } from '../services/license.js';
@@ -112,6 +113,8 @@ describe('licence routes', () => {
 describe('read-only guard on routes that start work', () => {
     beforeEach(async () => {
         await upload(expiringIn(-30));
+        // A terminal names its project in the body: a real one, so the read-only guard is what answers.
+        await insertProject('p-x', 'PXX');
     });
 
     it.each([

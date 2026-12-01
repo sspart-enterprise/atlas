@@ -165,7 +165,7 @@ function defaultSince(days = PERFORMANCE_WINDOW_DAYS): string {
 
 // The fleet page offers 30 and 90 days. Anything else is refused rather than
 // clamped, so a URL can never claim a window the numbers were not taken over.
-const CompilePromptBodySchema = z.object({ issue_type: z.string().optional(), issue_id: z.string().optional() });
+const CompilePromptBodySchema = z.object({ issue_type: z.string().nullish(), issue_id: z.string().nullish() });
 const FleetQuerySchema = z.object({ days: z.enum(['30', '90']).default('90') }).strict();
 
 export async function agentsRoutes(app: FastifyInstance) {
