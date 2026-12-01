@@ -189,8 +189,9 @@ export const commentsService = {
             }
             return row;
         });
+        // Others viewing the item see the comment (an agent's note too) without a reload.
+        broadcastSSE({ type: 'counts_changed', issueType: type, issueId: data.issue_id }, itemScope(data.issue_id));
         if (resumedRunId) {
-            broadcastSSE({ type: 'counts_changed', issueType: type, issueId: data.issue_id }, itemScope(data.issue_id));
             const runId = resumedRunId;
             // After the commit, not inside it: a failed history insert inside
             // the transaction would abort the Owner's reply with it.
@@ -224,6 +225,7 @@ export const commentsService = {
         // FK constraint ensures item still exists; the `?? 'task'` arm is an unreachable defensive fallback.
         /* v8 ignore next */
         const type = (await lookupItemType(updated.item_id)) ?? 'task';
+        broadcastSSE({ type: 'counts_changed', issueType: type, issueId: updated.item_id }, itemScope(updated.item_id));
         return asComment(updated as never, type);
     },
 
@@ -250,6 +252,7 @@ export const commentsService = {
         // FK constraint ensures item still exists; the `?? 'task'` arm is an unreachable defensive fallback.
         /* v8 ignore next */
         const type = (await lookupItemType(deleted.item_id)) ?? 'task';
+        broadcastSSE({ type: 'counts_changed', issueType: type, issueId: deleted.item_id }, itemScope(deleted.item_id));
         return {
             id: deleted.id,
             item_id: deleted.item_id,

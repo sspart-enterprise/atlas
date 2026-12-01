@@ -115,6 +115,19 @@ describe('commentsService', () => {
         expect(true).toBe(true);
     });
 
+    it('create, edit and delete each tell open tabs on the item to refetch', async () => {
+        const live = { type: 'counts_changed', issueType: 'task', issueId: 'ATL-1' };
+        vi.mocked(broadcastSSE).mockClear();
+        const c = await commentsService.create({ author: 'owner', issue_type: 'task', issue_id: 'ATL-1', body: 'hi' });
+        expect(broadcastSSE).toHaveBeenCalledWith(live, expect.anything());
+        vi.mocked(broadcastSSE).mockClear();
+        await commentsService.update(c.id, 'hi again');
+        expect(broadcastSSE).toHaveBeenCalledWith(live, expect.anything());
+        vi.mocked(broadcastSSE).mockClear();
+        await commentsService.softDelete(c.id);
+        expect(broadcastSSE).toHaveBeenCalledWith(live, expect.anything());
+    });
+
     it('update returns null for a non-existent id', async () => {
         const r = await commentsService.update(99999, 'whatever');
         expect(r).toBeNull();

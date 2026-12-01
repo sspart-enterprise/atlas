@@ -256,6 +256,9 @@ describe('useSSE', () => {
         expect(keys).toContainEqual(['workflow-queue']);
         // An item leaving waiting_for_info drops its needs_you row from the open feed.
         expect(keys).toContainEqual(['notifications']);
+        // A comment (yours from another tab, or an agent's note) appears without a reload.
+        expect(keys).toContainEqual(['comments']);
+        expect(keys).toContainEqual(['activity']);
     });
 
     // One agent step emits several events naming the same keys. They go out

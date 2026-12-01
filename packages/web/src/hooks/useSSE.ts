@@ -161,6 +161,9 @@ export function useSSE() {
                 // Project Detail reads `['issues', 'tree', ...]` — keep it
                 // honest after any item mutation.
                 invalidate(['issues']);
+                // An open item's conversation and activity log (comments, agent notes).
+                invalidate(['comments']);
+                invalidate(['activity']);
                 // The same event reports the `agents` and `projects` badge
                 // counts, but neither list query was invalidated — so a
                 // marketplace install (which broadcasts this) left an open
