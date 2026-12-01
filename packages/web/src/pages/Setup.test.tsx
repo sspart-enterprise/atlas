@@ -101,6 +101,8 @@ describe('Setup', () => {
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(/License is not valid/)).toBeInTheDocument();
+        // Back on the license step, where the key can be fixed.
+        expect(screen.getByLabelText(/license key/i)).toHaveValue('file.token');
         expect(body.license).toBe('file.token');
     });
 
@@ -181,6 +183,10 @@ describe('Setup', () => {
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(new RegExp(copy))).toBeInTheDocument();
+        if (status === 401) {
+            // Back on the token step, with the token kept for editing.
+            expect(screen.getByLabelText(/setup token/i)).toHaveValue('tok-123');
+        }
         if (status === 409) {
             expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute(
                 'href',

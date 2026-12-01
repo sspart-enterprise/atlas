@@ -157,10 +157,13 @@ test.describe('Jira bridge', () => {
         // honours the Import switch exactly like the poller does. This spec
         // used to rely on Sync now running from a switched-off bridge, which
         // is the bug that let a disabled integration post one comment to a
-        // live board and then go silent for good.
-        await expect(page.getByRole('button', { name: 'Sync now' })).toBeDisabled();
+        // live board and then go silent for good. Import is on by default
+        // (migration 048), so switch it off first to see Sync now refuse.
         // click(), not check(): the switch reflects server config, so its checked
         // state only settles after the PUT round-trips and the query updates.
+        await page.getByLabel('Jira sync enabled').click();
+        await expect(page.getByText('Jira sync off')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Sync now' })).toBeDisabled();
         await page.getByLabel('Jira sync enabled').click();
         await expect(page.getByText('Jira sync on')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled();

@@ -179,8 +179,9 @@ export async function unpackWorkflowBundle(data: Buffer | Uint8Array): Promise<W
     let zip: JSZip;
     try {
         zip = await JSZip.loadAsync(data);
-    } catch (err) {
-        throw bad(`not a valid zip archive: ${(err as Error).message}`);
+    } catch {
+        // JSZip's own message names its internals and links its docs: not for the person importing.
+        throw bad('not a valid zip archive. Pick the .zip Atlas exported.');
     }
     const workflow = await readWorkflowJson(zip, 'workflow.json');
     const sub_workflows = new Map<string, PortableWorkflow>();

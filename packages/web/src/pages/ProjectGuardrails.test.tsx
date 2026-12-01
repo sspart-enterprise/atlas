@@ -60,7 +60,9 @@ describe('ProjectGuardrailsBody — empty state', () => {
     // axe "label": the read-only status switch had no accessible name.
     it('names the always-on guard-rails switch', async () => {
         renderWithProviders(<ProjectGuardrailsBody projectId="p1" projectName="Acme" />);
-        expect(await screen.findByRole('switch', { name: 'Guard-rails enabled' })).toBeChecked();
+        const status = await screen.findByRole('switch', { name: 'Guard-rails enabled' });
+        expect(status).toBeChecked();
+        expect(status).toBeDisabled();
     });
 
     it('shows the Add rule button', async () => {

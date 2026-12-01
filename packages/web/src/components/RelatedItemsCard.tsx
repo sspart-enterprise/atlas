@@ -239,7 +239,7 @@ export function RelatedItemsCard({
             return (
                 <IconButton
                     size="small"
-                    aria-label="Unlink"
+                    aria-label={`Unlink ${row.shortId}`}
                     onClick={() => void handleUnlink()}
                     sx={{
                         color: ATLAS_PALETTE.slate40,

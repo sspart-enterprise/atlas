@@ -458,7 +458,8 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                         </>
                     )}
                     {unassigned > 0 &&
-                        `${unassigned} ready ${unassigned === 1 ? 'task has' : 'tasks have'} no workflow.`}
+                        // Drafts count too (a Jira source with no workflow leaves its Task a draft): not "ready".
+                        `${unassigned} ${unassigned === 1 ? 'task has' : 'tasks have'} no workflow.`}
                 </Typography>
             )}
         </Paper>

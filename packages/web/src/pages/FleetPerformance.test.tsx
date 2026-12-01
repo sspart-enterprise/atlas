@@ -5,7 +5,11 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import {
+    renderAsAdmin,
+    renderAsMember,
+    renderWithProviders,
+} from '../test-utils/renderWithProviders.js';
 import { FleetPerformance } from './FleetPerformance.js';
 import type { FleetAgentRow, FleetPerformance as FleetPayload } from '../api/types.js';
 
@@ -216,3 +220,25 @@ describe('FleetPerformance', () => {
     });
 });
 
+describe('FleetPerformance — role gating', () => {
+    it('a member gets the not-found page and no fleet request', async () => {
+        let fetched = false;
+        server.use(
+            http.get(`${BASE}/agents/performance`, () => {
+                fetched = true;
+                return HttpResponse.json(payload());
+            })
+        );
+        renderAsMember(<FleetPerformance />, { initialEntries: ['/agents/performance'] });
+        expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+        expect(fetched).toBe(false);
+    });
+
+    it('an admin sees the page', async () => {
+        server.use(http.get(`${BASE}/agents/performance`, () => HttpResponse.json(payload())));
+        renderAsAdmin(<FleetPerformance />, { initialEntries: ['/agents/performance'] });
+        expect(
+            await screen.findByRole('heading', { name: 'Fleet performance' })
+        ).toBeInTheDocument();
+    });
+});

@@ -206,7 +206,7 @@ export function Workflows() {
                         <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
                             {workflows?.length ?? 0}
                         </Box>{' '}
-                        workflows ·{' '}
+                        {workflows?.length === 1 ? 'workflow' : 'workflows'} ·{' '}
                         <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
                             {activeCount}
                         </Box>{' '}

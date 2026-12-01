@@ -10,6 +10,7 @@ import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
@@ -49,6 +50,8 @@ export function MarketplaceAgentDetail() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const toast = useToast();
+    // Install and upgrade are org_admin; members browse, export and open the installed copy.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     useSetPageTitle('Marketplace agent');
 
     const full = useMarketplaceAgentFull(id);
@@ -215,20 +218,25 @@ export function MarketplaceAgentDetail() {
                         Export
                     </Button>
                     {!isInstalled ? (
-                        <Button
-                            variant="contained"
-                            onClick={openAdd}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                            }}
-                        >
-                            Add to my agents
-                        </Button>
-                    ) : hasUpgrade ? (
+                        isAdmin && (
+                            <Button
+                                variant="contained"
+                                onClick={openAdd}
+                                sx={{
+                                    textTransform: 'none',
+                                    fontWeight: 600,
+                                    bgcolor: ATLAS_PALETTE.green,
+                                    boxShadow: 'none',
+                                    '&:hover': {
+                                        bgcolor: ATLAS_PALETTE.greenDark,
+                                        boxShadow: 'none',
+                                    },
+                                }}
+                            >
+                                Add to my agents
+                            </Button>
+                        )
+                    ) : hasUpgrade && isAdmin ? (
                         <Button
                             variant="contained"
                             color="warning"

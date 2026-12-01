@@ -182,10 +182,19 @@ describe('MarketplaceWorkflowDetail — published by you', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('Unpublish My delivery?')).toBeInTheDocument();
+        // The entry is gone after this: it must not be fetched again (a 404 in the console).
+        let refetched = 0;
+        const count = ({ request }: { request: Request }) => {
+            if (request.method === 'GET' && request.url.endsWith('/marketplace/workflows/pw-1')) refetched++;
+        };
+        server.events.on('request:start', count);
         await userEvent.click(within(dialog).getByRole('button', { name: 'Unpublish' }));
 
         expect(await screen.findByText('Marketplace page')).toBeInTheDocument();
         expect(deleted).toBe(true);
+        await new Promise((r) => setTimeout(r, 50));
+        server.events.removeListener('request:start', count);
+        expect(refetched).toBe(0);
     });
 
     it('says so when the entry does not exist', async () => {

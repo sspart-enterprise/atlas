@@ -140,6 +140,8 @@ function firstLineJson(file: string, buf: Buffer): Record<string, unknown> | nul
 }
 
 /** The CLI's own on-disk transcript of the session (the server parses cost and history from it). */
+const TRUST_PROMPT = /trust this folder|trust the files in this folder/i;
+
 export function readTranscript(cli: AgentCli, cliSessionId: string | null, cwd: string | null, since: number | null = null): string | null {
     if (!cliSessionId) return null;
     const candidates = TRANSCRIPT_FILES[CLI_DIALECT[cli]](cliSessionId, cwd, since);
@@ -343,7 +345,16 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         s.idleTimer.unref();
         if (prompt) {
             // The welcome screen eats input typed too early; Enter goes separately or it reads as a pasted newline.
-            setTimeout(() => {
+            const typePrompt = (): void => {
+                if (s.pty && TRUST_PROMPT.test(s.screen?.visibleText() ?? '')) {
+                    // Claude's trust-this-folder menu: typed text + Enter would answer it ("No, exit").
+                    // Let the person's keys through, and type once it is gone.
+                    s.autoPromptPending = false;
+                    for (const chunk of s.queued) s.pty.write(chunk);
+                    s.queued.length = 0;
+                    setTimeout(typePrompt, 500);
+                    return;
+                }
                 s.pty?.write(prompt);
                 setTimeout(() => {
                     s.pty?.write('\r');
@@ -351,7 +362,8 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
                     for (const chunk of s.queued) s.pty?.write(chunk);
                     s.queued.length = 0;
                 }, 500);
-            }, 1_500);
+            };
+            setTimeout(typePrompt, 1_500);
         }
         return { cwd };
     }

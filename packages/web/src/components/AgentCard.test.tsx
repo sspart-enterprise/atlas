@@ -87,6 +87,13 @@ describe('AgentCard', () => {
             <AgentCard agent={makeAgent({ name: 'Coder' })} isFavorite onToggleFavorite={vi.fn()} />
         );
         expect(document.body.textContent).toContain('Coder');
+        // Named per agent: a page of cards is not a row of identical buttons.
+        expect(screen.getByRole('button', { name: 'Remove Coder from favorites' })).toBeInTheDocument();
+    });
+
+    it('names its actions menu after the agent', () => {
+        renderWithProviders(<AgentCard agent={makeAgent({ name: 'Coder' })} menuActions={{ onDuplicate: vi.fn() }} />);
+        expect(screen.getByRole('button', { name: 'Actions for Coder' })).toBeInTheDocument();
     });
 
     it('renders the Paused status for inactive agents', () => {

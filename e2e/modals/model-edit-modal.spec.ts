@@ -10,7 +10,7 @@ test.describe('ModelEditModal', () => {
     test('open from Admin → Model registry — Add model button', async ({ page }) => {
         await goto(page, '/admin/models');
         // Wait for the Add model button to mount (Model Registry tab is lazy).
-        const addBtn = page.getByRole('button', { name: /Add model/i }).first();
+        const addBtn = page.getByRole('button', { name: /^Add .* model$/ }).first();
         await expect(addBtn).toBeVisible({ timeout: 10_000 });
         await addBtn.click();
         const dialog = page.getByRole('dialog');
@@ -21,7 +21,7 @@ test.describe('ModelEditModal', () => {
 
     test('form fields — Model name input and Note textarea visible', async ({ page }) => {
         await goto(page, '/admin/models');
-        await page.getByRole('button', { name: /Add model/i }).first().click();
+        await page.getByRole('button', { name: /^Add .* model$/ }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
         // "Model name" label is a Typography sibling above the TextField.
@@ -34,7 +34,7 @@ test.describe('ModelEditModal', () => {
 
     test('Esc closes the modal without saving', async ({ page }) => {
         await goto(page, '/admin/models');
-        await page.getByRole('button', { name: /Add model/i }).first().click();
+        await page.getByRole('button', { name: /^Add .* model$/ }).first().click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
         await page.keyboard.press('Escape');

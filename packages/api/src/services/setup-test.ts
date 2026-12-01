@@ -71,9 +71,13 @@ export async function startSetupTest(user: { id: string }, projectId: string, re
             done(r.exit_code ?? -1, r.ok, output, r.timed_out === true);
         })
         .catch((err: unknown) => {
-            if (isRunnerGone(err)) return done(-1, false, 'The runner went offline during the test.');
-            appLog().warn({ err, testId }, '[setup-test] failed');
-            done(-1, false, `${output}${redactSecretValues((err as Error).message ?? String(err), mask)}`);
+            if (!isRunnerGone(err)) appLog().warn({ err, testId }, '[setup-test] failed');
+            const reason = isRunnerGone(err)
+                ? 'The runner went offline during the test.'
+                : redactSecretValues((err as Error).message ?? String(err), mask);
+            // Streamed too: the dialog shows streamed lines, so a reason only in `done` was lost after the first line.
+            broadcastSSE({ type: 'dry_run_output', ...base, output: reason, stream: 'stderr' }, scope);
+            done(-1, false, `${output}${reason}`);
         });
     return { test_id: testId };
 }

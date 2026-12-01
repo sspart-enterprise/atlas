@@ -11,6 +11,7 @@ import Button from '@mui/material/Button';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import type { AgentView } from './agentViewModel.js';
 import { ModelSelect, modelsForCli } from '../../components/ModelSelect.js';
@@ -25,10 +26,18 @@ interface Props {
     view: AgentView;
 }
 
+const READ_ONLY_SX = {
+    fontSize: 12.5,
+    fontFamily: TYPOGRAPHY.fontFamilyMono,
+    color: ATLAS_PALETTE.slate,
+};
+
 export function OverviewTabContent({ agent, view }: Props) {
     const updateAgent = useUpdateAgent();
     const toast = useToast();
     const { data: cliModels = [] } = useCliModels();
+    // PATCH /api/agents/:id is org_admin: members see the values, not the editors.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const [description, setDescription] = useState(view.description);
     const [editingDescription, setEditingDescription] = useState(false);
     const [cli, setCli] = useState(agent.cli);
@@ -125,137 +134,169 @@ export function OverviewTabContent({ agent, view }: Props) {
                         >
                             {description}
                         </Typography>
-                        <IconButton
-                            size="small"
-                            aria-label="Edit description"
-                            onClick={() => setEditingDescription(true)}
-                            sx={{ color: ATLAS_PALETTE.slate60 }}
-                        >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
+                        {isAdmin && (
+                            <IconButton
+                                size="small"
+                                aria-label="Edit description"
+                                onClick={() => setEditingDescription(true)}
+                                sx={{ color: ATLAS_PALETTE.slate60 }}
                             >
-                                edit
-                            </Box>
-                        </IconButton>
+                                <Box
+                                    component="span"
+                                    className="material-symbols-rounded"
+                                    aria-hidden="true"
+                                    sx={{ fontSize: 18 }}
+                                >
+                                    edit
+                                </Box>
+                            </IconButton>
+                        )}
                     </Box>
                 )}
             </FormSection>
 
-            <RoleSection agent={agent} />
+            {isAdmin ? <RoleSection agent={agent} /> : <RoleReadOnly agent={agent} />}
 
             <QualityChecklistCard agentId={agent.id} />
 
             <CommitDisciplineTile agentId={agent.id} />
 
-            <FormSection label="Configuration">
-                <CliUnavailableAlert cli={cli} sx={{ mb: 2 }} />
-                <FormRow label="CLI">
-                    <Select
-                        inputProps={{ 'aria-label': 'CLI' }}
-                        size="small"
-                        value={cli}
-                        onChange={(e) => handleCliChange(e.target.value as IAgent['cli'])}
-                        fullWidth
-                        sx={{
-                            fontSize: 13.5,
-                            '& .MuiOutlinedInput-input': {
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                fontSize: 12.5,
-                                py: 1,
-                            },
-                        }}
-                    >
-                        {AGENT_CLIS.map((value) => (
-                            <MenuItem key={value} value={value}>
-                                {value}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormRow>
-                <FormRow label="Model">
-                    <ModelSelect
-                        cli={cli}
-                        value={model}
-                        onChange={setModel}
-                        fullWidth
-                        size="dense"
-                    />
-                </FormRow>
-                <FormRow label="Effort">
-                    <Select
-                        inputProps={{ 'aria-label': 'Effort' }}
-                        size="small"
-                        value={effort}
-                        onChange={(e) => setEffort(e.target.value as IAgent['effort'])}
-                        fullWidth
-                        sx={{
-                            fontSize: 13.5,
-                            '& .MuiOutlinedInput-input': {
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                fontSize: 12.5,
-                                py: 1,
-                            },
-                        }}
-                    >
-                        <MenuItem value="none">none</MenuItem>
-                        <MenuItem value="low">low</MenuItem>
-                        <MenuItem value="medium">medium</MenuItem>
-                        <MenuItem value="high">high</MenuItem>
-                        <MenuItem value="xhigh">xhigh</MenuItem>
-                        <MenuItem value="max">max</MenuItem>
-                    </Select>
-                </FormRow>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'stretch',
-                        gap: 1.5,
-                        mt: 2,
-                    }}
-                >
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                        {isDirty ? 'Unsaved changes' : 'No changes'}
-                    </Typography>
-                    {isDirty ? (
-                        <Box
+            {isAdmin ? (
+                <FormSection label="Configuration">
+                    <CliUnavailableAlert cli={cli} sx={{ mb: 2 }} />
+                    <FormRow label="CLI">
+                        <Select
+                            inputProps={{ 'aria-label': 'CLI' }}
+                            size="small"
+                            value={cli}
+                            onChange={(e) => handleCliChange(e.target.value as IAgent['cli'])}
+                            fullWidth
                             sx={{
-                                display: 'flex',
-                                gap: 1.5,
-                                justifyContent: { xs: 'stretch', sm: 'flex-end' },
-                                flexDirection: { xs: 'column', sm: 'row' },
+                                fontSize: 13.5,
+                                '& .MuiOutlinedInput-input': {
+                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontSize: 12.5,
+                                    py: 1,
+                                },
                             }}
                         >
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                onClick={handleDiscard}
-                                sx={{ textTransform: 'none' }}
-                            >
-                                Discard
-                            </Button>
-                            <Button
-                                variant="contained"
-                                size="small"
-                                onClick={handleSaveConfig}
-                                disabled={updateAgent.isPending}
+                            {AGENT_CLIS.map((value) => (
+                                <MenuItem key={value} value={value}>
+                                    {value}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormRow>
+                    <FormRow label="Model">
+                        <ModelSelect
+                            cli={cli}
+                            value={model}
+                            onChange={setModel}
+                            fullWidth
+                            size="dense"
+                        />
+                    </FormRow>
+                    <FormRow label="Effort">
+                        <Select
+                            inputProps={{ 'aria-label': 'Effort' }}
+                            size="small"
+                            value={effort}
+                            onChange={(e) => setEffort(e.target.value as IAgent['effort'])}
+                            fullWidth
+                            sx={{
+                                fontSize: 13.5,
+                                '& .MuiOutlinedInput-input': {
+                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontSize: 12.5,
+                                    py: 1,
+                                },
+                            }}
+                        >
+                            <MenuItem value="none">none</MenuItem>
+                            <MenuItem value="low">low</MenuItem>
+                            <MenuItem value="medium">medium</MenuItem>
+                            <MenuItem value="high">high</MenuItem>
+                            <MenuItem value="xhigh">xhigh</MenuItem>
+                            <MenuItem value="max">max</MenuItem>
+                        </Select>
+                    </FormRow>
+
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'stretch',
+                            gap: 1.5,
+                            mt: 2,
+                        }}
+                    >
+                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            {isDirty ? 'Unsaved changes' : 'No changes'}
+                        </Typography>
+                        {isDirty ? (
+                            <Box
                                 sx={{
-                                    textTransform: 'none',
-                                    bgcolor: ATLAS_PALETTE.green,
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                                    display: 'flex',
+                                    gap: 1.5,
+                                    justifyContent: { xs: 'stretch', sm: 'flex-end' },
+                                    flexDirection: { xs: 'column', sm: 'row' },
                                 }}
                             >
-                                Save changes
-                            </Button>
-                        </Box>
-                    ) : null}
-                </Box>
-            </FormSection>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    onClick={handleDiscard}
+                                    sx={{ textTransform: 'none' }}
+                                >
+                                    Discard
+                                </Button>
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    onClick={handleSaveConfig}
+                                    disabled={updateAgent.isPending}
+                                    sx={{
+                                        textTransform: 'none',
+                                        bgcolor: ATLAS_PALETTE.green,
+                                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                                    }}
+                                >
+                                    Save changes
+                                </Button>
+                            </Box>
+                        ) : null}
+                    </Box>
+                </FormSection>
+            ) : (
+                <FormSection label="Configuration">
+                    <CliUnavailableAlert cli={agent.cli} sx={{ mb: 2 }} />
+                    <FormRow label="CLI">
+                        <Typography sx={READ_ONLY_SX}>{agent.cli}</Typography>
+                    </FormRow>
+                    <FormRow label="Model">
+                        <Typography sx={READ_ONLY_SX}>{agent.model}</Typography>
+                    </FormRow>
+                    <FormRow label="Effort">
+                        <Typography sx={READ_ONLY_SX}>{agent.effort ?? 'medium'}</Typography>
+                    </FormRow>
+                </FormSection>
+            )}
         </Box>
+    );
+}
+
+function RoleReadOnly({ agent }: { agent: IAgent }) {
+    return (
+        <FormSection label="Role">
+            <FormRow label="Designation">
+                <Typography sx={{ fontSize: 13.5, color: ATLAS_PALETTE.slate }}>
+                    {agent.designation || '—'}
+                </Typography>
+            </FormRow>
+            <FormRow label="Memory cadence">
+                <Typography sx={READ_ONLY_SX}>{agent.memory_cadence ?? 1}</Typography>
+            </FormRow>
+        </FormSection>
     );
 }
 

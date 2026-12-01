@@ -73,6 +73,11 @@ Grid of all agent cards, grouped by category. Per-card actions: open, edit, paus
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).
 
+### Role gating
+Creating, importing and changing agents is `org_admin`; hidden for members, not greyed.
+- **Member sees:** the grid, filters, favorites (local), Browse marketplace on the empty state, and a card ⋮ menu with Export zip only. No Add Agent (header, FAB, empty-state Create new), no Import zip, no Fleet performance link (`GET /api/agents/performance` is `org_admin`), no Upgrade pill on cards.
+- **Admin sees:** all of the above plus Duplicate / Pause / Resume / Delete on cards.
+
 ## Edge cases / quirks
 - Runs query is event-driven (SSE). Sort-by-last-run may still re-order when a run finishes, but no longer at a fixed 5s cadence.
 - Favorites are persisted in localStorage only — they don't sync across machines.

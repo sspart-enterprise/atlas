@@ -68,6 +68,10 @@ const TAB_KEYS = ['builder', 'runs', 'evals'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
 
 function toUpdate(w: IWorkflow): UpdateWorkflowInput {
+    // Schedule fields mean nothing off a schedule trigger. Picking Schedule fills in a default
+    // (daily 09:00); without this, switching back left them behind, so the draft read as
+    // changed and Run now said "Save your changes".
+    const scheduled = w.trigger === 'schedule';
     return {
         name: w.name.trim(),
         description: w.description,
@@ -82,10 +86,10 @@ function toUpdate(w: IWorkflow): UpdateWorkflowInput {
         push_to_default: w.push_to_default,
         max_loops: w.max_loops,
         max_parallel_runs: w.max_parallel_runs,
-        schedule_preset: w.schedule_preset,
-        schedule_time_of_day: w.schedule_time_of_day,
-        schedule_weekday: w.schedule_weekday,
-        cron_expr: w.cron_expr,
+        schedule_preset: scheduled ? w.schedule_preset : null,
+        schedule_time_of_day: scheduled ? w.schedule_time_of_day : null,
+        schedule_weekday: scheduled ? w.schedule_weekday : null,
+        cron_expr: scheduled ? w.cron_expr : null,
         runner_labels: w.runner_labels,
     };
 }

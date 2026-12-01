@@ -67,7 +67,7 @@ describe('LivePipelines', () => {
         );
         expect(screen.getByText(/Needs you: Which store\?/)).toBeInTheDocument();
         expect(screen.getByRole('img', { name: 'Step 1 of 2: Coder' })).toBeInTheDocument();
-        expect(screen.getByText('1 ready task has no workflow.')).toBeInTheDocument();
+        expect(screen.getByText('1 task has no workflow.')).toBeInTheDocument();
     });
 
     it('says starting up when the current step cannot be placed', () => {
@@ -168,7 +168,7 @@ describe('LivePipelines', () => {
             expect(screen.getByText(/, 2 retries/)).toBeInTheDocument();
             expect(screen.getByRole('img', { name: 'Step 7 of 13: S7' })).toBeInTheDocument();
             expect(screen.getByText(/Up next:/)).toHaveTextContent(
-                'Up next: 2 in Development, 1 in Hotfix. 3 ready tasks have no workflow.'
+                'Up next: 2 in Development, 1 in Hotfix. 3 tasks have no workflow.'
             );
 
             // The clock ticks every 30 s, so elapsed times keep moving.

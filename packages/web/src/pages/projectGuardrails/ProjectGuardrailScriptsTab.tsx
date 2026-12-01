@@ -124,7 +124,7 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
     const { data: workspaceScripts = [] } = useGuardrailScripts({ enabled: modalOpen && !editing });
     const overridable = workspaceScripts
         .filter((w) => !scripts.some((s) => s.id === w.id))
-        .map((w) => ({ id: w.id, name: w.name }));
+        .map((w) => ({ id: w.id, name: w.name, body_sh: w.body_sh, body_ps1: w.body_ps1 }));
 
     function openAdd() {
         setEditing(null);

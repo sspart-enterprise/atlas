@@ -17,8 +17,7 @@ test.afterAll(async ({ request }) => {
 
 test('model registry: add, duplicate, edit twice, delete', async ({ page, request }) => {
     await goto(page, '/admin/models', { allow: [/409 \(Conflict\)/] });
-    // Ollama is the last CLI card, so its Add model is the last one.
-    const addOllama = () => page.getByRole('button', { name: 'Add model' }).last();
+    const addOllama = () => page.getByRole('button', { name: /^Add Ollama.* model$/ });
 
     await addOllama().click();
     await page.getByRole('dialog').getByRole('textbox').first().fill(NAME);

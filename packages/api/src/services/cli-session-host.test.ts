@@ -1521,6 +1521,30 @@ describe('initial-prompt auto-type setTimeout body', () => {
         pauseSession(id);
     });
 
+    it('waits while Claude asks to trust the folder, passing keys through, then types', () => {
+        const id = freshId();
+        startSession({ sessionId: id, cli: 'claude', worktreePath: '/tmp', cliSessionId: id, model: 'claude-opus-4-7', initialPrompt: 'do something' });
+        const ws = makeFakeWs();
+        attachWebSocket(id, ws);
+        const pty = ptyInstances[ptyInstances.length - 1]!;
+        pty.onDataCb?.('Quick safety check: Is this a project you created or one you trust?\r\n> 1. Yes, I trust this folder\r\n  2. No, exit\r\n');
+        vi.advanceTimersByTime(1_500);
+        // Typed text + Enter would have answered the menu.
+        expect(pty.write).not.toHaveBeenCalledWith('do something');
+        // The person's own keys reach the menu.
+        ws.emit('message', Buffer.from('\r'));
+        expect(pty.write).toHaveBeenCalledWith('\r');
+        // Claude clears the menu and shows its prompt box: now the prompt is typed.
+        pty.onDataCb?.('\x1b[2J\x1b[HWelcome to Claude Code\r\n> ');
+        vi.advanceTimersByTime(500);
+        expect(pty.write).toHaveBeenCalledWith('do something');
+        vi.advanceTimersByTime(500);
+        expect(pty.write).toHaveBeenLastCalledWith('\r');
+        expect(__peekSessionStateForTest(id)?.autoPromptPending).toBe(false);
+
+        pauseSession(id);
+    });
+
     it('skips writing the prompt when entry.pty has already exited before the timer fires', () => {
         const id = freshId();
         startSession({ sessionId: id, cli: 'claude', worktreePath: '/tmp', cliSessionId: id, model: 'claude-opus-4-7', initialPrompt: 'do something' });

@@ -25,6 +25,8 @@ import { formatDate } from '../utils/time.js';
 import { OUTCOMES, OutcomeBar } from './agents/PerformanceTabContent.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
+import { NotFound } from './NotFound.js';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -161,7 +163,14 @@ const HEAD_SX = {
     whiteSpace: 'nowrap' as const,
 };
 
+// GET /api/agents/performance is org_admin; a member gets the not-found page, like the Admin pages.
 export function FleetPerformance() {
+    const me = useCurrentUser();
+    if (me && me.org_role !== 'admin') return <NotFound />;
+    return <FleetPerformanceBody />;
+}
+
+function FleetPerformanceBody() {
     const [params, setParams] = useSearchParams();
     const days: FleetWindowDays = params.get('days') === '30' ? 30 : 90;
     const navigate = useNavigate();

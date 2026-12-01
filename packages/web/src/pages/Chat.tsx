@@ -20,6 +20,7 @@ import BuildRounded from '@mui/icons-material/BuildRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
+import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -410,6 +411,7 @@ export function Chat() {
     const { data: conversations = [], isLoading } = useConversations();
     const create = useCreateConversation();
     const remove = useDeleteConversation();
+    const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
     // `?c=` opens one chat (a scheduled request's notification links to its reply).
     const [params] = useSearchParams();
     const [selected, setSelected] = useState<string | null>(params.get('c'));
@@ -517,10 +519,7 @@ export function Chat() {
                                             aria-label={`Delete ${c.title}`}
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                remove.mutate(c.id, {
-                                                    onSuccess: () =>
-                                                        c.id === active && setSelected(null),
-                                                });
+                                                setDeleting({ id: c.id, title: c.title });
                                             }}
                                         >
                                             <DeleteOutlineRounded fontSize="small" />
@@ -542,6 +541,25 @@ export function Chat() {
                     >
                         {active && <Thread key={active} id={active} />}
                     </Box>
+                    <ConfirmActionModal
+                        open={deleting !== null}
+                        title="Delete this chat?"
+                        body={`"${deleting?.title ?? ''}" and its messages are deleted. This can't be undone.`}
+                        confirmLabel="Delete chat"
+                        tone="destructive"
+                        busy={remove.isPending}
+                        onCancel={() => setDeleting(null)}
+                        onConfirm={() => {
+                            const id = deleting?.id;
+                            setDeleting(null);
+                            if (id)
+                                remove.mutate(id, {
+                                    onSuccess: () => id === active && setSelected(null),
+                                    onError: (err: Error) =>
+                                        toast.show({ message: "Couldn't delete the chat", detail: err.message }),
+                                });
+                        }}
+                    />
                 </Box>
             )}
         </Box>

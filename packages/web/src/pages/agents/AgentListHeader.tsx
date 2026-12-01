@@ -9,11 +9,20 @@ import { PageHeader } from '../../components/PageHeader.js';
 interface Props {
     installedCount: number;
     categoryCount: number;
-    onAdd: () => void;
+    /** Absent for members: Add Agent is hidden (POST /api/agents is org_admin). */
+    onAdd?: () => void;
     onImport?: () => void;
+    /** GET /api/agents/performance is org_admin. */
+    showPerformance?: boolean;
 }
 
-export function AgentListHeader({ installedCount, categoryCount, onAdd, onImport }: Props) {
+export function AgentListHeader({
+    installedCount,
+    categoryCount,
+    onAdd,
+    onImport,
+    showPerformance = true,
+}: Props) {
     const subtitle =
         installedCount === 0
             ? '0 installed'
@@ -25,21 +34,23 @@ export function AgentListHeader({ installedCount, categoryCount, onAdd, onImport
             subtitle={<>{subtitle}</>}
             actions={
                 <>
-                    <Button
-                        variant="outlined"
-                        component={RouterLink}
-                        to="/agents/performance"
-                        startIcon={<MonitorHeartRounded sx={{ fontSize: 18 }} />}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            fontSize: 13.5,
-                            px: 3,
-                            py: 1.25,
-                        }}
-                    >
-                        Fleet performance
-                    </Button>
+                    {showPerformance && (
+                        <Button
+                            variant="outlined"
+                            component={RouterLink}
+                            to="/agents/performance"
+                            startIcon={<MonitorHeartRounded sx={{ fontSize: 18 }} />}
+                            sx={{
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                fontSize: 13.5,
+                                px: 3,
+                                py: 1.25,
+                            }}
+                        >
+                            Fleet performance
+                        </Button>
+                    )}
                     {onImport && (
                         <Button
                             variant="outlined"
@@ -57,24 +68,26 @@ export function AgentListHeader({ installedCount, categoryCount, onAdd, onImport
                             Import zip
                         </Button>
                     )}
-                    <Button
-                        variant="contained"
-                        startIcon={<AddRounded sx={{ fontSize: 18 }} />}
-                        onClick={onAdd}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            fontSize: 13.5,
-                            px: 3,
-                            py: 1.25,
-                            bgcolor: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            display: { xs: 'none', md: 'inline-flex' },
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
-                        Add Agent
-                    </Button>
+                    {onAdd && (
+                        <Button
+                            variant="contained"
+                            startIcon={<AddRounded sx={{ fontSize: 18 }} />}
+                            onClick={onAdd}
+                            sx={{
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                fontSize: 13.5,
+                                px: 3,
+                                py: 1.25,
+                                bgcolor: ATLAS_PALETTE.green,
+                                boxShadow: 'none',
+                                display: { xs: 'none', md: 'inline-flex' },
+                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            }}
+                        >
+                            Add Agent
+                        </Button>
+                    )}
                 </>
             }
         />

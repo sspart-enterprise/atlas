@@ -7,6 +7,7 @@ import Button from '@mui/material/Button';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
@@ -28,6 +29,8 @@ export function MemoryTabContent({ agent, memory }: Props) {
     const toast = useToast();
     const setMemory = useSetAgentMemory();
     const regenerate = useRegenerateAgentMemory();
+    // Regenerate is org_admin; a person writes memory only as an org admin (agentMemoryWrite).
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
 
     const fileName = useMemo(() => `${slug(agent.name)}.memory.md`, [agent.name]);
 
@@ -147,46 +150,48 @@ export function MemoryTabContent({ agent, memory }: Props) {
                     ) : null}
                 </Box>
 
-                <Button
-                    variant="outlined"
-                    onClick={handleRegenerate}
-                    disabled={regenerate.isPending}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 18,
-                                animation: regenerate.isPending
-                                    ? 'mem-spin 1s linear infinite'
-                                    : 'none',
-                                '@keyframes mem-spin': {
-                                    from: { transform: 'rotate(0deg)' },
-                                    to: { transform: 'rotate(360deg)' },
-                                },
-                            }}
-                        >
-                            refresh
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 500,
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.brandBlue,
-                        borderColor: ATLAS_PALETTE.slate12,
-                        bgcolor: ATLAS_PALETTE.white,
-                        px: 2,
-                        py: 0.75,
-                        '&:hover': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            bgcolor: 'rgba(0, 122, 201, 0.04)',
-                        },
-                    }}
-                >
-                    {regenerate.isPending ? 'Regenerating…' : 'Regenerate from runs'}
-                </Button>
+                {isAdmin && (
+                    <Button
+                        variant="outlined"
+                        onClick={handleRegenerate}
+                        disabled={regenerate.isPending}
+                        startIcon={
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{
+                                    fontSize: 18,
+                                    animation: regenerate.isPending
+                                        ? 'mem-spin 1s linear infinite'
+                                        : 'none',
+                                    '@keyframes mem-spin': {
+                                        from: { transform: 'rotate(0deg)' },
+                                        to: { transform: 'rotate(360deg)' },
+                                    },
+                                }}
+                            >
+                                refresh
+                            </Box>
+                        }
+                        sx={{
+                            textTransform: 'none',
+                            fontWeight: 500,
+                            fontSize: 13,
+                            color: ATLAS_PALETTE.brandBlue,
+                            borderColor: ATLAS_PALETTE.slate12,
+                            bgcolor: ATLAS_PALETTE.white,
+                            px: 2,
+                            py: 0.75,
+                            '&:hover': {
+                                borderColor: ATLAS_PALETTE.brandBlue,
+                                bgcolor: 'rgba(0, 122, 201, 0.04)',
+                            },
+                        }}
+                    >
+                        {regenerate.isPending ? 'Regenerating…' : 'Regenerate from runs'}
+                    </Button>
+                )}
             </Box>
 
             <RegenerationHistory agentId={agent.id} />
@@ -195,10 +200,14 @@ export function MemoryTabContent({ agent, memory }: Props) {
                 title={fileName}
                 value={memory.body_md}
                 placeholder="Course corrections from past runs will appear here. The agent rewrites this file after each run."
-                emptyHint="No memory yet. Click 'Regenerate from runs' to bootstrap it from recent runs."
+                emptyHint={
+                    isAdmin
+                        ? "No memory yet. Click 'Regenerate from runs' to bootstrap it from recent runs."
+                        : 'No memory yet.'
+                }
                 minRows={12}
                 saving={setMemory.isPending}
-                onSave={handleSave}
+                onSave={isAdmin ? handleSave : undefined}
                 meta={
                     <Box
                         sx={{

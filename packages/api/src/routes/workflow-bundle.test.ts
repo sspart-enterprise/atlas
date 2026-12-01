@@ -304,7 +304,7 @@ describe('POST /api/workflows/import', () => {
         it('a body that is not a zip', async () => {
             const res = await importZip(Buffer.from('not a zip'));
             expect(res.statusCode).toBe(400);
-            expect(res.json().error).toMatch(/^Workflow bundle: not a valid zip archive/);
+            expect(res.json().error).toBe('Workflow bundle: not a valid zip archive. Pick the .zip Atlas exported.');
         });
 
         it('a zip without workflow.json (e.g. an agent bundle)', async () => {

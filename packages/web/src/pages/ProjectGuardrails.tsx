@@ -524,9 +524,10 @@ export function ProjectGuardrailsBody({
                             >
                                 Enabled
                             </Typography>
+                            {/* A status, not a control: disabled so it is not offered as a toggle that does nothing. */}
                             <Switch
                                 checked
-                                readOnly
+                                disabled
                                 size="small"
                                 slotProps={{ input: { 'aria-label': 'Guard-rails enabled' } }}
                             />

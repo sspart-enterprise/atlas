@@ -22,10 +22,12 @@ function iconForMessage(message: string) {
 export function Toast() {
     const { toasts, dismiss } = useToast();
 
-    if (toasts.length === 0) return null;
-
+    // Always mounted and a live region: a screen reader only announces text added to a region
+    // that already exists, and many failures are reported nowhere but here.
     return (
         <Box
+            role="status"
+            aria-live="polite"
             sx={{
                 position: 'fixed',
                 bottom: 24,

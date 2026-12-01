@@ -139,6 +139,11 @@ Procedural-memory editor backed by the `agent_memory` table.
 ## Permissions / guards
 - Signed-in users only (`AuthGate`).
 
+### Role gating
+Agent writes are `org_admin` in `authz-routes.ts`; controls a member can't use are hidden, not greyed (`useCurrentUser()?.org_role === 'admin'`, hidden while the user is still loading).
+- **Member sees:** the hero with Run now (`POST /api/run` is member) and a ⋮ menu with Export zip only; the title is plain text (no rename); color shown read-only; no Glyph row; no marketplace upgrade banner. Tabs: Overview, Prompt, Runs, Memory — no Tests or Performance (their GETs are `org_admin`), and `?tab=tests|performance` falls back to Overview. Overview shows description, designation, memory cadence, CLI/model/effort and checklist items as read-only text. Prompt shows the rendered markdown only (no Edit/Split/Preview chips, no Save, no Revert in version history). Memory has no Regenerate and no Edit (`agentMemoryWrite` lets a person write only as an org admin).
+- **Admin sees:** everything above plus rename, Pause/Resume, Duplicate/Delete, accent color + glyph pickers, the upgrade banner, all editors and Save buttons, Tests and Performance tabs.
+
 ## Edge cases / quirks
 - Prompt version history is **localStorage only** today; reloading on a different machine loses history.
 - Description save is local-only.

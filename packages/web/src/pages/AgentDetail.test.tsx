@@ -3,7 +3,11 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import {
+    renderAsAdmin,
+    renderAsMember,
+    renderWithProviders,
+} from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { server } from '../test-setup.js';
@@ -832,5 +836,47 @@ describe('AgentDetail — delete, back and missing runs', () => {
         );
         renderWithList('/agents/agent-coder?tab=runs');
         expect(await screen.findByText('No runs yet')).toBeInTheDocument();
+    });
+});
+
+describe('AgentDetail — role gating', () => {
+    const routes = (
+        <Routes>
+            <Route path="/agents/:id" element={<AgentDetail />} />
+        </Routes>
+    );
+
+    it('a member gets a read-only page: no rename, Pause, admin menu items, Tests or Performance tabs', async () => {
+        setupDefaultHandlers();
+        renderAsMember(routes, { initialEntries: ['/agents/agent-coder?tab=tests'] });
+        expect(await screen.findByRole('heading', { name: 'Coder' })).toBeInTheDocument();
+        // ?tab=tests falls back to Overview, the first tab a member can see.
+        expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute(
+            'aria-selected',
+            'true'
+        );
+        expect(screen.queryByRole('tab', { name: /Tests/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: /Performance/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Run now/ })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Rename agent' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Pause$/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Edit accent color' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Replace glyph' })).not.toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText('Agent actions'));
+        expect(await screen.findByText('Export zip')).toBeInTheDocument();
+        expect(screen.queryByText('Duplicate')).not.toBeInTheDocument();
+        expect(screen.queryByText('Delete')).not.toBeInTheDocument();
+    });
+
+    it('an admin keeps every control and tab', async () => {
+        setupDefaultHandlers();
+        renderAsAdmin(routes, { initialEntries: ['/agents/agent-coder'] });
+        expect(await screen.findByRole('heading', { name: 'Coder' })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /Tests/ })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /Performance/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Rename agent' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Pause$/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Edit accent color' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Replace glyph' })).toBeInTheDocument();
     });
 });

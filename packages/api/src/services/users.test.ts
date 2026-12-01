@@ -61,6 +61,8 @@ describe('users', () => {
                 'id',
                 'last_login_at',
                 'manager_id',
+                // Read by the web to send a person whose password an admin set to "Set a new password".
+                'must_change_password',
                 'org_role',
                 'status',
             ].sort(),

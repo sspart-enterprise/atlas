@@ -36,7 +36,9 @@ export function useApproveRunner() {
     return useMutation({
         mutationFn: ({ code, approve, shared }: { code: string; approve: boolean; shared?: { labels: string[] } | undefined }) =>
             api.runners.approve(code, approve, shared),
-        onSuccess: () => void qc.invalidateQueries({ queryKey: ['runners'] }),
+        // Not the connect-code lookup: the code is spent, and refetching it would only 404.
+        onSuccess: () =>
+            void qc.invalidateQueries({ queryKey: ['runners'], predicate: (q) => q.queryKey[1] !== 'connect' }),
     });
 }
 

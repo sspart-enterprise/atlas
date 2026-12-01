@@ -751,7 +751,8 @@ describe('RelatedItemsCard', () => {
                 <Toast />
             </>
         );
-        fireEvent.click(screen.getByRole('button', { name: /Unlink/i }));
+        // Named by the item it unlinks, not a bare "Unlink".
+        fireEvent.click(screen.getByRole('button', { name: 'Unlink ATL-51' }));
         await screen.findByText(/Removed dependency on ATL-51/);
     });
 

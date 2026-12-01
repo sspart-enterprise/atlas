@@ -275,6 +275,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                 variant="outlined"
                 startIcon={<AddRounded sx={{ fontSize: 16 }} />}
                 onClick={openAdd}
+                aria-label={`Add ${meta.title} model`}
                 sx={{
                     textTransform: 'none',
                     fontWeight: 500,

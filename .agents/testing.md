@@ -161,6 +161,12 @@ Remaining test-surface work for future sessions:
 
   The file stays excluded because the `agent-runner*` tests alone cover only about 54% of the branches in its ~2000 lines, which would pull the package under its floor. Bringing it into the gate needs tests for the worktree, setup and git-auth staging in `spawnAgentRun`.
 
+## Live sweeps against a throwaway stack
+
+A manual sweep with real CLIs runs best on its own DB and ports (e.g. `DATABASE_URL=…/atlas_sweep`, `API_PORT=7001`, `WEB_PORT=7010`, `ATLAS_MCP_PORT=7011`, `API_PROXY_TARGET`), leaving dev (4100/4101) and e2e (6001/6010) alone. Two gotchas:
+- **Throwaway git origin.** The repo dialog only takes https URLs. Give the API (and runner) process `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.<bare-repo-path>.insteadOf GIT_CONFIG_VALUE_0=https://github.com/<org>/<repo>.git`, point a local clone's `origin` at that https URL, and add it with Advanced → Use existing folder. Pushes land in the bare repo; the PR step parks (no GitHub), which is expected.
+- **`atlas-runner configure` writes `~/.claude.json`** (the `atlas` MCP entry) even with `ATLAS_RUNNER_HOME` set. Set `CLAUDE_CONFIG_DIR` to a scratch dir and pass `--proxy-port` so a sweep runner neither rewrites your entry nor takes your own runner's port.
+
 ## E2E (Theme 13 â€” Playwright)
 
 **Two things that cost real time on 2026-09-12, both worth knowing before

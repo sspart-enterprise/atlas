@@ -62,6 +62,9 @@ describe('My runners', () => {
         expect(screen.getByText(new RegExp(`curl -fsSLo atlas-runner.tgz ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
         expect(screen.getByText(/npm i -g --allow-scripts=node-pty,esbuild \.\/atlas-runner.tgz/)).toBeInTheDocument();
         await userEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
+        // It asks first: revoking disconnects the machine until it is approved again.
+        expect(revoked).toBe('');
+        await userEvent.click(await screen.findByRole('button', { name: 'Revoke runner' }));
         await waitFor(() => expect(revoked).toBe('r-1'));
     });
 
@@ -299,11 +302,13 @@ describe('Connect runner', () => {
 
     it('denies a runner without a hostname and says it will not connect', async () => {
         let body: unknown = null;
+        let lookups = 0;
         server.use(
             http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
-            http.get(`${BASE}/runners/connect-requests/:code`, () =>
-                HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'box', hostname: null, os: null }),
-            ),
+            http.get(`${BASE}/runners/connect-requests/:code`, () => {
+                lookups++;
+                return HttpResponse.json({ user_code: 'KQ7M-2XPD', name: 'box', hostname: null, os: null });
+            }),
             http.post(`${BASE}/runners/approve`, async ({ request }) => {
                 body = await request.json();
                 return HttpResponse.json({ approved: false });
@@ -316,10 +321,14 @@ describe('Connect runner', () => {
         expect((await screen.findByText(/to Mia Member\?/)).textContent).toBe('Connect runner “box” to Mia Member?');
         expect(screen.getByText('unknown OS')).toBeInTheDocument();
         expect(screen.getByText('unknown')).toBeInTheDocument();
+        const before = lookups;
         await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
         expect(await screen.findByText(/Denied. The runner will not connect./)).toBeInTheDocument();
         expect(body).toEqual({ user_code: 'KQ7M-2XPD', approve: false });
         expect(screen.queryByRole('button', { name: 'Connect runner' })).not.toBeInTheDocument();
+        // The spent code is not looked up again (the server would 404 it).
+        await new Promise((r) => setTimeout(r, 50));
+        expect(lookups).toBe(before);
     });
 
     it('shows why an approval failed', async () => {

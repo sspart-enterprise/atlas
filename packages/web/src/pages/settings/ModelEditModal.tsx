@@ -132,7 +132,9 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                             onChange={(e) => setName(e.target.value)}
                             disabled={isEdit}
                             placeholder={MODEL_NAME_PLACEHOLDER[cli]}
-                            inputProps={{ style: { fontFamily: MONO } }}
+                            slotProps={{
+                                htmlInput: { 'aria-label': 'Model name', style: { fontFamily: MONO } },
+                            }}
                             helperText={
                                 isEdit
                                     ? 'Model name is locked. Remove and add again to rename.'

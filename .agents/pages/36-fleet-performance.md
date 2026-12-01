@@ -51,7 +51,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - `GET /api/evals/scorecards[?limit=]`, `GET /api/evals/scorecards/:id` — Golden set section.
 
 ## Permissions / guards
-- Route: any signed-in user (`AuthGate`). Data: org admins only — `GET /api/agents/performance` and both `/api/evals/scorecards` endpoints are `org_admin`; a member sees the Error alert (403) and the Golden set section is never mounted.
+- Route: any signed-in user (`AuthGate`). Data: org admins only — `GET /api/agents/performance` and both `/api/evals/scorecards` endpoints are `org_admin`. A member gets `<NotFound />` (like the Admin pages) and nothing is fetched; the Agents page hides its Fleet performance link for members.
 
 ## Edge cases / quirks
 - Agent-test items (`items.is_test`) are excluded from the delivery tiles but not from the agent rows — the same scope as the Performance tab, which counts any workflow step. (Analytics → Workflows leaves them out of its agent rows via `exclude_test_items`; this page does not.)

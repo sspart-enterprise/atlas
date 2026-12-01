@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { FormSection } from '../../components/FormSection.js';
@@ -25,6 +26,8 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
     const queryClient = useQueryClient();
     const toast = useToast();
     const checklistsQuery = useAgentChecklists(agentId);
+    // PUT /api/agents/:id/checklists is org_admin: members read the list.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const [checks, setChecks] = useState<ChecklistDraft[]>([]);
     const [hydrated, setHydrated] = useState(false);
     const [pendingDeleteIdx, setPendingDeleteIdx] = useState<number | null>(null);
@@ -101,8 +104,25 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         fontStyle: 'italic',
                     }}
                 >
-                    No checks yet. Add one to enforce a quality gate.
+                    {isAdmin
+                        ? 'No checks yet. Add one to enforce a quality gate.'
+                        : 'No checks yet.'}
                 </Typography>
+            ) : !isAdmin ? (
+                checks.map((c) => (
+                    <Typography
+                        key={c.key}
+                        sx={{
+                            fontSize: 13,
+                            color: ATLAS_PALETTE.slate,
+                            py: 1,
+                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                            '&:last-of-type': { borderBottom: 'none' },
+                        }}
+                    >
+                        {c.label}
+                    </Typography>
+                ))
             ) : (
                 checks.map((c, idx) => (
                     <Box
@@ -149,36 +169,38 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                     </Box>
                 ))
             )}
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    mt: 2,
-                }}
-            >
-                <Button
-                    size="small"
-                    onClick={addCheck}
-                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.brandBlue }}
-                >
-                    Add check
-                </Button>
-                <Button
-                    variant="contained"
-                    size="small"
-                    onClick={() => void handleSave()}
-                    disabled={saving || !hydrated || !dirty}
+            {isAdmin && (
+                <Box
                     sx={{
-                        textTransform: 'none',
-                        bgcolor: ATLAS_PALETTE.green,
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 2,
+                        mt: 2,
                     }}
                 >
-                    {saving ? 'Saving…' : 'Save checklist'}
-                </Button>
-            </Box>
+                    <Button
+                        size="small"
+                        onClick={addCheck}
+                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.brandBlue }}
+                    >
+                        Add check
+                    </Button>
+                    <Button
+                        variant="contained"
+                        size="small"
+                        onClick={() => void handleSave()}
+                        disabled={saving || !hydrated || !dirty}
+                        sx={{
+                            textTransform: 'none',
+                            bgcolor: ATLAS_PALETTE.green,
+                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                        }}
+                    >
+                        {saving ? 'Saving…' : 'Save checklist'}
+                    </Button>
+                </Box>
+            )}
 
             <Dialog
                 aria-labelledby="delete-check-title"

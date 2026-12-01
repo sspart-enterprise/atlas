@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import {
+    renderAsAdmin,
+    renderAsMember,
+    renderWithProviders,
+} from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { server } from '../../test-setup.js';
@@ -460,5 +464,31 @@ describe('MemoryTabContent — save confirmation and regenerate in flight', () =
         expect(await screen.findByRole('button', { name: /Regenerating…/ })).toBeDisabled();
         release();
         expect(await screen.findByRole('button', { name: /Regenerate from runs/i })).toBeEnabled();
+    });
+});
+
+describe('MemoryTabContent — role gating', () => {
+    beforeEach(() => {
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/agents/agent-coder/memory/history`, () => HttpResponse.json([]))
+        );
+    });
+
+    it('a member reads memory but cannot regenerate or edit it', async () => {
+        renderAsMember(<MemoryTabContent agent={makeAgent()} memory={makeMemory()} />);
+        expect(await screen.findByText('First note.')).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /Regenerate from runs/ })
+        ).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Edit$/ })).not.toBeInTheDocument();
+    });
+
+    it('an admin can regenerate and edit', async () => {
+        renderAsAdmin(<MemoryTabContent agent={makeAgent()} memory={makeMemory()} />);
+        expect(
+            await screen.findByRole('button', { name: /Regenerate from runs/ })
+        ).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Edit$/ })).toBeInTheDocument();
     });
 });

@@ -5,7 +5,8 @@ import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
 interface Props {
     onBrowse: () => void;
-    onCreate: () => void;
+    /** Absent for members: "Create new" is hidden (POST /api/agents is org_admin). */
+    onCreate?: () => void;
 }
 
 export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
@@ -36,29 +37,31 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
             // was the whole surface and it only offered the Marketplace.
             actions={
                 <>
-                    <Button
-                        variant="outlined"
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                add
-                            </Box>
-                        }
-                        onClick={onCreate}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            fontSize: 13.5,
-                            px: 3,
-                            py: 1.25,
-                        }}
-                    >
-                        Create new
-                    </Button>
+                    {onCreate && (
+                        <Button
+                            variant="outlined"
+                            startIcon={
+                                <Box
+                                    component="span"
+                                    className="material-symbols-rounded"
+                                    aria-hidden="true"
+                                    sx={{ fontSize: 18 }}
+                                >
+                                    add
+                                </Box>
+                            }
+                            onClick={onCreate}
+                            sx={{
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                fontSize: 13.5,
+                                px: 3,
+                                py: 1.25,
+                            }}
+                        >
+                            Create new
+                        </Button>
+                    )}
                     <Button
                         variant="contained"
                         startIcon={

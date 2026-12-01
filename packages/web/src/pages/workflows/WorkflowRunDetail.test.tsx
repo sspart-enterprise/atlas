@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -430,8 +430,30 @@ describe('WorkflowRunDetail', () => {
                 )
             );
             await user.click(await screen.findByRole('button', { name: 'Stop' }));
+            await user.click(await screen.findByRole('button', { name: 'Stop run' }));
             expect(await screen.findByText('Could not stop run')).toBeInTheDocument();
         });
+    });
+
+    it('Stop asks first; Cancel stops nothing', async () => {
+        const user = userEvent.setup();
+        const run = makeRunDetail({ status: 'running' });
+        let stopped = false;
+        mount(run);
+        server.use(
+            http.post(`${BASE}/workflow-runs/${run.id}/stop`, () => {
+                stopped = true;
+                return HttpResponse.json({ ...run, status: 'cancelled' });
+            })
+        );
+        await user.click(await screen.findByRole('button', { name: 'Stop' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Stop this run?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(stopped).toBe(false);
+        await user.click(screen.getByRole('button', { name: 'Stop' }));
+        await user.click(await screen.findByRole('button', { name: 'Stop run' }));
+        await waitFor(() => expect(stopped).toBe(true));
     });
 
     it('draws a cancelled Sub-tasks step with its progress, and bare script and agent steps', async () => {

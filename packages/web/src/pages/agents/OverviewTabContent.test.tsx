@@ -3,7 +3,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { OverviewTabContent } from './OverviewTabContent.js';
@@ -43,12 +43,12 @@ beforeEach(() => {
 
 describe('OverviewTabContent', () => {
     it('renders without crashing', async () => {
-        const { container } = renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        const { container } = renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => expect(container.firstChild).toBeInTheDocument());
     });
 
     it('shows edit icon for description section', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => {
             expect(screen.getByText('Implements specs end-to-end.')).toBeInTheDocument();
         });
@@ -57,7 +57,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('clicking edit icon shows description textarea and Save/Cancel buttons', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('Implements specs end-to-end.'));
         const buttons = screen.getAllByRole('button');
         const editBtn = buttons.find(
@@ -72,7 +72,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('Cancel button reverts description editing', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('Implements specs end-to-end.'));
 
         const buttons = screen.getAllByRole('button');
@@ -100,7 +100,7 @@ describe('OverviewTabContent', () => {
                 return HttpResponse.json({ ...agent });
             })
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('Implements specs end-to-end.'));
 
         const buttons = screen.getAllByRole('button');
@@ -129,7 +129,7 @@ describe('OverviewTabContent', () => {
     }, 60000);
 
     it('shows "No changes" when no edits made', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => expect(screen.getByText('No changes')).toBeInTheDocument());
     });
 
@@ -141,7 +141,7 @@ describe('OverviewTabContent', () => {
                 return HttpResponse.json({ ...agent });
             })
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
 
         const effortSelect = screen
@@ -166,7 +166,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('does not render the removed schedule / concurrency / git-flag controls', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         for (const label of [
             /^Schedule$/,
@@ -183,7 +183,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('commit-discipline section shows "No agent runs have been verified yet" when empty', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() =>
             expect(screen.getByText(/No agent runs have been verified yet/i)).toBeInTheDocument()
         );
@@ -210,19 +210,19 @@ describe('OverviewTabContent', () => {
                 ])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => expect(screen.getByText(/Newest first/i)).toBeInTheDocument());
     });
 
     it('RoleSection shows designation field', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() =>
             expect(screen.getByPlaceholderText(/Product Owner/i)).toBeInTheDocument()
         );
     });
 
     it('RoleSection "Save role" button is disabled when nothing changed', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() =>
             expect(screen.getByRole('button', { name: /Save role/i })).toBeDisabled()
         );
@@ -236,7 +236,7 @@ describe('OverviewTabContent', () => {
                 return HttpResponse.json({ ...agent });
             })
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() =>
             expect(screen.getByPlaceholderText(/Product Owner/i)).toBeInTheDocument()
         );
@@ -252,7 +252,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('changes CLI select to "copilot" — exercises setCli onChange', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         // Find the CLI combobox — it has value "claude"
         const comboboxes = screen.getAllByRole('combobox');
@@ -273,7 +273,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('changes Effort select to "high" — exercises setEffort onChange', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         // Find the effort combobox — it has value "medium"
         const comboboxes = screen.getAllByRole('combobox');
@@ -294,7 +294,7 @@ describe('OverviewTabContent', () => {
     });
 
     it('RoleSection: changes memoryCadence input — exercises setMemoryCadence onChange', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         const numberInputs = document.querySelectorAll('input[type="number"]');
         // memory_cadence is a number input — find via helper text "Runs between"
@@ -329,7 +329,7 @@ describe('OverviewTabContent', () => {
                 ])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         // The tile renders the dot regardless of unknown result key; "Newest first" label confirms it rendered
         await waitFor(() => expect(screen.getByText(/Newest first/i)).toBeInTheDocument());
     });
@@ -363,7 +363,7 @@ describe('OverviewTabContent', () => {
                 ])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => expect(screen.getByText(/Newest first/i)).toBeInTheDocument());
     });
 
@@ -371,7 +371,7 @@ describe('OverviewTabContent', () => {
 
     // ── RoleSection: memoryCadence TextField onChange (L1339) ─────────────────
     it('RoleSection: memoryCadence input onChange at L1339 clamps and marks role dirty', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
 
         // The memory cadence helper text is "Runs between automatic memory regenerations..."
@@ -395,7 +395,7 @@ describe('OverviewTabContent', () => {
 
     // ── memoryCadence clamp: value 0 clamps to 1 ─────────────────────────────
     it('RoleSection: memoryCadence onChange clamps value 0 to 1 (Math.max branch at L1340)', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
 
         const helperTexts = Array.from(document.querySelectorAll('p.MuiFormHelperText-root'));
@@ -425,7 +425,7 @@ describe('OverviewTabContent', () => {
                 HttpResponse.json([])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={nullEffortAgent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={nullEffortAgent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         // isDirty: effort(null ?? 'medium') vs. 'medium' → false
         expect(screen.getByText('No changes')).toBeInTheDocument();
@@ -433,7 +433,7 @@ describe('OverviewTabContent', () => {
 
     // ── isDirty: effort change (L129 branch) ─────────────────────────────────
     it('changing effort select marks isDirty and enables Save changes (L129 branch)', async () => {
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
 
         // The effort select contains "medium" — find it by its current value
@@ -473,7 +473,7 @@ describe('OverviewTabContent', () => {
                 return HttpResponse.json({ ...agent });
             })
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('Implements specs end-to-end.'));
 
         const buttons = screen.getAllByRole('button');
@@ -515,7 +515,7 @@ describe('OverviewTabContent', () => {
                 return HttpResponse.json({ ...agent });
             })
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() =>
             expect(screen.getByPlaceholderText(/Product Owner/i)).toBeInTheDocument()
         );
@@ -556,7 +556,7 @@ describe('OverviewTabContent', () => {
                 ])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => expect(screen.getByText(/Newest first/i)).toBeInTheDocument());
     });
 
@@ -573,7 +573,7 @@ describe('OverviewTabContent', () => {
                 HttpResponse.json([])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={nullFieldAgent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={nullFieldAgent} view={view} />);
         // RoleSection renders with ?? defaults — designation placeholder visible
         await waitFor(() =>
             expect(screen.getByPlaceholderText(/Product Owner/i)).toBeInTheDocument()
@@ -620,7 +620,7 @@ describe('OverviewTabContent', () => {
                 ])
             )
         );
-        renderWithProviders(<OverviewTabContent agent={agent} view={view} />);
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
         await waitFor(() => screen.getByText('No changes'));
         const cliSelect = screen.getAllByRole('combobox').find((c) => c.textContent === 'claude');
         fireEvent.mouseDown(cliSelect!);
@@ -634,5 +634,33 @@ describe('OverviewTabContent', () => {
         expect(
             await screen.findByText(/copilot is not installed on this machine/)
         ).toBeInTheDocument();
+    });
+});
+
+describe('OverviewTabContent — role gating', () => {
+    it('a member sees the values read-only: no editors, no Save, no checklist edits', async () => {
+        server.use(
+            http.get(`${BASE}/agents/${agent.id}/checklists`, () =>
+                HttpResponse.json([{ id: 1, label: 'Tests pass', required: true, sort_order: 0 }])
+            )
+        );
+        renderAsMember(<OverviewTabContent agent={agent} view={view} />);
+        expect(await screen.findByText('Tests pass')).toBeInTheDocument();
+        expect(screen.getByText('Developer')).toBeInTheDocument();
+        expect(screen.getByText('claude-opus-4-7')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Edit description' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Save role/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Add check/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Save checklist/ })).not.toBeInTheDocument();
+    });
+
+    it('an admin keeps the editors', async () => {
+        renderAsAdmin(<OverviewTabContent agent={agent} view={view} />);
+        expect(await screen.findByRole('button', { name: 'Edit description' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Save role/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Add check/ })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'CLI' })).toBeInTheDocument();
     });
 });

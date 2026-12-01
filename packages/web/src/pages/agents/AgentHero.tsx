@@ -7,6 +7,7 @@ import TextField from '@mui/material/TextField';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { AgentCardMenu, type AgentCardMenuActions } from './AgentCardMenu.js';
 import { LiveDot } from '../../components/LiveDot.js';
@@ -50,6 +51,8 @@ export const AgentHero = memo(function AgentHero({
 }: Props) {
     const updateAgent = useUpdateAgent();
     const toast = useToast();
+    // PATCH /api/agents/:id is org_admin: members get no rename and no Pause.
+    const isAdmin = useCurrentUser()?.org_role === 'admin';
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState(agent.name);
     const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -139,7 +142,7 @@ export const AgentHero = memo(function AgentHero({
                             mb: 1,
                         }}
                     >
-                        {editingTitle ? (
+                        {editingTitle && isAdmin ? (
                             <TextField
                                 inputRef={titleInputRef}
                                 value={titleDraft}
@@ -170,12 +173,12 @@ export const AgentHero = memo(function AgentHero({
                             />
                         ) : (
                             <Box
-                                onClick={() => setEditingTitle(true)}
+                                onClick={isAdmin ? () => setEditingTitle(true) : undefined}
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: 1,
-                                    cursor: 'pointer',
+                                    cursor: isAdmin ? 'pointer' : 'default',
                                     borderRadius: '6px',
                                     px: 0.5,
                                     mx: -0.5,
@@ -186,8 +189,10 @@ export const AgentHero = memo(function AgentHero({
                                     // the category chip / hero meta off-screen.
                                     minWidth: 0,
                                     maxWidth: '100%',
-                                    '&:hover': { background: ATLAS_PALETTE.slate06 },
-                                    '&:hover .agent-title-edit-icon': { opacity: 1 },
+                                    ...(isAdmin && {
+                                        '&:hover': { background: ATLAS_PALETTE.slate06 },
+                                        '&:hover .agent-title-edit-icon': { opacity: 1 },
+                                    }),
                                 }}
                             >
                                 <Typography
@@ -204,30 +209,32 @@ export const AgentHero = memo(function AgentHero({
                                 >
                                     {agent.name}
                                 </Typography>
-                                <IconButton
-                                    size="small"
-                                    className="agent-title-edit-icon"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingTitle(true);
-                                    }}
-                                    sx={{
-                                        opacity: 0,
-                                        flexShrink: 0,
-                                        color: ATLAS_PALETTE.slate60,
-                                        transition: 'opacity 120ms ease',
-                                    }}
-                                    aria-label="Rename agent"
-                                >
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
+                                {isAdmin && (
+                                    <IconButton
+                                        size="small"
+                                        className="agent-title-edit-icon"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setEditingTitle(true);
+                                        }}
+                                        sx={{
+                                            opacity: 0,
+                                            flexShrink: 0,
+                                            color: ATLAS_PALETTE.slate60,
+                                            transition: 'opacity 120ms ease',
+                                        }}
+                                        aria-label="Rename agent"
                                     >
-                                        edit
-                                    </Box>
-                                </IconButton>
+                                        <Box
+                                            component="span"
+                                            className="material-symbols-rounded"
+                                            aria-hidden="true"
+                                            sx={{ fontSize: 18 }}
+                                        >
+                                            edit
+                                        </Box>
+                                    </IconButton>
+                                )}
                             </Box>
                         )}
                     </Box>
@@ -314,36 +321,38 @@ export const AgentHero = memo(function AgentHero({
                 >
                     Run now
                 </Button>
-                <Button
-                    variant="outlined"
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            {isPaused ? 'play_arrow' : 'pause'}
-                        </Box>
-                    }
-                    onClick={onPauseToggle}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 500,
-                        fontSize: 13.5,
-                        color: ATLAS_PALETTE.slate,
-                        borderColor: ATLAS_PALETTE.slate12,
-                        bgcolor: ATLAS_PALETTE.white,
-                        px: 2.5,
-                        py: 1,
-                        '&:hover': {
-                            borderColor: ATLAS_PALETTE.slate30,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                        },
-                    }}
-                >
-                    {isPaused ? 'Resume' : 'Pause'}
-                </Button>
+                {isAdmin && (
+                    <Button
+                        variant="outlined"
+                        startIcon={
+                            <Box
+                                component="span"
+                                className="material-symbols-rounded"
+                                aria-hidden="true"
+                                sx={{ fontSize: 18 }}
+                            >
+                                {isPaused ? 'play_arrow' : 'pause'}
+                            </Box>
+                        }
+                        onClick={onPauseToggle}
+                        sx={{
+                            textTransform: 'none',
+                            fontWeight: 500,
+                            fontSize: 13.5,
+                            color: ATLAS_PALETTE.slate,
+                            borderColor: ATLAS_PALETTE.slate12,
+                            bgcolor: ATLAS_PALETTE.white,
+                            px: 2.5,
+                            py: 1,
+                            '&:hover': {
+                                borderColor: ATLAS_PALETTE.slate30,
+                                bgcolor: ATLAS_PALETTE.slate08,
+                            },
+                        }}
+                    >
+                        {isPaused ? 'Resume' : 'Pause'}
+                    </Button>
+                )}
                 <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} />
             </Box>
             <CliUnavailableAlert cli={agent.cli} sx={{ flexBasis: '100%' }} />

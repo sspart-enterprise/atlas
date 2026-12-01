@@ -54,7 +54,8 @@ function formatSavedAgo(savedAt: number | null, now: number): string {
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return `Saved · ${minutes}m ago`;
     const hours = Math.floor(minutes / 60);
-    return `Saved · ${hours}h ago`;
+    if (hours < 24) return `Saved · ${hours}h ago`;
+    return `Saved · ${Math.floor(hours / 24)}d ago`;
 }
 
 export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps) {
@@ -92,7 +93,8 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
             setBody(tile.body_md);
             savedRef.current = { title: tile.title, body: tile.body_md };
             setShowDeleteModal(false);
-            setSavedAt(null);
+            // A stored tile is saved: say when, not "Not saved yet".
+            setSavedAt(Date.parse(tile.updated_at) || null);
         }
     }, [open, tile?.id]);
 

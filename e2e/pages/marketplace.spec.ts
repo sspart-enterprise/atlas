@@ -23,10 +23,8 @@ test.describe('/agents/marketplace', () => {
         await goto(page, '/agents/marketplace');
         // The e2e seed installs agent-po-writer, so its card shows "Installed".
         // Other catalog cards (Architect, Coder, etc.) show an "Add" button.
-        // The marketplace card renders the button as "Add" (not "Install").
-        const addBtn = page
-            .getByRole('button', { name: /^Add$/i })
-            .first();
+        // The marketplace card renders the button as "Add <agent>" (not "Install").
+        const addBtn = page.getByRole('button', { name: 'Add Architect', exact: true });
         await expect(addBtn).toBeVisible();
     });
 });
