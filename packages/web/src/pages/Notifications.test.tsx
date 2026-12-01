@@ -200,6 +200,25 @@ describe('Notifications page', () => {
         expect(document.body).toBeTruthy();
     });
 
+    it('says nothing was unread instead of "Marked 0 notifications read"', async () => {
+        server.use(
+            ...defaultHandlers,
+            http.post(`${BASE}/notifications/mark-all-read`, () => HttpResponse.json({ changed: 0 }))
+        );
+        renderWithProviders(
+            <>
+                <Notifications />
+                <ToastSpy />
+            </>,
+            { initialEntries: ['/notifications'] }
+        );
+        fireEvent.click(await screen.findByRole('button', { name: /mark all read/i }));
+        await waitFor(() => expect(screen.getByTestId('toast-spy').textContent).toMatch(/No unread notifications/));
+        expect(screen.getByTestId('toast-spy').textContent).not.toMatch(/Marked 0/);
+        // Let the 4s dismiss timer fire while the env is alive (see the next test).
+        await new Promise<void>((resolve) => setTimeout(resolve, 4100));
+    });
+
     it('shows singular toast "1 notification read" when handleMarkAllRead returns changed === 1', async () => {
         server.use(
             ...defaultHandlers,

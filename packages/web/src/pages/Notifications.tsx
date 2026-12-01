@@ -105,7 +105,10 @@ export function Notifications() {
         markAllRead.mutate(undefined, {
             onSuccess: (r) =>
                 toast.show({
-                    message: `Marked ${r.changed} notification${r.changed === 1 ? '' : 's'} read`,
+                    message:
+                        r.changed === 0
+                            ? 'No unread notifications'
+                            : `Marked ${r.changed} notification${r.changed === 1 ? '' : 's'} read`,
                 }),
             onError: (err) => toast.show({ message: 'Could not mark notifications read', detail: err.message }),
         });

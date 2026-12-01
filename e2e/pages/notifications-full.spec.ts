@@ -413,7 +413,7 @@ test.describe('/notifications — badge, popover, Mark All Read', () => {
 
         // Nothing left to mark.
         await page.getByRole('button', { name: 'Mark All Read' }).click();
-        await expect(page.getByText('Marked 0 notifications read')).toBeVisible();
+        await expect(page.getByRole('status').getByText('No unread notifications')).toBeVisible();
     });
 
     test('the popover names the provider and whether it was tested', async ({ page, request }) => {
