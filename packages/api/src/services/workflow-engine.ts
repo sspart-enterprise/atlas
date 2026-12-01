@@ -864,11 +864,12 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
         // The runner, reaper and watchdog each leave a tagged line in
         // output_text; the Owner needs it to decide whether to just reply.
         const row = await db.selectFrom('agent_runs').select('output_text').where('id', '=', agentRunId).executeTakeFirst();
-        const line = row?.output_text
-            ?.split('\n')
-            .reverse()
-            .find((l) => l.startsWith('[ERROR]') || l.startsWith('[watchdog]'));
-        const detail = line?.replace(/^\[ERROR\]\s*/, '').slice(0, 300);
+        const lines = row?.output_text?.split('\n').reverse() ?? [];
+        const line = lines.find((l) => l.startsWith('[ERROR]') || l.startsWith('[watchdog]'));
+        // "CLI exited with code 1" alone does not say what to fix; the CLI's own
+        // last stderr line usually does ("Invalid API key · Please run /login").
+        const stderr = lines.find((l) => l.startsWith('[stderr]') && l.length > 9)?.slice(9).trim();
+        const detail = line && `${line.replace(/^\[ERROR\]\s*/, '')}${stderr ? `. ${stderr}` : ''}`.slice(0, 300);
         if (row?.output_text?.includes(RUNNER_LOST_MARKER)) {
             // The job was lost with its runner; moving the run elsewhere is out of v1 (the worktree is there).
             await parkFailed(run, step.node_id, 'The runner went offline during this step. The run continues when the runner is back.', 'runner_offline');
