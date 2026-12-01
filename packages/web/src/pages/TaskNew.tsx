@@ -130,6 +130,9 @@ export function TaskNew() {
     // name; flipping that mid-mount while /auth/me loads broke the picker.
     const ownerName = currentUser?.display_name || 'Owner';
     const projectMissing = projects.length === 0;
+    // Every visible project's role has loaded and none lets you write (a viewer).
+    const readOnlyEverywhere =
+        projectMissing && allProjects.length > 0 && allProjects.every((p) => roleOf(p.id).role !== null);
     // ADR 0018 — a Task always names at least one repo. Only gate once a
     // project is chosen: before that the form's own "X is required" validation
     // is what should fire.
@@ -372,6 +375,12 @@ export function TaskNew() {
                                     sx={{ fontSize: 11, color: ATLAS_PALETTE.error, mt: 0.5 }}
                                 >
                                     {showError('project')}
+                                </Typography>
+                            )}
+                            {readOnlyEverywhere && (
+                                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                                    You can read your projects but not add Tasks to them. Ask a project
+                                    admin for the member role.
                                 </Typography>
                             )}
                         </FormControl>
