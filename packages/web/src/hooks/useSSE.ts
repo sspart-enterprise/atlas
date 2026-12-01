@@ -138,8 +138,12 @@ export function useSSE() {
                 }
             }
             if (event.type === 'me_changed') {
-                // An admin changed this user's role; the menus and route guards read it.
+                // This user's org role or project/team grants changed; the menus,
+                // route guards and per-project controls (useProjectRole reads
+                // ['projects', id, 'members']) read these.
                 invalidate([...CURRENT_USER_KEY]);
+                invalidate(['projects']);
+                invalidate(['teams']);
             }
             if (event.type === 'clone_completed') {
                 invalidate(['projects']);

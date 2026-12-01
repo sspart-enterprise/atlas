@@ -227,6 +227,9 @@ describe('useSSE', () => {
         await waitFor(() => expect(spy).toHaveBeenCalled());
         const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey);
         expect(keys).toContainEqual(['auth', 'me']);
+        // Project roles come from the projects' member lists.
+        expect(keys).toContainEqual(['projects']);
+        expect(keys).toContainEqual(['teams']);
     });
 
     // ── counts_changed ─────────────────────────────────────────────────────

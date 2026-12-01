@@ -4,6 +4,14 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
 import { refreshStreamScopes } from './sse-streams.js';
+import { broadcastSSE } from '../routes/events.js';
+
+/** Someone's project or team grants changed: re-scope their live events, and
+ *  have their open tabs refetch who they are, so menus and controls follow. */
+export async function accessChanged(userId: string): Promise<void> {
+    await refreshStreamScopes(userId);
+    broadcastSSE({ type: 'me_changed' }, { userId });
+}
 
 // `project_members`: who holds which role on a project. Org
 // admins are not listed here; they hold `admin` on every project implicitly.
@@ -53,7 +61,7 @@ export const projectMembersService = {
         if (await this.get(projectId, userId)) throw new ApiError('conflict', 'Already a member of this project', 409);
         await db.insertInto('project_members').values({ project_id: projectId, user_id: userId, role }).execute();
         await auditFrom(req, 'member.add', { type: 'project', id: projectId }, { user_id: userId, role });
-        await refreshStreamScopes(userId);
+        await accessChanged(userId);
         return (await this.get(projectId, userId)) as IProjectMember;
     },
 
@@ -67,6 +75,7 @@ export const projectMembersService = {
             .where('user_id', '=', userId)
             .execute();
         await auditFrom(req, 'member.update', { type: 'project', id: projectId }, { user_id: userId, from: before.role, to: role });
+        await accessChanged(userId);
         return { ...before, role };
     },
 
@@ -75,6 +84,6 @@ export const projectMembersService = {
         if (!before) throw new ApiError('not_found', 'Not a member of this project', 404);
         await db.deleteFrom('project_members').where('project_id', '=', projectId).where('user_id', '=', userId).execute();
         await auditFrom(req, 'member.remove', { type: 'project', id: projectId }, { user_id: userId, role: before.role });
-        await refreshStreamScopes(userId);
+        await accessChanged(userId);
     },
 };

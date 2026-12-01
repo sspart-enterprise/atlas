@@ -7,7 +7,7 @@ import type { DB } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { appLog } from './app-log.js';
 import { auditFrom, writeAudit } from './audit.js';
-import { refreshStreamScopes } from './sse-streams.js';
+import { accessChanged } from './project-members.js';
 
 // Teams: people with a role, and the projects (`projects.team_id`) that inherit
 // it. The effective project role is computed by the `project_access` view.
@@ -168,7 +168,7 @@ export const teamsService = {
         const people = await db.selectFrom('team_members').select('user_id').where('team_id', '=', id).execute();
         await db.deleteFrom('teams').where('id', '=', id).execute();
         await auditFrom(req, 'team.delete', { type: 'team', id }, { name: team.name });
-        await Promise.all(people.map((p) => refreshStreamScopes(p.user_id)));
+        await Promise.all(people.map((p) => accessChanged(p.user_id)));
     },
 
     /** Add a person or change their role. */
@@ -192,7 +192,7 @@ export const teamsService = {
         } else {
             await auditFrom(req, 'team.member.add', { type: 'team', id: teamId }, { user_id: userId, role });
         }
-        await refreshStreamScopes(userId);
+        await accessChanged(userId);
     },
 
     async removeMember(req: FastifyRequest, teamId: string, userId: string): Promise<void> {
@@ -204,7 +204,7 @@ export const teamsService = {
             .executeTakeFirst();
         if (!gone) throw new ApiError('not_found', 'Not a member of this team', 404);
         await auditFrom(req, 'team.member.remove', { type: 'team', id: teamId }, { user_id: userId, role: gone.role });
-        await refreshStreamScopes(userId);
+        await accessChanged(userId);
     },
 
     /**
@@ -241,7 +241,7 @@ export const teamsService = {
                     { type: 'team', id: teamId },
                     { user_id: a.user_id, role: 'member', group: team.idp_group }
                 );
-                await refreshStreamScopes(a.user_id);
+                await accessChanged(a.user_id);
             }
         };
         if (tx) tx.after.push(effects);
@@ -283,7 +283,7 @@ export const teamsService = {
                     { type: 'team', id: teamId },
                     { user_id: r.user_id, role: r.role, group: team.idp_group }
                 );
-                await refreshStreamScopes(r.user_id);
+                await accessChanged(r.user_id);
             }
         };
         if (tx) tx.after.push(effects);
