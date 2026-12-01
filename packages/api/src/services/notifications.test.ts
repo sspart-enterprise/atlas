@@ -310,6 +310,14 @@ describe('notificationsService', () => {
             expect(await notificationsService.countUnread(ADMIN)).toBe(4);
         });
 
+        it('markAllRead reports the rows the feed showed, and still clears the stale ones', async () => {
+            await seed();
+            // Badge said 4; "Marked 5 notifications read" over a 4-row feed was the bug.
+            expect(await notificationsService.markAllRead(ADMIN)).toBe(4);
+            const left = await testDb.selectFrom('notifications').select('id').where('read_at', 'is', null).execute();
+            expect(left).toEqual([]);
+        });
+
         it('a workflow run needs_you goes stale once its item moves on', async () => {
             await insertProject('p1');
             const item = await insertItem({ type: 'task', project_id: 'p1', status: 'waiting_for_info' });
