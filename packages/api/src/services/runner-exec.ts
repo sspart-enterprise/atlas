@@ -210,7 +210,10 @@ export async function runnerFit(
         .where('r.revoked_at', 'is', null)
         .where('r.id', 'in', online)
         // Owned first: when nothing fits, the reason given is the owner's runner's.
+        // Then a fixed order, so the same runners always give the same reason.
         .orderBy(sql`r.user_id is null`)
+        .orderBy('r.created_at')
+        .orderBy('r.id')
         .execute();
     const agentIds = workflow.graph.nodes.flatMap((n) => (n.type === 'agent' && n.agent_id ? [n.agent_id] : []));
     const clis = agentIds.length
@@ -220,31 +223,34 @@ export async function runnerFit(
     const logins = workflow.raises_pr && workflow.push_code ? await prLogins(projectId, repoIds) : new Set<PrCli>();
     // "no runner labelled X" names the labels no candidate carries, when there are any.
     const nowhere = workflow.runner_labels.filter((l) => !rows.some((r) => r.labels.includes(l)));
-    const missing = (r: (typeof rows)[number]): string | null => {
+    // What a runner lacks, and how far through the checks it got: when nothing
+    // fits, the runner closest to fitting names the fix.
+    const missing = (r: (typeof rows)[number]): [number, string] | null => {
         const caps = runnerInfo(r.id)?.capabilities;
-        if (!caps) return RUNNER_WAIT.none;
+        if (!caps) return [0, RUNNER_WAIT.none];
         const labels = workflow.runner_labels.filter((l) => !r.labels.includes(l));
-        if (labels.length > 0) return RUNNER_WAIT.labels(nowhere.length > 0 ? nowhere : labels);
+        if (labels.length > 0) return [1, RUNNER_WAIT.labels(nowhere.length > 0 ? nowhere : labels)];
         // Before the simulated shortcut: setup scripts and Script steps run for real even with AI off.
         // Own keys only: `constructor` is a valid tool name, and a tool that printed no version ('') is still present.
         const tool = requiredTools.find((t) => !Object.hasOwn(caps.tools, t));
-        if (tool) return RUNNER_WAIT.tool(tool);
+        if (tool) return [2, RUNNER_WAIT.tool(tool)];
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);
-        if (cli) return RUNNER_WAIT.cli(cli);
+        if (cli) return [3, RUNNER_WAIT.cli(cli)];
         const login = PR_CLIS.find((c) => logins.has(c) && !caps.logged_in[c]);
-        return login ? RUNNER_WAIT[login] : null;
+        return login ? [4, RUNNER_WAIT[login]] : null;
     };
-    const reasons = rows.map(missing);
+    const lacks = rows.map(missing);
+    const reasons = lacks.map((l) => l?.[1] ?? null);
     const capable = rows.filter((_, i) => reasons[i] === null);
     const fit = capable
         .filter((r) => Number(r.live) < r.max_parallel_jobs)
         .sort((a, b) => Number(a.user_id === null) - Number(b.user_id === null) || Number(a.live) - Number(b.live));
     if (fit[0]) return { runner_id: fit[0].id };
     if (capable.length > 0) return { reason: RUNNER_WAIT.busy };
-    // A runner that carries every label says what else it lacks.
-    const labelled = reasons.find((r, i) => r !== null && workflow.runner_labels.every((l) => rows[i]?.labels.includes(l)));
-    return { reason: labelled ?? reasons.find((r) => r !== null) ?? RUNNER_WAIT.none };
+    // The first runner (owned first) that got furthest; a fully labelled one beats any label miss.
+    const closest = lacks.reduce<[number, string] | null>((best, l) => (l && (!best || l[0] > best[0]) ? l : best), null);
+    return { reason: closest?.[1] ?? RUNNER_WAIT.none };
 }
 
 /** `runnerFit` without the reason. Null = the Task waits. */

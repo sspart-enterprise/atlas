@@ -290,7 +290,7 @@ describe('Teams app settings and delivery', () => {
         expect((await app.inject({ method: 'GET', url: '/api/admin/assistant/teams', headers: { cookie: member.cookie } })).statusCode).toBe(403);
         expect((await app.inject({ method: 'DELETE', url: '/api/admin/assistant/teams' })).statusCode).toBe(204);
         await app.inject({ method: 'DELETE', url: '/api/admin/assistant/teams' });
-        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').execute();
+        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').orderBy('id').execute();
         expect(audit.map((a) => a.detail)).toEqual([{ teams_app: { from: 'unset', to: 'set' } }, { teams_app: { from: 'set', to: 'unset' } }]);
         expect(teamsLoginBase()).toBe(base);
     });
