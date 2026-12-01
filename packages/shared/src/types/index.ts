@@ -2021,6 +2021,8 @@ export interface SSEEvent {
         | 'reclone_completed'
         | 'reclone_error'
         | 'counts_changed'
+        // The recipient's own role changed; their tabs refetch /api/auth/me.
+        | 'me_changed'
         | 'notification_created'
         | 'notification_updated'
         | 'dry_run_started'

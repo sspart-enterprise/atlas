@@ -217,6 +217,18 @@ describe('useSSE', () => {
         expect(keys).toContainEqual(['sidenav-counts']);
     });
 
+    // ── me_changed ─────────────────────────────────────────────────────────
+    it('me_changed refetches the signed-in user, so a new role shows without a reload', async () => {
+        const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });
+        const spy = result.current;
+
+        act(() => pushSse({ type: 'me_changed' }));
+
+        await waitFor(() => expect(spy).toHaveBeenCalled());
+        const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey);
+        expect(keys).toContainEqual(['auth', 'me']);
+    });
+
     // ── counts_changed ─────────────────────────────────────────────────────
     it('counts_changed invalidates sidenav-counts, dashboard, tasks, sub-tasks, issues, agents, projects', async () => {
         const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });

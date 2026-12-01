@@ -7,6 +7,7 @@ import {
     subscribeToEvents,
     type SSEConnectionState,
 } from './sse-hub.js';
+import { CURRENT_USER_KEY } from './useAuth.js';
 
 export type { SSEConnectionState } from './sse-hub.js';
 
@@ -135,6 +136,10 @@ export function useSSE() {
                 if (event.agentId) {
                     invalidate(['agents', event.agentId, 'runs']);
                 }
+            }
+            if (event.type === 'me_changed') {
+                // An admin changed this user's role; the menus and route guards read it.
+                invalidate([...CURRENT_USER_KEY]);
             }
             if (event.type === 'clone_completed') {
                 invalidate(['projects']);
