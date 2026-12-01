@@ -117,6 +117,22 @@ describe('workflow CRUD', () => {
         expect((await app.inject({ method: 'GET', url: `/api/workflows/${wf.id}` })).statusCode).toBe(404);
     });
 
+    it('a save based on an older version is refused, so it cannot undo another editor', async () => {
+        const wf = (await createWorkflow()).json();
+        const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/workflows/${wf.id}`, payload });
+        // Tab B saves first.
+        const b = await patch({ name: 'Renamed in B', base_updated_at: wf.updated_at });
+        expect(b.statusCode).toBe(200);
+        // Tab A still holds the version it opened.
+        const a = await patch({ name: 'Stale A', description: 'A edit', base_updated_at: wf.updated_at });
+        expect(a.statusCode).toBe(409);
+        expect(a.json().error).toMatch(/Someone else saved this workflow/);
+        expect((await app.inject({ method: 'GET', url: `/api/workflows/${wf.id}` })).json().name).toBe('Renamed in B');
+        // Saving on top of the current version goes through; no base = no check (MCP, scripts).
+        expect((await patch({ description: 'A edit', base_updated_at: b.json().updated_at })).statusCode).toBe(200);
+        expect((await patch({ description: 'no base' })).statusCode).toBe(200);
+    });
+
     it('stores runner_labels and refuses a bad one', async () => {
         const wf = (await createWorkflow()).json();
         expect(wf.runner_labels).toEqual([]);

@@ -229,7 +229,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
         const { id } = req.params as { id: string };
         const patch = parseBody(UpdateWorkflowSchema, req.body);
         const wf = await workflowsService.update(id, patch);
-        await auditFrom(req, 'workflow.update', { type: 'workflow', id }, { fields: Object.keys(patch).sort() });
+        await auditFrom(req, 'workflow.update', { type: 'workflow', id }, { fields: Object.keys(patch).filter((k) => k !== 'base_updated_at').sort() });
         return reply.send(wf);
     });
 
