@@ -534,7 +534,7 @@ Table `workflow_run_events`: `id, workflow_run_id (FK → workflow_runs, ON DELE
   - `rejected` / `checklist_failed` — a step routed to fail (rejected, or `done` with a required checklist unticked) with no fail connection
   - `gate_failed` — a Script check failed with no fail connection; `check_unavailable` — a check could not run or had no repo
   - `loop_limit` — `max_loops` passed (fail loop, Script loop, or End's late-sub-task send-backs)
-  - `step_error` — an agent step errored (after its one retry); `lost_step` — reconcile found a run whose step stopped reporting
+  - `step_error` — an agent step errored (after its one retry); `park_reason` is "The agent step errored: <last `[ERROR]` line>" plus ". <last `[stderr]` line>" when the CLI wrote one (e.g. "Invalid API key · Please run /login"); `lost_step` — reconcile found a run whose step stopped reporting
   - `setup_failed` — project setup script, or preparing / refreshing the worktree
   - `delivery_failed` — push or PR at End failed; `missing_agent` — the node's agent is missing or inactive; `dispatch_failed` — spawning a step or starting a sub-task's run threw
   - `wiring_gap` — no node, no pass connection, a Script step with no command, or open sub-tasks no Sub-tasks step claims
