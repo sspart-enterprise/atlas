@@ -649,6 +649,13 @@ async function ensureWorktreeInner(
                 // branch may also lag main). Path 3 is cut fresh from
                 // origin/<default>, so it skips this step.
                 await rebaseOntoOrigin(worktreePath, defaultBranch, gitConfigPath);
+            } else if ((await runGit(projectCtx, ['branch', '--list', branch], 30_000)).stdout.trim()) {
+                // Local-only branch with no worktree: a `worktree add -b`
+                // that failed part-way (disk full) still creates the branch,
+                // and re-running `-b` would then fail on "already exists"
+                // forever. Check it out as-is; any commits on it survive.
+                await runGit(projectCtx, ['worktree', 'add', worktreePath, branch], 120_000);
+                await rebaseOntoOrigin(worktreePath, defaultBranch, gitConfigPath);
             } else {
                 // Path 3 — net-new branch. Cut it off origin/<default>;
                 // the fetch already happened above so the base is fresh.

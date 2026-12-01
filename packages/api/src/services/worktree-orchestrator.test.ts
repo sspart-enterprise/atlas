@@ -602,6 +602,26 @@ describe('ensureWorktree — provisioning paths', () => {
         expect(branchDeleteIdx).toBeLessThan(addIdx);
     });
 
+    it('reuses a local branch left by a failed add instead of re-creating it', async () => {
+        const { storyId: itemId } = await setupProjectAndStory({
+            storyId: 'ATL-5',
+            worktreeBranch: 'atlas/dev/ATL-5',
+        });
+        execFileMock.mockImplementation((_bin: string, args: string[]) =>
+            args.includes('--list') ? { stdout: '  atlas/dev/ATL-5\n', stderr: '' } : { stdout: '', stderr: '' },
+        );
+
+        await ensureWorktree({
+            item: { id: itemId, worktree_branch: 'atlas/dev/ATL-5', worktree_path: null },
+            repo: { id: 'p1', git_path: '/repos/atlas', credential_id: null },
+        });
+
+        const adds = execFileMock.mock.calls.map((c) => c[1] as string[]).filter((a) => a.includes('worktree') && a.includes('add'));
+        expect(adds).toHaveLength(1);
+        expect(adds[0]).not.toContain('-b');
+        expect(adds[0]).toContain('atlas/dev/ATL-5');
+    });
+
     it('creates a new branch off origin/main and pushes when the branch is net-new', async () => {
         const { storyId: itemId } = await setupProjectAndStory({
             storyId: 'ATL-4',
