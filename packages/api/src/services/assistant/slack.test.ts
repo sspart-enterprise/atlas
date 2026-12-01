@@ -143,7 +143,7 @@ describe('Slack app settings', () => {
         expect((await app.inject({ method: 'GET', url: '/api/admin/assistant/slack', headers: { cookie: member.cookie } })).statusCode).toBe(403);
         expect((await app.inject({ method: 'DELETE', url: '/api/admin/assistant/slack' })).statusCode).toBe(204);
         await app.inject({ method: 'DELETE', url: '/api/admin/assistant/slack' });
-        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').execute();
+        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').orderBy('id').execute();
         expect(audit.map((a) => a.detail)).toEqual([{ slack_app: { from: 'unset', to: 'set' } }, { slack_app: { from: 'set', to: 'unset' } }]);
     });
 });
