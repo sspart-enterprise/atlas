@@ -221,7 +221,7 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
                     { key: 'UNUSED', value: 'unused-value-2' },
                 ]);
                 await projectEnvFileService.dbUpsert('p1', [{ key: 'PROJ', value: 'proj-value-3' }]);
-                await testDb.updateTable('project_repos').set({ setup_ps1_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+                await testDb.updateTable('project_repos').set({ setup_ps1_body: 'echo ${variable.USED}', setup_by_org_admin: true }).where('id', '=', 'p1').execute();
             });
             const agentRun = () => sock.of('job.start').find((m) => m.job_type === 'agent.run')!.payload as IAgentRunPayload;
 

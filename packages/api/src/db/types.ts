@@ -188,6 +188,8 @@ export interface OrgSettingsTable {
     slack_bot_token_enc: StrN;
     slack_app_token_enc: StrN;
     slack_team_name: StrN;
+    // Migration 056 — the workspace the bot token belongs to; other workspaces' events are dropped.
+    slack_team_id: StrN;
     // Migration 041 — the org's Azure Bot for Teams chat (client secret sealed).
     teams_app_id: StrN;
     teams_app_password_enc: StrN;
@@ -454,6 +456,8 @@ export interface ProjectReposTable {
     branch_url_template: StrN;
     // Migration 050 — the repo's declared test suite (ADR 0028 amendment).
     test_command: StrN;
+    // Migration 057 — only then does the setup script substitute org secrets.
+    setup_by_org_admin: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface ProjectsTable {

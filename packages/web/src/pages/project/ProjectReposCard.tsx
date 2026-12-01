@@ -27,6 +27,7 @@ import {
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSettings } from '../../hooks/useSettings.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
@@ -322,6 +323,7 @@ function EditRepoDialog({
     const navigate = useNavigate();
     const { data: credentials = [] } = useCredentials();
     const githubHost = useSettings().data?.github_host ?? 'github.com';
+    const isOrgAdmin = useCurrentUser()?.org_role === 'admin';
     const [branch, setBranch] = useState(repo.default_branch);
     const [credentialId, setCredentialId] = useState(repo.credential_id ?? '');
     // F4: the server refuses a credential of another provider, so say what to do.
@@ -383,8 +385,13 @@ function EditRepoDialog({
                         </Alert>
                     )}
                     <CredentialSelect
-                        // The server refuses a credential of another provider.
-                        credentials={credentials.filter((c) => c.host === repo.provider)}
+                        // The server refuses a credential of another provider, and a member a
+                        // Generic one other than the repo's own (it fits any host).
+                        credentials={credentials.filter(
+                            (c) =>
+                                c.host === repo.provider &&
+                                (isOrgAdmin || c.host !== 'generic' || c.id === repo.credential_id)
+                        )}
                         value={shownCredentialId}
                         onChange={setCredentialId}
                         onManage={() => {

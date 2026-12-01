@@ -163,7 +163,15 @@ describe('Admin → Users', () => {
             headers: await adminRunAs('agent-x'),
         });
         expect(run.statusCode).toBe(403);
-        expect(run.json().error).toBe('A run token cannot set a password');
+        expect(run.json().error).toBe('A run token cannot do org-admin work; sign in as an org admin');
+    });
+
+    it("an admin's run token cannot add a person", async () => {
+        await licensed(5);
+        await insertAgent({ id: 'agent-x' });
+        const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'run@x.io', display_name: 'R' }, headers: await adminRunAs('agent-x') });
+        expect(res.statusCode).toBe(403);
+        expect(await testDb.selectFrom('users').select('id').where('email', '=', 'run@x.io').executeTakeFirst()).toBeUndefined();
     });
 
     it('never demotes or deactivates the last active admin, nor lets an admin deactivate themselves', async () => {
@@ -319,16 +327,16 @@ describe('Admin → Users', () => {
             expect(await audits('audit.export')).toEqual([]);
         });
 
-        it("F7: an admin's run token cannot export (403, no audit row) but still reads a page", async () => {
+        it("F7: an admin's run token can neither export (no audit row) nor read a page", async () => {
             await insertAgent({ id: 'agent-x' });
             const headers = await adminRunAs('agent-x');
             for (const format of ['csv', 'json']) {
                 const res = await app.inject({ method: 'GET', url: `/api/admin/audit?format=${format}`, headers });
                 expect(res.statusCode).toBe(403);
-                expect(res.json().error).toBe('A run token cannot export the audit log');
+                expect(res.json().error).toBe('A run token cannot do org-admin work; sign in as an org admin');
             }
             expect(await audits('audit.export')).toEqual([]);
-            expect((await app.inject({ method: 'GET', url: '/api/admin/audit', headers })).statusCode).toBe(200);
+            expect((await app.inject({ method: 'GET', url: '/api/admin/audit', headers })).statusCode).toBe(403);
         });
 
         it('SCIM and runner tokens are refused', async () => {

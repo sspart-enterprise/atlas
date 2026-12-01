@@ -18,13 +18,15 @@ export function slackApiBase(): string {
 export interface ISlackApp {
     botToken: string;
     appToken: string;
+    /** The bot token's workspace; null for an app saved before migration 056. */
+    teamId: string | null;
 }
 
 export async function slackApp(): Promise<ISlackApp | null> {
-    const r = await db.selectFrom('org_settings').select(['slack_bot_token_enc', 'slack_app_token_enc']).where('id', '=', 1).executeTakeFirstOrThrow();
+    const r = await db.selectFrom('org_settings').select(['slack_bot_token_enc', 'slack_app_token_enc', 'slack_team_id']).where('id', '=', 1).executeTakeFirstOrThrow();
     const botToken = open(r.slack_bot_token_enc);
     const appToken = open(r.slack_app_token_enc);
-    return botToken && appToken ? { botToken, appToken } : null;
+    return botToken && appToken ? { botToken, appToken, teamId: r.slack_team_id } : null;
 }
 
 export async function getSlackAppSettings(): Promise<ISlackAppSettings> {
@@ -48,21 +50,32 @@ export async function slackCall<T extends object>(token: string, method: string,
 /** Saves the app after checking the bot token against Slack (auth.test names the workspace). */
 export async function setSlackApp(botToken: string, appToken: string): Promise<ISlackAppSettings> {
     let team: string;
+    let teamId: string | null;
     try {
-        team = (await slackCall<{ team?: string }>(botToken, 'auth.test')).team ?? 'Slack';
+        const who = await slackCall<{ team?: string; team_id?: string }>(botToken, 'auth.test');
+        team = who.team ?? 'Slack';
+        teamId = who.team_id ?? null;
     } catch (err) {
         throw new ApiError('validation_error', `Slack refused the bot token: ${(err as Error).message}`, 400);
     }
     await db
         .updateTable('org_settings')
-        .set({ slack_bot_token_enc: seal(botToken), slack_app_token_enc: seal(appToken), slack_team_name: team })
+        .set({ slack_bot_token_enc: seal(botToken), slack_app_token_enc: seal(appToken), slack_team_name: team, slack_team_id: teamId })
         .where('id', '=', 1)
         .execute();
     return getSlackAppSettings();
 }
 
+/** The bot token's workspace from auth.test, stored for an app saved before migration 056; null when Slack names none. */
+export async function backfillSlackTeamId(botToken: string): Promise<string | null> {
+    const who = await slackCall<{ team_id?: string }>(botToken, 'auth.test');
+    if (!who.team_id) return null;
+    await db.updateTable('org_settings').set({ slack_team_id: who.team_id }).where('id', '=', 1).where('slack_team_id', 'is', null).execute();
+    return who.team_id;
+}
+
 export async function clearSlackApp(): Promise<void> {
-    await db.updateTable('org_settings').set({ slack_bot_token_enc: null, slack_app_token_enc: null, slack_team_name: null }).where('id', '=', 1).execute();
+    await db.updateTable('org_settings').set({ slack_bot_token_enc: null, slack_app_token_enc: null, slack_team_name: null, slack_team_id: null }).where('id', '=', 1).execute();
 }
 
 export interface ISlackChat {

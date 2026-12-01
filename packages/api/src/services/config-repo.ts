@@ -279,7 +279,8 @@ async function git(dir: string, remote: Remote, args: string[], network = false)
 async function fetchBranch(dir: string, remote: Remote): Promise<boolean> {
     await git(dir, remote, ['init', '-q']);
     try {
-        await git(dir, remote, ['fetch', '-q', '--depth', '1', remote.url, remote.branch], true);
+        // `--` and the full ref keep a branch like `--upload-pack=…` from being read as an option.
+        await git(dir, remote, ['fetch', '-q', '--depth', '1', '--', remote.url, `refs/heads/${remote.branch}`], true);
     } catch (err) {
         if (/couldn't find remote ref/i.test(errMsg(err))) return false;
         throw err;

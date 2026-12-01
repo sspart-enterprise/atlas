@@ -93,7 +93,7 @@ describe('OIDC login', () => {
         expect(session).toContain('HttpOnly');
         expect(cookies.some((c) => c.startsWith('atlas_oidc=;'))).toBe(true);
         const user = await testDb.selectFrom('users').selectAll().executeTakeFirstOrThrow();
-        expect(user).toMatchObject({ email: 'ada@example.com', display_name: 'Ada Lovelace', oidc_subject: 'sub-ada', org_role: 'member', password_hash: null });
+        expect(user).toMatchObject({ email: 'ada@example.com', display_name: 'Ada Lovelace', oidc_subject: `${idp.issuer}|sub-ada`, org_role: 'member', password_hash: null });
 
         const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: (session as string).split(';')[0] as string } });
         expect(me.json()).toMatchObject({ email: 'ada@example.com', has_sso: true });
@@ -129,16 +129,23 @@ describe('OIDC login', () => {
         expect(await testDb.selectFrom('sessions').select('id_hash').execute()).toEqual([]);
     });
 
-    it('links a verified email to the existing break-glass admin, who stays admin', async () => {
+    it('never links even a verified email to the break-glass admin', async () => {
         const admin = await createUser({
             email: 'ada@example.com',
             display_name: 'Ada',
             org_role: 'admin',
             password_hash: await hashPassword('correct horse battery'),
         });
-        expect((await signIn({ ...base, groups: [] })).headers['location']).toBe('/');
+        expect((await signIn({ ...base, groups: [] })).headers['location']).toBe('/login?error=oidc_failed');
         const row = await testDb.selectFrom('users').select(['oidc_subject', 'org_role']).where('id', '=', admin.id).executeTakeFirstOrThrow();
-        expect(row).toEqual({ oidc_subject: 'sub-ada', org_role: 'admin' });
+        expect(row).toEqual({ oidc_subject: null, org_role: 'admin' });
+    });
+
+    it('signs in a user stored with a bare sub by an older Atlas, moving it to the issuer-scoped form', async () => {
+        const ada = await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member', oidc_subject: 'sub-ada' });
+        expect((await signIn(base)).headers['location']).toBe('/');
+        const row = await testDb.selectFrom('users').select(['id', 'oidc_subject']).executeTakeFirstOrThrow();
+        expect(row).toEqual({ id: ada.id, oidc_subject: `${idp.issuer}|sub-ada` });
     });
 
     it('never JIT-provisions an unverified email, even in an allowed domain', async () => {

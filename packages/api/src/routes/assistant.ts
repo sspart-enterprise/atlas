@@ -19,7 +19,7 @@ import { getMemory, setMemory } from '../services/assistant/memory.js';
 import { clearAssistantKey, getAssistantSettings, NOT_CONFIGURED, setAssistantSettings, testAssistant } from '../services/assistant/settings.js';
 import { clearSlackApp, getSlackAppSettings, setSlackApp } from '../services/assistant/slack-send.js';
 import { restartSlackInbound } from '../services/assistant/slack.js';
-import { handleTeamsActivity, type ITeamsActivity } from '../services/assistant/teams.js';
+import { fromOrgTenant, handleTeamsActivity, type ITeamsActivity } from '../services/assistant/teams.js';
 import { verifyBotToken } from '../services/assistant/teams-auth.js';
 import { clearTeamsApp, getTeamsAppSettings, setTeamsApp, teamsApp } from '../services/assistant/teams-send.js';
 import { assistantUsage } from '../services/assistant/usage.js';
@@ -111,6 +111,7 @@ export async function assistantRoutes(app: FastifyInstance) {
         if (!activity.serviceUrl || !(await verifyBotToken(req.headers.authorization, bot.appId, activity.serviceUrl))) {
             return reply.status(401).send({ error: 'Invalid Bot Framework token', kind: 'unauthorized' });
         }
+        if (!fromOrgTenant(activity, bot.tenantId)) return reply.status(403).send({ error: 'This activity is from another Teams tenant', kind: 'forbidden' });
         void handleTeamsActivity(bot, activity, req.log);
         return reply.status(200).send({});
     });

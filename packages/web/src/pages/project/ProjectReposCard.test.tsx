@@ -52,12 +52,14 @@ function mockRepos(initial: IProjectRepo[]) {
     return rows;
 }
 
-function renderCard() {
+/** Signed in from the first paint: the Add repo dialog's server-folder mode is org admins'. */
+function renderCard(user = makeUser()) {
     return renderWithProviders(
         <>
             <ProjectReposCard project={PROJECT} displayId="ACM" />
             <Toast />
-        </>
+        </>,
+        { user }
     );
 }
 
@@ -810,7 +812,8 @@ describe('ProjectReposCard', () => {
                 ])
             )
         );
-        const { unmount } = renderCard();
+        const member = makeUser({ id: 'u1', org_role: 'member' });
+        const { unmount } = renderCard(member);
         // Until the role loads nothing is hidden; wait for the admin-only button to go.
         await screen.findByTestId('repo-row-web');
         await waitFor(() => expect(screen.queryByRole('button', { name: /add repo/i })).toBeNull());
@@ -823,7 +826,7 @@ describe('ProjectReposCard', () => {
         unmount();
 
         role = 'viewer';
-        renderCard();
+        renderCard(member);
         expect(await screen.findByTestId('repo-row-web')).toBeInTheDocument();
         await waitFor(() =>
             expect(screen.queryByRole('button', { name: 'Actions for web' })).toBeNull()

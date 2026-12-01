@@ -24,7 +24,7 @@ import {
 import { db } from '../db/kysely-client.js';
 import type { PublishedWorkflowsTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
-import { AgentBundleParseError, readAgentBundle, writeAgentBundle, type AgentBundle } from './agent-bundle.js';
+import { AgentBundleParseError, assertBundleSize, readAgentBundle, readZipText, writeAgentBundle, type AgentBundle } from './agent-bundle.js';
 import { ModelNotInRegistryError } from './agents.js';
 import { MarketplaceNotFoundError, marketplaceService } from './marketplace.js';
 import { workflowsService } from './workflows.js';
@@ -155,8 +155,15 @@ export async function exportTemplateBundle(templateId: string): Promise<{ filena
 }
 
 async function readWorkflowJson(zip: JSZip, path: string): Promise<PortableWorkflow> {
-    const raw = await zip.file(path)?.async('string');
-    if (raw === undefined) throw bad(`missing ${path}`);
+    const file = zip.file(path);
+    if (!file) throw bad(`missing ${path}`);
+    let raw: string;
+    try {
+        raw = await readZipText(file);
+    } catch (err) {
+        if (err instanceof AgentBundleParseError) throw bad(err.message);
+        throw err;
+    }
     let parsed: unknown;
     try {
         parsed = JSON.parse(raw);
@@ -182,6 +189,11 @@ export async function unpackWorkflowBundle(data: Buffer | Uint8Array): Promise<W
     } catch {
         // JSZip's own message names its internals and links its docs: not for the person importing.
         throw bad('not a valid zip archive. Pick the .zip Atlas exported.');
+    }
+    try {
+        assertBundleSize(zip);
+    } catch (err) {
+        throw bad((err as Error).message);
     }
     const workflow = await readWorkflowJson(zip, 'workflow.json');
     const sub_workflows = new Map<string, PortableWorkflow>();

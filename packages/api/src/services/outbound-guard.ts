@@ -25,11 +25,14 @@ const RULES: Array<[reason: string, list: BlockList]> = [
     ['IPv4-compatible', subnets(['::', 96])],
 ];
 
-function ruleFor(addr: string, type: 'ipv4' | 'ipv6', allowLoopback: boolean): string | null {
+// Allowed for an org admin's log sink, never for a member's own webhook (strict).
+const PRIVATE = subnets(['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['100.64.0.0', 10], ['fc00::', 7]);
+
+function ruleFor(addr: string, type: 'ipv4' | 'ipv6', allowLoopback: boolean, allowPrivate: boolean): string | null {
     for (const [reason, list] of RULES) {
         if (list.check(addr, type)) return reason === 'loopback' && allowLoopback ? null : reason;
     }
-    return null;
+    return !allowPrivate && PRIVATE.check(addr, type) ? 'private' : null;
 }
 
 /** The 16 bytes of a canonical (WHATWG-printed, all-hex) IPv6 address. */
@@ -76,34 +79,37 @@ function embeddedV4(b: number[]): string[] {
 }
 
 /** Why Atlas refuses to send to `ip` (`loopback`, `link-local`, …), or null when it may. Anything that is not a bare IP is refused. */
-export function blockedAddress(ip: string, allowLoopback: boolean): string | null {
+export function blockedAddress(ip: string, allowLoopback: boolean, allowPrivate = true): string | null {
     let addr = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip;
     // isIP accepts `fe80::1%eth0`; a zone names an interface, not a host.
     if (addr.includes('%')) return 'zone ID';
     const family = isIP(addr);
     if (family === 0) return 'not an IP address';
-    if (family === 4) return ruleFor(addr, 'ipv4', allowLoopback);
+    if (family === 4) return ruleFor(addr, 'ipv4', allowLoopback, allowPrivate);
     // WHATWG URL canonicalises (lower case, compressed, dotted tail → hex), so one parser sees every spelling.
     addr = new URL(`https://[${addr}]`).hostname.slice(1, -1);
     for (const inner of embeddedV4(v6Bytes(addr))) {
-        const reason = ruleFor(inner, 'ipv4', allowLoopback);
+        const reason = ruleFor(inner, 'ipv4', allowLoopback, allowPrivate);
         if (reason) return reason;
     }
-    return ruleFor(addr, 'ipv6', allowLoopback);
+    return ruleFor(addr, 'ipv6', allowLoopback, allowPrivate);
 }
 
 /** `dns.lookup` that fails when any resolved address is refused. On the agent/socket it is the connect-time check, so a rebinding DNS answer can't slip in between check and connect. */
-export const guardedLookup: LookupFunction = (hostname, options, callback) => {
-    lookup(hostname, options, (err, address, family) => {
-        if (err) return callback(err, address, family);
-        const allowLoopback = isTestRun();
-        for (const ip of typeof address === 'string' ? [address] : address.map((a) => a.address)) {
-            const reason = blockedAddress(ip, allowLoopback);
-            if (reason) return callback(new Error(`${hostname} resolves to ${ip} (${reason}), which Atlas does not send to`), address, family);
-        }
-        callback(null, address, family);
-    });
-};
+export function guardedLookupFor(allowPrivate: boolean): LookupFunction {
+    return (hostname, options, callback) => {
+        lookup(hostname, options, (err, address, family) => {
+            if (err) return callback(err, address, family);
+            const allowLoopback = isTestRun();
+            for (const ip of typeof address === 'string' ? [address] : address.map((a) => a.address)) {
+                const reason = blockedAddress(ip, allowLoopback, allowPrivate);
+                if (reason) return callback(new Error(`${hostname} resolves to ${ip} (${reason}), which Atlas does not send to`), address, family);
+            }
+            callback(null, address, family);
+        });
+    };
+}
+export const guardedLookup = guardedLookupFor(true);
 
 /**
  * The host as Atlas will dial it (decimal / octal / hex IPv4 and IPv6 spellings
@@ -111,7 +117,7 @@ export const guardedLookup: LookupFunction = (hostname, options, callback) => {
  * ID, or an IP literal `blockedAddress` refuses. Run at save and before every
  * connect: Node skips `lookup` for an IP literal, so this is its only check.
  */
-export function assertOutboundHost(host: string): string {
+export function assertOutboundHost(host: string, allowPrivate = true): string {
     const bad = (why: string) => new ApiError('validation_error', `${host} ${why}`, 400);
     let h = host.trim();
     if (h.startsWith('[') && h.endsWith(']')) h = h.slice(1, -1);
@@ -125,7 +131,7 @@ export function assertOutboundHost(host: string): string {
     }
     if (norm.startsWith('[')) norm = norm.slice(1, -1);
     if (isIP(norm)) {
-        const reason = blockedAddress(norm, isTestRun());
+        const reason = blockedAddress(norm, isTestRun(), allowPrivate);
         if (reason) throw bad(`is ${reason}, which Atlas does not send to`);
     }
     return norm;

@@ -1,3 +1,4 @@
+import { guardedFetch } from '../guarded-fetch.js';
 import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
 // Transport adapter for Microsoft Teams via a Power Automate "When an HTTP
@@ -22,16 +23,17 @@ function buildAdaptiveCard(message: string): object {
 }
 
 async function postTeamsMessage(url: string, message: string): Promise<void> {
-    const res = await fetch(url, {
+    const res = await guardedFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildAdaptiveCard(message)),
-        signal: AbortSignal.timeout(TRANSPORT_TIMEOUT_MS),
+        timeoutMs: TRANSPORT_TIMEOUT_MS,
+        // A member's own URL: never a host inside the org's network, whose answer the status would reveal.
+        allowPrivate: false,
     });
-    if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`Teams webhook error ${res.status}: ${body}`);
-    }
+    await res.body?.cancel();
+    // Status only: the body is whatever the member's URL answered, and would echo it back to them.
+    if (!res.ok) throw new Error(`Teams webhook error ${res.status}`);
 }
 
 export const teamsTransport: ExternalNotificationTransport = {

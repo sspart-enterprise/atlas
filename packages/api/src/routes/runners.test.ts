@@ -221,21 +221,30 @@ describe('shared runners', () => {
         expect((await testDb.selectFrom('runners').select('labels').where('id', '=', first.runnerId).executeTakeFirstOrThrow()).labels).toEqual(['linux']);
     });
 
-    it('re-approving a personal name drops the socket on the old token', async () => {
+    it('never rotates a personal runner that is online; once it reads offline, re-approving drops any socket on the old token', async () => {
         const { user, cookie } = await createTestUser();
         const first = await register(cookie, 'laptop');
         const sock = await connectFake({ id: first.runnerId, user_id: user.id, name: 'laptop', max_parallel_jobs: 1 });
+        const code = await deviceCode('laptop');
+        const refused = await approve(cookie, code.user_code);
+        expect(refused.statusCode).toBe(409);
+        expect(refused.json().error).toMatch(/is connected right now/);
+        expect(await poll(code)).toEqual({ status: 'pending' });
         expect(sock.closed).toBeNull();
+        await testDb.updateTable('runners').set({ status: 'offline' }).where('id', '=', first.runnerId).execute();
         const second = await register(cookie, 'laptop');
         expect(second.runnerId).toBe(first.runnerId);
         expect(sock.closed).not.toBeNull();
     });
 
-    it('re-approving a shared name drops the socket on the old token', async () => {
+    it('never rotates a shared runner that is online; once it reads offline, re-approving drops any socket on the old token', async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         const first = await register(cookie, 'build-01', shared());
         const sock = await connectFake({ id: first.runnerId, user_id: null, name: 'build-01', max_parallel_jobs: 1 });
+        const code = await deviceCode('build-01');
+        expect((await approve(cookie, code.user_code, true, shared())).statusCode).toBe(409);
         expect(sock.closed).toBeNull();
+        await testDb.updateTable('runners').set({ status: 'offline' }).where('id', '=', first.runnerId).execute();
         await register(cookie, 'build-01', shared());
         expect(sock.closed).not.toBeNull();
     });

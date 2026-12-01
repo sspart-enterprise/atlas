@@ -105,6 +105,39 @@ export async function packAgentBundle(bundle: AgentBundle): Promise<Buffer> {
     return await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
+// A bundle is a handful of text files: anything bigger unpacked is a zip bomb, not an agent.
+const MAX_BUNDLE_BYTES = 20 * 1024 * 1024;
+// JSZip keeps the central directory's sizes on a private field; its typings leave it out.
+const declaredSize = (file: JSZip.JSZipObject): number => (file as unknown as { _data: { uncompressedSize: number } })._data.uncompressedSize;
+
+/** Refuses an uploaded zip whose entries declare more than MAX_BUNDLE_BYTES unpacked in all. */
+export function assertBundleSize(zip: JSZip): void {
+    const total = Object.values(zip.files).reduce((n, f) => n + (f.dir ? 0 : declaredSize(f)), 0);
+    if (total > MAX_BUNDLE_BYTES) throw new AgentBundleParseError('the bundle unpacks to more than 20 MB');
+}
+
+/** An entry's text, inflated no further than the size its header declares, since a header can lie. */
+export function readZipText(file: JSZip.JSZipObject): Promise<string> {
+    const limit = declaredSize(file);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    return new Promise((resolve, reject) => {
+        const stream = file.nodeStream('nodebuffer');
+        stream.on('data', (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > limit) {
+                stream.pause();
+                stream.removeAllListeners('data');
+                reject(new AgentBundleParseError(`'${file.name}' unpacks to more than its zip header says`));
+                return;
+            }
+            chunks.push(chunk);
+        });
+        stream.on('error', reject);
+        stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    });
+}
+
 async function readZipFile(zip: JSZip, name: string, required: true): Promise<string>;
 async function readZipFile(zip: JSZip, name: string, required: false): Promise<string | null>;
 async function readZipFile(zip: JSZip, name: string, required: boolean): Promise<string | null> {
@@ -113,7 +146,7 @@ async function readZipFile(zip: JSZip, name: string, required: boolean): Promise
         if (required) throw new AgentBundleParseError(`missing required entry '${name}' in agent bundle`);
         return null;
     }
-    return await file.async('string');
+    return await readZipText(file);
 }
 
 export async function unpackAgentBundle(zipData: Buffer | Uint8Array): Promise<AgentBundle> {
@@ -123,6 +156,7 @@ export async function unpackAgentBundle(zipData: Buffer | Uint8Array): Promise<A
     } catch {
         throw new AgentBundleParseError('agent bundle is not a valid zip archive. Pick the .zip Atlas exported.');
     }
+    assertBundleSize(zip);
     return await readAgentBundle(zip);
 }
 

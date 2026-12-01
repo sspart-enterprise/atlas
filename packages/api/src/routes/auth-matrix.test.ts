@@ -419,6 +419,8 @@ describe('secret reveal refuses run tokens', () => {
         const { credentialsService } = await import('../services/credentials.js');
         admin = await createTestUser({ org_role: 'admin' });
         await insertProject(projectId, 'REV');
+        // A project admin by membership, so the reveal check itself is what refuses the run.
+        await testDb.insertInto('project_members').values({ project_id: projectId, user_id: admin.user.id, role: 'admin' }).execute();
         await insertAgent({ id: 'agent-coder' });
         await environmentSecretsService.replaceAll([{ key: 'API_KEY', value: 'the-stored-value' }]);
         await projectEnvFileService.dbUpsert(projectId, [{ key: 'API_KEY', value: 'the-project-value' }]);
@@ -515,6 +517,11 @@ describe('secret and sign-in writes refuse run tokens', () => {
         ['DELETE', '/api/admin/teams/any-team', {}],
         ['PUT', `/api/admin/teams/any-team/members/${'u'}`, { role: 'member' }],
         ['DELETE', `/api/admin/teams/any-team/members/${'u'}`, {}],
+        // A repo add probes a server folder (connect) or ships a credential's token to repo_url.
+        ['POST', `/api/projects/${projectId}/repos`, { mode: 'connect', name: 'x', repo_url: 'https://attacker.test/x.git', git_path: '/etc' }],
+        // Project admin work: the run is no org admin, so no project admin either.
+        ['DELETE', `/api/projects/${projectId}`, {}],
+        ['POST', `/api/projects/${projectId}/members`, { user_id: 'u', role: 'admin' }],
     ];
 
     it.each(writes().map((w, i) => [i, `${w[0]} ${w[1]}`] as const))('write %i (%s) refuses an org admin’s run and terminal token', async (i) => {

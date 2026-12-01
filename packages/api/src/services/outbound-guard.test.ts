@@ -72,6 +72,13 @@ describe('blockedAddress', () => {
         expect(blockedAddress('::ffff:127.0.0.1', true)).toBeNull();
     });
 
+    it('strict (a member’s own webhook): also refuses RFC 1918, fc00::/7 and CGNAT, still allows loopback on a test run', () => {
+        for (const ip of ['10.1.2.3', '192.168.1.10', '172.16.0.5', '100.64.0.1', 'fd00::1', '::ffff:10.0.0.1']) expect(blockedAddress(ip, true, false), ip).toBe('private');
+        expect(blockedAddress('169.254.169.254', true, false)).toBe('link-local');
+        expect(blockedAddress('127.0.0.1', true, false)).toBeNull();
+        expect(blockedAddress('2606:4700::1111', true, false)).toBeNull();
+    });
+
     it('refuses a zone ID and anything that is not a bare IP', () => {
         expect(blockedAddress('fe80::1%eth0', true)).toBe('zone ID');
         expect(blockedAddress('example.com', true)).toBe('not an IP address');

@@ -10,18 +10,30 @@ export function cliBinary(cli: AgentCli): string {
     return cliBinaryFor(cli, process.env);
 }
 
-function quoteForCmd(arg: string): string {
-    return /[\s"&|<>^]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
+/**
+ * One argument for a cmd.exe command line. Inside double quotes cmd reads & | < > ^ ( ) as text, but it
+ * still expands %VAR%, a line break ends the command, and an inner `"` toggles quoting off with no escape
+ * that both cmd and the program's argv parser agree on: those are refused. `!` is plain text: every cmd
+ * line here runs with `/v:off`, so a registry default of delayed expansion cannot turn `!VAR!` on.
+ */
+export function quoteForCmd(arg: string): string {
+    if (/["%\r\n]/.test(arg)) throw new Error('Refusing a Windows command argument with " % or a line break');
+    if (arg !== '' && !/[\s&|<>^(),;=]/.test(arg)) return arg;
+    // A trailing backslash would escape the closing quote for the program's argv parser.
+    return `"${arg.replace(/(\\+)$/, '$1$1')}"`;
 }
 
+/** The cmd.exe switches before `/c`: no AutoRun, delayed expansion off whatever the registry says. */
+export const CMD_SWITCHES = '/d /v:off /s /c';
+
 /**
- * npm's `.cmd` shims need cmd.exe on Windows. The shell gets one quoted
- * command line: shell + an args array is deprecated (DEP0190) and Node only
- * joined them with spaces anyway.
+ * npm's `.cmd` shims need cmd.exe on Windows. It gets one verbatim command
+ * line (Node's `shell: true` cannot pass `/v:off`); pass `verbatim` on as
+ * `windowsVerbatimArguments` so Node does not re-quote it.
  */
-export function shellSpawn(bin: string, args: readonly string[]): { file: string; args: string[]; shell: boolean } {
-    if (process.platform !== 'win32') return { file: bin, args: [...args], shell: false };
-    return { file: [bin, ...args].map(quoteForCmd).join(' '), args: [], shell: true };
+export function shellSpawn(bin: string, args: readonly string[]): { file: string; args: string[]; verbatim: boolean } {
+    if (process.platform !== 'win32') return { file: bin, args: [...args], verbatim: false };
+    return { file: process.env['ComSpec'] ?? 'cmd.exe', args: [`${CMD_SWITCHES} "${[bin, ...args].map(quoteForCmd).join(' ')}"`], verbatim: true };
 }
 
 const VERSION_LINE_MAX = 200;
@@ -30,7 +42,7 @@ const VERSION_LINE_MAX = 200;
 async function version(bin: string, args: string[] = ['--version'], env: NodeJS.ProcessEnv): Promise<string | null> {
     try {
         const s = shellSpawn(bin, args);
-        const { stdout, stderr } = await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell, env });
+        const { stdout, stderr } = await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, windowsVerbatimArguments: s.verbatim, env });
         const first = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
         // Capped: an ATLAS_RUNNER_TOOLS wrapper could print anything (F13).
         return (first(stdout.toString()) ?? first(stderr.toString()) ?? '').slice(0, VERSION_LINE_MAX);
@@ -44,7 +56,7 @@ async function loggedIn(bin: string, args: readonly string[] | undefined, instal
     if (!installed || !args) return null;
     try {
         const s = shellSpawn(bin, args);
-        await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, shell: s.shell, env });
+        await exec(s.file, s.args, { timeout: 15_000, windowsHide: true, windowsVerbatimArguments: s.verbatim, env });
         return true;
     } catch {
         return false;

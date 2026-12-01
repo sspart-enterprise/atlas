@@ -116,7 +116,7 @@ describe('provisionSsoUser (Wave 7 Task 2)', () => {
         expect(await testDb.selectFrom('team_members').select('team_id').where('user_id', '=', user.id).execute()).toEqual([]);
     });
 
-    it('F4: SAML never links or signs in a password account; OIDC still links one by verified email', async () => {
+    it('F4: SAML never links or signs in a password account; OIDC never links one but keeps an existing link', async () => {
         await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'admin', password_hash: 'x' });
         expect(await refusal(saml)).toEqual({ code: 'sso_failed', message: 'a password account cannot sign in by SAML' });
         expect((await userByEmail('ada@example.com'))?.saml_subject).toBeNull();
@@ -125,10 +125,24 @@ describe('provisionSsoUser (Wave 7 Task 2)', () => {
         const before = await userByEmail('ada@example.com');
         expect(await refusal(saml)).toEqual({ code: 'sso_failed', message: 'a password account cannot sign in by SAML' });
         expect((await userByEmail('ada@example.com'))?.last_login_at).toEqual(before?.last_login_at);
-        // OIDC: a break-glass account keeps its role and its teams are left alone.
+        // OIDC: whoever controls the email at the IdP cannot take over a break-glass account by linking.
+        expect(await refusal(oidc)).toEqual({ code: 'oidc_failed', message: 'a password account cannot sign in by OIDC' });
+        expect((await userByEmail('ada@example.com'))?.oidc_subject).toBeNull();
+        // One linked before this rule keeps its role, and its teams are left alone.
+        await testDb.updateTable('users').set({ oidc_subject: oidc.subject }).execute();
         const { user, teamsChanged } = await provisionSsoUser({ ...oidc, groups: ['engineering'] }, policy);
         expect(user).toMatchObject({ oidc_subject: 'oidc-ada', org_role: 'admin' });
         expect(teamsChanged).toBe(false);
+    });
+
+    it('an OIDC login moves a bare legacy subject to the issuer-scoped form, which another issuer cannot match', async () => {
+        const ada = await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member', oidc_subject: 'ada-sub' });
+        const scoped = { ...oidc, subject: 'https://idp-a.test|ada-sub', legacySubject: 'ada-sub' };
+        expect((await provisionSsoUser(scoped, policy)).user).toMatchObject({ id: ada.id, oidc_subject: 'https://idp-a.test|ada-sub' });
+        expect((await provisionSsoUser(scoped, policy)).user.id).toBe(ada.id);
+        // Another IdP issuing the same `sub` (and a different email) gets its own account.
+        const other = await provisionSsoUser({ ...oidc, subject: 'https://idp-b.test|ada-sub', legacySubject: 'ada-sub', email: 'eve@example.com' }, policy);
+        expect(other.user.id).not.toBe(ada.id);
     });
 
     it('7d58ed0c: a link raced by another identity, or a password set between read and update, is refused', async () => {

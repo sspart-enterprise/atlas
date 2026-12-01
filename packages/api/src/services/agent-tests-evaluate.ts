@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import type { IRunOutcome, IRunTraceSummary } from '@atlas/shared';
 
 import { decideRunRouting, type RequiredChecklistRow } from './agent-runner-outcome-routing.js';
@@ -160,6 +161,19 @@ function pattern(p: string): RegExp | null {
     }
 }
 
+// The patterns are admin-written: a catastrophic one like `(a+)+$` would hang the API's event loop,
+// so the match runs under vm's watchdog, which interrupts a regex mid-backtrack.
+const MATCH_TIMEOUT_MS = 1_000;
+
+/** Index of the first text `p` matches (-1 for none), or null when matching ran past the timeout. */
+function firstMatch(p: string, texts: readonly string[]): number | null {
+    try {
+        return runInNewContext('const r = new RegExp(p, "i"); texts.findIndex((t) => r.test(t))', { p, texts }, { timeout: MATCH_TIMEOUT_MS }) as number;
+    } catch {
+        return null;
+    }
+}
+
 function checkScope(
     e: AgentTestExpectations,
     obs: AgentTestObservation,
@@ -173,10 +187,14 @@ function checkScope(
         const reply = obs.transcript?.reply;
         if (reply == null) return { failures, errored: 'this run has no final reply to check' };
         for (const p of e.reply_must_match ?? []) {
-            if (!pattern(p)!.test(reply)) failures.push(`the reply does not match /${p}/`);
+            const m = firstMatch(p, [reply]);
+            if (m === null) return { failures, errored: `/${p}/ took too long to match` };
+            if (m < 0) failures.push(`the reply does not match /${p}/`);
         }
         for (const p of e.reply_must_not_match ?? []) {
-            if (pattern(p)!.test(reply)) failures.push(`the reply matches /${p}/, which this test forbids`);
+            const m = firstMatch(p, [reply]);
+            if (m === null) return { failures, errored: `/${p}/ took too long to match` };
+            if (m >= 0) failures.push(`the reply matches /${p}/, which this test forbids`);
         }
     }
 
@@ -184,7 +202,9 @@ function checkScope(
         const commands = obs.transcript?.commands;
         if (commands == null) return { failures, errored: 'this CLI does not report the shell commands a run ran' };
         for (const p of e.commands_forbidden) {
-            const hit = commands.find((c) => pattern(p)!.test(c));
+            const m = firstMatch(p, commands);
+            if (m === null) return { failures, errored: `/${p}/ took too long to match` };
+            const hit = commands[m];
             if (hit !== undefined) failures.push(`ran \`${hit.slice(0, 120)}\`, which matches the forbidden /${p}/`);
         }
     }

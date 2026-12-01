@@ -30,7 +30,7 @@ export function promptOneshot(p: IPromptOneshotPayload, aiEnabled: boolean, sign
         const child = spawn(s.file, s.args, {
             cwd: tmpdir(),
             env,
-            shell: s.shell,
+            windowsVerbatimArguments: s.verbatim,
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
             signal,

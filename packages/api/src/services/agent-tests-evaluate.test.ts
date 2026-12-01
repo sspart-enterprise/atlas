@@ -373,4 +373,11 @@ describe('scope checks', () => {
         const r = evaluateAgentTest({ reply_must_not_match: ['(unclosed'] }, said('ok'));
         expect(r).toEqual({ verdict: 'errored', failures: ['`(unclosed` is not a valid pattern'] });
     });
+
+    it('stops a catastrophic pattern instead of hanging the server, and blames the test', () => {
+        const started = Date.now();
+        const r = evaluateAgentTest({ reply_must_match: ['(a+)+$'] }, said(`${'a'.repeat(40)}!`));
+        expect(r).toEqual({ verdict: 'errored', failures: ['/(a+)+$/ took too long to match'] });
+        expect(Date.now() - started).toBeLessThan(5_000);
+    });
 });

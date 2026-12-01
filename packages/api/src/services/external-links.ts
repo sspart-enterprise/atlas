@@ -9,6 +9,7 @@ import { CI_MAX_PAGES, combineCi, type CiResult, type GithubCheckRun, type Githu
 import type { RedPr } from './ci-follow-through.js';
 import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
+import { hostEnv } from './git-env.js';
 import { githubApiBase, parseGithubPrUrl } from './github-host.js';
 import { prProviderFor, providerFor, type PrRead } from './git-providers/index.js';
 import { projectReposService } from './project-repos.js';
@@ -35,7 +36,7 @@ export async function fetchGithubPrTitle(
         // string would evaluate that as command substitution on POSIX. The
         // array form passes `url` as a single argv[N] with no shell parsing.
         const { stdout } = await execFileP('gh', ['pr', 'view', url, '--json', 'title'], {
-            env: { ...process.env, ...extraEnv },
+            env: { ...hostEnv(), ...extraEnv },
             timeout: 10_000,
             windowsHide: true,
         });

@@ -21,7 +21,7 @@ interface IFakeChild extends EventEmitter {
 
 const h = vi.hoisted(() => ({
     script: null as null | ((c: IFakeChild) => void),
-    calls: [] as Array<{ cmd: string; args: string[]; opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }; child: IFakeChild }>,
+    calls: [] as Array<{ cmd: string; args: string[]; opts: { env: NodeJS.ProcessEnv; windowsVerbatimArguments: boolean; cwd: string }; child: IFakeChild }>,
     pid: undefined as number | undefined,
 }));
 
@@ -31,10 +31,10 @@ vi.mock('node:child_process', async (importOriginal) => {
     const { PassThrough: PT } = await import('node:stream');
     return {
         ...real,
-        spawn: (file: string, fileArgs: string[], opts: { env: NodeJS.ProcessEnv; shell: boolean; cwd: string }) => {
-            // Shell + an args array is deprecated (DEP0190): a shell call gets one command line, split here quote-aware.
-            if (opts.shell && fileArgs.length) throw new Error('shell with an args array');
-            const [cmd = '', ...args] = opts.shell ? (file.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
+        spawn: (file: string, fileArgs: string[], opts: { env: NodeJS.ProcessEnv; windowsVerbatimArguments: boolean; cwd: string }) => {
+            // On Windows cmd.exe gets one verbatim command line (`/d /v:off /s /c "<line>"`), split here quote-aware.
+            const line = opts.windowsVerbatimArguments ? (fileArgs[0] ?? '').replace(/^\/d \/v:off \/s \/c "(.*)"$/s, '$1') : null;
+            const [cmd = '', ...args] = line !== null ? (line.match(/"(?:\\"|[^"])*"|\S+/g) ?? []) : [file, ...fileArgs];
             if (!/claude|copilot|codex|gemini|opencode/.test(cmd)) return real.spawn(file, fileArgs, opts);
             const c = new EE() as IFakeChild;
             h.calls.push({ cmd, args, opts, child: c });
@@ -147,7 +147,7 @@ describe('agent.run with the real CLI', () => {
         expect(call?.args).toEqual(expect.arrayContaining(['--strict-mcp-config', '--effort', 'high']));
         expect(call?.opts.env['ATLAS_RUN_TOKEN']).toBe('atr_run');
         expect(call?.opts.env['GIT_TERMINAL_PROMPT']).toBe('0');
-        expect(call?.opts.shell).toBe(isWin);
+        expect(call?.opts.windowsVerbatimArguments).toBe(isWin);
     });
 
     it('returns the setup failure instead of running the CLI', async () => {
@@ -239,7 +239,7 @@ describe('agent.run with the real CLI', () => {
         expect(ollama?.opts.env).toMatchObject({ ANTHROPIC_BASE_URL: 'http://localhost:11434', ANTHROPIC_API_KEY: '', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'qwen' });
         expect(ollama?.args).not.toContain('--effort');
         expect(ollama?.args).toContain('mcp__atlas,mcp__playwright,mcp__claude_ai_Atlassian,Bash,Read,Write,Edit,Glob,Grep');
-        expect(ollama?.opts.shell).toBe(false);
+        expect(ollama?.opts.windowsVerbatimArguments).toBe(false);
         expect(claude?.args).toEqual(expect.arrayContaining(['--effort', 'medium']));
         expect(claude?.opts.env['ANTHROPIC_BASE_URL']).toBeUndefined();
     });

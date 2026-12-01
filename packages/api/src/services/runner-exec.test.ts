@@ -501,7 +501,7 @@ describe('engine wrappers', () => {
                 { key: 'UNUSED', value: 'unused-value-2' },
             ]);
             await projectEnvFileService.dbUpsert('p1', [{ key: 'PROJ', value: 'proj-value-3' }]);
-            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}', setup_by_org_admin: true }).where('id', '=', 'p1').execute();
             await insertProjectRepo('p1', { id: 'repo-without-script' });
         });
 

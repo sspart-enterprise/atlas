@@ -55,17 +55,21 @@ function subjectOf(req: FastifyRequest): Promise<ISubject> {
 
 async function projectRole(subject: ISubject, projectId: string): Promise<ProjectRole | null> {
     if (subject.run?.project_id && subject.run.project_id !== projectId) return null;
-    if (subject.orgAdmin) return 'admin';
+    // An Assistant turn is the admin asking in chat (ADR 0050); an agent's run
+    // on an admin's Task must not delete projects or change members.
+    if (subject.orgAdmin && (!subject.run || subject.run.via === 'assistant')) return 'admin';
     // A run nobody started: a member of its own project; an org-level one
     // (no project either, e.g. a scout) works across projects as before P2.
-    if (!subject.userId) return subject.run && (!subject.run.project_id || subject.run.project_id === projectId) ? 'member' : null;
+    const runMember = subject.run && (!subject.run.project_id || subject.run.project_id === projectId) ? 'member' : null;
+    if (!subject.userId) return runMember;
     const row = await db
         .selectFrom('project_access')
         .select('role')
         .where('project_id', '=', projectId)
         .where('user_id', '=', subject.userId)
         .executeTakeFirst();
-    return (row?.role as ProjectRole | undefined) ?? null;
+    // An org admin's agent run holds what its user holds by membership, at least member where it runs.
+    return (row?.role as ProjectRole | undefined) ?? (subject.orgAdmin ? runMember : null);
 }
 
 /** No role → 404 (a non-member cannot learn the project exists); too low → 403. */
@@ -82,10 +86,10 @@ async function requireOrgAdminSubject(req: FastifyRequest): Promise<ISubject> {
     return s;
 }
 
-/** Who is looking, for copy that differs per viewer (failure hints). */
+/** Who is looking, for copy that differs per viewer (failure hints) and handler gates; a run is never an org admin here. */
 export async function viewerOf(req: FastifyRequest): Promise<{ id: string | null; orgAdmin: boolean }> {
     const s = await subjectOf(req);
-    return { id: s.userId, orgAdmin: s.orgAdmin };
+    return { id: s.userId, orgAdmin: s.orgAdmin && !s.run };
 }
 
 /** Project ids the request may read; null = every project (an org admin outside a run). */
@@ -291,8 +295,11 @@ async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {
     // M7: "Last used" means a request the token was allowed to make.
     if (req.principal?.kind === 'scim') await touchScimToken(req.principal.token);
     if (typeof rule === 'string') {
-        if (rule === 'org_admin') await requireOrgAdminSubject(req);
-        else if (rule === 'user' && req.principal?.kind !== 'user') {
+        if (rule === 'org_admin') {
+            // A run acts with its user's org role: an agent on an admin's Task would otherwise administer the org.
+            if (req.principal?.kind === 'run') throw new ApiError('forbidden', 'A run token cannot do org-admin work; sign in as an org admin', 403);
+            await requireOrgAdminSubject(req);
+        } else if (rule === 'user' && req.principal?.kind !== 'user') {
             throw new ApiError('forbidden', 'A signed-in user is required', 403);
         }
         return;

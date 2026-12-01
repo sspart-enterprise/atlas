@@ -7,7 +7,7 @@ import { startTurn } from './agent.js';
 import { saveAttachment } from './attachments.js';
 import { conversationsService } from './conversations.js';
 import { getAssistantSettings } from './settings.js';
-import { sendSlackText, slackApp, slackCall, type ISlackApp, type ISlackChat } from './slack-send.js';
+import { backfillSlackTeamId, sendSlackText, slackApp, slackCall, type ISlackApp, type ISlackChat } from './slack-send.js';
 
 // ADR 0052 — people DM the org's Slack app. Socket Mode: Atlas opens a
 // WebSocket to Slack (apps.connections.open), so it needs no public URL, the
@@ -32,6 +32,8 @@ interface ISlackMessageEvent {
     subtype?: string;
     bot_id?: string;
     user?: string;
+    /** The sender's home workspace; another one's for a Slack Connect guest. */
+    user_team?: string;
     text?: string;
     files?: ISlackFile[];
 }
@@ -44,7 +46,27 @@ interface ISlackAction {
 export interface ISlackEnvelope {
     envelope_id?: string;
     type: string;
-    payload?: { event?: ISlackMessageEvent; type?: string; user?: { id?: string }; actions?: ISlackAction[] };
+    payload?: {
+        /** events_api */
+        team_id?: string;
+        event?: ISlackMessageEvent;
+        type?: string;
+        /** interactive */
+        team?: { id?: string };
+        user?: { id?: string; team_id?: string };
+        actions?: ISlackAction[];
+    };
+}
+
+/**
+ * Users are matched by email alone, so an event from another workspace (an
+ * app installed twice, a Slack Connect guest) could be someone else with the
+ * same address. With the workspace stored, only its own members are heard.
+ */
+function fromOtherTeam(p: ISlackEnvelope['payload'], teamId: string): boolean {
+    const team = p?.team_id ?? p?.team?.id;
+    const userTeams = [p?.event?.user_team, p?.user?.team_id].filter((t) => t !== undefined);
+    return team !== teamId || userTeams.some((t) => t !== teamId);
 }
 
 const GREETING = 'Hi! I am the Atlas Assistant. Tell me what to do in Atlas: create a task, start a workflow, check a run, set a reminder…';
@@ -132,6 +154,10 @@ async function onAction(app: ISlackApp, slackUserId: string, action: ISlackActio
 export async function handleEnvelope(app: ISlackApp, env: ISlackEnvelope, log: Log): Promise<void> {
     try {
         const p = env.payload;
+        if ((env.type === 'events_api' || env.type === 'interactive') && app.teamId && fromOtherTeam(p, app.teamId)) {
+            log.warn({ team_id: p?.team_id ?? p?.team?.id }, '[assistant] Slack event from another workspace dropped');
+            return;
+        }
         if (env.type === 'events_api' && p?.event?.type === 'message') await onMessage(app, p.event);
         else if (env.type === 'interactive' && p?.type === 'block_actions' && p.user?.id) {
             for (const a of p.actions ?? []) await onAction(app, p.user.id, a);
@@ -184,6 +210,16 @@ export function startSlackInbound(log: Log): void {
             const app = (await getAssistantSettings()).configured ? await slackApp().catch(() => null) : null;
             if (!app) {
                 await sleep(30_000);
+                continue;
+            }
+            // Without its workspace no event can be checked, so none is taken until auth.test names it.
+            app.teamId ??= await backfillSlackTeamId(app.botToken).catch((err: unknown) => {
+                log.warn({ err }, '[assistant] Slack auth.test failed; not listening until it names the workspace');
+                return null;
+            });
+            if (!app.teamId) {
+                backoff = Math.min(backoff * 2, 60_000);
+                await sleep(backoff);
                 continue;
             }
             const opened = Date.now();

@@ -237,7 +237,7 @@ describe('createSessionOnRunner', () => {
         const terminalStart = () => sock.of('job.start').find((m) => m.job_type === 'terminal')!.payload as unknown as { redact: string[] };
 
         it('i) a project terminal carries only the values its setup script references', async () => {
-            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}' } as never).where('id', '=', 'p1').execute();
+            await testDb.updateTable('project_repos').set({ setup_sh_body: 'echo ${variable.USED}', setup_by_org_admin: true }).where('id', '=', 'p1').execute();
             await createSessionOnRunner(fakeReply(), base());
             const payload = terminalStart();
             expect(payload.redact).toEqual(['used-value-1']);

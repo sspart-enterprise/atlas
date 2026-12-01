@@ -109,7 +109,7 @@ beforeEach(async () => {
         .where('id', '=', 1)
         .execute();
     posts = [];
-    members = { 'u-1': { email: 'Admin@Atlas.test' }, 'u-2': { userPrincipalName: 'nobody@else.where' }, 'u-3': {} };
+    members = { 'u-1': { userPrincipalName: 'Admin@Atlas.test' }, 'u-2': { userPrincipalName: 'nobody@else.where' }, 'u-3': {}, 'u-4': { email: 'admin@atlas.test' } };
     tokenFails = false;
     tokenMode = 'ok';
     endorse = undefined;
@@ -131,6 +131,7 @@ const activity = (from: string, text: string, extra: Record<string, unknown> = {
     channelId: 'msteams',
     from: { id: from, aadObjectId: `aad-${from}` },
     conversation: { id: `conv-${from}`, conversationType: 'personal' },
+    channelData: { tenant: { id: TENANT } },
     text,
     ...extra,
 });
@@ -165,6 +166,15 @@ describe('Bot Framework tokens', () => {
         ['no service URL', `Bearer ${jwt(good({ serviceurl: undefined }))}`],
     ])('refuses %s', async (_label, header) => {
         expect(await verifyBotToken(header, APP_ID, svc())).toBe(false);
+    });
+
+    it('refuses an activity from another Entra tenant, even with a valid token', async () => {
+        const evil = '00000000-0000-4000-8000-000000000000';
+        expect((await deliver(activity('u-1', 'hi', { channelData: { tenant: { id: evil } } }))).statusCode).toBe(403);
+        expect((await deliver(activity('u-1', 'hi', { channelData: {} }))).statusCode).toBe(403);
+        expect((await deliver(activity('u-1', 'hi', { conversation: { id: 'c', conversationType: 'personal', tenantId: evil } }))).statusCode).toBe(403);
+        await new Promise((r) => setTimeout(r, 100));
+        expect(posts).toEqual([]);
     });
 
     it('refuses a key not endorsed for Teams', async () => {
@@ -205,12 +215,15 @@ describe('Teams chat', () => {
     it('turns away people with no Atlas account or no email, greets, and ignores group chats', async () => {
         await deliver(activity('u-2', 'hello there'));
         await deliver(activity('u-3', 'hello there'));
+        // An unverified `mail` naming an Atlas user is not who they are.
+        await deliver(activity('u-4', 'hello there'));
         await deliver(activity('u-1', 'help'));
         await deliver(activity('u-1', 'x', { conversation: { id: 'c', conversationType: 'channel' } }));
         await deliver(activity('u-1', 'x', { type: 'conversationUpdate' }));
-        await vi.waitFor(() => expect(texts()).toHaveLength(3));
+        await vi.waitFor(() => expect(texts()).toHaveLength(4));
         expect(texts()).toEqual([
             'nobody@else.where has no Atlas account. Ask your Atlas admin to invite you.',
+            'Teams did not tell me your email, so I cannot tell who you are in Atlas.',
             'Teams did not tell me your email, so I cannot tell who you are in Atlas.',
             expect.stringMatching(/^Hi! I am the Atlas Assistant/),
         ]);
@@ -245,6 +258,21 @@ describe('Teams chat', () => {
         await deliver(activity('u-1', '', { attachments: [{ contentType: 'text/html', content: {} }] }));
         await new Promise((r) => setTimeout(r, 200));
         expect(texts()).toEqual([]);
+    });
+
+    it('never downloads a file link off Microsoft hosts, nor sends the bot token there', async () => {
+        useScript(new AIMessage('ok'));
+        await deliver(
+            activity('u-1', 'look', {
+                attachments: [
+                    { contentType: 'image/png', contentUrl: 'https://evil.example/steal.png' },
+                    { contentType: 'application/vnd.microsoft.teams.file.download.info', name: 'meta', content: { downloadUrl: 'http://169.254.169.254/latest/meta-data/' } },
+                    { contentType: 'image/png', contentUrl: 'https://smba.trafficmanager.net.evil.example/x.png' },
+                ],
+            }),
+        );
+        await vi.waitFor(() => expect(texts()[0]).toMatch(/^I could not take/));
+        expect(texts()[0]).toBe('I could not take image.png: its link is not on a Microsoft host; meta: its link is not on a Microsoft host; image.png: its link is not on a Microsoft host');
     });
 
     it('sends approvals as an Adaptive Card and acts on a press by the owner only', async () => {

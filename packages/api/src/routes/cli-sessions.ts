@@ -29,7 +29,7 @@ import {
     CLI_DIALECT,
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
-import { requireUser } from '../services/principal.js';
+import { requireOrgAdmin, requireUser } from '../services/principal.js';
 import { assertLicenseWritable } from '../services/license.js';
 import { assertWithinBudget } from '../services/budgets.js';
 import { credentialsService } from '../services/credentials.js';
@@ -676,9 +676,9 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // the one with a destructive finalize step, so it should be impossible to
     // reach by accident from here.
     //
-    // It takes an arbitrary server-side path from the caller and spawns a
-    // process there; the global principal hook requires a signed-in session
-    // and a same-origin write, like every other route.
+    // On a runner the folder is on the caller's own machine. In local mode it
+    // is an arbitrary path on the API host with a process spawned there, so
+    // only an org admin may do that.
     app.post(
         '/api/cli/sessions/standalone',
         async (req: FastifyRequest, reply: FastifyReply) => {
@@ -707,6 +707,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
             // happily turn a relative path into one rooted at the API
             // process's cwd, which is not what the caller asked for. Require
             // absolute first, then normalise (collapsing any `..`).
+            requireOrgAdmin(req);
             const rawPath = body.folder_path.trim();
             if (!isAbsolute(rawPath)) {
                 return reply.status(400).send({

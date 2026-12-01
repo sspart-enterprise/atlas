@@ -7,11 +7,13 @@ import { broadcastSSE } from '../routes/events.js';
 import { commentsService } from './comments.js';
 import { resolveSpawn } from './cli-model-naming.js';
 import { ollamaEnv } from './ollama-env.js';
+import { hostEnv } from './git-env.js';
 import { isClaudeDialect, type AgentCli, type IPromptOneshotResult } from '@atlas/shared';
 import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
 import { extractClaudeResultText } from './run-outcome-parser.js';
 import { callRunner } from './runner-rpc.js';
 import { executionMode } from './runner-exec.js';
+import { tryWithAdvisoryLock } from './cluster-lock.js';
 import type {
     IAgent,
     IAgentMemory,
@@ -307,7 +309,7 @@ function spawnClaudeForMemory(agent: IAgent, prompt: string, cwd: string): Promi
             const resolved = resolveSpawn('claude', args);
             child = nodeSpawn(resolved.command, resolved.args, {
                 cwd,
-                env: { ...process.env, ...ollamaEnv(agent.cli, model) },
+                env: { ...hostEnv(), ...ollamaEnv(agent.cli, model) },
                 shell: resolved.useShell,
                 windowsHide: true,
                 stdio: ['pipe', 'pipe', 'pipe'],
@@ -500,19 +502,10 @@ export const agentMemoryService = {
         // Advisory lock keyed on the agent id. If another regen is in
         // flight, no-op and return the current memory row — losing
         // this race is fine: the in-flight regen is doing the work.
+        // tryWithAdvisoryLock holds the lock on one dedicated connection: through the pool,
+        // the unlock could run on another connection and leave the lock held forever.
         const lockKey = `agent-memory:${agentId}`;
-        const lockResult = await db
-            .executeQuery(
-                sql<{ acquired: boolean }>`SELECT pg_try_advisory_lock(hashtext(${lockKey})) AS acquired`.compile(
-                    db,
-                ),
-            );
-        const acquired = lockResult.rows[0]?.acquired ?? false;
-        if (!acquired) {
-            return ensureRow(agentId);
-        }
-
-        try {
+        const regen = async (): Promise<IAgentMemory> => {
             const runRows = await db
                 .selectFrom('agent_runs')
                 .selectAll()
@@ -564,11 +557,12 @@ export const agentMemoryService = {
             await chargeRegenToRun(opts.runId ?? lastRunId, answer.cost_usd);
 
             return after;
-        } finally {
-            await db.executeQuery(
-                sql`SELECT pg_advisory_unlock(hashtext(${lockKey}))`.compile(db),
-            );
-        }
+        };
+        const out: { memory?: IAgentMemory } = {};
+        const ran = await tryWithAdvisoryLock(lockKey, async () => {
+            out.memory = await regen();
+        });
+        return ran && out.memory ? out.memory : ensureRow(agentId);
     },
 
     /**

@@ -111,6 +111,14 @@ describe('assembleTemplates', () => {
         expect(files).toEqual(['spec.md']);
     });
 
+    it('skips a filename that is not a plain basename instead of writing outside the folder', async () => {
+        await insertTemplate({ id: 'evil', filename: '../../escape.md', body_md: 'x' });
+        await insertTemplate({ id: 'spec', filename: 'spec.md', body_md: '# Spec' });
+        const result = await assembleTemplates({ worktreePath });
+        expect(result.templatePaths).toEqual([join(worktreePath, '.atlas', 'templates', 'spec.md')]);
+        expect(existsSync(join(worktreePath, 'escape.md'))).toBe(false);
+    });
+
     it('produces an empty .atlas/templates/ when agent_templates is empty', async () => {
         const result = await assembleTemplates({ worktreePath });
 

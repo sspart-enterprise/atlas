@@ -204,7 +204,7 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
     const child = spawn(s.file, s.args, {
         cwd,
         env,
-        shell: s.shell,
+        windowsVerbatimArguments: s.verbatim,
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
     });

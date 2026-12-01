@@ -1,6 +1,7 @@
 import type { IAzdoProject } from '@atlas/shared';
 import { ApiError } from '../utils/errors.js';
 import { testApiBase } from './git-providers/host-env.js';
+import { balancedClause } from './query-clause.js';
 
 // Azure DevOps Boards REST client (ADR 0054). Written from Microsoft's
 // documented REST API 7.1; no real organization was available, so every shape
@@ -158,23 +159,8 @@ export function workItemWhere(q: WorkItemQuery): string {
         q.since ? `[System.ChangedDate] > ${wiqlString(q.since)}` : `[System.State] NOT IN (${q.finished.map(wiqlString).join(', ')})`,
         ...(q.clause ? [`(${q.clause})`] : []),
     ];
-    if (q.clause && !balanced(q.clause)) throw new ApiError('validation_error', 'Azure DevOps rejects this query: unbalanced parentheses or quotes', 400);
+    if (q.clause && !balancedClause(q.clause, 'double')) throw new ApiError('validation_error', 'Azure DevOps rejects this query: unbalanced parentheses or quotes', 400);
     return where.join(' AND ');
-}
-
-/** A clause that closes a parenthesis it didn't open could OR its way out of the source's scope. */
-function balanced(clause: string): boolean {
-    let depth = 0;
-    let quote: string | null = null;
-    for (const ch of clause) {
-        if (quote) {
-            // WIQL doubles a quote to escape it: '' closes and reopens, which nets out.
-            if (ch === quote) quote = null;
-        } else if (ch === "'" || ch === '"') quote = ch;
-        else if (ch === '(') depth++;
-        else if (ch === ')' && --depth < 0) return false;
-    }
-    return depth === 0 && quote === null;
 }
 
 /** The ids the query matches, oldest change first. Azure's message for a bad clause comes back as a validation_error. */

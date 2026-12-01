@@ -8,6 +8,8 @@ vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
     broadcastSSE: vi.fn(),
 }));
+// The connect-time guard (guarded-fetch.test.ts) speaks node:https; here Jira is the stubbed global fetch.
+vi.mock('../services/guarded-fetch.js', () => ({ guardedFetch: (url: string, init: RequestInit) => fetch(url, init) }));
 
 import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';

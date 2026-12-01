@@ -116,7 +116,9 @@ export async function connectRequest(code: string): Promise<IRunnerConnectReques
  * name the user already has rotates that runner's token (and un-revokes it):
  * one configured name is one runner. With `shared` (an org admin, checked by
  * the route) the runner has no owner and the same rule applies among shared
- * runners.
+ * runners. A runner that is online is never rotated: anyone can start a flow
+ * with its name, and approving that code must not silently hand its identity
+ * to another machine (409; stop it first, or pick another name).
  */
 export async function approveDeviceCode(
     code: string,
@@ -148,10 +150,13 @@ export async function approveDeviceCode(
         }
         const existing = await trx
             .selectFrom('runners')
-            .select('id')
+            .select(['id', 'status', 'revoked_at'])
             .where((eb) => (ownerId ? eb('user_id', '=', ownerId) : eb('user_id', 'is', null)))
             .where('name', '=', pending.name)
             .executeTakeFirst();
+        if (existing && existing.status === 'online' && existing.revoked_at === null) {
+            throw new ApiError('conflict', `The runner "${pending.name}" is connected right now. Stop it first, or configure this machine with another name.`, 409);
+        }
         const runnerId = existing?.id ?? randomUUID();
         const labels = shared ? { labels: shared.labels } : {};
         if (existing) {

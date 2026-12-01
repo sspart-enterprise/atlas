@@ -56,6 +56,7 @@ export async function pushSubscriptionsRoutes(app: FastifyInstance) {
         await db
             .deleteFrom('push_subscriptions')
             .where('endpoint', '=', body.endpoint)
+            .where('user_id', '=', requireUser(req).id)
             .execute();
         return reply.status(204).send();
     });

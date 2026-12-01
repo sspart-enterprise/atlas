@@ -2,6 +2,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import { sql } from 'kysely';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
+import { isTestRun } from '../git-providers/host-env.js';
+import { guardedFetch } from '../guarded-fetch.js';
 import { startTurn } from './agent.js';
 import { saveAttachment } from './attachments.js';
 import { conversationsService } from './conversations.js';
@@ -27,7 +29,8 @@ export interface ITeamsActivity {
     text?: string;
     value?: { atlas_decision?: string; approval_id?: string };
     from?: { id?: string; aadObjectId?: string };
-    conversation?: { id?: string; conversationType?: string };
+    conversation?: { id?: string; conversationType?: string; tenantId?: string };
+    channelData?: { tenant?: { id?: string } };
     attachments?: ITeamsAttachment[];
 }
 
@@ -35,13 +38,43 @@ const GREETING = 'Hi! I am the Atlas Assistant. Tell me what to do in Atlas: cre
 const FILE_INFO = 'application/vnd.microsoft.teams.file.download.info';
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' };
 
-/** The Atlas user behind a Teams sender: remembered, or matched once by the email Teams gives for them. */
+/**
+ * True when the activity comes from the org's own Entra tenant. The Bot
+ * Framework token proves only that Teams sent it: any tenant that installs a
+ * multi-tenant bot can message it, and its admins choose their people's UPNs.
+ */
+export function fromOrgTenant(a: ITeamsActivity, tenantId: string): boolean {
+    const named = [a.channelData?.tenant?.id, a.conversation?.tenantId].filter((t): t is string => !!t);
+    return named.length > 0 && named.every((t) => t.toLowerCase() === tenantId.toLowerCase());
+}
+
+// Hosts that may see the bot's token, and hosts Teams hands file links on.
+const BOT_HOSTS = /(^|\.)(botframework\.com|teams\.microsoft\.com|asm\.skype\.com)$|^smba\.trafficmanager\.net$/;
+const FILE_HOSTS = /(^|\.)(sharepoint\.com|sharepoint\.us|sharepoint-mil\.us|onedrive\.live\.com|1drv\.com)$/;
+const TEST_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Whether Atlas downloads `link` at all, and whether the bot token goes with it; the e2e fakes are loopback on a test run. */
+function fileHost(link: string): { bot: boolean } | null {
+    let u: URL;
+    try {
+        u = new URL(link);
+    } catch {
+        return null;
+    }
+    if (isTestRun() && TEST_HOSTS.has(u.hostname)) return { bot: true };
+    if (u.protocol !== 'https:') return null;
+    if (BOT_HOSTS.test(u.hostname)) return { bot: true };
+    return FILE_HOSTS.test(u.hostname) ? { bot: false } : null;
+}
+
+/** The Atlas user behind a Teams sender: remembered, or matched once by their user principal name. */
 async function atlasUserFor(chat: ITeamsChat, from: { id: string; aadObjectId?: string | undefined }): Promise<{ id: string } | { email: string | null }> {
     const teamsId = from.aadObjectId ?? from.id;
     let user = await db.selectFrom('users').select('id').where('teams_user_id', '=', teamsId).where('status', '=', 'active').executeTakeFirst();
     if (!user) {
-        const member = await teamsCall<{ email?: string; userPrincipalName?: string }>(chat, `v3/conversations/${encodeURIComponent(chat.conversationId)}/members/${encodeURIComponent(from.id)}`);
-        const email = member.email ?? member.userPrincipalName ?? null;
+        // Never `email`: it is the account's `mail` attribute, which nothing verifies, so it could name any Atlas user.
+        const member = await teamsCall<{ userPrincipalName?: string }>(chat, `v3/conversations/${encodeURIComponent(chat.conversationId)}/members/${encodeURIComponent(from.id)}`);
+        const email = member.userPrincipalName ?? null;
         if (!email) return { email: null };
         user = await db.selectFrom('users').select('id').where(sql<string>`lower(email)`, '=', email.toLowerCase()).where('status', '=', 'active').executeTakeFirst();
         if (!user) return { email };
@@ -60,8 +93,11 @@ async function takeFiles(app: ITeamsApp, conversationId: string, list: ITeamsAtt
         if (!file) continue;
         const name = a.name ?? `image.${a.contentType?.split('/')[1] ?? 'png'}`;
         try {
-            const headers: Record<string, string> = a.contentType === FILE_INFO ? {} : { Authorization: `Bearer ${await botToken(app)}` };
-            const res = await fetch(file, { headers, signal: AbortSignal.timeout(30_000) });
+            // The link is the activity's, and a sender's client can put any URL there.
+            const host = fileHost(file);
+            if (!host) throw new Error('its link is not on a Microsoft host');
+            const headers: Record<string, string> = a.contentType !== FILE_INFO && host.bot ? { Authorization: `Bearer ${await botToken(app)}` } : {};
+            const res = await guardedFetch(file, { headers, timeoutMs: 30_000 });
             if (!res.ok) throw new Error(`download failed (${res.status})`);
             const mime = a.contentType === FILE_INFO ? (MIME[a.content?.fileType ?? ''] ?? 'text/plain') : (a.contentType as string);
             ids.push((await saveAttachment(conversationId, name, mime, Buffer.from(await res.arrayBuffer()))).id);

@@ -6,6 +6,7 @@ import type { DB } from '../db/types.js';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { assertCredentialFitsUrl, providerIdFor } from './git-providers/provider-id.js';
+import { orgOnlySecretKey } from './project-setup-runner.js';
 
 // ADR 0018 — a Project's repos. Every repo is a `project_repos` row and they
 // are all equal; the rows carrying a project's own id are the ones migration
@@ -166,9 +167,20 @@ async function update(
         max_concurrent_tasks?: number | undefined;
         branch_url_template?: string | null | undefined;
         test_command?: string | null | undefined;
-    }
+    },
+    orgAdmin = false,
 ): Promise<IProjectRepo> {
     if (patch.branch_url_template) assertBranchTemplate(patch.branch_url_template);
+    if (!orgAdmin && (patch.setup_sh_body !== undefined || patch.setup_ps1_body !== undefined)) {
+        const key = await orgOnlySecretKey(projectId, repoId, `${patch.setup_sh_body ?? ''}\n${patch.setup_ps1_body ?? ''}`);
+        if (key) {
+            throw new ApiError(
+                'forbidden',
+                `\${variable.${key}} is an org shared secret: only an org admin can use it in a setup script. Add ${key} to this project's or repo's secrets instead.`,
+                403,
+            );
+        }
+    }
     if (patch.credential_id !== undefined) {
         const cred = await db.selectFrom('credentials').select(['id', 'label', 'host']).where('id', '=', patch.credential_id).executeTakeFirst();
         if (!cred) throw new ApiError('validation_error', 'Credential not found', 400);
@@ -180,9 +192,13 @@ async function update(
             .executeTakeFirst();
         // Only a swap is checked, so a pair stored before this gate can still
         // be edited in its other fields (run time refuses to use it).
-        if (repo && repo.credential_id !== cred.id) assertCredentialFitsUrl(cred, repo.git_url);
+        if (repo && repo.credential_id !== cred.id) {
+            assertCredentialFitsUrl(cred, repo.git_url);
+            assertMayAttach(cred, orgAdmin);
+        }
     }
-    const values = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    const values: Record<string, unknown> = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    if (patch.setup_sh_body !== undefined || patch.setup_ps1_body !== undefined) values['setup_by_org_admin'] = orgAdmin;
     const q = db.updateTable('project_repos').where('id', '=', repoId).where('project_id', '=', projectId);
     const row =
         Object.keys(values).length > 0
@@ -246,9 +262,22 @@ export function branchUrl(repo: Pick<IProjectRepo, 'git_url' | 'branch_url_templ
 }
 
 /** 400 when the credential belongs to another provider than the one owning `gitUrl`. A missing credential is left to the caller's own check. */
-async function assertCredentialFits(credentialId: string, gitUrl: string): Promise<void> {
+/**
+ * A generic credential fits every host that no provider owns, and linking a
+ * repo sends its token there: only an org admin, who holds the credential
+ * anyway, may point it at a host.
+ */
+function assertMayAttach(cred: { host: string }, orgAdmin: boolean): void {
+    if (cred.host === 'generic' && !orgAdmin) {
+        throw new ApiError('forbidden', 'Only an org admin can attach a Generic git credential to a repo', 403);
+    }
+}
+
+async function assertCredentialFits(credentialId: string, gitUrl: string, orgAdmin: boolean): Promise<void> {
     const cred = await db.selectFrom('credentials').select(['label', 'host']).where('id', '=', credentialId).executeTakeFirst();
-    if (cred) assertCredentialFitsUrl(cred, gitUrl);
+    if (!cred) return;
+    assertCredentialFitsUrl(cred, gitUrl);
+    assertMayAttach(cred, orgAdmin);
 }
 
 /** Unregisters a repo (its folder stays on disk) and drops it from every Task of the project. */

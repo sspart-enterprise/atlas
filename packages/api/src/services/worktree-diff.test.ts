@@ -1,7 +1,7 @@
 import { describe, expect, it, afterEach } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -285,6 +285,19 @@ describe('getWorktreeDiffSummary — uncommitted scope', () => {
             deletions: 0,
             binary: false,
         });
+    });
+
+    it.skipIf(process.platform === 'win32')('never reads the target of an untracked symlink', async () => {
+        const wt = await seededRepo();
+        const outside = mkdtempSync(join(tmpdir(), 'wt-diff-outside-'));
+        writeFileSync(join(outside, 'secret'), 'a\nb\nc\n');
+        symlinkSync(join(outside, 'secret'), join(wt, 'leak'));
+        try {
+            const res = await summary(wt);
+            expect(res.uncommitted.files.find((f) => f.path === 'leak')).toBeUndefined();
+        } finally {
+            rmSync(outside, { recursive: true, force: true });
+        }
     });
 
     // `--untracked-files=all`: the git default collapses an untracked

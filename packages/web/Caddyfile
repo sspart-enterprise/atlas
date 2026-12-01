@@ -17,6 +17,18 @@
 https://localhost:{$ATLAS_HTTPS_PORT}, https://127.0.0.1:{$ATLAS_HTTPS_PORT} {
 	tls internal
 
+	# Caddy serves the web app here, so it sends the API's security headers
+	# itself (packages/api/src/server.ts); `?` leaves the API's own on /api.
+	# The sha256 is index.html's inline theme script: change one, change both
+	# (plugins/static-web.test.ts checks). No HSTS: it would pin every
+	# localhost port, the plain-http dev server included, to https.
+	header {
+		?Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-DrDejvFNSZ6WS3e36ANqgkkWzO/c3nq3+elBemn14j8='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' wss://localhost:{$ATLAS_HTTPS_PORT} wss://127.0.0.1:{$ATLAS_HTTPS_PORT}; worker-src 'self'; upgrade-insecure-requests"
+		?X-Frame-Options DENY
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+	}
+
 	# The API compresses its own responses; Caddy passes them through.
 	# flush_interval -1 keeps the SSE stream (/api/events) unbuffered;
 	# WebSockets (terminal sessions) upgrade through reverse_proxy as-is.

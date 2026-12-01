@@ -188,6 +188,15 @@ describe('MarkdownPreview', () => {
         for (const t of ['a', 'b', 'c', 'd', 'e']) expect(container.textContent).toContain(t);
     });
 
+    it('drops a /\\host link, which browsers read as protocol-relative, and keeps a same-origin path', () => {
+        const { container } = renderWithProviders(<MarkdownPreview source={'[f](/\\evil.example) [g](/tasks/ATL-1) [h](https://example.com)'} />);
+        const links = container.querySelectorAll('a');
+        const hrefs = [...links].map((a) => a.getAttribute('href') ?? '');
+        expect(hrefs.filter((h) => /^\/[/\\]/.test(h))).toEqual([]);
+        expect(hrefs.slice(-2)).toEqual(['/tasks/ATL-1', 'https://example.com']);
+        expect(links[links.length - 1]).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
     it('shows raw HTML as text and never creates its elements', () => {
         const { container } = renderWithProviders(
             <MarkdownPreview source={'<script>window.__x = 1</script>\n\nhi <img src=x onerror="alert(1)"> <b>bold</b>'} />

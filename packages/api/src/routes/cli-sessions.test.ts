@@ -2947,6 +2947,13 @@ describe('POST /api/cli/sessions/standalone', () => {
         expect((res.json() as { title: string }).title).toBe(basename(folder));
     });
 
+    it('is for org admins only: a member opens no terminal on the API host', async () => {
+        const cookie = await ensureTestSession('member');
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions/standalone', headers: { cookie }, payload: { folder_path: folder } });
+        expect(res.statusCode).toBe(403);
+        expect(mockPtys).toHaveLength(0);
+    });
+
     it('rejects a relative folder_path', async () => {
         const res = await app.inject({
             method: 'POST',

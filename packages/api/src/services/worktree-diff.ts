@@ -39,7 +39,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
-import { stat, readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type {
     CliSessionDiffFile,
@@ -393,7 +393,8 @@ async function describeUntracked(
             continue;
         }
         try {
-            const info = await stat(join(worktreePath, p));
+            // lstat: an agent-made symlink to ~/.ssh/id_rsa must not have its target read.
+            const info = await lstat(join(worktreePath, p));
             if (!info.isFile()) continue;
             if (info.size > MAX_UNTRACKED_FILE_BYTES || info.size > budget) {
                 out.push({ ...base, too_large: true });

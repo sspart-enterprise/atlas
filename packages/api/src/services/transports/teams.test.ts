@@ -1,6 +1,15 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { teamsTransport } from './teams.js';
 import type { INotifyChannel } from '../user-preferences.js';
+import { guardedFetch } from '../guarded-fetch.js';
+import type * as GuardedFetch from '../guarded-fetch.js';
+
+// The real guard (its own tests cover it) unless a case answers for the receiver.
+vi.mock('../guarded-fetch.js', async (orig) => {
+    const real = await orig<typeof GuardedFetch>();
+    return { guardedFetch: vi.fn(real.guardedFetch) };
+});
+const post = vi.mocked(guardedFetch);
 
 const WEBHOOK = 'https://example.invalid/teams/webhook?sig=stub';
 
@@ -14,7 +23,7 @@ const channel = (webhook_url: string | null = WEBHOOK): INotifyChannel => ({
 });
 
 beforeEach(() => {
-    vi.restoreAllMocks();
+    post.mockReset();
 });
 
 describe('teamsTransport.isConfigured', () => {
@@ -29,13 +38,13 @@ describe('teamsTransport.isConfigured', () => {
 
 describe('teamsTransport.send', () => {
     it('silently no-ops when unconfigured', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+        const fetchSpy = post;
         await teamsTransport.send('hi', channel(null));
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('POSTs an Adaptive Card JSON body to the webhook', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 202 }));
+        const fetchSpy = post.mockResolvedValue(new Response('OK', { status: 202 }));
         await teamsTransport.send('hello', channel());
         expect(fetchSpy).toHaveBeenCalledTimes(1);
         const [url, init] = fetchSpy.mock.calls[0]!;
@@ -57,7 +66,7 @@ describe('teamsTransport.send', () => {
     });
 
     it('preserves multi-line messages (wrap: true)', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 202 }));
+        const fetchSpy = post.mockResolvedValue(new Response('OK', { status: 202 }));
         await teamsTransport.send('line one\nline two', channel());
         const body = JSON.parse((fetchSpy.mock.calls[0]![1] as RequestInit).body as string) as {
             body: Array<{ text: string; wrap: boolean }>;
@@ -65,9 +74,15 @@ describe('teamsTransport.send', () => {
         expect(body.body[0]).toEqual({ type: 'TextBlock', text: 'line one\nline two', wrap: true });
     });
 
-    it('throws when the webhook returns non-2xx', async () => {
-        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('bad request', { status: 400 }));
-        await expect(teamsTransport.send('x', channel())).rejects.toThrow(/400/);
+    it('throws with the status only when the webhook returns non-2xx', async () => {
+        post.mockResolvedValue(new Response('internal secret page', { status: 400 }));
+        await expect(teamsTransport.send('x', channel())).rejects.toThrow(/^Teams webhook error 400$/);
+    });
+
+    it('refuses a webhook on a link-local address or with credentials in its URL', async () => {
+        await expect(teamsTransport.send('x', channel('https://[fe80::1]/hook'))).rejects.toThrow(/link-local/);
+        await expect(teamsTransport.send('x', channel('https://192.168.1.20/hook'))).rejects.toThrow(/private/);
+        await expect(teamsTransport.send('x', channel('https://user:pw@example.invalid/hook'))).rejects.toThrow(/not an https/);
     });
 });
 
@@ -79,19 +94,19 @@ describe('teamsTransport.test', () => {
     });
 
     it("returns ok and the 'Microsoft Teams (Power Automate)' label on success", async () => {
-        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 202 }));
+        post.mockResolvedValue(new Response('OK', { status: 202 }));
         expect(await teamsTransport.test(channel())).toEqual({ ok: true, endpoint_label: 'Microsoft Teams (Power Automate)' });
     });
 
     it('returns the error when the webhook responds non-2xx', async () => {
-        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('schema mismatch', { status: 400 }));
+        post.mockResolvedValue(new Response('schema mismatch', { status: 400 }));
         const r = await teamsTransport.test(channel());
         expect(r.ok).toBe(false);
         expect(r.error).toContain('400');
     });
 
     it('uses String(err) when fetch throws a non-Error', async () => {
-        vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => {
+        post.mockImplementationOnce(() => {
             throw 'non-error-fetch-teams';
         });
         expect(await teamsTransport.test(channel())).toEqual({ ok: false, error: 'non-error-fetch-teams' });

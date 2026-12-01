@@ -23,6 +23,8 @@ export class SsoLoginError extends Error {
 export interface ISsoIdentity {
     protocol: 'oidc' | 'saml';
     subject: string;
+    /** OIDC's bare `sub`, which older Atlas versions stored before subjects were scoped by issuer. */
+    legacySubject?: string;
     email: string;
     name: string | null;
     /** `null` means unknown, which is not the same as "in no group". */
@@ -66,6 +68,16 @@ export async function provisionSsoUser(
         .selectAll()
         .where(column, '=', id.subject)
         .executeTakeFirst();
+    if (!user && id.legacySubject) {
+        // Moved to the scoped form on first match, so a later IdP with the same `sub` cannot match it.
+        user = await db
+            .updateTable('users')
+            .set({ oidc_subject: id.subject })
+            .where('oidc_subject', '=', id.legacySubject)
+            .returningAll()
+            .executeTakeFirst()
+            .catch(raced);
+    }
     if (!user) {
         const byEmail = await findUserByEmail(email);
         if (byEmail) {
@@ -73,19 +85,19 @@ export async function provisionSsoUser(
                 throw new SsoLoginError('deactivated', 'user is deactivated');
             if (byEmail[column])
                 throw new SsoLoginError(failed, 'account is linked to another identity');
-            // SAML has no email_verified: whoever controls the email attribute
-            // at the IdP must never reach a break-glass (password) account.
-            if (id.protocol === 'saml' && byEmail.password_hash) {
-                throw new SsoLoginError('sso_failed', 'a password account cannot sign in by SAML');
+            // Whoever controls the email at the IdP (SAML has no email_verified; an OIDC
+            // IdP may let users edit theirs) must never reach a break-glass (password) account.
+            if (byEmail.password_hash) {
+                throw new SsoLoginError(failed, `a password account cannot sign in by ${id.protocol === 'saml' ? 'SAML' : 'OIDC'}`);
             }
-            // Conditional on the row still being unlinked (and, for SAML,
-            // password-free): two identities racing for one email link once.
+            // Conditional on the row still being unlinked and password-free:
+            // two identities racing for one email link once.
             const linked = await db
                 .updateTable('users')
                 .set(column === 'oidc_subject' ? { oidc_subject: id.subject } : { saml_subject: id.subject })
                 .where('id', '=', byEmail.id)
                 .where(column, 'is', null)
-                .$if(id.protocol === 'saml', (qb) => qb.where('password_hash', 'is', null))
+                .where('password_hash', 'is', null)
                 .returningAll()
                 .executeTakeFirst()
                 .catch(raced);

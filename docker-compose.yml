@@ -20,7 +20,7 @@ services:
       - "-c"
       - "pg_stat_statements.max=5000"
     ports:
-      - "5500:5432"
+      - "127.0.0.1:5500:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-atlas}
       POSTGRES_USER: ${POSTGRES_USER:-atlas}
@@ -53,7 +53,7 @@ services:
       - "-c"
       - "pg_stat_statements.max=5000"
     ports:
-      - "5510:5432"
+      - "127.0.0.1:5510:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB_PROD:-atlas_prod}
       POSTGRES_USER: ${POSTGRES_USER_PROD:-atlas}

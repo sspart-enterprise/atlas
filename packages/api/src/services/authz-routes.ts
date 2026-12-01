@@ -13,7 +13,7 @@ import { runProject } from './transcript-search.js';
 //   list      — any principal; the handler filters by `visibleProjectIds`
 //   org_read  — any principal; org library or org-wide reference data
 //   user      — a signed-in person only (not a run token)
-//   org_admin — org admins only
+//   org_admin — org admins in person only: a run token acts with its user's org role, so it is refused
 //   runner    — a runner token only (the gateway); a runner token is refused everywhere else
 //   scim      — a SCIM token only (/api/scim/v2); a SCIM token is refused everywhere else
 //   handler   — the handler checks the project role itself (its target is in a multipart body)
@@ -305,11 +305,10 @@ const ownRunnerOnly = async (req: FastifyRequest, subject: ISubject) => {
     if (!row || subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Runner not found', 404);
 };
 
-/** An agent may write its own memory from its run; otherwise memory is org library. */
+/** An agent may write its own memory from its run; otherwise memory is org library (an org admin in person or through the Assistant). */
 const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
-    if (subject.orgAdmin && !subject.run) return;
+    if (subject.orgAdmin && (!subject.run || subject.run.via === 'assistant')) return;
     if (subject.run && subject.run.agent_id === params(req)['id']) return;
-    if (subject.orgAdmin) return;
     throw new ApiError('forbidden', 'Org admins only', 403);
 };
 
@@ -324,7 +323,7 @@ function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
             const project = await runProject(id);
             if (project === undefined) return;
             if (project === null) {
-                if (subject.orgAdmin || (subject.userId && row.triggered_by_user_id === subject.userId)) return;
+                if ((subject.orgAdmin && !subject.run) || (subject.userId && row.triggered_by_user_id === subject.userId)) return;
                 throw new ApiError('forbidden', 'Only who started this run or an org admin can do that', 403);
             }
             const { assertInWorkScope, requireProjectRole } = await import('./authz.js');
@@ -380,6 +379,30 @@ const noRunLogSink = refuseRun('A run token cannot read or change log sinks');
 
 /** Listing a credential's repos spends its token on the host's API: a person adding a repo, never an agent. */
 const noRunRepoList = refuseRun('A run token cannot list a credential’s repositories');
+
+/**
+ * The Atlas Assistant's catalog tools write the org library over a chat token
+ * (ADR 0050), asking the person before each write; an agent's run or a
+ * terminal never does, whoever its user is.
+ */
+const orgAdminOrAssistant: RouteRule = {
+    custom: async (_req, s) => {
+        if (s.run && s.run.via !== 'assistant') throw new ApiError('forbidden', 'A run token cannot do org-admin work', 403);
+        if (!s.orgAdmin) throw new ApiError('forbidden', 'Org admins only', 403);
+    },
+};
+
+/**
+ * Personal rows a run reaches through `actingUserId`. A run that names its
+ * user (a person started it, a terminal, an Assistant turn) acts for that
+ * person; one that names nobody would fall back to the Task's owner or the
+ * oldest org admin, so it is refused.
+ */
+const personalNamedRun: RouteRule = {
+    custom: async (_req, s) => {
+        if (s.run && !s.userId) throw new ApiError('forbidden', 'A run nobody started cannot change reminders or send notifications for anyone', 403);
+    },
+};
 
 const orgAdminUser = (check: typeof noRunToken): RouteRule => ({
     custom: async (req, s) => {
@@ -497,23 +520,23 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/runner/connections': 'runner',
     'GET /api/reminders': 'personal',
     'GET /api/reminders/:id/fires': 'personal',
-    'POST /api/reminders/:id/snooze': 'personal',
+    'POST /api/reminders/:id/snooze': personalNamedRun,
     'GET /api/reminders/:id': 'personal',
-    'POST /api/reminders': 'personal',
-    'PATCH /api/reminders/:id': 'personal',
-    'DELETE /api/reminders/:id': 'personal',
-    'GET /api/scratch-pad': 'personal',
-    'GET /api/scratch-pad/:id': 'personal',
-    'POST /api/scratch-pad': 'personal',
-    'PATCH /api/scratch-pad/:id': 'personal',
-    'DELETE /api/scratch-pad/:id': 'personal',
+    'POST /api/reminders': personalNamedRun,
+    'PATCH /api/reminders/:id': personalNamedRun,
+    'DELETE /api/reminders/:id': personalNamedRun,
+    'GET /api/scratch-pad': 'user',
+    'GET /api/scratch-pad/:id': 'user',
+    'POST /api/scratch-pad': 'user',
+    'PATCH /api/scratch-pad/:id': 'user',
+    'DELETE /api/scratch-pad/:id': 'user',
     'GET /api/notifications': 'personal',
     'PATCH /api/notifications/:id/sent': 'personal',
     'POST /api/notifications/:id/resend': 'personal',
     'POST /api/notifications/:id/cancel': 'personal',
     'POST /api/notifications/mark-all-read': 'personal',
     'POST /api/notifications/:id/read': 'personal',
-    'POST /api/notifications/send-external': 'personal',
+    'POST /api/notifications/send-external': personalNamedRun,
     'GET /api/push-subscriptions/vapid-public-key': 'org_read',
     'POST /api/push-subscriptions/subscribe': 'user',
     'POST /api/push-subscriptions/unsubscribe': 'user',
@@ -521,6 +544,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/events': 'user',
     'GET /api/cli/sessions': 'user',
     'POST /api/cli/sessions': member(bodyProject('project_id')),
+    // A terminal in any folder on the API host (local execution mode): the host's own shell.
     'POST /api/cli/sessions/standalone': 'user',
     // Runners (Enterprise P3).
     'GET /api/runners/connect': 'runner',
@@ -551,19 +575,20 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Org library (admins edit, members read).
     'GET /api/agents': 'org_read',
     'GET /api/agents/:id': 'org_read',
-    'POST /api/agents': 'org_admin',
-    'PATCH /api/agents/:id': 'org_admin',
-    'DELETE /api/agents/:id': 'org_admin',
+    'POST /api/agents': orgAdminOrAssistant,
+    'PATCH /api/agents/:id': orgAdminOrAssistant,
+    'DELETE /api/agents/:id': orgAdminOrAssistant,
     'GET /api/agents/:id/runs': 'list',
     'GET /api/agents/:id/checklists': 'org_read',
-    'PUT /api/agents/:id/checklists': 'org_admin',
+    'PUT /api/agents/:id/checklists': orgAdminOrAssistant,
     'GET /api/agents/:id/memory': 'org_read',
     'PUT /api/agents/:id/memory': { custom: agentMemoryWrite },
     'POST /api/agents/:id/memory/regenerate': 'org_admin',
     'GET /api/agents/:id/memory/history': 'org_read',
     'GET /api/agents/:id/commit-verifications': 'list',
     'GET /api/agents/:id/prompt-versions': 'org_read',
-    'POST /api/agents/:id/compile-prompt': 'org_read',
+    // The agent is org library; a named item's title, comments and spec go into the prompt.
+    'POST /api/agents/:id/compile-prompt': viewer((req) => projectOfItem(str(body(req)['issue_id'])), { scope: (req) => itemTarget(str(body(req)['issue_id'])) }),
     'GET /api/agents/:id/tests': 'org_admin',
     'GET /api/agents/:id/cost-estimate': 'org_read',
     'GET /api/agents/:id/starter-tests': 'org_read',
@@ -590,7 +615,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/agents/import': 'org_admin',
     'GET /api/marketplace/agents': 'org_read',
     'GET /api/marketplace/agents/:id': 'org_read',
-    'POST /api/marketplace/agents/:id/install': 'org_admin',
+    'POST /api/marketplace/agents/:id/install': orgAdminOrAssistant,
     'GET /api/marketplace/agents/:catalog_id/diff/:agent_id': 'org_read',
     'GET /api/marketplace/agents/:id/export': 'org_read',
     'GET /api/roles': 'org_read',
@@ -639,7 +664,8 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/projects/paged': 'list',
     'GET /api/projects/task-summary': 'list',
     'GET /api/projects/prefix-available': 'org_read',
-    'GET /api/projects/folder-origin': 'user',
+    // Probes a path on the API host.
+    'GET /api/projects/folder-origin': 'org_admin',
     'POST /api/projects': 'user',
     'GET /api/repos': 'list',
     'GET /api/projects/:id': viewer(P),
@@ -657,7 +683,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'PATCH /api/projects/:id/members/:userId': admin(P),
     'DELETE /api/projects/:id/members/:userId': admin(P),
     'GET /api/projects/:id/repos': viewer(P),
-    'POST /api/projects/:id/repos': admin(P),
+    'POST /api/projects/:id/repos': { ...admin(P), check: noRunWrite },
     'PATCH /api/projects/:id/repos/:repoId': { ...admin(P), check: noRunWrite },
     'DELETE /api/projects/:id/repos/:repoId': admin(P),
     'POST /api/projects/:id/repos/:repoId/reveal': member(P),

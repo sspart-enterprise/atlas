@@ -86,7 +86,7 @@ Fill in `deploy/.env`:
 | `ATLAS_PUBLIC_URL` | The `https://` origin people open, for example `https://atlas.acme.com`. Browser writes must come from this origin; SSO redirects and the runner download use it. |
 | `ATLAS_MASTER_KEY` | Base64 of 32 random bytes: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Every stored secret (SSO client secret, git credentials, project secrets) is encrypted under it. |
 | `ATLAS_HTTP_PORT` | The host port your ingress forwards to (default 8080). |
-| `ATLAS_TRUST_PROXY` | `true`, or your proxies' addresses / CIDRs, so the audit log and login throttling see real client addresses. |
+| `ATLAS_TRUST_PROXY` | Your reverse proxy's address or CIDR (a comma list for several, for example `10.0.0.5,10.1.0.0/16`), so the audit log and login throttling see real client addresses. Prefer this to `true`: `true` believes any client's own `X-Forwarded-For` header, so anyone who reaches the server can pose as any address and dodge per-address sign-in limits. |
 | `ATLAS_GITHUB_HOST` | Optional. `github.com` (default), or the hostname of one GitHub Enterprise Server, for example `github.example.com`. See [GitHub Enterprise Server](#github-enterprise-server). |
 | `ATLAS_GITLAB_HOST` | Optional. `gitlab.com` (default), or the hostname of one self-managed GitLab, for example `gitlab.example.com`. Must differ from `ATLAS_GITHUB_HOST`. See [GitLab](#gitlab). |
 | `ATLAS_BITBUCKET_DC_HOST` | Optional. The hostname of one Bitbucket Data Center, for example `bitbucket.example.com` (no context path). Must differ from the GitHub and GitLab hosts. Unset: Data Center URLs are generic. Bitbucket Cloud needs no setting. See [Bitbucket](#bitbucket). |

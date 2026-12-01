@@ -273,6 +273,12 @@ describe('marketplaceService', () => {
         expect(['cat-y', 'cat-y-fork']).toContain(row?.installed_agent_id);
     });
 
+    it('search reads % and _ in the query literally', async () => {
+        await insertCatalogAgent({ id: 'cat-like' });
+        expect((await marketplaceService.search({ query: '%' })).find((r) => r.id === 'cat-like')).toBeUndefined();
+        expect((await marketplaceService.search({ query: '_' })).find((r) => r.id === 'cat-like')).toBeUndefined();
+    });
+
     it('search treats detached local agents as not installed', async () => {
         await insertCatalogAgent({ id: 'cat-detach' });
         const installed = await marketplaceService.install('cat-detach');

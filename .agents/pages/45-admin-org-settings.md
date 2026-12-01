@@ -18,7 +18,7 @@ the org-level tabs that used to live in Settings (Shared Secrets, Model Registry
 - The API audits a real change as `org.update` with `{ field: { from, to } }`; a no-op save writes nothing.
 
 ## `/admin/secrets` — Shared secrets (`SharedSecretsTab`)
-Org-wide `${variable.KEY}` values project setup scripts reference (`GET/PUT /api/environment-secrets`, reveal via `GET /api/environment-secrets/:key/value`). Rows: UPPER_SNAKE_CASE key + masked value; **Add secret**, delete, **Save** (untouched rows keep their stored value). A failed save says "Could not save shared secrets" and keeps the edit.
+Org-wide `${variable.KEY}` values project setup scripts reference — only scripts an org admin saved (`project_repos.setup_by_org_admin`, migration 057) read them; a project admin's script sees project and repo secrets only (`GET/PUT /api/environment-secrets`, reveal via `GET /api/environment-secrets/:key/value`). Rows: UPPER_SNAKE_CASE key + masked value; **Add secret**, delete, **Save** (untouched rows keep their stored value). A failed save says "Could not save shared secrets" and keeps the edit.
 
 ## `/admin/models` — Model registry (`ModelRegistryTab`)
 Six `CliCard` sections (Claude / Copilot / Ollama / OpenAI Codex CLI, seeded `gpt-5.3-codex` and `gpt-5.4` / Gemini CLI, seeded `gemini-2.5-pro` and `gemini-3.5-flash` / OpenCode, seeded `ollama/qwen2.5:7b`), rendered from `AGENT_CLIS`. Each model row: `model_name` + optional note + Remove button. Add row commits via `useCreateCliModel` (Enter key in either input triggers Add). Remove opens a confirmation dialog (`ConfirmRemoveModelDialog`); only the confirm button fires `useRemoveCliModel`. Cancel/X close without mutation.
