@@ -51,7 +51,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     };
 });
 
-const { runAgent, runSetup } = await import('./agent-run.js');
+const { runAgent, runSetup, writeFiles } = await import('./agent-run.js');
 const { prepareCheckout } = await import('./git.js');
 const { maskEnvText, setEnvFile } = await import('./env-file.js');
 
@@ -450,4 +450,17 @@ describe('agent.run with the env file (W11 Task 2, fix round I2)', () => {
         expect(out).not.toContain(value);
         expect(out.length).toBeLessThanOrEqual(8 * 1024 * 1024);
     }, 60_000);
+});
+
+describe('writeFiles', () => {
+    it('writes inside its root and refuses a path that climbs out of it', () => {
+        const root = mkdtempSync(join(tmpdir(), 'atlas-write-'));
+        try {
+            expect(writeFiles(root, { 'a/b.md': 'x' })).toEqual([join(root, 'a/b.md')]);
+            expect(() => writeFiles(root, { '../escape.md': 'x' })).toThrow(/refusing to write outside/);
+            expect(existsSync(join(root, '..', 'escape.md'))).toBe(false);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
 });

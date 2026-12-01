@@ -147,6 +147,21 @@ describe('/api/me/jira', () => {
         }
     });
 
+    it('asks the outbound guard to refuse hosts inside the network for a member\'s site URL', async () => {
+        const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            await app.inject({
+                method: 'POST',
+                url: '/api/me/jira/test',
+                payload: { site_url: 'https://acme.atlassian.net', email: 'me@acme.test', api_token: 'tok' },
+            });
+            expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ allowPrivate: false }));
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     // The token is stored encrypted and no read route returns it, so the Settings
     // field could never show which token is in place. Reveal is a separate,
     // audited call — same read model as credentials and shared secrets.

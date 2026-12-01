@@ -65,7 +65,15 @@ async function projectOfItem(id: string | undefined): Promise<string | undefined
 
 const projectParam = (name: string): Resolver => (req) => projectById(params(req)[name]);
 const itemParam = (name: string): Resolver => (req) => projectOfItem(params(req)[name]);
-const bodyProject = (field: string): Resolver => (req) => projectById(str(body(req)[field]));
+/** A project named in a query or body: unlike a path id the handler may never look it up, so a stale one is refused here, not skipped. */
+async function namedProject(v: unknown): Promise<string | undefined> {
+    if (v === undefined || v === null) return undefined;
+    const id = await projectById(str(v));
+    if (!id) throw new ApiError('not_found', 'Project not found', 404);
+    return id;
+}
+
+const bodyProject = (field: string): Resolver => (req) => namedProject(body(req)[field]);
 
 const commentParam: Resolver = async (req) => {
     const id = Number(params(req)['id']);
@@ -152,7 +160,7 @@ const jiraSourceParam = trackerSourceParam('jira_sources');
 const runTarget: Resolver = async (req) => {
     const b = body(req);
     const projectId = str(b['project_id']);
-    if (projectId) return projectById(projectId);
+    if (projectId) return namedProject(projectId);
     const issueId = str(b['issue_id']);
     if (issueId) return projectOfItem(issueId);
     return null;
@@ -161,7 +169,7 @@ const runTarget: Resolver = async (req) => {
 /** POST /api/workflows: a project's workflow, or (no project) an org-level one. */
 const workflowCreateTarget: Resolver = async (req) => {
     const projectId = str(body(req)['project_id']);
-    return projectId ? projectById(projectId) : null;
+    return projectId ? namedProject(projectId) : null;
 };
 
 async function ownerOf(itemId: string | undefined): Promise<string | null | undefined> {
@@ -543,7 +551,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'POST /api/push-subscriptions/test': 'user',
     'GET /api/events': 'user',
     'GET /api/cli/sessions': 'user',
-    'POST /api/cli/sessions': member(bodyProject('project_id')),
+    'POST /api/cli/sessions': member(bodyProject('project_id'), { scope: (req) => itemTarget(str(body(req)['item_id'])) }),
     // A terminal in any folder on the API host (local execution mode): the host's own shell.
     'POST /api/cli/sessions/standalone': 'user',
     // Runners (Enterprise P3).
@@ -645,7 +653,7 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/credentials/:id': 'org_admin',
     'GET /api/credentials/:id/token': orgAdminUser(noRunToken),
     // The Add repo picker: admin of the project the repo is being added to (`?project_id=`).
-    'GET /api/credentials/:id/repos': { ...admin((req) => projectById(query(req)['project_id'])), check: noRunRepoList },
+    'GET /api/credentials/:id/repos': { ...admin((req) => namedProject(query(req)['project_id'])), check: noRunRepoList },
     'POST /api/credentials': 'org_admin',
     'PATCH /api/credentials/:id': 'org_admin',
     'DELETE /api/credentials/:id': 'org_admin',

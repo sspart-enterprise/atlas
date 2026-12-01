@@ -257,6 +257,8 @@ async function jiraFetch<T>(
             },
             ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
             timeoutMs: 15_000,
+            // A member's own site URL: never a host inside the org's network.
+            allowPrivate: false,
         });
     } catch (err) {
         throw new ApiError('upstream_unavailable', `Jira is unreachable: ${errMsg(err)}`, 502);
@@ -839,6 +841,7 @@ async function jiraDownload(c: Creds, url: string): Promise<Uint8Array | null> {
         res = await guardedFetch(target.href, {
             headers: { Authorization: c.auth },
             timeoutMs: 60_000,
+            allowPrivate: false,
         });
     } catch (err) {
         throw new ApiError('upstream_unavailable', `Could not reach Jira: ${errMsg(err)}`, 502);

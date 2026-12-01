@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
 import { lineBuffer, longestMaskedValue, maskEnvText, withJobEnv } from './env-file.js';
@@ -39,6 +39,8 @@ export function writeFiles(root: string, files: Record<string, string>): string[
     const written: string[] = [];
     for (const [rel, content] of Object.entries(files)) {
         const target = join(root, rel);
+        // The paths come from the server: none may land outside `root` (the checkout or the home folder).
+        if (!resolve(target).startsWith(resolve(root) + sep)) throw new Error(`refusing to write outside ${root}: ${rel}`);
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, content, 'utf8');
         written.push(target);

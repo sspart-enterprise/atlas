@@ -165,6 +165,7 @@ function defaultSince(days = PERFORMANCE_WINDOW_DAYS): string {
 
 // The fleet page offers 30 and 90 days. Anything else is refused rather than
 // clamped, so a URL can never claim a window the numbers were not taken over.
+const CompilePromptBodySchema = z.object({ issue_type: z.string().optional(), issue_id: z.string().optional() });
 const FleetQuerySchema = z.object({ days: z.enum(['30', '90']).default('90') }).strict();
 
 export async function agentsRoutes(app: FastifyInstance) {
@@ -346,8 +347,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         const agent = await agentsService.get(id);
         if (!agent) return reply.status(404).send({ error: 'Agent not found' });
 
-        /* v8 ignore next */
-        const body = (req.body ?? {}) as { issue_type?: string; issue_id?: string };
+        const body = CompilePromptBodySchema.parse(req.body ?? {});
         const hasItem = Boolean(body.issue_type && body.issue_id);
 
         if (hasItem && !RUNNABLE_ISSUE_TYPES.includes(body.issue_type as IssueType)) {

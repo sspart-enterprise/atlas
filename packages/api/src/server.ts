@@ -365,15 +365,16 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
             };
             return reply.status(e.statusCode ?? 400).send(body);
         }
-        // Catch-all. Log at error level so the file appender captures it;
-        // wire the original message so legacy callers reading `body.error`
-        // still see a useful string.
+        // Catch-all. Log at error level so the file appender captures it.
+        // A 4xx (Fastify's own, e.g. a body too large) keeps its message; a
+        // 5xx is internal (SQL, paths, upstream hosts) and stays in the log.
         req.log.error({ err }, 'Unhandled error in route');
+        const status = e.statusCode ?? 500;
         const body: ApiErrorBody = {
-            error: e.message || 'Internal server error',
+            error: status < 500 && e.message ? e.message : 'Internal server error',
             kind: 'internal_error',
         };
-        return reply.status(e.statusCode ?? 500).send(body);
+        return reply.status(status).send(body);
     });
 
     registerCompression(server);

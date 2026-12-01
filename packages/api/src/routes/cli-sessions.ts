@@ -354,6 +354,8 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     app.post('/api/cli/sessions', async (req: FastifyRequest, reply: FastifyReply) => {
         // Users only, checked before any worktree is created.
         const user = requireUser(req);
+        // Local mode opens the PTY on the API host itself: org admins only, as for a standalone terminal.
+        if (executionMode() !== 'runner') requireOrgAdmin(req);
         assertLicenseWritable();
         const body = CliSessionCreateSchema.parse(req.body);
         await assertWithinBudget({ userId: user.id, projectId: body.project_id });

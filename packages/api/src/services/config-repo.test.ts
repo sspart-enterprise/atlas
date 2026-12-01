@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createTestUser } from '../../tests/_auth.js';
-import { insertProject } from '../../tests/_items.js';
+import { insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { backupNow, getConfigRepo, restoreNow, tickConfigRepo, updateConfigRepo } from './config-repo.js';
 import { decrypt, encrypt } from './crypto.js';
 import { withAdvisoryLock } from './cluster-lock.js';
@@ -185,6 +185,19 @@ describe('config repo', () => {
         expect((await getConfigRepo()).last_ok).toBe(false);
         await updateConfigRepo({ repo_url: null, credential_id: null, branch: 'main', interval_minutes: 5 }, actor);
         expect(await tickConfigRepo()).toBeNull();
+    });
+
+    it('refuses a backup whose repo name would climb out of a run workspace, writing nothing', async () => {
+        await insertProject('p1', 'ATL');
+        await insertProjectRepo('p1');
+        const before = (await testDb.selectFrom('project_repos').select('name').executeTakeFirstOrThrow()).name;
+        await backupNow(actor);
+        editRemote((dir) => {
+            const path = join(dir, 'tables', 'project_repos.json');
+            writeFileSync(path, JSON.stringify(readJson(path).map((r) => ({ ...r, name: '../../etc' }))));
+        });
+        await expect(restoreNow(actor)).rejects.toThrow(/not a safe folder name/);
+        expect((await testDb.selectFrom('project_repos').select('name').executeTakeFirstOrThrow()).name).toBe(before);
     });
 
     it('refuses a restore from a missing branch, a repo with no backup, or a damaged table file', async () => {

@@ -586,4 +586,10 @@ describe('GET /api/credentials/:id/repos — the Add repo picker', () => {
         expect((await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos?project_id=p1', headers: { cookie: m.cookie } })).statusCode).toBe(403);
         expect((await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos', headers: { cookie: pa.cookie } })).statusCode).toBe(400);
     });
+
+    it('a project that does not exist is a 404, not a skipped check', async () => {
+        const u = await createTestUser();
+        const res = await app.inject({ method: 'GET', url: '/api/credentials/cred-gen/repos?project_id=nope', headers: { cookie: u.cookie } });
+        expect(res.statusCode).toBe(404);
+    });
 });

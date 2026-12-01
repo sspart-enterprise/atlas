@@ -117,6 +117,8 @@ export const itemLinks = {
     async list(itemId: string): Promise<IItemLinkRow[]> {
         // One query for outgoing links + one for incoming. Simpler than a
         // self-join with an OR condition and equally cheap on indexed columns.
+        // Only items of this item's own project: a link never shows what its reader may not see.
+        const sameProject = db.selectFrom('items').select('project_id').where('id', '=', itemId);
         const [outgoing, incoming] = await Promise.all([
             db
                 .selectFrom('item_links as l')
@@ -131,6 +133,7 @@ export const itemLinks = {
                     't.status as t_status',
                 ])
                 .where('l.from_id', '=', itemId)
+                .where('t.project_id', '=', sameProject)
                 .execute(),
             db
                 .selectFrom('item_links as l')
@@ -145,6 +148,7 @@ export const itemLinks = {
                     't.status as t_status',
                 ])
                 .where('l.to_id', '=', itemId)
+                .where('t.project_id', '=', sameProject)
                 .execute(),
         ]);
 
@@ -219,7 +223,8 @@ export const itemLinks = {
         const from = await getItem(fromId);
         if (!from) return { ok: false, reason: 'missing_from' };
         const to = await getItem(toId);
-        if (!to) return { ok: false, reason: 'not_found' };
+        // Another project's item reads as missing: linking must not reveal it exists.
+        if (!to || to.project_id !== from.project_id) return { ok: false, reason: 'not_found' };
 
         if (relation === 'depends_on') {
             if (await wouldCreateDependsOnCycle(fromId, toId)) {

@@ -3,11 +3,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import { sql } from 'kysely';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
+import { guardedFetch } from '../guarded-fetch.js';
 import { startTurn } from './agent.js';
 import { saveAttachment } from './attachments.js';
 import { conversationsService } from './conversations.js';
 import { getAssistantSettings } from './settings.js';
-import { backfillSlackTeamId, sendSlackText, slackApp, slackCall, type ISlackApp, type ISlackChat } from './slack-send.js';
+import { backfillSlackTeamId, sendSlackText, slackApiBase, slackApp, slackCall, type ISlackApp, type ISlackChat } from './slack-send.js';
 
 // ADR 0052 — people DM the org's Slack app. Socket Mode: Atlas opens a
 // WebSocket to Slack (apps.connections.open), so it needs no public URL, the
@@ -97,7 +98,10 @@ async function downloadFiles(app: ISlackApp, conversationId: string, files: ISla
         const name = f.name ?? 'file';
         try {
             if (!f.url_private_download) throw new Error('no download link');
-            const res = await fetch(f.url_private_download, { headers: { Authorization: `Bearer ${app.botToken}` }, signal: AbortSignal.timeout(30_000) });
+            // The bot token goes only to Slack's own file host (or the API's own origin, e.g. a test stub).
+            const link = new URL(f.url_private_download);
+            if (link.hostname !== 'files.slack.com' && link.origin !== new URL(slackApiBase()).origin) throw new Error('its link is not on files.slack.com');
+            const res = await guardedFetch(f.url_private_download, { headers: { Authorization: `Bearer ${app.botToken}` }, timeoutMs: 30_000, allowPrivate: false });
             if (!res.ok) throw new Error(`download failed (${res.status})`);
             ids.push((await saveAttachment(conversationId, name, f.mimetype ?? 'application/octet-stream', Buffer.from(await res.arrayBuffer()))).id);
         } catch (err) {

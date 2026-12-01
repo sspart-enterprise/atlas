@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { isSafeHref } from '../utils/safeHref.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -17,8 +18,6 @@ const MONO = '"JetBrains Mono", monospace';
 // - Images: only Atlas's own copies of Jira attachments render; any other
 //   image URL shows its alt text, so a description can't load third-party
 //   images.
-const isSafeHref = (href: string): boolean =>
-    /^https?:\/\//i.test(href) || /^mailto:/i.test(href) || /^\/(?![/\\])/.test(href);
 const isJiraAttachment = (src: string): boolean => /^\/api\/jira-attachments\/[^/?#]+$/.test(src);
 
 const body = { fontSize: 13.5, lineHeight: 1.7, color: ATLAS_PALETTE.slate80 } as const;

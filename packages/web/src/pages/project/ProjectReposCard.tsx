@@ -40,6 +40,7 @@ import { lazyNamed } from '../../utils/lazyNamed.js';
 const AddRepoDialog = lazyNamed(() => import('./AddRepoDialog.js'), 'AddRepoDialog');
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
+import { safeHref } from '../../utils/safeHref.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -202,7 +203,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                         {repo.git_url && (
                             <Box
                                 component="a"
-                                href={repo.git_url}
+                                href={safeHref(repo.git_url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 sx={{
