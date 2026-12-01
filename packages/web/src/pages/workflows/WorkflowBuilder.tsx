@@ -129,7 +129,9 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const readOnly = phone || !canAdmin;
     const { screenToFlowPosition, fitView } = useReactFlow<WfNode, WfEdge>();
     const canvasRef = useRef<HTMLDivElement>(null);
-    const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'builder');
+    // Eval fixtures and their parked runs are org-admin data (authz-routes).
+    const canEvals = !me || me.org_role === 'admin';
+    const [tab, setTab] = useTabParam<TabKey>(canEvals ? TAB_KEYS : ['builder', 'runs'], 'builder');
 
     const { data: agents = [] } = useAgents();
     const { data: projects = [] } = useProjects();
@@ -399,7 +401,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 >
                     <Tab value="builder" label="Builder" />
                     <Tab value="runs" label="Runs" />
-                    <Tab value="evals" label="Evals" />
+                    {canEvals && <Tab value="evals" label="Evals" />}
                 </Tabs>
             </Box>
 

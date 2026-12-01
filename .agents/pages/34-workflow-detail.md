@@ -79,6 +79,7 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 - `GET /api/agents`, `GET /api/projects`, `GET /api/issues/tree?project_id=`
 
 ## Permissions / guards
+- **Evals** tab: org admins only (its `GET /api/workflows/:id/tests` and `/evals/parked` are `org_admin`); hidden for anyone else, and `?tab=evals` falls back to Builder.
 - Role gating (`useProjectRole(workflow.project_id)`; an org workflow is org admins' only): non-admins get a read-only canvas (no palette, inspector or Tidy up; full width) and no Save / Upgrade / Publish / Delete or schedule editing; **Run now** needs a member of the project; **Publish** also needs an org admin (marketplace publish is org-admin).
 - Signed-in users only (`AuthGate`).
 

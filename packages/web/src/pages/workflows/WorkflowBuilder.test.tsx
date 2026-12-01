@@ -739,6 +739,15 @@ describe('WorkflowBuilder — who may edit', () => {
         expect(screen.queryByRole('button', { name: /on item ready/i })).not.toBeInTheDocument();
     });
 
+    it('hides the Evals tab from a member: its fixtures are org-admin data', async () => {
+        asMember();
+        const wf = makeWorkflow();
+        mount(wf);
+        await screen.findByTestId('workflow-canvas');
+        await waitFor(() => expect(screen.queryByRole('tab', { name: 'Evals' })).not.toBeInTheDocument());
+        expect(screen.getByRole('tab', { name: 'Runs' })).toBeInTheDocument();
+    });
+
     it('gives an org workflow nobody below org admin to edit it', async () => {
         asMember();
         mount(makeWorkflow({ project_id: null }));

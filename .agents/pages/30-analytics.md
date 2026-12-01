@@ -15,6 +15,8 @@ What shipped, how fast work moves, how the workflows and agents ran, and what it
 **Header** — `PageHeader` (`analytics` icon). Subtitle: "What shipped, how fast, how the workflows ran and what it cost, for {October 2026 | the last N days}. Times are in {viewer tz}."
 - **Window** `ToggleButtonGroup` (header actions): `7 days` · `30 days` · `90 days` · `This month`. URL `?window=7d|30d|90d`; `month` (default) clears the param so the first load matches the Dashboard's month spend. On phones the four windows can't fit beside the title, so the group drops to its own line under it (above the subtitle) and stretches full width, the windows sharing it evenly.
 
+**Who sees which tab** (2026-12-01): Delivery and Workflows & agents are org-admin data (`authz-routes`: `org_admin`), and Overview is built from them, so anyone else gets only **Spend** (their scoped spend, below), and the page opens on it; a `?tab=` for a hidden tab falls back to Spend. Before, a member got "Could not load analytics: Org admins only".
+
 **Tabs** (scrollable, `aria-label="Analytics sections"`, styled like the Notifications tabs: ink indicator, ink selected label) — `?tab=overview|delivery|workflows|spend` via `useTabParam`; `overview` clears the param. Each tab is a `lazyNamed` chunk and calls only its own hooks, so a tab never opened never fetches.
 
 **Every metric states its definition**: tiles are `StatTile` with an info button (`aria-label="How {label} is measured"`) whose tooltip is the definition; charts state theirs in the `ChartTitle` sub line.

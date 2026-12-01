@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderAsMember, renderWithProviders } from '../test-utils/renderWithProviders.js';
 import {
     deliveryFixture,
     emptyDeliveryFixture,
@@ -53,6 +53,20 @@ function renderAt(path: string) {
         { initialEntries: [path] },
     );
 }
+
+describe('Analytics — a member', () => {
+    // Delivery and Workflows are org-admin data (authz-routes); Overview is built
+    // from them. A member saw "Could not load analytics: Org admins only".
+    it('gets only their scoped Spend, opens on it, and never asks for admin data', async () => {
+        const calls = mockAll();
+        renderAsMember(<Analytics />, { initialEntries: ['/analytics?tab=delivery'] });
+        expect(await screen.findByRole('tab', { name: /Spend/, selected: true })).toBeInTheDocument();
+        expect(screen.getAllByRole('tab')).toHaveLength(1);
+        await waitFor(() => expect(calls).toContain('/analytics?month'));
+        expect(calls.some((c) => c.startsWith('/analytics/delivery') || c.startsWith('/analytics/workflows'))).toBe(false);
+        expect(screen.queryByText(/Could not load analytics/)).not.toBeInTheDocument();
+    });
+});
 
 describe('Analytics — tabs and window', () => {
     it('opens on Overview for this month and fetches all three summaries', async () => {

@@ -9,6 +9,7 @@ import { ANALYTICS_WINDOWS, type AnalyticsWindow } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useTabParam } from '../hooks/useTabParam.js';
+import { useCurrentUser } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { TabSkeleton, WINDOW_LABEL } from './analytics/_chrome.js';
@@ -28,7 +29,6 @@ const TABS = [
     { key: 'spend', label: 'Spend', icon: 'token' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
-const TAB_KEYS = TABS.map((t) => t.key);
 
 
 // `month` is the default so the Dashboard's month spend and this page agree
@@ -59,7 +59,15 @@ function viewerTz(): string {
 
 export function Analytics() {
     useSetPageTitle('Analytics');
-    const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'overview');
+    const me = useCurrentUser();
+    // Delivery and Workflows are org-admin data, and Overview is built from
+    // them; anyone else gets their scoped Spend. Hidden, not greyed.
+    const isOrgAdmin = !me || me.org_role === 'admin';
+    const tabs = isOrgAdmin ? TABS : TABS.filter((t) => t.key === 'spend');
+    const [tab, setTab] = useTabParam<TabKey>(
+        tabs.map((t) => t.key),
+        isOrgAdmin ? 'overview' : 'spend'
+    );
     const [window, setWindow] = useWindowParam();
     const tz = viewerTz();
     const span =
@@ -117,7 +125,7 @@ export function Analytics() {
                         '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
                     }}
                 >
-                    {TABS.map((t) => (
+                    {tabs.map((t) => (
                         <Tab
                             key={t.key}
                             value={t.key}
