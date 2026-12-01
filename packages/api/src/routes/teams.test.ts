@@ -29,7 +29,7 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 const call = (cookie: string, method: Method, url: string, payload?: object) =>
     app.inject({ method, url, headers: { cookie, origin: TEST_ORIGIN }, ...(payload ? { payload } : {}) });
 
-const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).execute();
+const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).orderBy('id').execute();
 
 async function teamWith(projectIds: string[], people: Array<[string, 'admin' | 'member' | 'viewer']>): Promise<string> {
     const team = (await call(admin.cookie, 'POST', '/api/admin/teams', { name: `T-${Math.random()}` })).json();
