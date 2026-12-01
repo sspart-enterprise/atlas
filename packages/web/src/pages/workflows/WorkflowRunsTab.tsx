@@ -18,6 +18,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { durationLabel } from './labels.js';
+import { safeHref } from '../../utils/safeHref.js';
 
 const HEAD_SX = {
     fontSize: 11,
@@ -123,7 +124,7 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
                                 ).map((url, i, all) => (
                                     <Link
                                         key={url}
-                                        href={url}
+                                        href={safeHref(url)}
                                         target="_blank"
                                         rel="noreferrer"
                                         onClick={(e) => e.stopPropagation()}

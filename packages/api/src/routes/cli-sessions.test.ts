@@ -264,7 +264,7 @@ vi.mock('../services/worktree-stage.js', () => ({
 
 // ── Imports under test ─────────────────────────────────────────────────────
 
-import { TEST_ORIGIN, TEST_USER_ID, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
+import { TEST_ORIGIN, TEST_USER_ID, addMember, buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertItem } from '../../tests/_items.js';
 import {
@@ -422,6 +422,14 @@ afterEach(async () => {
 // ── Tests ──────────────────────────────────────────────────────────────────
 
 describe('POST /api/cli/sessions', () => {
+    it('in local mode is for org admins only: a project member opens no terminal on the API host', async () => {
+        const cookie = await ensureTestSession('member');
+        await addMember('p1', TEST_USER_ID.member, 'member');
+        const res = await app.inject({ method: 'POST', url: '/api/cli/sessions', headers: { cookie }, payload: { project_id: 'p1' } });
+        expect(res.statusCode).toBe(403);
+        expect(mockPtys).toHaveLength(0);
+    });
+
     it('creates a session row, provisions worktree, spawns PTY with --session-id', async () => {
         const res = await app.inject({
             method: 'POST',

@@ -41,6 +41,7 @@ import { RunChangesSection } from './RunChangesSection.js';
 import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
 import { agentRunPath } from '../../utils/itemPath.js';
+import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 
 /**
  * How a gate verdict reads at a glance.
@@ -344,7 +345,7 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
         return (
             <Alert severity="success" sx={{ mb: 3 }}>
                 Delivered —{' '}
-                <Link href={run.pr_url} target="_blank" rel="noreferrer">
+                <Link href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
                     open the pull request
                 </Link>
             </Alert>
@@ -517,7 +518,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                             act(stop, 'stop');
                         }}
                     />
-                    {run.pr_url && (
+                    {run.pr_url && isSafeHref(run.pr_url) && (
                         <Button
                             variant="outlined"
                             href={run.pr_url}

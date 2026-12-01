@@ -47,6 +47,7 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
+import { safeHref } from '../utils/safeHref.js';
 
 // Opened only on demand, so its chunk stays off the first visit (bundle budget, ADR 0031).
 const ReorderSubTasksDialog = lazyNamed(
@@ -445,7 +446,7 @@ export function TaskDetail() {
                 {task.pr_url && (
                     <ReadOnlyCard title="Pull request">
                         <Link
-                            href={task.pr_url}
+                            href={safeHref(task.pr_url)}
                             target="_blank"
                             rel="noreferrer"
                             sx={{ fontSize: 13 }}

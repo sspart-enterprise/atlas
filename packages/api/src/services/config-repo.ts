@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import type { IConfigRepo, UpdateConfigRepoSchema } from '@atlas/shared';
+import { RepoNameSchema, type IConfigRepo, type UpdateConfigRepoSchema } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { getAbout } from './about.js';
@@ -481,6 +481,9 @@ async function fill(trx: Trx, table: string, rows: Row[], cols: string[]): Promi
 }
 
 async function restoreTables(tables: Map<string, Row[]>): Promise<number> {
+    // A repo name becomes a folder under each run's workspace: one from outside must not climb out of it.
+    const unsafe = (tables.get('project_repos') ?? []).find((r) => !RepoNameSchema.safeParse(r['name']).success);
+    if (unsafe) throw new ApiError('validation_error', 'The backup has a repo whose name is not a safe folder name', 400);
     let count = 0;
     await db.transaction().execute(async (trx) => {
         // The person who set this server up shares an email with someone in

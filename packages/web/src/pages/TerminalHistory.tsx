@@ -18,6 +18,7 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { formatAbsolute } from '../utils/time.js';
+import { safeHref } from '../utils/safeHref.js';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
     active: 'success',
@@ -150,7 +151,7 @@ export function TerminalHistory() {
             {session.finalize_pr_url && /^https:\/\//i.test(session.finalize_pr_url) ? (
                 <Alert severity="success">
                     Session closed. PR:{' '}
-                    <a href={session.finalize_pr_url} target="_blank" rel="noopener noreferrer">
+                    <a href={safeHref(session.finalize_pr_url)} target="_blank" rel="noopener noreferrer">
                         {session.finalize_pr_url}
                     </a>
                 </Alert>

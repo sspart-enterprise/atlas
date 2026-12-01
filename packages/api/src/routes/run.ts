@@ -1,4 +1,5 @@
 import { runSpendCols, visibleProjectIds, visibleWhere, workScope, workWhere } from '../services/authz.js';
+import { z } from 'zod';
 import { auditFrom } from '../services/audit.js';
 import { runTranscript, safeFileName } from '../services/transcript-search.js';
 import type { FastifyInstance } from 'fastify';
@@ -35,6 +36,13 @@ const RUN_STATUSES: Record<RunStatus, true> = {
 // (48 ms → 0.4 ms for 200 rows on a dev DB holding 4.4 MB of output).
 const OUTPUT_TEXT_LIST_SQL = sql<string | null>`left(r.output_text, 100)`;
 
+const RunBodySchema = z.object({
+    agent_id: z.string().optional(),
+    issue_type: z.string().optional(),
+    issue_id: z.string().optional(),
+    project_id: z.string().optional(),
+});
+
 export async function runRoutes(app: FastifyInstance) {
     // ADR 0014 — an ad-hoc run of one agent against the project (or nothing),
     // e.g. a quick check of a scout's prompt. Work on an item always goes
@@ -42,12 +50,7 @@ export async function runRoutes(app: FastifyInstance) {
     // result, and delivers the PR.
     app.post('/api/run', async (req, reply) => {
         assertLicenseWritable();
-        const { agent_id, issue_type, issue_id, project_id } = req.body as {
-            agent_id?: string;
-            issue_type?: string;
-            issue_id?: string;
-            project_id?: string;
-        };
+        const { agent_id, issue_type, issue_id, project_id } = RunBodySchema.parse(req.body ?? {});
 
         if (!agent_id) {
             throw new ApiError('validation_error', 'agent_id is required', 400);

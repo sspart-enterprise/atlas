@@ -75,3 +75,22 @@ describe('public endpoint rate limits', () => {
         await app.close();
     });
 });
+
+describe('error bodies', () => {
+    it('keeps a 5xx message (SQL, paths, hosts) in the log, and a 4xx message for the caller', async () => {
+        const app = await buildApp({ logger: false });
+        app.get('/boom', async () => {
+            throw new Error('relation "secret_table" does not exist at /srv/atlas/db.ts');
+        });
+        app.get('/teapot', async () => {
+            throw Object.assign(new Error('Body is too large'), { statusCode: 413 });
+        });
+        const boom = await app.inject({ method: 'GET', url: '/boom' });
+        expect(boom.statusCode).toBe(500);
+        expect(boom.json()).toEqual({ error: 'Internal server error', kind: 'internal_error' });
+        const teapot = await app.inject({ method: 'GET', url: '/teapot' });
+        expect(teapot.statusCode).toBe(413);
+        expect(teapot.json().error).toBe('Body is too large');
+        await app.close();
+    });
+});

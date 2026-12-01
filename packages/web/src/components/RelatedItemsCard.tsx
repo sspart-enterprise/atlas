@@ -32,6 +32,7 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
 import type { AgentSummary } from '../api/types.js';
+import { safeHref } from '../utils/safeHref.js';
 
 interface Props {
     issueType: IssueType;
@@ -459,7 +460,7 @@ export function RelatedItemsCard({
                             </Typography>
                             <Box
                                 component="a"
-                                href={l.url}
+                                href={safeHref(l.url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 sx={{
@@ -557,7 +558,7 @@ export function RelatedItemsCard({
                         <Box
                             key={l.id}
                             component="a"
-                            href={l.url}
+                            href={safeHref(l.url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             sx={{

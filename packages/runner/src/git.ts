@@ -71,7 +71,7 @@ export async function ensureClone(workspace: string, repo: IRunnerRepo, log: (li
     } else {
         log(`${repo.name}: cloning ${repo.url}`);
         mkdirSync(dirname(clone), { recursive: true });
-        await exec('git', ['clone', '--no-checkout', repo.url, clone], { env: gitEnv(), timeout: 1_800_000, windowsHide: true });
+        await exec('git', ['clone', '--no-checkout', '--', repo.url, clone], { env: gitEnv(), timeout: 1_800_000, windowsHide: true });
     }
     ensureExcludes(clone);
     return clone;

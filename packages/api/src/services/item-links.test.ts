@@ -300,3 +300,15 @@ describe('itemLinks.delete — event emission', () => {
         await expect(itemLinks.delete(99999)).resolves.toBeUndefined();
     });
 });
+
+describe('itemLinks across projects', () => {
+    it('refuses another project\'s item as not found, and never lists one', async () => {
+        await insertProject('p2', 'SEC');
+        await insertItem({ id: 'SEC-1', type: 'task', project_id: 'p2', title: 'Secret plan' });
+        expect(await itemLinks.create('ATL-1', 'SEC-1', 'relates_to')).toEqual({ ok: false, reason: 'not_found' });
+        // A link stored before the check still stays out of the list.
+        await testDb.insertInto('item_links').values({ from_id: 'ATL-1', to_id: 'SEC-1', relation_type: 'depends_on' }).execute();
+        expect((await itemLinks.list('ATL-1')).map((l) => l.item_id)).toEqual([]);
+        expect((await itemLinks.list('SEC-1')).map((l) => l.item_id)).toEqual([]);
+    });
+});
