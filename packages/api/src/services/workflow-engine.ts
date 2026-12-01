@@ -367,10 +367,12 @@ export async function startWorkflowRun(
                 runner_id: runnerId,
                 // A sub-workflow acts for whoever started its parent run.
                 // A dispatch-started run acts for the Task's owner (
-                // default 3), a project-level one for whoever enabled it.
+                // default 3); a scheduled project-level one arrives naming
+                // whoever enabled it. Never `run_as_user_id` here: a run token
+                // with no user starting it by hand would then act for them.
                 started_by_user_id: parent
                     ? parent.run.started_by_user_id
-                    : (opts.startedByUserId ?? item?.owner_user_id ?? workflow.run_as_user_id ?? null),
+                    : (opts.startedByUserId ?? item?.owner_user_id ?? null),
                 ...(opts.repoIds ? { repo_ids: JSON.stringify(opts.repoIds) } : {}),
                 ...(parent
                     ? {
@@ -2089,7 +2091,7 @@ async function dispatchPass(now: Date): Promise<number> {
                         // Runner mode: a scheduled project run waits for its user's runner, or a shared one, like a Task does.
                         const runnerId = executionMode() === 'runner' ? await pickRunner(wf.run_as_user_id, wf, wf.project_id) : null;
                         if (executionMode() === 'local' || runnerId) {
-                            await startWorkflowRun(wf.id, null, undefined, { runnerId });
+                            await startWorkflowRun(wf.id, null, undefined, { runnerId, startedByUserId: wf.run_as_user_id });
                             started++;
                         }
                     }

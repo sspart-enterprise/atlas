@@ -133,6 +133,34 @@ describe('workflow CRUD', () => {
         expect((await patch({ description: 'no base' })).statusCode).toBe(200);
     });
 
+    it('a scheduled workflow acts for whoever switched it on or changed when it fires, never for a run', async () => {
+        const runAsOf = async (id: string) =>
+            (await testDb.selectFrom('workflows').select('run_as_user_id').where('id', '=', id).executeTakeFirstOrThrow()).run_as_user_id;
+        const a = await createTestUser({ org_role: 'admin' });
+        const b = await createTestUser({ org_role: 'admin' });
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/workflows',
+            headers: { cookie: a.cookie },
+            payload: { name: 'Digest', project_id: 'p1', graph, trigger: 'schedule', schedule_preset: 'daily', schedule_time_of_day: '08:00' },
+        });
+        expect(created.statusCode).toBe(201);
+        const id = created.json().id as string;
+        expect(await runAsOf(id)).toBe(a.user.id);
+
+        // A rename doesn't change who it acts for; switching it off and on does.
+        const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/workflows/${id}`, headers: { cookie: b.cookie }, payload });
+        expect((await patch({ name: 'Digest v2' })).statusCode).toBe(200);
+        expect(await runAsOf(id)).toBe(a.user.id);
+        expect((await patch({ status: 'inactive' })).statusCode).toBe(200);
+        expect((await patch({ status: 'active' })).statusCode).toBe(200);
+        expect(await runAsOf(id)).toBe(b.user.id);
+
+        // The route hands the service no person for a run, so a run's save leaves it alone.
+        await workflowsService.update(id, { schedule_time_of_day: '09:00' });
+        expect(await runAsOf(id)).toBe(b.user.id);
+    });
+
     it('stores runner_labels and refuses a bad one', async () => {
         const wf = (await createWorkflow()).json();
         expect(wf.runner_labels).toEqual([]);
