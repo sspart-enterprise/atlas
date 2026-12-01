@@ -10,6 +10,7 @@ import { seatAvailable } from './license.js';
 import { hashPassword } from './passwords.js';
 import { deleteUserSessions } from './sessions.js';
 import { refreshStreamScopes } from './sse-streams.js';
+import { broadcastSSE } from '../routes/events.js';
 
 export type UserRow = Selectable<UsersTable>;
 
@@ -235,6 +236,8 @@ export async function adminUpdateUser(
     // A reset password ends the person's other sessions (an admin resetting their own stays signed in).
     if (passwordHash && id !== actor?.id) await step('session delete', () => deleteUserSessions(id));
     await step('stream scope refresh', () => refreshStreamScopes(id));
+    // Their open tabs hold who they are until told: a demoted admin kept the admin menus, each answering 403.
+    if (before.org_role !== row.org_role) broadcastSSE({ type: 'me_changed' }, { userId: id });
     const detail: Record<string, unknown> = {};
     if (before.org_role !== row.org_role) detail['org_role'] = { from: before.org_role, to: row.org_role };
     if (before.status !== row.status) detail['status'] = { from: before.status, to: row.status };

@@ -511,7 +511,10 @@ export const notificationsService = {
         return true;
     },
 
+    /** Clears every unread row, stale needs_you included, but returns the
+     *  count the feed and badge showed (countUnread), not the rows updated. */
     async markAllRead(userId: string): Promise<number> {
+        const shown = await this.countUnread(userId);
         const r = await db
             .updateTable('notifications')
             .set({ read_at: new Date().toISOString() })
@@ -527,7 +530,7 @@ export const notificationsService = {
             broadcastSSE({ type: 'notification_updated' }, { userId });
             broadcastSSE({ type: 'counts_changed' }, { userId });
         }
-        return changes;
+        return shown;
     },
 
     async markRead(id: number, userId: string): Promise<boolean> {

@@ -230,7 +230,10 @@ export const CreateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
 });
 export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>;
 
-export const UpdateWorkflowSchema = WorkflowFieldsSchema.partial();
+export const UpdateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
+    /** The `updated_at` the editor loaded. If someone saved since, the save is refused (409). */
+    base_updated_at: z.string().datetime().optional(),
+});
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;
 
 export const StartWorkflowRunSchema = z.object({

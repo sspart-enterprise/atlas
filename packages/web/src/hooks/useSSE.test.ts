@@ -217,6 +217,21 @@ describe('useSSE', () => {
         expect(keys).toContainEqual(['sidenav-counts']);
     });
 
+    // ── me_changed ─────────────────────────────────────────────────────────
+    it('me_changed refetches the signed-in user, so a new role shows without a reload', async () => {
+        const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });
+        const spy = result.current;
+
+        act(() => pushSse({ type: 'me_changed' }));
+
+        await waitFor(() => expect(spy).toHaveBeenCalled());
+        const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey);
+        expect(keys).toContainEqual(['auth', 'me']);
+        // Project roles come from the projects' member lists.
+        expect(keys).toContainEqual(['projects']);
+        expect(keys).toContainEqual(['teams']);
+    });
+
     // ── counts_changed ─────────────────────────────────────────────────────
     it('counts_changed invalidates sidenav-counts, dashboard, tasks, sub-tasks, issues, agents, projects', async () => {
         const { result } = renderHook(() => useSSEWithSpy(), { wrapper: makeWrapper() });
@@ -244,6 +259,10 @@ describe('useSSE', () => {
         expect(keys).toContainEqual(['workflow-queue']);
         // An item leaving waiting_for_info drops its needs_you row from the open feed.
         expect(keys).toContainEqual(['notifications']);
+        // A comment (yours from another tab, or an agent's note) appears without a reload.
+        expect(keys).toContainEqual(['comments']);
+        expect(keys).toContainEqual(['activity']);
+        expect(keys).toContainEqual(['issue-links']);
     });
 
     // One agent step emits several events naming the same keys. They go out

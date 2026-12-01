@@ -218,6 +218,8 @@ export const tasksService = {
             ['title', 'description', 'acceptance_criteria', 'spec_md', 'pr_url', 'priority', 'reporter'],
             actorAgentId,
         );
+        // Others viewing this Task refetch it; without this they kept the old fields until a reload.
+        broadcastSSE({ type: 'counts_changed', issueType: 'task', issueId: id }, itemScope(id));
         return (await this.get(id))!;
     },
 

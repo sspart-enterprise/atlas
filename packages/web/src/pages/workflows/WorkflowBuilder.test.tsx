@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
+import { Toast } from '../../components/Toast.js';
 import { Route, Routes } from 'react-router-dom';
 import type * as ReactRouter from 'react-router-dom';
 import type { IWorkflow, UpdateWorkflowInput } from '@atlas/shared';
@@ -48,9 +49,12 @@ function mount(wf: IWorkflow, opts: MountOpts = {}) {
     );
     navigate.mockClear();
     return renderWithProviders(
-        <Routes>
-            <Route path="/workflows/:id" element={<WorkflowBuilder />} />
-        </Routes>,
+        <>
+            <Routes>
+                <Route path="/workflows/:id" element={<WorkflowBuilder />} />
+            </Routes>
+            <Toast />
+        </>,
         {
             initialEntries: [`/workflows/${wf.id}`],
             ...(opts.queryClient ? { queryClient: opts.queryClient } : {}),
@@ -147,6 +151,8 @@ describe('WorkflowBuilder', () => {
         await waitFor(() => expect(body).not.toBeNull());
         const sent = body as unknown as UpdateWorkflowInput;
         expect(sent.name).toBe('Dev flow');
+        // The version it was based on, so a save cannot undo someone else's.
+        expect(sent.base_updated_at).toBe(wf.updated_at);
         expect(sent.graph?.nodes.map((n) => n.id)).toEqual(['start', 'coder', 'review', 'end']);
         expect(sent.graph?.edges).toContainEqual({
             id: 'e4',
@@ -155,6 +161,33 @@ describe('WorkflowBuilder', () => {
             kind: 'fail',
         });
         await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
+    });
+
+    it('a save refused because someone else saved offers their version, and loading it clears the draft', async () => {
+        const user = userEvent.setup();
+        const wf = makeWorkflow();
+        mount(wf);
+        const theirs = { ...wf, name: 'Their name', updated_at: '2026-09-14T12:00:00.000Z' };
+        server.use(
+            http.patch(`${BASE}/workflows/${wf.id}`, () =>
+                HttpResponse.json(
+                    { error: 'Someone else saved this workflow after you opened it.', kind: 'conflict' },
+                    { status: 409 }
+                )
+            )
+        );
+        const name = await screen.findByLabelText('Name');
+        await user.clear(name);
+        await user.type(name, 'My name');
+        server.use(http.get(`${BASE}/workflows/${wf.id}`, () => HttpResponse.json(theirs)));
+        await user.click(screen.getByRole('button', { name: /save/i }));
+
+        expect(await screen.findByText('Someone else saved this workflow')).toBeInTheDocument();
+        // Nothing is thrown away until asked.
+        expect(screen.getByLabelText('Name')).toHaveValue('My name');
+        await user.click(screen.getByRole('button', { name: 'Load their version' }));
+        await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Their name'));
+        expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
     });
 
     it('steps palette-added nodes apart instead of stacking them on one spot', async () => {
@@ -704,6 +737,15 @@ describe('WorkflowBuilder — who may edit', () => {
         expect(screen.queryByRole('button', { name: /publish/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /tidy up/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /on item ready/i })).not.toBeInTheDocument();
+    });
+
+    it('hides the Evals tab from a member: its fixtures are org-admin data', async () => {
+        asMember();
+        const wf = makeWorkflow();
+        mount(wf);
+        await screen.findByTestId('workflow-canvas');
+        await waitFor(() => expect(screen.queryByRole('tab', { name: 'Evals' })).not.toBeInTheDocument());
+        expect(screen.getByRole('tab', { name: 'Runs' })).toBeInTheDocument();
     });
 
     it('gives an org workflow nobody below org admin to edit it', async () => {

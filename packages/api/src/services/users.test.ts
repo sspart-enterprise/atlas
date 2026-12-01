@@ -2,11 +2,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as TerminalRelayModule from './terminal-relay.js';
 import type * as RunnersModule from './runners.js';
 import type * as SseStreamsModule from './sse-streams.js';
+import type * as EventsModule from '../routes/events.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { adminUpdateUser, countUsers, createUser, findUserByEmail, findUserById, toPublicUser } from './users.js';
 import { pauseTerminalsOf } from './terminal-relay.js';
 import { revokeRunnersOf } from './runners.js';
 import { refreshStreamScopes } from './sse-streams.js';
+import { broadcastSSE } from '../routes/events.js';
 
 // Deactivation side effects (Wave 7 F15, final fix M3), spied so their order and failures can be checked.
 vi.mock('./terminal-relay.js', async (orig) => {
@@ -20,6 +22,10 @@ vi.mock('./runners.js', async (orig) => {
 vi.mock('./sse-streams.js', async (orig) => {
     const actual = await orig<typeof SseStreamsModule>();
     return { ...actual, refreshStreamScopes: vi.fn(actual.refreshStreamScopes) };
+});
+vi.mock('../routes/events.js', async (orig) => {
+    const actual = await orig<typeof EventsModule>();
+    return { ...actual, broadcastSSE: vi.fn(actual.broadcastSSE) };
 });
 
 beforeEach(async () => {
@@ -101,8 +107,19 @@ describe('adminUpdateUser deactivation side effects (F15, M3)', () => {
         await createUser({ email: 'boss@x.io', display_name: 'Boss', org_role: 'admin' });
         const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
         vi.mocked(pauseTerminalsOf).mockClear();
+        vi.mocked(broadcastSSE).mockClear();
         await adminUpdateUser(req(), null, bob.id, { org_role: 'admin' });
         expect(pauseTerminalsOf).not.toHaveBeenCalled();
         expect(await updates(bob.id)).toEqual([{ detail: { org_role: { from: 'member', to: 'admin' } } }]);
+        // Bob's open tab refetches who he is, so the admin menus appear without a reload.
+        expect(broadcastSSE).toHaveBeenCalledWith({ type: 'me_changed' }, { userId: bob.id });
+    });
+
+    it('an update that leaves the role alone tells no tab to refetch', async () => {
+        await createUser({ email: 'boss@x.io', display_name: 'Boss', org_role: 'admin' });
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        vi.mocked(broadcastSSE).mockClear();
+        await adminUpdateUser(req(), null, bob.id, { org_role: 'member' });
+        expect(broadcastSSE).not.toHaveBeenCalledWith({ type: 'me_changed' }, expect.anything());
     });
 });

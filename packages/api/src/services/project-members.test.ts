@@ -1,0 +1,49 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
+import { broadcastSSE } from '../routes/events.js';
+import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
+import { insertProject } from '../../tests/_items.js';
+import { createUser } from './users.js';
+import { projectMembersService } from './project-members.js';
+import { teamsService } from './teams.js';
+
+const req = { log: { error: vi.fn() }, principal: null, ip: null } as never;
+
+beforeEach(async () => {
+    await truncateAll();
+    await insertProject('p1');
+});
+afterAll(async () => {
+    await closeTestDb();
+});
+
+// Project and team grants decide which projects a person sees and what they
+// may do there; their open tabs refetch on me_changed instead of keeping a
+// role they no longer hold until a reload.
+describe('a change to someone’s project access tells their tabs', () => {
+    const told = (userId: string) => expect(broadcastSSE).toHaveBeenCalledWith({ type: 'me_changed' }, { userId });
+
+    it('on a project member add, role change and removal', async () => {
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        for (const step of [
+            () => projectMembersService.add(req, 'p1', bob.id, 'admin'),
+            () => projectMembersService.update(req, 'p1', bob.id, 'viewer'),
+            () => projectMembersService.remove(req, 'p1', bob.id),
+        ]) {
+            vi.mocked(broadcastSSE).mockClear();
+            await step();
+            told(bob.id);
+        }
+    });
+
+    it('on a team member add and removal', async () => {
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        const team = await teamsService.create(req, { name: 'Platform' } as never);
+        vi.mocked(broadcastSSE).mockClear();
+        await teamsService.setMember(req, team.id, bob.id, 'member');
+        told(bob.id);
+        vi.mocked(broadcastSSE).mockClear();
+        await teamsService.removeMember(req, team.id, bob.id);
+        told(bob.id);
+    });
+});

@@ -15,7 +15,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 **Page header**
 - **Refresh** icon button → invalidates notifications, agents, settings
 - **Notification Settings** button → `/settings?tab=notifications`
-- **Mark All Read** button → `markAllRead.mutate()` → toast with count ("Marked N notifications read"); a failure toasts "Could not mark notifications read"
+- **Mark All Read** button → `markAllRead.mutate()` → toast with count ("Marked N notifications read"; "No unread notifications" when N is 0); a failure toasts "Could not mark notifications read"
 - On phones (`useIsMobile()`, below `md`) the three actions are icon-only `IconButton`s with a Tooltip + `aria-label` (`Refresh notifications`, `Notification settings`, `Mark all read`), all on one row — the title's row (`PageHeader` keeps phone actions beside the title and puts the subtitle full width underneath; before 2026-10-16 the long subtitle pushed them onto a line of their own below it).
 - **Tabs** (controlled via `?tab=`): Notification Log (default) / In-App Feed
 - **Load more** (below either tab, only while the last page came back full): both tabs read one feed, 200 rows a page (`useNotificationFeed`, `useInfiniteQuery`); the button fetches the next 200 with `?before=<last id>`.

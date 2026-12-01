@@ -354,7 +354,8 @@ export const workflowsService = {
         return (await this.get(id)) as IWorkflow;
     },
 
-    async update(id: string, patch: UpdateWorkflowInput): Promise<IWorkflow> {
+    async update(id: string, input: UpdateWorkflowInput): Promise<IWorkflow> {
+        const { base_updated_at: base, ...patch } = input;
         const current = await this.get(id);
         if (!current) throw new ApiError('not_found', 'Workflow not found', 404);
         const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
@@ -365,7 +366,7 @@ export const workflowsService = {
         assertDeliveryRules(merged);
         const schedule = await resolveSchedule(merged);
         const { graph, ...scalars } = patch;
-        await db
+        const r = await db
             .updateTable('workflows')
             .set({
                 ...scalars,
@@ -373,7 +374,17 @@ export const workflowsService = {
                 ...schedule,
             })
             .where('id', '=', id)
-            .execute();
+            // Compared in the UPDATE, so two saves racing cannot both pass. The API
+            // hands out updated_at to the millisecond; the column keeps microseconds.
+            .$if(base !== undefined, (q) => q.where(sql<boolean>`date_trunc('milliseconds', updated_at) = ${base}::timestamptz`))
+            .executeTakeFirst();
+        if (base !== undefined && Number(r.numUpdatedRows) === 0) {
+            throw new ApiError(
+                'conflict',
+                'Someone else saved this workflow after you opened it. Load their version to keep editing; your unsaved changes here would be lost.',
+                409,
+            );
+        }
         broadcastWorkflowsChanged();
         // Switched on, made self-starting, given more slots or other runner
         // labels: its queue may start now rather than at the next tick.

@@ -3,7 +3,7 @@ import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderAsMember, renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TaskNew, taskNewBannerCopy } from './TaskNew.js';
 import { makeAgent, makeProject, makeProjectRepo, makeTask } from '../test-utils/factories.js';
 import { makeWorkflow } from '../test-utils/workflowFixtures.js';
@@ -692,6 +692,21 @@ it('assignee picker lists PO-role agents first under "Suggested"', async () => {
     });
     const text = screen.getByRole('listbox').textContent ?? '';
     expect(text.indexOf('PO Writer')).toBeLessThan(text.indexOf('Coder'));
+});
+
+describe('TaskNew — a project viewer', () => {
+    // The picker lists only projects you can add Tasks to; a viewer's list is
+    // empty, and the form gave no reason why the picker would not open.
+    it('says why there is no project to pick', async () => {
+        server.use(
+            ...baseHandlers(),
+            http.get(`${BASE}/projects/p1/members`, () =>
+                HttpResponse.json([{ project_id: 'p1', user_id: 'u-v', role: 'viewer', display_name: 'V', email: 'v@x.io', accent_color: '#000', status: 'active' }])
+            )
+        );
+        renderAsMember(<TaskNew />, { initialEntries: ['/tasks/new'], user: makeUser({ id: 'u-v', org_role: 'member' }) });
+        expect(await screen.findByText(/You can read your projects but not add Tasks to them/)).toBeInTheDocument();
+    });
 });
 
 describe('TaskNew — unsaved draft guard', () => {

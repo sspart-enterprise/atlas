@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     Panel,
     ReactFlowProvider,
@@ -26,7 +27,7 @@ import {
     type IWorkflowGraphError,
     type UpdateWorkflowInput,
 } from '@atlas/shared';
-import { AtlasApiError } from '../../api/api.js';
+import { api, AtlasApiError } from '../../api/api.js';
 import {
     useWorkflow,
     useWorkflows,
@@ -128,11 +129,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const readOnly = phone || !canAdmin;
     const { screenToFlowPosition, fitView } = useReactFlow<WfNode, WfEdge>();
     const canvasRef = useRef<HTMLDivElement>(null);
-    const [tab, setTab] = useTabParam<TabKey>(TAB_KEYS, 'builder');
+    // Eval fixtures and their parked runs are org-admin data (authz-routes).
+    const canEvals = !me || me.org_role === 'admin';
+    const [tab, setTab] = useTabParam<TabKey>(canEvals ? TAB_KEYS : ['builder', 'runs'], 'builder');
 
     const { data: agents = [] } = useAgents();
     const { data: projects = [] } = useProjects();
     const { data: workflows = [] } = useWorkflows();
+    const qc = useQueryClient();
     const update = useUpdateWorkflow();
     const remove = useDeleteWorkflow();
     const start = useStartWorkflowRun();
@@ -159,13 +163,16 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     // Another tab (or an SSE-driven refetch) saved this workflow: adopt it
     // unless the Owner has edits in flight. Keyed on updated_at only — the
     // draft must not reset on every render.
-    useEffect(() => {
-        if (dirty || initial.updated_at === baseline.updated_at) return;
-        setBaseline(initial);
-        setSettings(initial);
-        const flow = toFlow(initial.graph);
+    const adopt = useCallback((w: IWorkflow) => {
+        setBaseline(w);
+        setSettings(w);
+        const flow = toFlow(w.graph);
         setNodes(flow.nodes);
         setEdges(flow.edges);
+    }, []);
+    useEffect(() => {
+        if (dirty || initial.updated_at === baseline.updated_at) return;
+        adopt(initial);
     }, [initial.updated_at]);
 
     useEffect(() => setServerErrors((prev) => (prev.length ? [] : prev)), [graph]);
@@ -285,11 +292,30 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
 
     async function save() {
         try {
-            const saved = await update.mutateAsync({ id: baseline.id, input: toUpdate(draft) });
+            const saved = await update.mutateAsync({
+                id: baseline.id,
+                input: { ...toUpdate(draft), base_updated_at: baseline.updated_at },
+            });
             setBaseline(saved);
             setSettings(saved);
             toast.show({ message: 'Workflow saved' });
         } catch (err) {
+            // Someone saved since this tab loaded; overwriting would undo their changes.
+            if (err instanceof AtlasApiError && err.status === 409) {
+                const id = baseline.id;
+                toast.show({
+                    message: 'Someone else saved this workflow',
+                    detail: err.message,
+                    action: {
+                        label: 'Load their version',
+                        onClick: () =>
+                            void qc
+                                .fetchQuery({ queryKey: ['workflows', 'detail', id], queryFn: () => api.workflows.get(id) })
+                                .then(adopt),
+                    },
+                });
+                return;
+            }
             setServerErrors(graphErrorsOf(err));
             toast.show({
                 message: 'Could not save workflow',
@@ -375,7 +401,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 >
                     <Tab value="builder" label="Builder" />
                     <Tab value="runs" label="Runs" />
-                    <Tab value="evals" label="Evals" />
+                    {canEvals && <Tab value="evals" label="Evals" />}
                 </Tabs>
             </Box>
 

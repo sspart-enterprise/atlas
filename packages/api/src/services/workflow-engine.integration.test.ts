@@ -403,6 +403,15 @@ describe('workflow engine — a crashed step is retried once', () => {
         expect(await parkComments()).toHaveLength(1);
     });
 
+    it('the park reason carries the CLI’s own last stderr line, which says what to fix', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await crash('[ERROR] CLI exited with code 1\n\n[stderr] Invalid API key · Please run /login');
+        expect(await runOf(runId)).toMatchObject({
+            status: 'waiting_for_owner',
+            park_reason: 'The agent step errored: CLI exited with code 1. Invalid API key · Please run /login',
+        });
+    });
+
     it('parks at once on an error a retry cannot fix', async () => {
         const runId = await startWorkflowRun('wf-dev', 'ATL-2');
         await crash('[ERROR] [error-kind:cli_not_installed:{"binary":"claude"}] Failed to spawn claude: spawn claude ENOENT');

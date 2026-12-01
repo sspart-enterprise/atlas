@@ -7,6 +7,7 @@ import {
     subscribeToEvents,
     type SSEConnectionState,
 } from './sse-hub.js';
+import { CURRENT_USER_KEY } from './useAuth.js';
 
 export type { SSEConnectionState } from './sse-hub.js';
 
@@ -136,6 +137,14 @@ export function useSSE() {
                     invalidate(['agents', event.agentId, 'runs']);
                 }
             }
+            if (event.type === 'me_changed') {
+                // This user's org role or project/team grants changed; the menus,
+                // route guards and per-project controls (useProjectRole reads
+                // ['projects', id, 'members']) read these.
+                invalidate([...CURRENT_USER_KEY]);
+                invalidate(['projects']);
+                invalidate(['teams']);
+            }
             if (event.type === 'clone_completed') {
                 invalidate(['projects']);
                 invalidate(['sidenav-counts']);
@@ -156,6 +165,11 @@ export function useSSE() {
                 // Project Detail reads `['issues', 'tree', ...]` — keep it
                 // honest after any item mutation.
                 invalidate(['issues']);
+                // An open item's conversation and activity log (comments, agent notes).
+                invalidate(['comments']);
+                invalidate(['activity']);
+                // Its Related items card (links and blockers).
+                invalidate(['issue-links']);
                 // The same event reports the `agents` and `projects` badge
                 // counts, but neither list query was invalidated — so a
                 // marketplace install (which broadcasts this) left an open

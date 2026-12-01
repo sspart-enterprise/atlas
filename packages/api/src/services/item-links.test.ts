@@ -1,4 +1,6 @@
-import { describe, expect, it, beforeEach, afterAll } from 'vitest';
+import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
+vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
+import { broadcastSSE } from '../routes/events.js';
 import { itemLinks } from './item-links.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
@@ -58,6 +60,17 @@ describe('itemLinks.openBlockers — depends_on gating', () => {
 });
 
 describe('itemLinks activity logging (Theme 05)', () => {
+    it('creating and deleting a link tells tabs open on either item to refetch', async () => {
+        vi.mocked(broadcastSSE).mockClear();
+        const r = await itemLinks.create('ATL-2', 'ATL-1', 'depends_on');
+        for (const id of ['ATL-1', 'ATL-2'])
+            expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed', issueType: 'task', issueId: id }, expect.anything());
+        vi.mocked(broadcastSSE).mockClear();
+        await itemLinks.delete(r.ok ? r.link.id : -1);
+        for (const id of ['ATL-1', 'ATL-2'])
+            expect(broadcastSSE).toHaveBeenCalledWith({ type: 'counts_changed', issueType: 'task', issueId: id }, expect.anything());
+    });
+
     it('records link_created on BOTH sides when a depends_on link is created', async () => {
         const result = await itemLinks.create('ATL-2', 'ATL-1', 'depends_on');
         expect(result.ok).toBe(true);

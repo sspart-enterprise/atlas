@@ -42,6 +42,7 @@ vi.mock('./events-log.js', () => {
 });
 
 import { tasksService, DONE_LIST_CAP } from './tasks.js';
+import { broadcastSSE } from '../routes/events.js';
 import { eventsLog } from './events-log.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem, insertProjectRepo } from '../../tests/_items.js';
@@ -202,6 +203,11 @@ describe('tasksService', () => {
             });
             expect(updated.title).toBe('New');
             expect(updated.description).toBe('fresh');
+            // Another tab open on this Task refetches it; it showed the old text until a reload.
+            expect(broadcastSSE).toHaveBeenCalledWith(
+                { type: 'counts_changed', issueType: 'task', issueId: task.id },
+                expect.anything(),
+            );
             expect(eventsLog.record).toHaveBeenCalledWith(
                 expect.objectContaining({ item_type: 'task', field: 'title' }),
             );
