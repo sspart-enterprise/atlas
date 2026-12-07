@@ -102,7 +102,7 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                 <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover" sx={{ fontSize: 13, fontWeight: 500 }}>
                     {r.name}
                 </Link>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{r.hostname ?? '—'}</Typography>
+                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, overflowWrap: 'anywhere' }}>{r.hostname ?? '—'}</Typography>
                 {r.labels.length > 0 && (
                     <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', mt: 0.5 }}>
                         {r.labels.map((l) => (
@@ -147,7 +147,7 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
             <TableCell sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
                 {r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : 'Never'}
             </TableCell>
-            <TableCell align="right">
+            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {scope === 'all' && !r.revoked_at && (
                     <Button size="small" onClick={() => setEditing(true)}>
                         Edit
@@ -282,25 +282,27 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
             )}
             {runners.length === 0 && <NoRunners scope={scope} />}
             {runners.length > 0 && (
-                <Table size="small" aria-label="Runners">
-                    <TableHead>
-                        <TableRow>
-                            {scope === 'all' && <TableCell>Person</TableCell>}
-                            <TableCell>Runner</TableCell>
-                            <TableCell>Status</TableCell>
-                            <TableCell>OS</TableCell>
-                            <TableCell>CLIs found</TableCell>
-                            <TableCell>Current jobs</TableCell>
-                            <TableCell>Last seen</TableCell>
-                            <TableCell />
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {runners.map((r) => (
-                            <RunnerRow key={r.id} r={r} scope={scope} />
-                        ))}
-                    </TableBody>
-                </Table>
+                <Box sx={{ overflowX: 'auto' }}>
+    <Table size="small" aria-label="Runners" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
+                        <TableHead>
+                            <TableRow>
+                                {scope === 'all' && <TableCell>Person</TableCell>}
+                                <TableCell>Runner</TableCell>
+                                <TableCell>Status</TableCell>
+                                <TableCell>OS</TableCell>
+                                <TableCell>CLIs found</TableCell>
+                                <TableCell>Current jobs</TableCell>
+                                <TableCell>Last seen</TableCell>
+                                <TableCell />
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {runners.map((r) => (
+                                <RunnerRow key={r.id} r={r} scope={scope} />
+                            ))}
+                        </TableBody>
+                    </Table>
+</Box>
             )}
         </Box>
     );

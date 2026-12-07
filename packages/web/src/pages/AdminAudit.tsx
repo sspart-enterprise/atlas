@@ -123,77 +123,84 @@ export function AdminAudit() {
                 icon="history"
                 title="Audit log"
                 subtitle="Sign-ins, people and membership changes, secrets, licences and runs. Nothing here can be edited or deleted."
-                actions={
-                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <TextField
-                            select
-                            size="small"
-                            label="Action"
-                            value={action}
-                            onChange={(e) => setAction(e.target.value)}
-                            sx={{ minWidth: 200 }}
-                        >
-                            <MenuItem value="">All actions</MenuItem>
-                            {ACTIONS.map((a) => (
-                                <MenuItem key={a} value={a}>
-                                    {a}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                        <TextField
-                            type="date"
-                            size="small"
-                            label="From"
-                            value={fromDay}
-                            onChange={(e) => setFromDay(e.target.value)}
-                            slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: toDay || undefined } }}
-                        />
-                        <TextField
-                            type="date"
-                            size="small"
-                            label="To"
-                            value={toDay}
-                            onChange={(e) => setToDay(e.target.value)}
-                            error={badRange}
-                            helperText={badRange ? 'To is before From' : undefined}
-                            slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
-                        />
-                        <Button
-                            variant="outlined"
-                            disabled={badRange}
-                            aria-haspopup="menu"
-                            aria-expanded={menuAnchor ? true : undefined}
-                            onClick={(e) => setMenuAnchor(e.currentTarget)}
-                            startIcon={
-                                <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
-                                    download
-                                </Box>
-                            }
-                        >
-                            Download
-                        </Button>
-                        <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-                            <MenuItem
-                                component="a"
-                                href={api.admin.auditExportUrl('csv', filter)}
-                                download
-                                onClick={() => setMenuAnchor(null)}
-                            >
-                                CSV
-                            </MenuItem>
-                            <MenuItem
-                                component="a"
-                                href={api.admin.auditExportUrl('json', filter)}
-                                download
-                                onClick={() => setMenuAnchor(null)}
-                            >
-                                JSON (NDJSON)
-                            </MenuItem>
-                        </Menu>
-                    </Box>
-                }
             />
             <AdminLogStreaming />
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 2,
+                    alignItems: 'flex-start',
+                    mb: 3,
+                    // The theme makes text fields full width: here they share the row and wrap when it is narrow.
+                    '& > .MuiFormControl-root': { width: 'auto', flex: '1 1 180px', maxWidth: 260 },
+                }}
+            >
+                <TextField
+                    select
+                    size="small"
+                    label="Action"
+                    value={action}
+                    onChange={(e) => setAction(e.target.value)}
+                >
+                    <MenuItem value="">All actions</MenuItem>
+                    {ACTIONS.map((a) => (
+                        <MenuItem key={a} value={a}>
+                            {a}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <TextField
+                    type="date"
+                    size="small"
+                    label="From"
+                    value={fromDay}
+                    onChange={(e) => setFromDay(e.target.value)}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: toDay || undefined } }}
+                />
+                <TextField
+                    type="date"
+                    size="small"
+                    label="To"
+                    value={toDay}
+                    onChange={(e) => setToDay(e.target.value)}
+                    error={badRange}
+                    helperText={badRange ? 'To is before From' : undefined}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
+                />
+                <Button
+                    variant="outlined"
+                    disabled={badRange}
+                    aria-haspopup="menu"
+                    aria-expanded={menuAnchor ? true : undefined}
+                    onClick={(e) => setMenuAnchor(e.currentTarget)}
+                    startIcon={
+                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
+                            download
+                        </Box>
+                    }
+                >
+                    Download
+                </Button>
+                <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+                    <MenuItem
+                        component="a"
+                        href={api.admin.auditExportUrl('csv', filter)}
+                        download
+                        onClick={() => setMenuAnchor(null)}
+                    >
+                        CSV
+                    </MenuItem>
+                    <MenuItem
+                        component="a"
+                        href={api.admin.auditExportUrl('json', filter)}
+                        download
+                        onClick={() => setMenuAnchor(null)}
+                    >
+                        JSON (NDJSON)
+                    </MenuItem>
+                </Menu>
+            </Box>
             {badRange ? (
                 <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     Pick a To date on or after the From date.

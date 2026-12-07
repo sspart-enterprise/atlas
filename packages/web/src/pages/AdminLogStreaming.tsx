@@ -342,80 +342,82 @@ export function AdminLogStreaming() {
                     No sinks yet. Events are kept in the audit log either way.
                 </Typography>
             ) : (
-                <Table size="small" aria-label="Log sinks">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Name</TableCell>
-                            <TableCell>Target</TableCell>
-                            <TableCell>Status</TableCell>
-                            <TableCell>Last delivered</TableCell>
-                            <TableCell>Waiting</TableCell>
-                            <TableCell align="right">Actions</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {sinks.map((s) => {
-                            const h = HEALTH[s.health];
-                            return (
-                                <TableRow key={s.id}>
-                                    <TableCell sx={{ fontSize: 13 }}>{s.name}</TableCell>
-                                    <TableCell sx={{ ...mono, wordBreak: 'break-all' }}>{target(s)}</TableCell>
-                                    <TableCell>
-                                        <Chip size="small" label={h.label} color={h.color} variant={h.color === 'default' ? 'outlined' : 'filled'} />
-                                        {s.health === 'failing' && s.last_error && (
-                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                                {s.last_error}
-                                            </Typography>
-                                        )}
-                                    </TableCell>
-                                    <TableCell sx={mono}>{relativeTime(s.last_delivered_at)}</TableCell>
-                                    <TableCell sx={mono}>
-                                        {shownCount(s.pending)}
-                                        {s.dead > 0 && (
-                                            <>
-                                                {' · '}
-                                                <Link component="button" type="button" sx={{ ...mono, verticalAlign: 'baseline' }} onClick={() => setDeadFor(s.id)}>
-                                                    {shownCount(s.dead)} dead
-                                                </Link>
-                                            </>
-                                        )}
-                                    </TableCell>
-                                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                        <Button size="small" startIcon={<Icon name="send" />} onClick={() => sendTest(s)} disabled={test.isPending}>
-                                            Send test event
-                                        </Button>
-                                        <Button
-                                            size="small"
-                                            onClick={() => {
-                                                setTurningOn(false);
-                                                setEditing(s);
-                                            }}
-                                            aria-label={`Edit ${s.name}`}
-                                        >
-                                            Edit
-                                        </Button>
-                                        <Button
-                                            size="small"
-                                            disabled={update.isPending}
-                                            aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
-                                            // Turning on offers a backfill for the off period (ADR 0045 decision 10).
-                                            onClick={() => {
-                                                if (s.enabled) return update.mutate({ id: s.id, data: { enabled: false } });
-                                                setTurningOn(true);
-                                                setEditing(s);
-                                            }}
-                                        >
-                                            {s.enabled ? 'Turn off' : 'Turn on'}
-                                        </Button>
-                                        <Button size="small" color="error" onClick={() => setDeleting(s)} aria-label={`Delete ${s.name}`}>
-                                            Delete
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
+                <Box sx={{ overflowX: 'auto' }}>
+    <Table size="small" aria-label="Log sinks" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Name</TableCell>
+                                <TableCell>Target</TableCell>
+                                <TableCell>Status</TableCell>
+                                <TableCell>Last delivered</TableCell>
+                                <TableCell>Waiting</TableCell>
+                                <TableCell align="right">Actions</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {sinks.map((s) => {
+                                const h = HEALTH[s.health];
+                                return (
+                                    <TableRow key={s.id}>
+                                        <TableCell sx={{ fontSize: 13, minWidth: 160 }}>{s.name}</TableCell>
+                                        <TableCell sx={{ ...mono, minWidth: 240, overflowWrap: 'anywhere' }}>{target(s)}</TableCell>
+                                        <TableCell>
+                                            <Chip size="small" label={h.label} color={h.color} variant={h.color === 'default' ? 'outlined' : 'filled'} />
+                                            {s.health === 'failing' && s.last_error && (
+                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                                    {s.last_error}
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell sx={mono}>{relativeTime(s.last_delivered_at)}</TableCell>
+                                        <TableCell sx={mono}>
+                                            {shownCount(s.pending)}
+                                            {s.dead > 0 && (
+                                                <>
+                                                    {' · '}
+                                                    <Link component="button" type="button" sx={{ ...mono, verticalAlign: 'baseline' }} onClick={() => setDeadFor(s.id)}>
+                                                        {shownCount(s.dead)} dead
+                                                    </Link>
+                                                </>
+                                            )}
+                                        </TableCell>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                            <Button size="small" startIcon={<Icon name="send" />} onClick={() => sendTest(s)} disabled={test.isPending}>
+                                                Send test event
+                                            </Button>
+                                            <Button
+                                                size="small"
+                                                onClick={() => {
+                                                    setTurningOn(false);
+                                                    setEditing(s);
+                                                }}
+                                                aria-label={`Edit ${s.name}`}
+                                            >
+                                                Edit
+                                            </Button>
+                                            <Button
+                                                size="small"
+                                                disabled={update.isPending}
+                                                aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
+                                                // Turning on offers a backfill for the off period (ADR 0045 decision 10).
+                                                onClick={() => {
+                                                    if (s.enabled) return update.mutate({ id: s.id, data: { enabled: false } });
+                                                    setTurningOn(true);
+                                                    setEditing(s);
+                                                }}
+                                            >
+                                                {s.enabled ? 'Turn off' : 'Turn on'}
+                                            </Button>
+                                            <Button size="small" color="error" onClick={() => setDeleting(s)} aria-label={`Delete ${s.name}`}>
+                                                Delete
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+</Box>
             )}
             {update.error && <Alert severity="error" sx={{ mt: 2 }}>{update.error.message}</Alert>}
             {editing && (
