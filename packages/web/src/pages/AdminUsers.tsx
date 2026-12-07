@@ -204,7 +204,7 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
             <TableCell sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
                 {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
             </TableCell>
-            <TableCell align="right">
+            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {u.has_password && (
                     <Button size="small" onClick={() => setSettingPassword(true)}>
                         Set password
@@ -281,7 +281,7 @@ export function AdminUsers() {
                 }
             />
             <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
-                <Table size="small" aria-label="Users">
+                <Table size="small" aria-label="Users" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
                     <TableHead>
                         <TableRow>
                             <TableCell>Person</TableCell>
