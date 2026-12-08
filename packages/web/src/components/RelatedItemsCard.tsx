@@ -143,7 +143,8 @@ export function RelatedItemsCard({
     const deleteLink = useDeleteIssueLink(issueType, issueId);
     const deleteExtLink = useDeleteIssueExternalLink(issueType, issueId);
     const toast = useToast();
-    const [addPrOpen, setAddPrOpen] = useState(false);
+    // null until first opened (its chunk loads then); kept mounted afterwards so it can animate closed.
+    const [addPrOpen, setAddPrOpen] = useState<boolean | null>(null);
     const [unlinkingPr, setUnlinkingPr] = useState<IItemExternalLink | null>(null);
 
     const currentUser = useCurrentUser();
@@ -660,9 +661,9 @@ export function RelatedItemsCard({
                 />
             )}
 
-            {addPrOpen && (
+            {addPrOpen !== null && (
                 <Suspense fallback={null}>
-                    <AddPrLinkDialog open onClose={() => setAddPrOpen(false)} issueType={issueType} issueId={issueId} />
+                    <AddPrLinkDialog open={addPrOpen} onClose={() => setAddPrOpen(false)} issueType={issueType} issueId={issueId} />
                 </Suspense>
             )}
             <ConfirmActionModal

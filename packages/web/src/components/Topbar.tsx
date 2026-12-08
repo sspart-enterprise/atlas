@@ -27,6 +27,12 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
     const sseState = useSSEStatus();
     const notificationsConnected = isExternalChannelConnected(prefs);
     const [notificationsAnchor, setNotificationsAnchor] = useState<HTMLElement | null>(null);
+    // null until first opened (its chunk loads then); kept mounted afterwards so it can animate closed.
+    const [notificationsOpen, setNotificationsOpen] = useState<boolean | null>(null);
+    const openNotifications = (el: HTMLElement) => {
+        setNotificationsAnchor(el);
+        setNotificationsOpen(true);
+    };
 
     // Use semantic tokens (which Mercury preserves) rather than the brand-hue
     // aliases (which collapse to the accent). The Live pill is a status
@@ -148,12 +154,12 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 tabIndex={0}
                 role="button"
                 aria-haspopup="dialog"
-                aria-expanded={Boolean(notificationsAnchor)}
-                onClick={(e) => setNotificationsAnchor(e.currentTarget)}
+                aria-expanded={notificationsOpen === true}
+                onClick={(e) => openNotifications(e.currentTarget)}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setNotificationsAnchor(e.currentTarget);
+                        openNotifications(e.currentTarget);
                     }
                 }}
                 sx={{
@@ -208,9 +214,9 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     Notifications
                 </Typography>
             </Box>
-            {notificationsAnchor && (
+            {notificationsOpen !== null && (
                 <Suspense fallback={null}>
-                    <NotificationStatusPopover anchorEl={notificationsAnchor} open onClose={() => setNotificationsAnchor(null)} />
+                    <NotificationStatusPopover anchorEl={notificationsAnchor} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
                 </Suspense>
             )}
 

@@ -82,7 +82,8 @@ function ForcedPasswordChange() {
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 3 }}>
                     An admin set your current password. Choose your own to continue.
                 </Typography>
-                <Suspense fallback={null}>
+                {/* Holds the form's height while its chunk loads, so Sign out does not jump. */}
+                <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
                     <ChangePasswordForm />
                 </Suspense>
                 <Button
