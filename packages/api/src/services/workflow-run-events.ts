@@ -17,11 +17,12 @@ import { db } from '../db/kysely-client.js';
 // reopened by its sub-task has already cleared `parked_node_id` in the same
 // statement, and `current_node_id` still names the Sub-tasks step it waited at.
 export function recordRunEvent(runId: string, kind: 'resumed'): Promise<void>;
+export function recordRunEvent(runId: string, kind: 'condition', reason: string): Promise<void>;
 export function recordRunEvent(runId: string, kind: 'vars_capped', reason: string): Promise<void>;
 export function recordRunEvent(runId: string, kind: 'parked', reason: string, parkKind: WorkflowParkKind): Promise<void>;
 export async function recordRunEvent(
     runId: string,
-    kind: 'parked' | 'resumed' | 'vars_capped',
+    kind: 'parked' | 'resumed' | 'vars_capped' | 'condition',
     reason: string | null = null,
     parkKind: WorkflowParkKind | null = null,
 ): Promise<void> {

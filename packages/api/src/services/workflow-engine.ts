@@ -24,6 +24,8 @@ import { promisify } from 'node:util';
 import { Cron } from 'croner';
 import {
     validateWorkflowGraph,
+    evaluateCondition,
+    parseConditionExpression,
     type IFailureHint,
     type IProjectRepo,
     type IRunOutcome,
@@ -529,7 +531,69 @@ async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
         await runScriptNode(run, node);
         return;
     }
+    if (node.type === 'condition') {
+        await runConditionNode(run, node);
+        return;
+    }
     await spawnNode(run, node);
+}
+
+/**
+ * Routes a step's "no": its fail connection, one loop later. With no fail
+ * connection the run parks `gate_failed`; past `max_loops` it parks `loop_limit`.
+ * `beforeRoute` runs once the loop is counted and the run is going on (a Script
+ * step posts its output to the item there).
+ */
+async function followFail(run: RunRow, node: IWorkflowNode, why: string, routeWhy = why, beforeRoute?: () => Promise<void>): Promise<void> {
+    const failTarget = nextNodeId(run.graph_snapshot, node.id, 'fail');
+    if (!failTarget) {
+        // A gate with nobody to route a failure to is still a real
+        // verdict; it parks with the Owner rather than passing.
+        await parkFailed(run, node.id, why, 'gate_failed');
+        return;
+    }
+    const maxLoops = await loopBudget(run);
+    const loops = run.loop_count + 1;
+    if (loops > maxLoops) {
+        await park(run, node.id, `Loop limit reached (${maxLoops}): ${why}`, 'loop_limit');
+        return;
+    }
+    await db.updateTable('workflow_runs').set({ loop_count: loops }).where('id', '=', run.id).execute();
+    run.loop_count = loops;
+    await beforeRoute?.();
+    await goTo(run, failTarget, routeWhy);
+}
+
+/**
+ * A Condition step: test one run variable and take the pass connection when it
+ * holds, the fail connection (its "false" branch, loop-budgeted) when it does not.
+ * A variable nothing has set parks rather than guessing.
+ */
+async function runConditionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
+    await db
+        .updateTable('workflow_runs')
+        .set({ current_node_id: node.id, updated_at: new Date().toISOString() })
+        .where('id', '=', run.id)
+        .execute();
+    const expression = node.expression ?? '';
+    const parsed = parseConditionExpression(expression);
+    if ('error' in parsed) {
+        await park(run, node.id, `The Condition step "${node.label ?? node.id}" has an invalid expression: ${parsed.error}`, 'wiring_gap');
+        return;
+    }
+    const vars = await loadRunVars(run.id);
+    const { result, missing } = evaluateCondition(parsed, vars);
+    if (missing) {
+        await park(run, node.id, `The Condition step "${node.label ?? node.id}" reads \`${parsed.var}\`, which no earlier step has set.`, 'missing_var');
+        return;
+    }
+    const value = Object.prototype.hasOwnProperty.call(vars, parsed.var) ? JSON.stringify(vars[parsed.var]) : '(unset)';
+    await recordRunEvent(run.id, 'condition', `${expression} | ${parsed.var} = ${value} | ${result ? 'true' : 'false'}`);
+    if (result) {
+        await goTo(run, passTarget(run.graph_snapshot, node.id));
+        return;
+    }
+    await followFail(run, node, `The condition \`${expression}\` is false (${parsed.var} = ${value})`);
 }
 
 /**
@@ -699,39 +763,25 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, stepCommand:
             return;
         }
         if (result.kind === 'fail' || result.kind === 'needs_review') {
-            const failTarget = nextNodeId(run.graph_snapshot, node.id, 'fail');
             const where = logPath ? `\n\nFull output: ${logPath}` : '';
             const detail = `${tag}${result.output}${where}`;
-            if (!failTarget) {
-                // A gate with nobody to route a failure to is still a real
-                // verdict; it parks with the Owner rather than passing.
-                await parkFailed(run, node.id, detail, 'gate_failed');
-                return;
-            }
-            const maxLoops = await loopBudget(run);
-            const loops = run.loop_count + 1;
-            if (loops > maxLoops) {
-                await park(run, node.id, `Loop limit reached (${maxLoops}): ${detail}`, 'loop_limit');
-                return;
-            }
-            await db.updateTable('workflow_runs').set({ loop_count: loops }).where('id', '=', run.id).execute();
-            run.loop_count = loops;
-            // The fixer is pointed at the log and the index under `.atlas/checks/`.
-            // The tail is in the comment so the Owner sees the failure on the item.
-            if (run.item_id) {
-                try {
-                    await commentsService.create({
-                        author: 'agent',
-                        agent_id: null,
-                        issue_type: item?.type as IssueType,
-                        issue_id: run.item_id,
-                        body: `\`${command}\` did not pass.\n\n\`\`\`\n${result.output}\n\`\`\`\n\nFull output: \`${logPath ?? checkLogPath({ stepId: node.id, stepLabel })}\``,
-                    });
-                } catch {
-                    /* the park reason and the step row already carry the signal */
+            await followFail(run, node, detail, `${command} did not pass`, async () => {
+                // The fixer is pointed at the log and the index under `.atlas/checks/`.
+                // The tail is in the comment so the Owner sees the failure on the item.
+                if (run.item_id) {
+                    try {
+                        await commentsService.create({
+                            author: 'agent',
+                            agent_id: null,
+                            issue_type: item?.type as IssueType,
+                            issue_id: run.item_id,
+                            body: `\`${command}\` did not pass.\n\n\`\`\`\n${result.output}\n\`\`\`\n\nFull output: \`${logPath ?? checkLogPath({ stepId: node.id, stepLabel })}\``,
+                        });
+                    } catch {
+                        /* the park reason and the step row already carry the signal */
+                    }
                 }
-            }
-            await goTo(run, failTarget, `${command} did not pass`);
+            });
             return;
         }
     }

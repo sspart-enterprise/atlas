@@ -2919,3 +2919,65 @@ describe('run variables', () => {
         expect(await runOf(runId)).toMatchObject({ vars: { k: 'v', 'build___test.k': 'v' } });
     });
 });
+
+describe('condition step', () => {
+    // start → coder → cond ──pass──▶ pass-owner ; cond ──fail──▶ coder
+    const condGraph = (expression: string) =>
+        JSON.stringify({
+            nodes: [
+                node('start', 'start'),
+                node('coder', 'agent', { agent_id: 'agent-coder' }),
+                { ...node('cond', 'condition'), expression },
+                node('pass-owner', 'owner'),
+                node('end', 'end'),
+            ],
+            edges: [edge('start', 'coder'), edge('coder', 'cond'), edge('cond', 'pass-owner'), edge('pass-owner', 'end'), edge('cond', 'coder', 'fail')],
+        });
+    const setVars = (runId: string, vars: Record<string, string>) =>
+        testDb.updateTable('workflow_runs').set({ vars: JSON.stringify(vars) as never }).where('id', '=', runId).execute();
+    const events = (runId: string, kind: string) =>
+        testDb.selectFrom('workflow_run_events').selectAll().where('workflow_run_id', '=', runId).where('kind', '=', kind as never).execute();
+
+    it('a true expression follows the pass connection', async () => {
+        await insertWorkflow('wf-cond', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond', 'ATL-2');
+        await setVars(runId, { status: '200' });
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'pass-owner', loop_count: 0 });
+        const [ev] = await events(runId, 'condition');
+        expect(ev?.reason).toContain('status == 200');
+        expect(ev?.reason).toContain('true');
+    });
+
+    it('a false expression follows the fail connection and counts a loop', async () => {
+        await insertWorkflow('wf-cond2', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond2', 'ATL-2');
+        await setVars(runId, { status: '500' });
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'running', loop_count: 1 });
+        expect(spawned.map((s) => s.nodeId)).toEqual(['coder', 'coder']);
+        const [ev] = await events(runId, 'condition');
+        expect(ev?.reason).toContain('500');
+        expect(ev?.reason).toContain('false');
+    });
+
+    it('a missing variable parks with missing_var and names it', async () => {
+        await insertWorkflow('wf-cond3', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond3', 'ATL-2');
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'cond' });
+        expect((await runOf(runId)).park_reason).toContain('status');
+        expect(await parkKind(runId)).toBe('missing_var');
+    });
+
+    it('parks with loop_limit once the fail loop exceeds max_loops', async () => {
+        await insertWorkflow('wf-cond4', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond4', 'ATL-2');
+        await setVars(runId, { status: '500' });
+        await finishStep('completed', 'done'); // loop 1
+        await finishStep('completed', 'done'); // loop 2
+        await finishStep('completed', 'done'); // loop 3 > max_loops 2
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'cond', loop_count: 2 });
+        expect(await parkKind(runId)).toBe('loop_limit');
+    });
+});
