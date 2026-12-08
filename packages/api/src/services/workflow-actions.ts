@@ -1,4 +1,4 @@
-import { glob, readFile, realpath } from 'node:fs/promises';
+import { glob, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { buildHttpRequest, extractValue, interpretHttpResponse, isSafeRepoGlob, type ActionResult, type IWorkflowNode } from '@atlas/shared';
 import { environmentSecretsService } from './environment-secrets.js';
@@ -12,6 +12,8 @@ import { mergeSecrets } from './secret-substitution.js';
 // (ADR 0020): no answer is not a "no".
 
 const DEFAULT_TIMEOUT_S = 30;
+/** A matched file larger than this is not read: the pattern runs in the API process. */
+const MAX_EXTRACT_FILE_BYTES = 1_048_576;
 const SKIPPED_DIRS = new Set(['node_modules', '.git']);
 
 /** Org and project secrets by name (project wins), for `{{secret:NAME}}`. Names nobody defined are left out. */
@@ -41,6 +43,8 @@ export async function runHttpAction(
             method: req.method,
             headers: req.headers,
             ...(req.body !== undefined ? { body: req.body } : {}),
+            // A redirect could carry secret headers to another origin: a 3xx is just a non-2xx answer.
+            redirect: 'manual',
             signal: AbortSignal.timeout(timeoutS * 1000),
         });
         status = res.status;
@@ -68,6 +72,8 @@ export async function runExtractAction(spec: NonNullable<IWorkflowNode['extract'
         if (real === null) continue;
         const rel = relative(root, real);
         if (rel.startsWith('..') || isAbsolute(rel)) continue;
+        const size = await stat(real).then((st) => st.size).catch(() => null);
+        if (size === null || size > MAX_EXTRACT_FILE_BYTES) continue;
         const content = await readFile(real, 'utf8').catch(() => null);
         if (content === null) continue;
         const value = extractValue(content, spec.mode, spec.pattern);

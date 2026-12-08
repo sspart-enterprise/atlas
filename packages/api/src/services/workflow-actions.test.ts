@@ -38,6 +38,21 @@ describe('runHttpAction', () => {
         expect((await runHttpAction({ method: 'GET', url: base }, {}, {})).kind).toBe('fail');
         expect(await runHttpAction({ method: 'GET', url: base, route_on_status: false }, {}, {})).toMatchObject({ kind: 'pass', vars: { status: '500' } });
     });
+    it('does not follow a redirect: the target never sees the request and the step fails with the 3xx status', async () => {
+        let hits = 0;
+        const other = createServer((_req, res) => {
+            hits++;
+            res.end();
+        });
+        await new Promise<void>((r) => other.listen(0, '127.0.0.1', r));
+        const otherUrl = `http://127.0.0.1:${(other.address() as AddressInfo).port}/x`;
+        respond = (res) => res.writeHead(302, { location: otherUrl }).end();
+        const r = await runHttpAction({ method: 'GET', url: base, headers: { 'X-Api-Key': '{{secret:K}}' } }, {}, { K: 'k-secret' });
+        other.closeAllConnections();
+        await new Promise((res) => other.close(res));
+        expect(hits).toBe(0);
+        expect(r).toMatchObject({ kind: 'fail', vars: { status: '302' } });
+    });
     it('is unavailable, never fail, when the port is closed', async () => {
         const closed = createServer();
         await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
@@ -86,6 +101,7 @@ describe('runExtractAction', () => {
         await writeFile(join(repo, 'node_modules/x/Z.csproj'), '<TargetFramework>bad</TargetFramework>');
         await writeFile(join(repo, 'Dir.props'), '<Import Version="1.2.3" />');
         await writeFile(join(repo, 'global.json'), '{"sdk":{"version":"8.0.100"}}');
+        await writeFile(join(repo, 'big.txt'), `Version="big"${' '.repeat(1_153_434)}`);
         const outside = await mkdtemp(join(tmpdir(), 'atlas-outside-'));
         await writeFile(join(outside, 'secret.txt'), 'Version="9"');
         await symlink(join(outside, 'secret.txt'), join(repo, 'link.txt'));
@@ -107,6 +123,9 @@ describe('runExtractAction', () => {
     it('fails when nothing matches or no file does', async () => {
         expect((await runExtractAction({ file: 'global.json', mode: 'json', pattern: 'nope', var: 'x' }, repo)).kind).toBe('fail');
         expect((await runExtractAction({ file: 'missing/*.json', mode: 'json', pattern: 'a', var: 'x' }, repo)).kind).toBe('fail');
+    });
+    it('skips a file over 1 MiB, so the step fails not-found', async () => {
+        expect((await runExtractAction({ file: 'big.txt', mode: 'regex', pattern: 'Version="([^"]+)"', var: 'x' }, repo)).kind).toBe('fail');
     });
     it('refuses a path that leaves the repo, including through a symlink', async () => {
         expect(await runExtractAction({ file: '../x', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
