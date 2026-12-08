@@ -10,8 +10,8 @@ import {
     isSkippedExtractDir,
     leavesRoot,
     MAX_EXTRACT_FILE_BYTES,
-    MAX_HTTP_BODY_BYTES,
     missingValuesResult,
+    readCappedBody,
     type ActionResult,
     type ExtractFileRead,
     type IWorkflowNode,
@@ -21,11 +21,11 @@ import { projectEnvFileService } from './project-env-file.js';
 import { mergeSecrets } from './secret-substitution.js';
 
 // The I/O of the HTTP and Extract workflow steps (in-process path). The rules,
-// limits and messages (templating, URL encoding, the timeout clamp, the body and
+// limits and messages (templating, URL encoding, the timeout clamp, the capped body read and
 // file caps, response routing, value extraction, the fail summaries) are pure
 // and live in `@atlas/shared` workflows/actions.ts so the runner applies the
 // same ones. The I/O below is the twin of the runner's `step-exec.ts`
-// (`readCappedBody`, `runHttp`, `runExtract`): change both together. A request
+// (`runHttp`, `runExtract`): change both together. A request
 // that could not be made is `unavailable`, never `fail` (ADR 0020): no answer
 // is not a "no".
 
@@ -39,34 +39,6 @@ export async function resolveSecrets(projectId: string, names: string[]): Promis
     const out: Record<string, string> = {};
     for (const n of names) if (merged.has(n)) out[n] = merged.get(n) as string;
     return out;
-}
-
-/** Twin of runner `step-exec.ts` `readCappedBody`: at most `MAX_HTTP_BODY_BYTES`, then the stream is cancelled. */
-async function readCappedBody(res: Response): Promise<{ text: string; truncated: boolean }> {
-    if (!res.body) return { text: '', truncated: false };
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    let truncated = false;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const room = MAX_HTTP_BODY_BYTES - size;
-        if (value.byteLength > room) {
-            chunks.push(value.subarray(0, room));
-            size += room;
-            truncated = true;
-            try {
-                await reader.cancel();
-            } catch {
-                // The body was cut short on purpose; a failed cancel changes nothing.
-            }
-            break;
-        }
-        chunks.push(value);
-        size += value.byteLength;
-    }
-    return { text: Buffer.concat(chunks, size).toString('utf8'), truncated };
 }
 
 /** Twin of runner `step-exec.ts` `runHttp`. */

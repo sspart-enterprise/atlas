@@ -11,6 +11,8 @@ import {
     isSkippedExtractDir,
     leavesRoot,
     missingValuesResult,
+    MAX_HTTP_BODY_BYTES,
+    readCappedBody,
     type ExtractFileRead,
 } from './actions.js';
 
@@ -224,5 +226,57 @@ describe('isSafeRepoGlob', () => {
     });
     it('rejects absolute paths, drive paths, parent segments and empty values', () => {
         for (const f of ['/etc/passwd', '\\x', 'C:\\x', 'c:/x', '../x', 'a/../../x', 'a\\..\\x', '..', 'a\0b', '']) expect(isSafeRepoGlob(f)).toBe(false);
+    });
+});
+
+describe('readCappedBody', () => {
+    /** A body that hands out `chunks` one read at a time and records a cancel. */
+    const bodyOf = (chunks: Uint8Array[], cancel: () => Promise<void> = async () => undefined) => {
+        const state = { cancelled: false, reads: 0 };
+        const reader = {
+            read: async () => {
+                state.reads++;
+                const value = chunks.shift();
+                return value ? { done: false as const, value } : { done: true as const };
+            },
+            cancel: async () => {
+                state.cancelled = true;
+                await cancel();
+            },
+        };
+        return { res: { body: { getReader: () => reader } }, state };
+    };
+    const bytes = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+
+    it('reads no body as empty', async () => {
+        expect(await readCappedBody({ body: null })).toEqual({ text: '', truncated: false });
+    });
+
+    it('joins the chunks, a character split across two of them included', async () => {
+        const euro = Uint8Array.of(0xe2, 0x82, 0xac);
+        const { res, state } = bodyOf([bytes('a'), euro.subarray(0, 1), euro.subarray(1), bytes('b')]);
+        expect(await readCappedBody(res)).toEqual({ text: 'a€b', truncated: false });
+        expect(state.cancelled).toBe(false);
+    });
+
+    it('stops at the cap and cancels the rest of the stream', async () => {
+        const { res, state } = bodyOf([new Uint8Array(MAX_HTTP_BODY_BYTES - 2).fill(120), bytes('yzzz'), bytes('never read')]);
+        const r = await readCappedBody(res);
+        expect(r.truncated).toBe(true);
+        expect(r.text).toHaveLength(MAX_HTTP_BODY_BYTES);
+        expect(r.text.endsWith('xyz')).toBe(true);
+        expect(state).toEqual({ cancelled: true, reads: 2 });
+    });
+
+    it('keeps a body of exactly the cap whole', async () => {
+        const { res } = bodyOf([new Uint8Array(MAX_HTTP_BODY_BYTES).fill(120)]);
+        expect(await readCappedBody(res)).toMatchObject({ truncated: false });
+    });
+
+    it('a cancel that fails changes nothing', async () => {
+        const { res } = bodyOf([new Uint8Array(MAX_HTTP_BODY_BYTES + 1)], async () => {
+            throw new Error('already closed');
+        });
+        expect(await readCappedBody(res)).toMatchObject({ truncated: true });
     });
 });

@@ -1,6 +1,7 @@
 // The pure halves of the HTTP and Extract workflow steps: building the request,
 // reading the response, pulling a value out of file text, and every limit and
-// message both executors share. No I/O, so the server
+// message both executors share. No I/O of its own (`readCappedBody` reads only
+// the response it is handed, with web-standard APIs), so the server
 // (api `services/workflow-actions.ts`) and the runner (`step-exec.ts`) share
 // one behaviour; each does only its own fetch / file reads.
 
@@ -132,6 +133,46 @@ export function interpretHttpResponse(spec: IWorkflowHttp, status: number, bodyT
     }
     const ok = status >= 200 && status < 300;
     return { kind: spec.route_on_status === false || ok ? 'pass' : 'fail', vars };
+}
+
+// The web-standard parts `readCappedBody` uses. Declared here because shared
+// compiles with neither the DOM nor the Node lib; a fetch `Response` fits them.
+interface BodyReader {
+    read(): Promise<{ done: true; value?: Uint8Array | undefined } | { done: false; value: Uint8Array }>;
+    cancel(): Promise<void>;
+}
+/** What `readCappedBody` reads: a fetch `Response`, or anything with its `body`. */
+interface ResponseBody {
+    body: { getReader(): BodyReader } | null;
+}
+declare const TextDecoder: new () => { decode(input?: Uint8Array, options?: { stream?: boolean }): string };
+
+/**
+ * A response's body as text, at most `MAX_HTTP_BODY_BYTES` of it: past that the
+ * stream is cancelled, so a huge answer is never buffered whole (`truncated`).
+ */
+export async function readCappedBody(res: ResponseBody): Promise<{ text: string; truncated: boolean }> {
+    if (!res.body) return { text: '', truncated: false };
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return { text: text + decoder.decode(), truncated: false };
+        const room = MAX_HTTP_BODY_BYTES - size;
+        if (value.byteLength > room) {
+            text += decoder.decode(value.subarray(0, room));
+            try {
+                await reader.cancel();
+            } catch {
+                // The body was cut short on purpose; a failed cancel changes nothing.
+            }
+            return { text, truncated: true };
+        }
+        text += decoder.decode(value, { stream: true });
+        size += value.byteLength;
+    }
 }
 
 /**

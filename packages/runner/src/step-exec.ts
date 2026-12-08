@@ -10,8 +10,8 @@ import {
     isSkippedExtractDir,
     leavesRoot,
     MAX_EXTRACT_FILE_BYTES,
-    MAX_HTTP_BODY_BYTES,
     missingValuesResult,
+    readCappedBody,
     type ActionResult,
     type ExtractFileRead,
     type IStepExecPayload,
@@ -25,36 +25,8 @@ import { checkoutLayout } from './layout.js';
 // `step.exec`: the I/O of an HTTP or Extract step on the runner's own network
 // and checkout. The rules, limits and messages are the shared pure functions
 // (`@atlas/shared` workflows/actions.ts). The I/O below is the twin of the
-// server's api `services/workflow-actions.ts` (`readCappedBody`, `runHttpAction`,
+// server's api `services/workflow-actions.ts` (`runHttpAction`,
 // `runExtractAction`): change both together. The runner cannot import the api.
-
-/** Twin of api `services/workflow-actions.ts` `readCappedBody`: at most `MAX_HTTP_BODY_BYTES`, then the stream is cancelled. */
-async function readCappedBody(res: Response): Promise<{ text: string; truncated: boolean }> {
-    if (!res.body) return { text: '', truncated: false };
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    let truncated = false;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const room = MAX_HTTP_BODY_BYTES - size;
-        if (value.byteLength > room) {
-            chunks.push(value.subarray(0, room));
-            size += room;
-            truncated = true;
-            try {
-                await reader.cancel();
-            } catch {
-                // The body was cut short on purpose; a failed cancel changes nothing.
-            }
-            break;
-        }
-        chunks.push(value);
-        size += value.byteLength;
-    }
-    return { text: Buffer.concat(chunks, size).toString('utf8'), truncated };
-}
 
 /** Twin of api `runHttpAction`. */
 async function runHttp(spec: IWorkflowHttp, vars: Record<string, string>, secrets: Record<string, string>, signal?: AbortSignal): Promise<ActionResult> {
