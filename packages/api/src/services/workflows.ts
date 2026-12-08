@@ -97,7 +97,7 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         setup_done: row['setup_done'] as boolean,
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
-        // vars / repo_id / result / repo_name arrive with the columns in the next task.
+        // repo_name is joined by the callers that need it (Task 8).
         vars: (row['vars'] as Record<string, string> | null) ?? {},
         repo_id: (row['repo_id'] as string | null) ?? null,
         result: (row['result'] as 'skipped' | null) ?? null,

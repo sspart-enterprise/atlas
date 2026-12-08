@@ -96,6 +96,17 @@ describe('runRepos', () => {
 });
 
 
+describe('runRepos — repo-scoped run', () => {
+    it('works exactly the repo_id the run is scoped to, whatever the item or project run recorded', async () => {
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'repo-web']) }).where('id', '=', 'ATL-1').execute();
+        const r = await runRepos({ project_id: 'p1', item_id: null, branch: BRANCH, repo_id: 'repo-web' });
+        expect(r.workspace).toBeNull();
+        expect(r.repos.map((x) => x.repo.id)).toEqual(['repo-web']);
+        const viaItem = await runRepos({ project_id: 'p1', item_id: 'ATL-1', branch: BRANCH, repo_id: 'repo-web' });
+        expect(viaItem.repos.map((x) => x.repo.id)).toEqual(['repo-web']);
+    });
+});
+
 describe('runRepos — no recorded repos', () => {
     it('falls back to the project repo when the item or the project-scope run is unknown', async () => {
         const gone = await runRepos({ project_id: 'p1', item_id: 'ATL-404', branch: BRANCH, worktree_path: '/wt/x' });

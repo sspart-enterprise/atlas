@@ -32,10 +32,14 @@ export async function runRepos(run: {
     branch: string | null;
     /** A single repo's checkout is wherever the run recorded it. */
     worktree_path?: string | null;
+    /** A For-each repo child: exactly this repo, whatever the item or project run picked. */
+    repo_id?: string | null;
 }): Promise<RunRepos> {
     if (!run.project_id || !run.branch) return { repos: [], workspace: null };
     let repoIds: string[] = [];
-    if (run.item_id) {
+    if (run.repo_id) {
+        repoIds = [run.repo_id];
+    } else if (run.item_id) {
         const item = await db
             .selectFrom('items')
             .select(['id', 'parent_id', 'repo_ids'])

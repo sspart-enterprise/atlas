@@ -1029,6 +1029,8 @@ export interface AgentRunsTable {
         'done' | 'rejected' | 'asked_question' | null | undefined
     >;
     outcome_summary: StrN;
+    /** Migration 059 — the `outputs` of the agent's atlas-outcome block. */
+    outcome_outputs: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
     outcome_reason: StrN;
     outcome_checklist: ColumnType<
         Array<{ id: number; passed: boolean; evidence?: string }> | null,
@@ -1325,6 +1327,12 @@ export interface WorkflowRunsTable {
     started_by_user_id: StrN;
     /** Migration 003 (P3) — the runner the run is pinned to; null = executed in-process. */
     runner_id: StrN;
+    /** Migration 059 — For-each variables: `{{vars.x}}` values set by Extract / HTTP steps. */
+    vars: ColumnType<Record<string, string>, string | undefined, string>;
+    /** Migration 059 — a For-each repo child's repo. */
+    repo_id: StrN;
+    /** Migration 059 — `skipped` when a Condition stopped the run on purpose. */
+    result: ColumnType<'skipped' | null, 'skipped' | null | undefined, 'skipped' | null>;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds
