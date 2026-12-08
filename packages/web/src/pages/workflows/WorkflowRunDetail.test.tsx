@@ -242,6 +242,7 @@ describe('WorkflowRunDetail', () => {
             }) as IWorkflowRunDetail;
         const withForeach = (extra: Partial<IWorkflowRunDetail> = {}) =>
             makeRunDetail({
+                current_node_id: 'fe',
                 vars: { region: 'eu', ticket: 'ATL-9' },
                 foreach: [
                     {
@@ -336,6 +337,26 @@ describe('WorkflowRunDetail', () => {
             await user.click(screen.getByRole('button', { name: /Variables/ }));
             expect(screen.getByText('region')).toBeInTheDocument();
             expect(screen.getByText('ATL-9')).toBeInTheDocument();
+        });
+
+        it('hides the bulk buttons once the run has left the For-each step or ended (M7)', async () => {
+            mount(withForeach({ current_node_id: 'review' }));
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+        });
+
+        it('hides the bulk buttons on a finished run still showing the For-each step (M7)', async () => {
+            mount(withForeach({ status: 'error', finished_at: ISO_OLD }));
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+        });
+
+        it('says why pending repos are waiting (I3)', async () => {
+            const run = withForeach();
+            run.foreach[0]!.waiting_reason = 'No runner can take this now: missing CLI codex.';
+            mount(run);
+            expect(await screen.findByText('Waiting: No runner can take this now: missing CLI codex.')).toBeInTheDocument();
         });
 
         it('badges a cancelled child', async () => {

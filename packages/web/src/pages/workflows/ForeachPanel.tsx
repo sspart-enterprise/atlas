@@ -64,12 +64,15 @@ export function ForeachPanel({
     repoChildren,
     graph,
     mayAct,
+    atStep,
 }: {
     runId: string;
     progress: IForeachProgress;
     repoChildren: IWorkflowRunSummary[];
     graph: IWorkflowGraph;
     mayAct: boolean;
+    /** The run is live and still on this For-each step: only then do the bulk actions apply. */
+    atStep: boolean;
 }) {
     const toast = useToast();
     const cancelWaiting = useForeachCancelWaiting();
@@ -130,8 +133,13 @@ export function ForeachPanel({
                         {progress.completed} completed · {progress.skipped} skipped · {progress.running}{' '}
                         running · {progress.needs_attention} need attention · {progress.pending} pending
                     </Typography>
+                    {progress.waiting_reason && (
+                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber }}>
+                            {`Waiting: ${progress.waiting_reason}`}
+                        </Typography>
+                    )}
                 </Box>
-                {mayAct && (
+                {mayAct && atStep && (
                     <Box sx={{ display: 'flex', gap: 2 }}>
                         {waiting > 0 && (
                             <Button

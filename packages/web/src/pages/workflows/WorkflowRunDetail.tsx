@@ -663,6 +663,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     repoChildren={run.repo_children}
                     graph={run.graph_snapshot}
                     mayAct={mayAct}
+                    atStep={live && run.current_node_id === p.node_id}
                 />
             ))}
             <VariablesSection vars={run.vars} />
