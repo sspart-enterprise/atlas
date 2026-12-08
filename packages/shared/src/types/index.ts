@@ -118,6 +118,8 @@ export interface IRunOutcome {
     reason?: string;
     /** Per-required-checklist-row pass/fail report. Populated when the agent has required rows. */
     checklist?: IRunOutcomeChecklistItem[];
+    /** Run variables this step publishes (`outputs:` in the block); later steps read them as `{{name}}`. */
+    outputs?: Record<string, string>;
 }
 
 export type GitProviderId = 'github' | 'gitlab' | 'bitbucket' | 'bitbucket_dc' | 'generic';

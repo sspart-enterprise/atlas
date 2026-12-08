@@ -44,6 +44,7 @@ import { buildWorktreePreamble } from './worktree-orchestrator.js';
 import { redactSecretValues, runProjectSetup } from './project-setup-runner.js';
 import { secretValues } from './runner-exec.js';
 import { parseRunOutcome } from './run-outcome-parser.js';
+import { loadRunVars } from './workflow-vars.js';
 import { API_DIALECTS, parseCostFromOutput, parseRunTrace } from './cli-dialects.js';
 import { evaluateAgentTestRun } from './agent-tests-evaluate-run.js';
 import {
@@ -1339,6 +1340,7 @@ export async function spawnAgentRun(
         ...(issueType && issueId ? { item: { type: issueType, id: issueId } } : {}),
         ...(API_DIALECTS[CLI_DIALECT[agent.cli]].stagesHomeAgentFile ? { activeRunCopilotAgent: { runId, agentId } } : {}),
         includeOutcome: { agentId },
+        ...(workflowRun ? { runVars: await loadRunVars(workflowRun.id) } : {}),
     });
     const constitutionMd = stageResult.constitutionMarkdown;
     const copilotUserAgentPath: string | null = stageResult.copilotUserAgentPath ?? null;
@@ -1636,6 +1638,7 @@ function runOutcomeColumns(outcome: IRunOutcome | null) {
         ...(outcome.summary !== undefined ? { outcome_summary: outcome.summary } : {}),
         ...(outcome.reason !== undefined ? { outcome_reason: outcome.reason } : {}),
         ...(outcome.checklist !== undefined ? { outcome_checklist: JSON.stringify(outcome.checklist) } : {}),
+        ...(outcome.outputs !== undefined ? { outcome_outputs: JSON.stringify(outcome.outputs) } : {}),
     };
 }
 

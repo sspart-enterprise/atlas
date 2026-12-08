@@ -2867,3 +2867,43 @@ describe('scriptPlan', () => {
         expect(scriptPlan([r('web', 'pnpm test'), r('docs', null)], 'make lint').map((p) => p.command)).toEqual(['make lint', 'make lint']);
     });
 });
+
+describe('run variables', () => {
+    it('a Script step publishes its $ATLAS_OUTPUT lines as <label>.<k> and <k>, and passes vars in as env', async () => {
+        await insertWorkflow('wf-vars', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), { ...node('probe', 'script'), command: 'probe.sh', label: 'probe' }, node('end', 'end')],
+                edges: [edge('start', 'coder'), edge('coder', 'probe'), edge('probe', 'end')],
+            }),
+        });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', outputs: { tf: 'net10.0' } } as never);
+        const runId = await startWorkflowRun('wf-vars', 'ATL-2');
+        await testDb.updateTable('workflow_runs').set({ vars: JSON.stringify({ seed: 'a' }) as never }).where('id', '=', runId).execute();
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ vars: { seed: 'a', tf: 'net10.0', 'probe.tf': 'net10.0' } });
+        expect(gate.runNamedCommand).toHaveBeenCalledWith(expect.objectContaining({ extraEnv: { ATLAS_VAR_SEED: 'a' } }));
+    });
+
+    it('a Script step with no outputs leaves the vars alone', async () => {
+        await insertWorkflow('wf-vars2', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), { ...node('probe', 'script'), command: 'x' }, node('end', 'end')],
+                edges: [edge('start', 'probe'), edge('probe', 'end')],
+            }),
+        });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass' } as never);
+        const runId = await startWorkflowRun('wf-vars2', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ vars: {} });
+    });
+
+    it('an agent step\'s outcome_outputs land in the vars unprefixed', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await testDb
+            .updateTable('agent_runs')
+            .set({ outcome_outputs: JSON.stringify({ x: '1' }) as never })
+            .where('id', '=', spawned[0]!.runId) // reason: spawned above
+            .execute();
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ vars: { x: '1' } });
+    });
+});

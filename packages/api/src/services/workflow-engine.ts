@@ -50,6 +50,7 @@ import { commentsService } from './comments.js';
 import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
+import { loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
 import { recordGateResult } from './run-gate-results.js';
 import { runReceiptLines } from './run-receipt.js';
 import { checkLogPath, writeScriptStepLog } from './script-step-log.js';
@@ -631,7 +632,15 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, stepCommand:
                 return;
             }
         } else {
-            result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command });
+            result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command, extraEnv: varsEnv(await loadRunVars(run.id)) });
+            // `KEY=value` lines the command wrote to $ATLAS_OUTPUT: `<label>.<k>` and `<k>`,
+            // plus `<repo>.<k>` when the step ran in several repos.
+            if ('outputs' in result && result.outputs) {
+                const stepOutputs = result.outputs;
+                if (node.label?.trim()) await mergeRunVars(run.id, stepOutputs, { prefix: node.label.trim(), alsoUnprefixed: true });
+                else await mergeRunVars(run.id, stepOutputs);
+                if (plan.length > 1) await mergeRunVars(run.id, stepOutputs, { prefix: repo.name });
+            }
         }
         // Stopped (or moved on) while the command ran: its answer routes nothing.
         if (!(await stillOnStep(run.id, node.id))) return;
@@ -832,6 +841,7 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
             'outcome_summary',
             'outcome_reason',
             'outcome_checklist',
+            'outcome_outputs',
             'parent_run_id',
         ])
         .where('id', '=', agentRunId)
@@ -905,6 +915,11 @@ export async function onStepFinished(agentRunId: string): Promise<void> {
               ...(step.outcome_checklist ? { checklist: step.outcome_checklist } : {}),
           }
         : null;
+
+    // The agent's `outputs:` become run variables before routing, so the next step sees them.
+    if (step.outcome_outputs && typeof step.outcome_outputs === 'object') {
+        await mergeRunVars(run.id, step.outcome_outputs as Record<string, string>);
+    }
 
     const checklistRows = await db
         .selectFrom('agent_checklists')

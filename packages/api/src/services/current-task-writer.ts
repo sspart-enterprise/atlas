@@ -37,6 +37,8 @@ export interface WriteCurrentTaskInput {
      *  section appended after the item snapshot. Either this or the item
      *  pair must be provided. */
     userPrompt?: string;
+    /** Workflow run variables; a `## Run variables` section is written when non-empty. */
+    runVars?: Record<string, string>;
 }
 
 export interface WriteCurrentTaskOutput {
@@ -92,6 +94,16 @@ export async function writeCurrentTask(
                 ...staged.map((f) => `- \`${f}\``)
             );
         }
+    }
+
+    const varEntries = Object.entries(input.runVars ?? {});
+    if (varEntries.length > 0) {
+        contextLines.push(
+            '',
+            '## Run variables',
+            'Values earlier steps of this workflow run set (read-only context):',
+            ...varEntries.map(([k, v]) => `- \`${k}\`: ${JSON.stringify(v)}`),
+        );
     }
 
     if (hasPrompt) {

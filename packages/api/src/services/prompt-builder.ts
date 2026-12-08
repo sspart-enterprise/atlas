@@ -418,6 +418,8 @@ export async function renderRunOutcomeContract(agentId: string): Promise<string>
         '  - id: 2',
         '    passed: false',
         '    evidence: "what was missing"',
+        'outputs: # optional — values later workflow steps can read as {{name}}',
+        '  name: value',
         '```',
         '````',
         '',

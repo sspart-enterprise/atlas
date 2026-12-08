@@ -273,6 +273,21 @@ describe.skipIf(!posix)('runNamedCommand under bash', () => {
         expect(res.log.endsWith('END')).toBe(true);
         expect(res.log.length).toBeLessThan(1024 * 1024 + 100);
     });
+
+    it('returns the KEY=value lines a command appends to $ATLAS_OUTPUT', async () => {
+        const res = await run('echo tf=net10.0 >> "$ATLAS_OUTPUT"');
+        expect(res).toMatchObject({ kind: 'pass', outputs: { tf: 'net10.0' } });
+    });
+
+    it('passes extraEnv to the command', async () => {
+        const res = await runNamedCommand({ repoPath, projectId: NO_SECRETS_PROJECT, command: 'echo "$ATLAS_VAR_X"', extraEnv: { ATLAS_VAR_X: 'hi' } });
+        expect(res).toMatchObject({ kind: 'pass', output: 'hi' });
+    });
+
+    it('keeps outputs written before a failure', async () => {
+        const res = await run('echo a=1 >> "$ATLAS_OUTPUT"; exit 3');
+        expect(res).toMatchObject({ kind: 'fail', outputs: { a: '1' } });
+    });
 });
 
 // On Windows the gate runs the line under PowerShell. Same contract, its idioms.

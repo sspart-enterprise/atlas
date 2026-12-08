@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { writeFile, unlink } from 'node:fs/promises';
+import { writeFile, unlink, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { parseOutputLines } from '@atlas/shared';
 import { mergeSecrets } from './secret-substitution.js';
 import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
@@ -94,8 +95,8 @@ function gateEnv(): NodeJS.ProcessEnv {
  * could not be loaded to mask them.
  */
 export type GateResult =
-    | { kind: 'pass'; output?: string; log?: string }
-    | { kind: 'fail'; output: string; exitCode?: number; log: string }
+    | { kind: 'pass'; output?: string; log?: string; outputs?: Record<string, string> }
+    | { kind: 'fail'; output: string; exitCode?: number; log: string; outputs?: Record<string, string> }
     /**
      * The script ran and produced output, but has nothing to compare against —
      * the visual gate's answer for a screen with no committed baseline. It is
@@ -103,7 +104,7 @@ export type GateResult =
      * verified), so it gets its own verdict and the run routes to the reviewer
      * that can look at the captures.
      */
-    | { kind: 'needs_review'; output: string; exitCode?: number; log: string }
+    | { kind: 'needs_review'; output: string; exitCode?: number; log: string; outputs?: Record<string, string> }
     /**
      * Exit 0, and the script said it had nothing to check.
      *
@@ -114,7 +115,7 @@ export type GateResult =
      * `gate-visual` reported a pass on the one fixture built to exercise it.
      * Nothing downstream could tell verified from not-checked.
      */
-    | { kind: 'skipped'; output: string; log: string }
+    | { kind: 'skipped'; output: string; log: string; outputs?: Record<string, string> }
     | { kind: 'unavailable'; reason: string };
 
 /**
@@ -181,6 +182,8 @@ export async function runNamedCommand(opts: {
     projectId: string;
     /** One line, as the checker named it. Run by `bash -c` semantics, so `&&` and pipes work. */
     command: string;
+    /** Extra environment for the child (run variables as `ATLAS_VAR_*`); never overrides the allowlist keys. */
+    extraEnv?: Record<string, string>;
 }): Promise<GateResult> {
     const command = opts.command.trim();
     if (!command) {
@@ -204,6 +207,13 @@ export async function runNamedCommand(opts: {
             : { ext: 'sh', bin: 'bash', args: (script: string) => [script], body: `set -u\n${command}\n` };
     const scriptPath = join(tmpdir(), `atlas-gate-${randomUUID()}.${shell.ext}`);
     await writeFile(scriptPath, shell.body, { encoding: 'utf8', mode: 0o600 });
+    // `KEY=value` lines the command appends to `$ATLAS_OUTPUT` become run variables.
+    const outputPath = join(tmpdir(), `atlas-out-${randomUUID()}.txt`);
+    await writeFile(outputPath, '', { encoding: 'utf8', mode: 0o600 });
+    const readOutputs = async (): Promise<{ outputs?: Record<string, string> }> => {
+        const parsed = parseOutputLines(await readFile(outputPath, 'utf8').catch(() => ''));
+        return Object.keys(parsed).length > 0 ? { outputs: parsed } : {};
+    };
 
     // Same secret set the setup runner masks with. Failing to load them must
     // not block delivery, but it does mean we cannot mask — in that case the
@@ -224,7 +234,7 @@ export async function runNamedCommand(opts: {
     try {
         const ok = await execFileAsync(shell.bin, shell.args(scriptPath), {
             cwd: opts.repoPath,
-            env: gateEnv(),
+            env: { ...opts.extraEnv, ...gateEnv(), ATLAS_OUTPUT: outputPath },
             timeout: timeoutMs,
             maxBuffer: MAX_BUFFER,
             windowsHide: true,
@@ -237,11 +247,12 @@ export async function runNamedCommand(opts: {
         // and this text is persisted to the step's log file.
         const raw = ok.stdout.trim();
         const masked = secrets ? redactSecretValues(raw, secrets) : null;
-        if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD };
+        if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD, ...(await readOutputs()) };
         const said = tail(masked ?? '');
         const log = capLog(masked ?? '');
-        if (said && SKIPPED_RE.test(said)) return { kind: 'skipped', output: said, log };
-        return said ? { kind: 'pass', output: said, log } : { kind: 'pass' };
+        const outs = await readOutputs();
+        if (said && SKIPPED_RE.test(said)) return { kind: 'skipped', output: said, log, ...outs };
+        return said ? { kind: 'pass', output: said, log, ...outs } : { kind: 'pass', ...outs };
     } catch (err: unknown) {
         // execFile without an `encoding` hands back strings; a numeric exit
         // always carries both streams.
@@ -266,12 +277,13 @@ export async function runNamedCommand(opts: {
         const clipped = tail(output);
         const log = capLog(output);
         if (NEEDS_REVIEW_RE.test(raw)) {
-            return { kind: 'needs_review', output: clipped, exitCode: e.code, log };
+            return { kind: 'needs_review', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
         }
-        return { kind: 'fail', output: clipped, exitCode: e.code, log };
+        return { kind: 'fail', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
     } finally {
         // One line of Atlas-written wrapper around a command from an LLM, in a
         // shared tmpdir — remove it even when the run throws.
         await unlink(scriptPath).catch(() => undefined);
+        await unlink(outputPath).catch(() => undefined);
     }
 }

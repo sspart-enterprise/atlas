@@ -1,3 +1,4 @@
+import { parseOutputLines } from '@atlas/shared';
 import type { IRunOutcome, IRunOutcomeChecklistItem, RunOutcomeKind } from '@atlas/shared';
 
 // Task 12 — fenced-block parser. Every agent ends its CLI output with a
@@ -137,6 +138,16 @@ function splitFields(body: string): ParsedField[] {
     return fields;
 }
 
+/** `outputs:` children (`  key: value`) to a map; key and size limits are `parseOutputLines`'s. */
+function parseOutputsBlock(raw: string): Record<string, string> {
+    const lines: string[] = [];
+    for (const line of raw.split('\n')) {
+        const kv = /^\s+([^\s:]+):\s*(.*)$/.exec(line);
+        if (kv) lines.push(`${kv[1]}=${unquote(kv[2] ?? '')}`);
+    }
+    return parseOutputLines(lines.join('\n'));
+}
+
 function unquote(s: string): string {
     const t = s.trim();
     if (
@@ -223,6 +234,7 @@ export function parseRunOutcome(outputText: string | null | undefined, liftedTex
     let summary: string | undefined;
     let reason: string | undefined;
     let checklist: IRunOutcomeChecklistItem[] | undefined;
+    let outputs: Record<string, string> | undefined;
 
     for (const f of fields) {
         if (f.key === 'outcome') {
@@ -236,6 +248,9 @@ export function parseRunOutcome(outputText: string | null | undefined, liftedTex
         } else if (f.key === 'reason') {
             const v = f.value.trim();
             if (v.length > 0) reason = v;
+        } else if (f.key === 'outputs') {
+            const parsed = parseOutputsBlock(f.value);
+            if (Object.keys(parsed).length > 0) outputs = parsed;
         } else if (f.key === 'checklist') {
             const items = parseChecklist(f.value);
             if (items.length > 0) checklist = items;
@@ -247,5 +262,6 @@ export function parseRunOutcome(outputText: string | null | undefined, liftedTex
     if (summary !== undefined) out.summary = summary;
     if (reason !== undefined) out.reason = reason;
     if (checklist !== undefined) out.checklist = checklist;
+    if (outputs !== undefined) out.outputs = outputs;
     return out;
 }

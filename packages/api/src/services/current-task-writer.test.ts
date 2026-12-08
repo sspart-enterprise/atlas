@@ -260,6 +260,14 @@ describe('writeCurrentTask', () => {
         ).rejects.toThrow(/not found/i);
     });
 
+    it('lists run variables in a Run variables section, and omits it when there are none', async () => {
+        const withVars = await writeCurrentTask({ worktreePath, userPrompt: 'hi', runVars: { tf: 'net10.0' } });
+        expect(readFileSync(withVars.currentTaskPath, 'utf8')).toContain('## Run variables\n');
+        expect(readFileSync(withVars.currentTaskPath, 'utf8')).toContain('- `tf`: "net10.0"');
+        const none = await writeCurrentTask({ worktreePath, userPrompt: 'hi', runVars: {} });
+        expect(readFileSync(none.currentTaskPath, 'utf8')).not.toContain('Run variables');
+    });
+
     it('throws when neither issueType+issueId nor userPrompt is provided', async () => {
         await expect(
             writeCurrentTask({ worktreePath }),

@@ -63,6 +63,8 @@ export interface StageCliWorktreeOpts {
     /** Agent runs only — writes `.atlas/outcome.md` (how to report the
      *  run's result) and `.atlas/self-memory.md` (past course-corrections). */
     includeOutcome?: { agentId: string };
+    /** Workflow run variables, listed in current-task.md when non-empty. */
+    runVars?: Record<string, string>;
 }
 
 export interface StageCliWorktreeResult {
@@ -102,6 +104,7 @@ export async function stageCliWorktree(
     if (hasItem || hasPrompt) {
         const out = await writeCurrentTask({
             worktreePath: opts.worktreePath,
+            ...(opts.runVars ? { runVars: opts.runVars } : {}),
             ...(hasItem
                 ? { issueType: opts.item!.type, issueId: opts.item!.id }
                 : {}),
