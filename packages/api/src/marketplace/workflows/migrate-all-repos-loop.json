@@ -1,0 +1,39 @@
+{
+  "id": "migrate-all-repos-loop",
+  "name": "Migrate one repo",
+  "description": "What Migrate all repos runs on each repo. It reads the target framework from the repo's .csproj files, skips the repo unless it contains net8, lets the Coder make the change, then runs dotnet build and dotnet test (a red build goes back to the Coder) and opens one pull request. The shipped graph is a .NET 8 upgrade example: edit the Condition, the Coder's task and the build command for any other migration. Give the Coder its instructions in the agent prompt.",
+  "version": 1,
+  "input_kind": "repo",
+  "trigger": "manual",
+  "use_worktree": true,
+  "push_code": true,
+  "raises_pr": true,
+  "max_loops": 5,
+  "graph": {
+    "nodes": [
+      { "id": "start", "type": "start", "position": { "x": 0, "y": 0 } },
+      {
+        "id": "detect",
+        "type": "extract",
+        "label": "framework",
+        "extract": { "file": "**/*.csproj", "mode": "xml", "pattern": "TargetFramework", "var": "tf" },
+        "position": { "x": 0, "y": 140 }
+      },
+      { "id": "applies", "type": "condition", "expression": "tf contains net8", "position": { "x": 0, "y": 280 } },
+      { "id": "migrate", "type": "agent", "agent_id": "agent-coder", "position": { "x": 0, "y": 420 } },
+      { "id": "build", "type": "script", "label": "build", "command": "dotnet build && dotnet test", "position": { "x": 0, "y": 560 } },
+      { "id": "end", "type": "end", "position": { "x": 0, "y": 700 } },
+      { "id": "end-skipped", "type": "end", "result": "skipped", "position": { "x": 320, "y": 280 } }
+    ],
+    "edges": [
+      { "id": "e-start-pass-detect", "source": "start", "target": "detect", "kind": "pass" },
+      { "id": "e-detect-pass-applies", "source": "detect", "target": "applies", "kind": "pass" },
+      { "id": "e-detect-fail-end-skipped", "source": "detect", "target": "end-skipped", "kind": "fail" },
+      { "id": "e-applies-pass-migrate", "source": "applies", "target": "migrate", "kind": "pass" },
+      { "id": "e-applies-fail-end-skipped", "source": "applies", "target": "end-skipped", "kind": "fail" },
+      { "id": "e-migrate-pass-build", "source": "migrate", "target": "build", "kind": "pass" },
+      { "id": "e-build-pass-end", "source": "build", "target": "end", "kind": "pass" },
+      { "id": "e-build-fail-migrate", "source": "build", "target": "migrate", "kind": "fail" }
+    ]
+  }
+}

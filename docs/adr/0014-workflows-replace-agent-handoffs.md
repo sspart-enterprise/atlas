@@ -237,7 +237,7 @@ Implementation runs in a git worktree branch per phase. Parallel api test agents
 
 ## Skipped (add when needed)
 - Parallel branches / fan-in: add when a real flow needs two steps at once, which also needs per-branch worktrees.
-- For-each node inside one run: add if one PR per epic becomes a requirement.
+- For-each node inside one run: add if one PR per epic becomes a requirement. *(Amended: a For-each step over a project's repos shipped with Condition, HTTP and Extract steps, see `docs/adr/0059-foreach-condition-http-extract-steps.md`. One PR per epic is still not a requirement.)*
 - Golden sets / model comparison: the next project, built on the per-step `cli/model/prompt_version/outcome/cost` columns.
 - Auto-layout (dagre/elk): nodes are placed by hand and templates ship positions.
 

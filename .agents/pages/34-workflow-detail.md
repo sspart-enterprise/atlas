@@ -25,13 +25,16 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 
 **Builder tab**
 - **Validation list** — `validateWorkflowGraph(graph, input_kind)` (shared) runs on every graph or input change; errors render in an `Alert` ("Fix before saving") and offending nodes get a dashed error border.
-- **Palette** (`NodePalette.tsx`, left): **Owner**, **Sub-tasks** (only when `input_kind='item'`, `showSubtasks`), **Script** (node type `script`) and **End** chips, agent search (`SearchTextInput`), one chip per installed agent. Drag onto the canvas to drop at the cursor, or click / Enter to add at the canvas centre (touch path).
+- **Palette** (`NodePalette.tsx`, left): **Owner**, **Sub-tasks** (only when `input_kind='item'`, `showSubtasks`), **For each repo** (only when `input_kind='none'`, `showForeach`), **Condition**, **HTTP request**, **Extract**, **Script** (node type `script`) and **End** chips, agent search (`SearchTextInput`), one chip per installed agent. Drag onto the canvas to drop at the cursor, or click / Enter to add at the canvas centre (touch path).
 - **Canvas** (`WorkflowCanvas.tsx` + `WorkflowNodes.tsx`): dotted background, MiniMap, zoom Controls, fit view on load. The flow runs **top to bottom**; node positions anchor the node's top centre (`nodeOrigin [0.5, 0]`), so cards and pills in one column line up. Edges are right-angle `smoothstep` lines (also while drawing).
   - Every node but Start takes input on its **top** (`in`) and has a faint side entry on its **right** (`loop`, full opacity on hover). `routeEdges` (`graph.ts`) routes an edge into the target's `loop` unless the target sits a **clear node-height (64px) below** the source, else into `in` — loops run down the side instead of crossing the main line. The clearance matters: an equal-row target (a fixer and its reviewer) or a near miss (a fixer 60px under its gate) used to take the top handle, which made the edge exit right, double back over its own card and drop in from above. Handle choice is by live node position only; it isn't saved, and it is recomputed on every render so dragging a node re-routes its edges immediately.
   - **Start** pill (can't be deleted) — `{input} · {trigger}` caption (e.g. `Per Task · On item ready`); one green `pass` source handle at the bottom.
   - **Agent** card — accent bar + glyph tile in `accent_color`, name, `cli · model · effort`; green `pass` source at the bottom, red `fail` source on the right (labelled **FAIL**). Dragging from a handle creates an edge of that kind and **replaces** the handle's previous edge (a node owns one pass and ≤1 fail connection).
   - **Owner** card — "Sent back to you"; pass source at the bottom. Optional: no starter template has one, because failures with no fail edge, errors and questions already park as Waiting for info.
   - **Script** card (type `script`) — shows the step's name and the first line of its command, or "Repo test command" when empty (it then runs each repo's declared test command, ADR 0028 amendment); pass and fail sources like an Agent.
+  - **For-each** card (type `foreach`) — loop glyph, the loop workflow's name, caption "max N at once"; a run badge `completed+skipped/total` on a run view; pass source at the bottom, fail source on the right (taken when some repos need attention).
+  - **Condition** card — the expression; two source handles labelled **true** (pass) and **false** (fail).
+  - **HTTP** card (`METHOD host/path`) and **Extract** card (`var ← file`) — pass at the bottom, fail on the right.
   - **Sub-tasks** card — checklist glyph, title = the sub-workflow's name (else "Sub-tasks"), caption `Labelled "<label>"` or `All other sub-tasks`; one pass source at the bottom (no fail handle).
   - **End** pill — delivery label; inputs only.
   - Pass edges solid success colour; fail edges dashed error colour; arrow markers match.
@@ -44,8 +47,13 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
   - Agent → Agent select (swap), CLI / Model / Effort read-only, link "Open agent" → `/agents/:id`, explainer of the routing rule: done → pass; rejected or required checklist missed → fail edge, else Waiting for info; errors and questions → Waiting for info.
   - Owner → "Optional — add this only when you want to approve", then parking and resume.
   - Script → **Name** and **Command** fields (the command is multi-line, typed by the Owner). The help says Atlas runs it with no AI, exit 0 is the pass connection, and anything else the fail connection. Empty command → "Leave empty to use each repo's test command (project Setup tab)" helper text (no error state); the help adds that an empty step runs each repo's declared test command and parks when no repo declares one. No agent is picked.
+  - For-each → **Loop workflow** select (the project's `input_kind='repo'` workflows; link "New loop workflow" → `/workflows?new=repo`, which opens the New workflow dialog on the "Once per repo (from a For-each step)" input), **Repos** (all by default, or pick), **Run at once** (1-50, default 5). Help: a repo that needs you never holds up the others.
+  - Condition → **Condition** field (`<var> <op> <value>` or `<var> exists`, ops `== != contains > < >= <=`); the parser's message shows under the field as you type. True takes pass, false takes the fail connection.
+  - HTTP → **Name** (required, prefixes the variables the step sets), method, URL, headers, body, **Timeout** (shows 30 when unset), "Fail on a non-2xx answer" switch, **Pick** (output name → JSON path). Headers may use `{{secret:NAME}}`. Redirects are not followed.
+  - Extract → **Name** (required), **File** (path or glob in the repo), **Mode** (regex, JSON path, XML tag; "Tag name" for XML), **Pattern**, **Variable**. No match takes the fail connection.
   - Sub-tasks → **Sub-workflow** select (the project's `input_kind='sub_task'` workflows; helper "Create a workflow with the Sub-task workflow input first" when none), **Label** (≤40 chars; "Only sub-tasks with this label. Empty: every sub-task no other Sub-tasks step claims"), **Open <sub-workflow>** link, and an explainer: open sub-tasks run one at a time, oldest first, on the Task's branch, then the pass connection; a sub-task that needs you pauses the whole Task.
   - End on a Task / project workflow → **Use a worktree** switch + **Delivery** cards writing workflow-level `push_code` / `raises_pr` / `push_to_default`: **Push + pull request** (true / true / false), **Push branch** (true / false / false), **Push to the default branch** (true / false / true — no review), **Keep local** (all false — the worktree and its branch are left on disk; they are the only copy of the work).
+  - End on a loop (`repo`) workflow → a **Counts as skipped** checkbox (`result: 'skipped'`): reaching this End ends the repo's run as skipped, with no push and no PR. A loop workflow's other End delivers as usual.
   - End on a sub-task workflow → explainer only: the sub-task goes to review, its work stays on the Task's branch, and the Task workflow delivers once every sub-task is done.
 - **Unsaved-changes guard** — `useDraftGuard(dirty)`: app navigation asks "Discard draft?", reload warns. A newer server copy (SSE refetch) replaces the draft only when it isn't dirty.
 
@@ -73,7 +81,7 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 
 ## API endpoints touched
 - `GET /api/workflows/:id`, `PATCH /api/workflows/:id`, `DELETE /api/workflows/:id`
-- `GET /api/workflows` (Sub-tasks step select + node titles)
+- `GET /api/workflows` (Sub-tasks and For-each step selects + node titles), `GET /api/projects/:id/repos` (For-each repo picker)
 - `GET /api/workflows/:id/runs`, `POST /api/workflows/:id/runs`
 - `GET /api/workflows/:id/export` (Export link), `POST /api/workflows/:id/publish`
 - `GET /api/agents`, `GET /api/projects`, `GET /api/issues/tree?project_id=`
@@ -84,6 +92,8 @@ Design one workflow on a ReactFlow canvas (`@xyflow/react`, lazy chunk), list it
 - Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
+- A For-each step only appears on a project run (`input_kind='none'`); the start input of a loop workflow is chosen when it is created and a loop workflow has no trigger or schedule UI (always manual, never dispatched). The Runs tab of a loop workflow lists no children: they live under the parent run.
+- Creating a workflow from the `Migrate all repos` template gets both the parent and its `Migrate one repo` loop workflow; edit the Condition, the Coder's prompt and the Script command for any other upgrade.
 - An agent node whose agent isn't installed shows its raw id and "not installed"; saving returns a server graph error for it.
 - The Sub-tasks chip is hidden unless the Start input is **Per Task**; switching an existing graph away from Per Task leaves its Sub-tasks nodes flagged by the validator ("Only workflows that run on a Task can have a Sub-tasks step").
 - A Sub-tasks step whose sub-workflow is missing shows the plain "Sub-tasks" title; saving returns a server graph error for it.

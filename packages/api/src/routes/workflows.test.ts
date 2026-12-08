@@ -231,7 +231,7 @@ describe('workflow CRUD', () => {
     it('lists the shipped templates with valid graphs', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/workflows/templates' });
         const ids = (res.json() as Array<{ id: string }>).map((t) => t.id).sort();
-        expect(ids).toEqual(['ai-readiness', 'build', 'delivery', 'docs', 'quick', 'test']);
+        expect(ids).toEqual(['ai-readiness', 'build', 'delivery', 'docs', 'migrate-all-repos', 'migrate-all-repos-loop', 'quick', 'test']);
     });
 
     // Quick change is the short path: no PO Writer, no spec, no Sub-tasks
@@ -266,6 +266,28 @@ describe('workflow CRUD', () => {
         // It creates no sub-workflows: nothing besides itself lands in the project.
         const all = (await app.inject({ method: 'GET', url: '/api/workflows?project_id=p1' })).json() as IWorkflow[];
         expect(all.map((w) => w.name)).toEqual(['Quick change']);
+    });
+
+    it('creates Migrate all repos with its For-each step pointing at this project’s loop workflow', async () => {
+        const agents = workflowsService.templateAgentIds('migrate-all-repos');
+        expect(agents).toEqual(['agent-coder']);
+
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/from-template', payload: { template_id: 'migrate-all-repos', project_id: 'p1' } });
+        expect(res.statusCode).toBe(201);
+        const parent = res.json() as IWorkflow;
+        expect(parent).toMatchObject({ name: 'Migrate all repos', input_kind: 'none', marketplace_source_id: 'migrate-all-repos' });
+        const all = (await app.inject({ method: 'GET', url: '/api/workflows?project_id=p1' })).json() as IWorkflow[];
+        const child = all.find((w) => w.name === 'Migrate one repo');
+        expect(child).toMatchObject({ input_kind: 'repo', marketplace_source_id: 'migrate-all-repos-loop' });
+        expect(parent.graph.nodes.filter((n) => n.type === 'foreach')).toEqual([
+            expect.objectContaining({ sub_workflow_id: child?.id }),
+        ]);
+        const nodes = (child as IWorkflow).graph.nodes;
+        // Two different Ends: skipped and PR.
+        expect(nodes.filter((n) => n.type === 'end').map((n) => n.result)).toEqual([undefined, 'skipped']);
+        expect(nodes.find((n) => n.type === 'extract')).toMatchObject({ label: 'framework', extract: { file: '**/*.csproj', mode: 'xml', pattern: 'TargetFramework', var: 'tf' } });
+        expect(nodes.find((n) => n.type === 'condition')).toMatchObject({ expression: 'tf contains net8' });
+        expect(nodes.find((n) => n.type === 'script')).toMatchObject({ label: 'build', command: 'dotnet build && dotnet test' });
     });
 
     it('creates Delivery with its Sub-tasks steps pointing at this project’s Build and Test sub-workflows', async () => {

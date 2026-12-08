@@ -1,0 +1,22 @@
+{
+  "id": "migrate-all-repos",
+  "name": "Migrate all repos",
+  "description": "Runs the same change across every repo of the project, in parallel: a For-each step starts one run of Migrate one repo per repo, up to five at once. Repos that need you (a parked agent, a failing build) never hold up the rest; retry them from the run page. Install it together with Migrate one repo, which does the work on each repo and is where you edit the condition, the agent prompt and the build command for your own upgrade.",
+  "version": 1,
+  "input_kind": "none",
+  "trigger": "manual",
+  "use_worktree": false,
+  "push_code": false,
+  "raises_pr": false,
+  "graph": {
+    "nodes": [
+      { "id": "start", "type": "start", "position": { "x": 0, "y": 0 } },
+      { "id": "each-repo", "type": "foreach", "sub_workflow_id": "template:migrate-all-repos-loop", "max_parallel": 5, "position": { "x": 0, "y": 140 } },
+      { "id": "end", "type": "end", "position": { "x": 0, "y": 280 } }
+    ],
+    "edges": [
+      { "id": "e-start-pass-each-repo", "source": "start", "target": "each-repo", "kind": "pass" },
+      { "id": "e-each-repo-pass-end", "source": "each-repo", "target": "end", "kind": "pass" }
+    ]
+  }
+}

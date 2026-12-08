@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { runExtractAction, runHttpAction } from './workflow-actions.js';
 let server: Server;
 let base = '';
 let last: IncomingMessage | null = null;
-let respond: (res: import('node:http').ServerResponse) => void = (res) => res.end();
+let respond: (res: ServerResponse) => void = (res) => res.end();
 
 beforeAll(async () => {
     server = createServer((req, res) => {

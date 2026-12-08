@@ -30,6 +30,13 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 - **×N** badge when a node ran more than once (fail loops).
 - **Sub-tasks** nodes take their state from `run.children` started at that node (`parent_node_id`): done (cancelled if any child was cancelled) with caption `X of Y sub-tasks done`; the parked / current overlay still applies.
 
+**For-each panel** (`ForeachPanel.tsx`, one per For-each step of the snapshot, below the canvas and Steps, above Changes; `run.foreach`)
+- Header counts (completed, skipped, running, needs attention, pending of N). Filter tabs: All, Needs attention, Running, Skipped, Completed, Pending. One row per target repo: state badge, the child's PR link, **Open run** → that child's run page (`repo_children`, latest unsuperseded child per repo; pending repos come from `targets`).
+- **Cancel all waiting (n)** → `POST /api/workflow-runs/:id/foreach/cancel-waiting` (children parked for the Owner only) and **Retry failed (n)** → `POST .../foreach/retry-failed` (needs attention or cancelled). Both are hidden unless the user may Stop / Resume this run (`mayAct`), and toast the API error.
+- A For-each node on the canvas is `current` while repos are pending or running, `failed` when any need attention, and carries a `completed+skipped/total` badge.
+
+**Variables** (collapsible, hidden when empty): the run's `vars`, a name and value per row (secrets already redacted). On a For-each child they include `repo_id`, `repo_name`, `repo_url`; on the parent, `foreach.<node>.completed|skipped|failed` once it has routed.
+
 **Steps panel**
 - One row per `agent_runs` step, oldest first: status dot, agent name, status, `outcome: {kind}`, summary — reason, `cli · model · {effort} effort` (the step's snapshot), duration, cost.
 - Row click → `/agents/:agentId/runs/:runId` (existing run detail with the event viewer / live tail).
@@ -48,13 +55,13 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 
 ## Hooks used
 - `useWorkflowRun(runId)` — `['workflow-run', runId]`; `useSSE` invalidates it on `workflow_run_updated` (also under `parentWorkflowRunId`, so a Task run's view follows its sub-task runs) and on every `agent_status` / `run_completed` / `run_error` (step statuses).
-- `useStopWorkflowRun`, `useResumeWorkflowRun` — write the returned detail into the cache.
+- `useStopWorkflowRun`, `useResumeWorkflowRun` — write the returned detail into the cache. `useForeachCancelWaiting`, `useForeachRetryFailed` — invalidate `['workflow-run', id]`.
 - `useWorkflowRunDiff(runId)` — `['workflow-run-diff', runId]`; `useWorkflowRunFilePatch` — `['workflow-run-diff-patch', runId, repoId, scope, path, context]`, enabled only for the selected file.
 - `useWorkflows(projectId)` (End delivery label + Sub-tasks node titles), `useAgents`, `useIssues({projectId})` (item link).
 
 ## API endpoints touched
 - `GET /api/workflow-runs/:id` — `IWorkflowRunDetail`: summary (incl. `parent_workflow_run_id` / `parent_node_id`) + `steps` + `children`
-- `POST /api/workflow-runs/:id/stop`, `POST /api/workflow-runs/:id/resume`
+- `POST /api/workflow-runs/:id/stop`, `POST /api/workflow-runs/:id/resume`, `POST /api/workflow-runs/:id/foreach/cancel-waiting`, `POST /api/workflow-runs/:id/foreach/retry-failed`
 - `GET /api/workflow-runs/:id/gate-results`
 - `GET /api/workflow-runs/:id/diff`, `GET /api/workflow-runs/:id/diff/file` (Changes)
 - `GET /api/workflows?project_id=`, `GET /api/agents`, `GET /api/issues/tree?project_id=`
@@ -64,6 +71,8 @@ Watch one workflow run move node-by-node: the run's `graph_snapshot` on a read-o
 - Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
+- **A For-each child's run page** is an ordinary run page with no item (it has no Task to link); it ends as **completed** with a PR, **completed (skipped)** when it reached a skipping End (no PR, nothing pushed), or parks like any run. A parked child does not park the parent: the parent shows "N repos need you" and notifies once when it finishes or parks (`foreach_failed`, or "Budget reached: N repos not started"). Resuming the parent retries only the repos that need attention.
+- A Condition on a variable no step set parks the run (`missing_var`); Condition, HTTP and Extract steps have no agent run, so the Steps panel shows no row for them: HTTP and Extract verdicts are `gate-results` rows, a Condition's evaluation is a `condition` run event.
 - The run summary has no `item_type`, so the item link is resolved through the project's issue tree; an item outside the tree (e.g. archived) renders as plain mono text.
 - Owner nodes have no steps; they only light up while parked.
 - **Automatic retry of a crashed step.** A step that errors for a reason that looks transient is retried once, on the same node, about 30 s later (`workflow-engine.ts`, `step-error-retry.ts`). Meanwhile the run stays `running` and the node keeps its `current` overlay (no warning banner, nothing posted to the item); the errored step stays in **Steps** with `[atlas] Retrying this step automatically at <time>.` at the end of its log, and the retry appears as the next step row on the same node (the node's visit count goes up by one). If the retry errors too, the run parks with `The agent step errored again after an automatic retry: …`. Errors a retry cannot fix (CLI not installed, not signed in, no credit, agent missing / inactive) park at once, as before. Stopping the run during the 30 s cancels the retry.

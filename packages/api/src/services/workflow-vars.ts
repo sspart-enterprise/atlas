@@ -10,7 +10,7 @@ import { recordRunEvent } from './workflow-run-events.js';
 // block) and, later, Extract / HTTP steps.
 
 /** Keys one run may hold. Past it new names are dropped; overwriting a held name still works. */
-export const MAX_RUN_VARS = 256;
+const MAX_RUN_VARS = 256;
 
 export async function loadRunVars(runId: string): Promise<Record<string, string>> {
     const row = await db.selectFrom('workflow_runs').select('vars').where('id', '=', runId).executeTakeFirst();
