@@ -101,12 +101,6 @@ describe('WorkflowRunsTab', () => {
         expect(screen.getByText('ATL-2')).toBeInTheDocument();
     });
 
-    it('labels a For-each child run by its repo', async () => {
-        mount([makeRun({ id: 'run-kid', item_id: null, item_title: null, repo_id: 'r1', repo_name: 'billing-api' })]);
-        expect(await screen.findByText('billing-api')).toBeInTheDocument();
-        expect(screen.queryByText('Project run')).not.toBeInTheDocument();
-    });
-
     it('labels a project-level run and falls back to a short run id', async () => {
         // A run with no item is a project-level run; it has no key to show.
         mount([makeRun({ id: 'abcdef1234567890', item_id: null, item_title: null })]);

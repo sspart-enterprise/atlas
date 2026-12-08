@@ -97,7 +97,7 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         setup_done: row['setup_done'] as boolean,
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
-        // repo_name is joined by the callers that need it (`getRun`'s repo children).
+        // repo_name is joined by the callers that need it (`getRun`: the run itself and its repo children).
         repo_id: (row['repo_id'] as string | null) ?? null,
         result: (row['result'] as 'skipped' | null) ?? null,
         superseded_at: (row['superseded_at'] as string | null) ?? null,
@@ -690,8 +690,10 @@ export const workflowsService = {
             .innerJoin('workflows as w', 'w.id', 'wr.workflow_id')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
             .leftJoin('items as pi', 'pi.id', 'i.parent_id')
+            // A For-each child is named by its repo (the run page's title).
+            .leftJoin('project_repos as pr', 'pr.id', 'wr.repo_id')
             .selectAll('wr')
-            .select(['i.title as item_title', 'w.name as workflow_name'])
+            .select(['i.title as item_title', 'w.name as workflow_name', 'pr.name as repo_name'])
             // authz-routes `ownerOf`: a sub-task's own owner, else its Task's.
             .select((eb) => eb.fn.coalesce('i.owner_user_id', 'pi.owner_user_id').as('item_owner_user_id'))
             .where('wr.id', '=', runId)

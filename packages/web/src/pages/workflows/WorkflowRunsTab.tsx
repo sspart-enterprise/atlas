@@ -95,7 +95,7 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
                                         fontWeight: 500,
                                     }}
                                 >
-                                    {run.item_title ?? run.repo_name ?? 'Project run'}
+                                    {run.item_title ?? 'Project run'}
                                 </Typography>
                                 <Typography sx={MONO_SX}>
                                     {run.item_id ?? run.id.slice(0, 8)}
