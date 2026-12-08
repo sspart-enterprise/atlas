@@ -8,7 +8,6 @@ import {
     PageTitleProvider,
     MobileAppBar,
     BottomNav,
-    MoreSheet,
     NavigationCurtain,
 } from './components/shell/index.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
@@ -30,6 +29,8 @@ import { lazyNamed } from './utils/lazyNamed.js';
 
 // Opens only on `?` or the Topbar button, so it stays out of the startup bundle.
 const ShortcutsDialog = lazyNamed(() => import('./components/ShortcutsDialog.js'), 'ShortcutsDialog');
+// Opens only from the mobile bottom bar's More: kept out of the startup bundle.
+const MoreSheet = lazyNamed(() => import('./components/shell/MoreSheet.js'), 'MoreSheet');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
 const Chat = lazyNamed(() => import('./pages/Chat.js'), 'Chat');
@@ -132,7 +133,8 @@ function AppShell() {
     useSSE();
     // null = never opened: the dialog isn't loaded until the first open.
     const [shortcutsOpen, setShortcutsOpen] = useState<boolean | null>(null);
-    const [moreOpen, setMoreOpen] = useState(false);
+    // null = never opened: the sheet isn't loaded until the first open.
+    const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
     const isMobile = useIsMobile();
     const location = useLocation();
     // The one element that scrolls. Long lists virtualise against it.
@@ -200,7 +202,11 @@ function AppShell() {
                     {isMobile && (
                         <>
                             <BottomNav onOpenMore={() => setMoreOpen(true)} />
-                            <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+                            {moreOpen !== null && (
+                                <Suspense fallback={null}>
+                                    <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+                                </Suspense>
+                            )}
                         </>
                     )}
                     {shortcutsOpen !== null && (

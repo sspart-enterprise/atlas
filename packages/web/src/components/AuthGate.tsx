@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -7,7 +7,10 @@ import { AtlasApiError } from '../api/api.js';
 import { useLogout, useMeQuery, useSetupStatus } from '../hooks/useAuth.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { BrandedFallback } from './BrandedFallback.js';
-import { ChangePasswordForm } from './ChangePasswordForm.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
+
+// Only a person whose password an admin set sees it: kept out of the startup bundle.
+const ChangePasswordForm = lazyNamed(() => import('./ChangePasswordForm.js'), 'ChangePasswordForm');
 
 export function AuthGate({ children }: { children: ReactNode }) {
     const setup = useSetupStatus();
@@ -79,7 +82,9 @@ function ForcedPasswordChange() {
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 3 }}>
                     An admin set your current password. Choose your own to continue.
                 </Typography>
-                <ChangePasswordForm />
+                <Suspense fallback={null}>
+                    <ChangePasswordForm />
+                </Suspense>
                 <Button
                     size="small"
                     sx={{ mt: 2 }}

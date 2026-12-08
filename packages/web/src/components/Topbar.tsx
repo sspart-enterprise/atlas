@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
@@ -8,9 +8,12 @@ import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferen
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { useSSEStatus } from '../hooks/useSSE.js';
-import { NotificationStatusPopover } from './NotificationStatusPopover.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { SimulatedBadge } from './SimulatedBadge.js';
 import { HeaderMascot } from './HeaderMascot.js';
+
+// Opens on the bell: kept out of the startup bundle.
+const NotificationStatusPopover = lazyNamed(() => import('./NotificationStatusPopover.js'), 'NotificationStatusPopover');
 
 interface Props {
     onShortcutsOpen?: () => void;
@@ -205,11 +208,11 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     Notifications
                 </Typography>
             </Box>
-            <NotificationStatusPopover
-                anchorEl={notificationsAnchor}
-                open={Boolean(notificationsAnchor)}
-                onClose={() => setNotificationsAnchor(null)}
-            />
+            {notificationsAnchor && (
+                <Suspense fallback={null}>
+                    <NotificationStatusPopover anchorEl={notificationsAnchor} open onClose={() => setNotificationsAnchor(null)} />
+                </Suspense>
+            )}
 
             {/* Shortcuts pill — opens Keyboard Shortcuts dialog (Cmd+K spotlight removed) */}
             <Tooltip title="Ctrl + K" arrow>

@@ -16,7 +16,6 @@ import {
     ConversationCard,
     ActivityLogCard,
     RelatedItemsCard,
-    LinkPickerDialog,
     WorkItemTable,
     type AddRelatedMenuOption,
     type WorkItemTableRow,
@@ -50,6 +49,8 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
 
 // Opened only on demand, so its chunk stays off the first visit (bundle budget, ADR 0031).
+// Opens only from Link to…: kept out of the page's first-visit bundle.
+const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
 const ReorderSubTasksDialog = lazyNamed(
     () => import('./tasks/ReorderSubTasksDialog.js'),
     'ReorderSubTasksDialog'
@@ -543,14 +544,16 @@ export function TaskDetail() {
             </IssueDetailShell>
 
             {pickerMode !== null && (
-                <LinkPickerDialog
-                    open
-                    mode={pickerMode}
-                    fromIssueType="task"
-                    fromIssueId={task.id}
-                    links={full?.related_links}
-                    onClose={() => setPickerMode(null)}
-                />
+                <Suspense fallback={null}>
+                    <LinkPickerDialog
+                        open
+                        mode={pickerMode}
+                        fromIssueType="task"
+                        fromIssueId={task.id}
+                        links={full?.related_links}
+                        onClose={() => setPickerMode(null)}
+                    />
+                </Suspense>
             )}
         </>
     );

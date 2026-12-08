@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -21,9 +21,7 @@ import type {
 import { StatusChip } from './StatusChip.js';
 import { PriorityChip } from './PriorityChip.js';
 import { AgentChip } from './AgentChip.js';
-import { AssigneePickerPopover } from './AssigneePickerPopover.js';
-import { StatusPickerPopover } from './StatusPickerPopover.js';
-import { PriorityPickerPopover } from './PriorityPickerPopover.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { InfoPanel, InfoRow } from './InfoPanel.js';
 import { LabelsRailRow } from './LabelsRailRow.js';
 import { TaskReposRow } from './TaskReposRow.js';
@@ -34,6 +32,11 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { formatDate, relativeTime } from '../utils/time.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
+
+// The pickers open on a click: kept out of the detail pages' first-visit bundle.
+const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
+const StatusPickerPopover = lazyNamed(() => import('./StatusPickerPopover.js'), 'StatusPickerPopover');
+const PriorityPickerPopover = lazyNamed(() => import('./PriorityPickerPopover.js'), 'PriorityPickerPopover');
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -535,46 +538,48 @@ export function DetailsRailCard({
              *  hook calls (useAgents / useSettings) don't fire on every
              *  detail-page mount. Hooks-rules-safe alternative to an
              *  early-return inside the popover component. */}
-            {assigneeAnchor && (
-                <AssigneePickerPopover
-                    anchorEl={assigneeAnchor}
-                    open
-                    onClose={() => setAssigneeAnchor(null)}
-                    assigneeAgentId={assigneeAgentId}
-                    suggestedRole={issueType === 'task' ? 'po' : undefined}
-                    onAssign={(agentId) => {
-                        onAssign?.(agentId);
-                        setAssigneeAnchor(null);
-                    }}
-                />
-            )}
+            <Suspense fallback={null}>
+                {assigneeAnchor && (
+                    <AssigneePickerPopover
+                        anchorEl={assigneeAnchor}
+                        open
+                        onClose={() => setAssigneeAnchor(null)}
+                        assigneeAgentId={assigneeAgentId}
+                        suggestedRole={issueType === 'task' ? 'po' : undefined}
+                        onAssign={(agentId) => {
+                            onAssign?.(agentId);
+                            setAssigneeAnchor(null);
+                        }}
+                    />
+                )}
 
-            {statusAnchor && (
-                <StatusPickerPopover
-                    anchorEl={statusAnchor}
-                    open
-                    onClose={() => setStatusAnchor(null)}
-                    issueType={issueType}
-                    current={status}
-                    onPick={(next, override) => {
-                        void pickStatus(next, override);
-                        setStatusAnchor(null);
-                    }}
-                />
-            )}
+                {statusAnchor && (
+                    <StatusPickerPopover
+                        anchorEl={statusAnchor}
+                        open
+                        onClose={() => setStatusAnchor(null)}
+                        issueType={issueType}
+                        current={status}
+                        onPick={(next, override) => {
+                            void pickStatus(next, override);
+                            setStatusAnchor(null);
+                        }}
+                    />
+                )}
 
-            {priorityAnchor && onPriorityPick && (
-                <PriorityPickerPopover
-                    anchorEl={priorityAnchor}
-                    open
-                    onClose={() => setPriorityAnchor(null)}
-                    current={priority}
-                    onPick={(next) => {
-                        onPriorityPick(next);
-                        setPriorityAnchor(null);
-                    }}
-                />
-            )}
+                {priorityAnchor && onPriorityPick && (
+                    <PriorityPickerPopover
+                        anchorEl={priorityAnchor}
+                        open
+                        onClose={() => setPriorityAnchor(null)}
+                        current={priority}
+                        onPick={(next) => {
+                            onPriorityPick(next);
+                            setPriorityAnchor(null);
+                        }}
+                    />
+                )}
+            </Suspense>
 
             <ConfirmActionModal
                 open={doneGuard !== null}

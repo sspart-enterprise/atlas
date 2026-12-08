@@ -67,7 +67,8 @@ describe('AuthGate', () => {
         expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument();
         expect(screen.queryByText('the shell')).not.toBeInTheDocument();
 
-        const save = screen.getByRole('button', { name: 'Change password' });
+        // The form loads on demand.
+        const save = await screen.findByRole('button', { name: 'Change password' });
         await userEvent.type(screen.getByLabelText('Current password'), 'admin-typed-pass-1');
         await userEvent.type(screen.getByLabelText('New password'), 'my-own-pass-123');
         await userEvent.type(screen.getByLabelText('Confirm new password'), 'my-own-pass-12');

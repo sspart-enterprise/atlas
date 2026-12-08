@@ -1,5 +1,5 @@
 import { useProjectRole, useUsers } from '../hooks/useTeam.js';
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -15,11 +15,11 @@ import {
     ConversationCard,
     ActivityLogCard,
     RelatedItemsCard,
-    LinkPickerDialog,
     type AddRelatedMenuOption,
     type ParentLink,
 } from '../components/index.js';
 import { TestItemTag } from '../components/TestItemTag.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     useSubTaskFull,
     useDeleteSubTask,
@@ -36,6 +36,9 @@ import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { api } from '../api/api.js';
 import type { ISubTask } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
+
+// Opens only from Link to…: kept out of the page's first-visit bundle.
+const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
 
 export function SubTaskDetail() {
     const { id } = useParams<{ id: string }>();
@@ -317,15 +320,17 @@ export function SubTaskDetail() {
             </IssueDetailShell>
 
             {pickerMode !== null && (
-                <LinkPickerDialog
-                    open
-                    mode={pickerMode}
-                    fromIssueType="sub_task"
-                    fromIssueId={subTask.id}
-                    links={full?.related_links}
-                    restrictToTaskId={pickerMode === 'tested_by' ? subTask.task_id : undefined}
-                    onClose={() => setPickerMode(null)}
-                />
+                <Suspense fallback={null}>
+                    <LinkPickerDialog
+                        open
+                        mode={pickerMode}
+                        fromIssueType="sub_task"
+                        fromIssueId={subTask.id}
+                        links={full?.related_links}
+                        restrictToTaskId={pickerMode === 'tested_by' ? subTask.task_id : undefined}
+                        onClose={() => setPickerMode(null)}
+                    />
+                </Suspense>
             )}
         </>
     );

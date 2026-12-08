@@ -590,7 +590,7 @@ describe('RelatedItemsCard', () => {
             }
         });
 
-        it('clicking "Add PR link" opens the AddPrLinkDialog', () => {
+        it('clicking "Add PR link" opens the AddPrLinkDialog', async () => {
             server.use(...defaultHandlers);
             renderWithProviders(
                 <RelatedItemsCard
@@ -603,8 +603,8 @@ describe('RelatedItemsCard', () => {
                 />
             );
             fireEvent.click(screen.getByRole('button', { name: /Add PR link/i }));
-            // Dialog renders with the URL input.
-            expect(screen.getByLabelText('Pull request URL')).toBeInTheDocument();
+            // Dialog renders with the URL input (it loads on the first open).
+            expect(await screen.findByLabelText('Pull request URL')).toBeInTheDocument();
         });
 
         it('cancelling the confirmation leaves the PR link alone', async () => {

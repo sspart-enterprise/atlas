@@ -17,7 +17,6 @@ export { InfoPanel, InfoRow } from './InfoPanel.js';
 export { KpiTile } from './KpiTile.js';
 export { ConversationCard, ActivityLogCard } from './ActivityCard.js';
 export { RelatedItemsCard } from './RelatedItemsCard.js';
-export { LinkPickerDialog } from './LinkPickerDialog.js';
 export { AddRelatedMenu } from './AddRelatedMenu.js';
 export type { AddRelatedMenuOption } from './AddRelatedMenu.js';
 export { ModelSelect } from './ModelSelect.js';

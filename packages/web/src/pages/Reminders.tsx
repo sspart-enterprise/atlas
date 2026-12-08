@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
@@ -50,10 +50,13 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { RefreshButton } from '../components/index.js';
 import { ATLAS_PALETTE, STATUS_PALETTE } from '../theme/tokens.js';
-import { NewReminderModal } from './reminders/NewReminderModal.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
+
+// Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
+const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
 
 const MONO = '"JetBrains Mono", monospace';
 const WEEKDAY_LABEL = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -278,11 +281,11 @@ export function Reminders() {
                 </Box>
             )}
 
-            {newOpen && <NewReminderModal open onClose={() => setNewOpen(false)} />}
+            <Suspense fallback={null}>
+                {newOpen && <NewReminderModal open onClose={() => setNewOpen(false)} />}
+                {editing !== null && <NewReminderModal open onClose={() => setEditing(null)} editing={editing} />}
+            </Suspense>
             <PageFab onClick={() => setNewOpen(true)} label="New reminder" />
-            {editing !== null && (
-                <NewReminderModal open onClose={() => setEditing(null)} editing={editing} />
-            )}
 
             <ConfirmDialog
                 open={pendingCancel !== null}

@@ -215,7 +215,10 @@ export default defineConfig(({ mode }) => ({
         // react-vendor dependency-free and resolves the cycle.
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (/[\\/](?:react|react-dom|scheduler|react-is)@/.test(id)) {
+            // use-sync-external-store is React's own shim, shared by recharts
+            // (react-redux) and the workflow canvas (zustand); elsewhere it
+            // folds into recharts and drags it into every canvas page.
+            if (/[\\/](?:react|react-dom|scheduler|react-is|use-sync-external-store)@/.test(id)) {
               return 'react-vendor';
             }
             // Split MUI into 4 buckets so each page only pays for the
@@ -237,6 +240,10 @@ export default defineConfig(({ mode }) => ({
             ) return 'mui-feedback';
             if (id.includes('@mui')) return 'mui-core';
             if (id.includes('@tanstack/react-query')) return 'query';
+            // The d3 modules both the workflow canvas (@xyflow) and recharts use.
+            // Unnamed, they fold into the recharts chunk and every canvas page
+            // downloads all of recharts for them.
+            if (/[\\/]d3-(?:color|ease|interpolate|timer)@/.test(id)) return 'd3-shared';
             if (id.includes('recharts')) return 'recharts';
           }
         },
