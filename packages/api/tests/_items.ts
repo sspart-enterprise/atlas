@@ -101,6 +101,7 @@ export async function insertAgent(
         accent_color: string;
         prompt_md: string;
         prompt_version: number;
+        memory_cadence: number;
     }> = {},
 ): Promise<string> {
     const id = overrides.id ?? 'agent-coder';
@@ -138,6 +139,7 @@ export async function insertAgent(
             sort_order: 1,
             description: '',
             glyph: '',
+            ...(overrides.memory_cadence !== undefined ? { memory_cadence: overrides.memory_cadence } : {}),
         })
         .execute();
     return id;

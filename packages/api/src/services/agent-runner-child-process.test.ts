@@ -46,11 +46,13 @@ function fakeChild(): FakeChild {
  * regenerates the agent's memory in the background (cadence 1 by default),
  * and with AI on that spawns `claude` through this same mocked `spawn`: it
  * landed in the next test, after its `mockReset`, as a second call or the
- * first one, depending on timing. Memory has its own tests (agent-memory*.test.ts).
+ * first one, depending on timing. The cadence is set in the insert itself:
+ * the previous test's background pass can read the next test's agent (same
+ * id) between an insert and a later update, see cadence 1, and spawn.
+ * Memory has its own tests (agent-memory*.test.ts).
  */
 async function insertAgent(o: Parameters<typeof insertAnyAgent>[0] & { id: string }): Promise<void> {
-    await insertAnyAgent(o);
-    await testDb.updateTable('agents').set({ memory_cadence: 100 }).where('id', '=', o.id).execute();
+    await insertAnyAgent({ ...o, memory_cadence: 100 });
 }
 
 const sse = vi.mocked(broadcastSSE);
