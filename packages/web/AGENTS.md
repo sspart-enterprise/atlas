@@ -169,5 +169,5 @@ Do not invent a new subtitle shape (no status pills, no bold-keyword paragraphs 
 - Don't fetch for a closed dialog: pass `enabled` (e.g. `useIssues({ ..., enabled: open })`).
 - `pnpm -F @atlas/web bundle:check` prices every route's first visit; keep a route under 290 KB gz unless it is listed with a reason in `scripts/check-bundle-budget.mjs`.
 - A form that validates with a shared zod schema (`schemas` chunk, ~31 KB gz) lives in a dialog loaded lazily, so a page that only opens it does not pay for zod on its first visit (Reminders, Workflows).
-- A small module that a named vendor chunk (`manualChunks` in `vite.config.ts`) and another chunk both use folds into the vendor chunk unless it is named too: the workflow canvas once downloaded all of recharts for `use-sync-external-store` and four d3 modules. Name such modules (`react-vendor`, `d3-shared`) and check the canvas routes in `bundle:check`.
+- A small module that a named vendor chunk (`codeSplitting.groups` / `vendorChunk` in `vite.config.ts`) and another chunk both use folds into the vendor chunk unless it is named too: the workflow canvas once downloaded all of recharts for `use-sync-external-store` and four d3 modules. Name such modules (`react-vendor`, `d3-shared`) and check the canvas routes in `bundle:check`.
 

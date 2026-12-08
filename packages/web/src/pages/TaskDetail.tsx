@@ -48,9 +48,9 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
 
-// Opened only on demand, so its chunk stays off the first visit (bundle budget, ADR 0031).
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
+// Opened only on demand, so its chunk stays off the first visit (bundle budget, ADR 0031).
 const ReorderSubTasksDialog = lazyNamed(
     () => import('./tasks/ReorderSubTasksDialog.js'),
     'ReorderSubTasksDialog'

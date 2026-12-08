@@ -83,11 +83,6 @@ function compressedImmutableAssets(): Plugin {
   };
 }
 
-// Audit 2026-06-09 — bundle visualizer behind `--mode analyze`.
-// `pnpm -F @atlas/web build --mode analyze` writes `dist/stats.html`
-// (gzip + brotli sizes per chunk) for inspecting bundle composition
-// without changing the standard build output. Default mode never
-// emits the report and never bundles the plugin.
 // React's runtime. use-sync-external-store is React's own shim, shared by
 // recharts (react-redux) and the workflow canvas (zustand); elsewhere it
 // folds into recharts and drags it into every canvas page.
@@ -127,6 +122,11 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     compressedImmutableAssets(),
+    // Audit 2026-06-09 — bundle visualizer behind `--mode analyze`.
+    // `pnpm -F @atlas/web build --mode analyze` writes `dist/stats.html`
+    // (gzip + brotli sizes per chunk) for inspecting bundle composition
+    // without changing the standard build output. Default mode never
+    // emits the report and never bundles the plugin.
     ...(mode === 'analyze'
       ? [
           visualizer({
@@ -202,7 +202,8 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     // Don't ship sourcemaps to the production bundle — they leak source
     // paths and roughly double the artifact size. Pages are already
-    // code-split via `lazyNamed`, so manualChunks just pulls the largest
+    // code-split via `lazyNamed`, so the `codeSplitting.groups` below
+    // (`react-vendor`, then `vendorChunk`) just pull the largest
     // shared deps into stable chunks the browser can long-cache.
     sourcemap: false,
     rollupOptions: {
