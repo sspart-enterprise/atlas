@@ -105,7 +105,7 @@ describe('message helpers', () => {
         expect(countOf(1, 'repo')).toBe('1 repo');
         expect(countOf(0, 'repo')).toBe('0 repos');
         expect(countOf(3, 'run')).toBe('3 runs');
-        expect(countOf(2, 'file', 'files')).toBe('2 files');
+        expect(countOf(2, 'child', 'children')).toBe('2 children');
     });
     it('groups blocked repos by reason, most first', () => {
         expect(blockedSummary(new Map([['missing tool dotnet', 2], ['GitHub CLI not logged in', 3]]))).toBe('3 repos cannot start: GitHub CLI not logged in; 2: missing tool dotnet');

@@ -43,7 +43,11 @@ async function readCappedBody(res: Response): Promise<{ text: string; truncated:
             chunks.push(value.subarray(0, room));
             size += room;
             truncated = true;
-            await reader.cancel().catch(() => undefined);
+            try {
+                await reader.cancel();
+            } catch {
+                // The body was cut short on purpose; a failed cancel changes nothing.
+            }
             break;
         }
         chunks.push(value);
@@ -85,11 +89,12 @@ async function runExtract(spec: IWorkflowExtract, root: string, signal?: AbortSi
         // A symlink that points outside the checkout is not part of the repo.
         const real = await realpath(resolve(root, f)).catch(() => null);
         if (real === null || leavesRoot(relative(root, real))) return { skipped: 'unreadable' };
-        const size = await stat(real).then((st) => st.size).catch(() => null);
-        if (size === null) return { skipped: 'unreadable' };
-        if (size > MAX_EXTRACT_FILE_BYTES) return { skipped: 'too_large' };
-        const content = await readFile(real, { encoding: 'utf8', ...(signal ? { signal } : {}) }).catch(() => null);
-        return content === null ? { skipped: 'unreadable' } : { content };
+        try {
+            if ((await stat(real)).size > MAX_EXTRACT_FILE_BYTES) return { skipped: 'too_large' };
+            return { content: await readFile(real, { encoding: 'utf8', ...(signal ? { signal } : {}) }) };
+        } catch {
+            return { skipped: 'unreadable' };
+        }
     };
     return extractFromFiles(spec, files, read, () => signal?.aborted === true);
 }

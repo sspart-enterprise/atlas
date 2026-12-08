@@ -204,7 +204,7 @@ export async function extractFromFiles(
 }
 
 function files(n: number): string {
-    return `${n} ${n === 1 ? 'file' : 'files'}`;
+    return `${n} file${n === 1 ? '' : 's'}`;
 }
 
 /** Why no value came out: no file, every file too large, or no match in the files read. */

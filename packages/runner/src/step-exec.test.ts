@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -49,6 +49,11 @@ beforeAll(async () => {
                 return;
             }
             if (req.url === '/slow') return void setTimeout(() => res.end('late'), 3_000);
+            if (req.url === '/empty') {
+                res.writeHead(204);
+                res.end();
+                return;
+            }
             if (req.url === '/big') {
                 res.writeHead(200, { 'content-type': 'application/json' });
                 res.end(JSON.stringify({ pad: 'p'.repeat(2_000_000), state: 'green' }));
@@ -97,6 +102,11 @@ describe('step.exec extract', () => {
         expect(await extract({ file: '{.,x}./outside.json' })).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
     });
 
+    it('reads as usual under a job that is not cancelled', async () => {
+        const payload: IStepExecPayload = { ...ref, repo_id: repo.id, action: { kind: 'extract', spec: { file: 'package.json', mode: 'json', pattern: 'version', var: 'v' } } };
+        expect(await runStepExec(workspace, payload, new AbortController().signal)).toMatchObject({ kind: 'pass', vars: { v: '1.4.2' } });
+    });
+
     it('stops when the job is cancelled', async () => {
         const ac = new AbortController();
         ac.abort();
@@ -115,6 +125,16 @@ describe('step.exec extract', () => {
         mkdirSync(join(cwd, 'conf.d'));
         if (!isWin) symlinkSync(join(root, 'gone.json'), join(cwd, 'conf.json'));
         expect(await extract({ file: 'conf*' })).toEqual({ kind: 'fail', vars: {}, summary: `no json match for version in ${isWin ? '1 file' : '2 files'}` });
+    });
+
+    it.skipIf(isWin || process.getuid?.() === 0)('passes over a file it may not read', async () => {
+        writeFileSync(join(cwd, 'locked.json'), JSON.stringify({ version: '9' }));
+        chmodSync(join(cwd, 'locked.json'), 0o000);
+        try {
+            expect(await extract({ file: 'locked.json' })).toEqual({ kind: 'fail', vars: {}, summary: 'no json match for version in 1 file' });
+        } finally {
+            chmodSync(join(cwd, 'locked.json'), 0o644);
+        }
     });
 
     it('is unavailable when the checkout is not on this runner', async () => {
@@ -162,6 +182,10 @@ describe('step.exec http', () => {
         expect(res).toMatchObject({ kind: 'fail', vars: { status: '200' }, summary: expect.stringContaining('the body is over 1 MiB, so nothing was picked from it') });
         expect((res as { vars: Record<string, string> }).vars['body']).toHaveLength(4096);
         expect(await http({ url: `${base}/big` })).toMatchObject({ kind: 'pass', vars: { status: '200' } });
+    });
+
+    it('reads an answer with no body', async () => {
+        expect(await http({ url: `${base}/empty` })).toMatchObject({ kind: 'pass', vars: { status: '204', body: '' } });
     });
 
     it('clamps timeout_s to at least 1 second at run time', async () => {

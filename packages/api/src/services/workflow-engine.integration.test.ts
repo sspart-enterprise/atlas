@@ -96,14 +96,11 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createTestUser } from '../../tests/_auth.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import {
-    cancelForeachWaiting,
     cancelWorkflowRun,
     computeNextWorkflowFire,
     foreachBeginsSettled,
     stoppedPushesSettled,
     repoAtLimitFor,
-    retryForeachFailed,
-    onForeachChildDone,
     continueResumedRun,
     kickWorkflowDispatch,
     onStepFinished,
