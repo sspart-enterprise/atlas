@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,9 +50,6 @@ import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowHeader } from './WorkflowHeader.js';
 import { WorkflowInspector } from './WorkflowInspector.js';
 import { NodePalette, PALETTE_MIME, type IPaletteItem } from './NodePalette.js';
-import { RunWorkflowDialog } from './RunWorkflowDialog.js';
-import { WorkflowRunsTab } from './WorkflowRunsTab.js';
-import { WorkflowEvalsTab } from './WorkflowEvalsTab.js';
 import {
     connectEdges,
     newNodeId,
@@ -64,6 +61,11 @@ import {
     type WfNode,
 } from './graph.js';
 import { tidyGraph } from './layout.js';
+
+// Org admins only, behind a tab: keeps its code out of the builder's first load.
+const WorkflowRunsTab = lazy(() => import('./WorkflowRunsTab.js').then((m) => ({ default: m.WorkflowRunsTab })));
+const RunWorkflowDialog = lazy(() => import('./RunWorkflowDialog.js').then((m) => ({ default: m.RunWorkflowDialog })));
+const WorkflowEvalsTab = lazy(() => import('./WorkflowEvalsTab.js').then((m) => ({ default: m.WorkflowEvalsTab })));
 
 const TAB_KEYS = ['builder', 'runs', 'evals'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
@@ -422,9 +424,13 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             </Box>
 
             {tab === 'runs' ? (
-                <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
+                <Suspense fallback={<CircularProgress size={24} />}>
+                    <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
+                </Suspense>
             ) : tab === 'evals' ? (
-                <WorkflowEvalsTab workflowId={baseline.id} />
+                <Suspense fallback={<CircularProgress size={24} />}>
+                    <WorkflowEvalsTab workflowId={baseline.id} />
+                </Suspense>
             ) : (
                 <>
                     <GraphErrors errors={errors} />
@@ -521,7 +527,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 </>
             )}
 
-            {runOpen && <RunWorkflowDialog workflow={baseline} onClose={() => setRunOpen(false)} />}
+            {runOpen && (
+                <Suspense fallback={null}>
+                    <RunWorkflowDialog workflow={baseline} onClose={() => setRunOpen(false)} />
+                </Suspense>
+            )}
             <ConfirmActionModal
                 open={deleteOpen}
                 title="Delete workflow?"

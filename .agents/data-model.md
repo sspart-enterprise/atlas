@@ -553,6 +553,8 @@ Table `workflow_run_events`: `id, workflow_run_id (FK → workflow_runs, ON DELE
   - `wiring_gap` — no node, no pass connection, a Script step with no command, or open sub-tasks no Sub-tasks step claims
   - `subtask_waiting` — the Task run held by a parked sub-task (`waitOnChild`); analytics counts the sub-task's own park instead
   - `runner_offline` (migration 003) — the run's pinned runner dropped and did not come back within the grace period (its job became `lost`), or was offline when a step, check or resume needed it. Resumed automatically when the runner reconnects
+  - `foreach_failed` (migration 059, ADR 0059) — a For-each parent parked: some repos need attention and the step has no fail connection ("N of M repos need you"), no repos to run on, a child could not be started, or the budget stopped every pending repo ("Budget reached: N repos not started"). Child parks never write a notification of their own
+  - `missing_var` (migration 059) — a Condition step, or an HTTP step's template, reads a variable no earlier step has set; nothing is sent and the run does not take the false branch
   - `other` — only rows the migration's backfill could not classify
 
 - `kind` ∈ `parked | resumed` (CHECK). `parked` is written by `park()` (with its reason) and `waitOnChild()` (the Task run held by a parked sub-task, reason `Sub-task <id> is waiting for you: …`); `resumed` by `resumeWorkflowRun`, `continueResumedRun` (parent reopen, Sub-tasks child resume) and an Owner reply (`comments.ts`, after its transaction commits).
