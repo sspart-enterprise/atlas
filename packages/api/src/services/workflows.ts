@@ -97,6 +97,11 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         setup_done: row['setup_done'] as boolean,
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
+        // vars / repo_id / result / repo_name arrive with the columns in the next task.
+        vars: (row['vars'] as Record<string, string> | null) ?? {},
+        repo_id: (row['repo_id'] as string | null) ?? null,
+        result: (row['result'] as 'skipped' | null) ?? null,
+        repo_name: (row['repo_name'] as string | null) ?? null,
         started_at: row['started_at'] as string,
         updated_at: row['updated_at'] as string,
         finished_at: (row['finished_at'] as string | null) ?? null,
@@ -712,6 +717,8 @@ export const workflowsService = {
             workflow_name: row.workflow_name,
             item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),
+            foreach: [],
+            repo_children: [],
             total_cost_usd: await runCost([runId, ...children.map((c) => c.id)]),
             steps: steps.map((s) => ({
                 id: s.id,

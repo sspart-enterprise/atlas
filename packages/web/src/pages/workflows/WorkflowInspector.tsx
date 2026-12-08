@@ -28,6 +28,10 @@ const TITLES = {
     owner: 'Task owner',
     subtasks: 'Sub-tasks step',
     script: 'Script step',
+    foreach: 'For-each step',
+    condition: 'Condition step',
+    http: 'HTTP step',
+    extract: 'Extract step',
     end: 'End',
 } as const;
 

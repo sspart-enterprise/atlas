@@ -2727,6 +2727,8 @@ export const WORKFLOW_PARK_KINDS = [
     'wiring_gap',
     'subtask_waiting',
     'runner_offline',
+    'foreach_failed',
+    'missing_var',
     'other',
 ] as const;
 export type WorkflowParkKind = (typeof WORKFLOW_PARK_KINDS)[number];
