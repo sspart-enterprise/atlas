@@ -209,8 +209,8 @@ export function toGraph(nodes: WfNode[], edges: WfEdge[]): IWorkflowGraph {
                 ? { max_parallel: n.data.max_parallel }
                 : {}),
             ...(n.type === 'condition' ? { expression: n.data.expression ?? '' } : {}),
-            ...(n.type === 'http' && n.data.http ? { http: n.data.http } : {}),
-            ...(n.type === 'extract' && n.data.extract ? { extract: n.data.extract } : {}),
+            ...(n.type === 'http' && n.data.http ? { http: sortedKeys(n.data.http) } : {}),
+            ...(n.type === 'extract' && n.data.extract ? { extract: sortedKeys(n.data.extract) } : {}),
             ...(n.type === 'end' && n.data.result ? { result: n.data.result } : {}),
         })),
         edges: edges.map((e) => ({
@@ -223,6 +223,19 @@ export function toGraph(nodes: WfNode[], edges: WfEdge[]): IWorkflowGraph {
 }
 
 /** Same graph, stable key order — lets a draft be compared with the saved copy by JSON. */
+/**
+ * The same settings object with its keys in one order, nested objects too. The
+ * API stores HTTP and Extract settings as jsonb, which hands keys back in its
+ * own order; without this a just-saved step compared as changed, and the
+ * builder said "Unsaved changes" right after Save.
+ */
+function sortedKeys<T>(value: T): T {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(value).sort()) out[k] = sortedKeys((value as Record<string, unknown>)[k]);
+    return out as T;
+}
+
 export function normalizeGraph(graph: IWorkflowGraph): IWorkflowGraph {
     const flow = toFlow(graph);
     return toGraph(flow.nodes, flow.edges);

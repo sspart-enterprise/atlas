@@ -157,6 +157,31 @@ describe('toGraph', () => {
         expect(toGraph(blank, []).nodes[0]).not.toHaveProperty('label');
     });
 
+    // The API keeps HTTP and Extract settings as jsonb, which returns keys in its
+    // own order. The dirty check stringifies both sides, so the order must not
+    // count, or a step reads as edited right after Save.
+    it('writes HTTP and Extract settings with one key order, however they were built', () => {
+        const as = (http: object, extract: object) =>
+            JSON.stringify(
+                normalizeGraph({
+                    nodes: [
+                        { id: 'h', type: 'http', label: 'h', http, position: { x: 0, y: 0 } },
+                        { id: 'x', type: 'extract', label: 'x', extract, position: { x: 0, y: 1 } },
+                    ],
+                    edges: [],
+                } as never)
+            );
+        const edited = as(
+            { method: 'GET', url: 'https://h/{{v}}', timeout_s: 45, headers: { 'X-B': '2', 'X-A': '1' } },
+            { file: 'v.xml', mode: 'xml', pattern: 'Version', var: 'ver' }
+        );
+        const stored = as(
+            { url: 'https://h/{{v}}', method: 'GET', headers: { 'X-A': '1', 'X-B': '2' }, timeout_s: 45 },
+            { var: 'ver', file: 'v.xml', mode: 'xml', pattern: 'Version' }
+        );
+        expect(edited).toBe(stored);
+    });
+
     // An edge that never went through `flowEdge` (one ReactFlow synthesised)
     // carries no data; treating it as a pass keeps the graph loadable.
     it('treats an edge with no kind data as a pass connection', () => {
