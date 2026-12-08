@@ -313,11 +313,15 @@ describe('Admin → Users', () => {
 
             const csv = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv&action=auth.login&from=2026-01-01T00:00:00Z' });
             expect(csv.statusCode).toBe(200);
+            // The query has no order and the two rows can share a timestamp: compare as a set.
             const rows = await audits('audit.export');
-            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toEqual([
-                [TEST_USER_ID.admin, 'audit_log', { format: 'json', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
-                [TEST_USER_ID.admin, 'audit_log', { format: 'csv', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
-            ]);
+            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toHaveLength(2);
+            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toEqual(
+                expect.arrayContaining([
+                    [TEST_USER_ID.admin, 'audit_log', { format: 'json', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+                    [TEST_USER_ID.admin, 'audit_log', { format: 'csv', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+                ]),
+            );
         });
 
         it('to before from, or a date without an offset, is 400', async () => {
