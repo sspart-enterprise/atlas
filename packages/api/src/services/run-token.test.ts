@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { buildApp } from '../server.js';
-import { mintRunToken, mintSessionToken, verifyRunToken, verifySessionToken } from './run-token.js';
+import { mintChatToken, mintRunToken, mintSessionToken, verifyChatToken, verifyRunToken, verifySessionToken } from './run-token.js';
 import { createTestUser } from '../../tests/_auth.js';
 
 let app: FastifyInstance;
@@ -113,5 +113,27 @@ describe('terminal session tokens', () => {
         await testDb.updateTable('cli_sessions').set({ status: 'active' }).execute();
         expect(await verifySessionToken(mintSessionToken({ session_id: 'sess-1', user_id: 'someone-else', project_id: null }))).toBeNull();
         expect(await verifySessionToken(mintSessionToken({ session_id: 'sess-1', user_id: userId, project_id: null }, -1))).toBeNull();
+    });
+});
+
+describe('session and chat tokens refuse anything they did not sign', () => {
+    it('another prefix, a missing signature, or a tampered one is null without a lookup', async () => {
+        const session = mintSessionToken({ session_id: 's', user_id: 'u', project_id: null });
+        const chat = mintChatToken({ conversation_id: 'c', user_id: 'u' });
+        // Each verifier reads only its own kind.
+        expect(await verifySessionToken(chat)).toBeNull();
+        expect(await verifyChatToken(session)).toBeNull();
+        for (const [token, verify] of [
+            [session, verifySessionToken],
+            [chat, verifyChatToken],
+        ] as const) {
+            const [head] = token.split('.');
+            expect(await verify(`${head}`)).toBeNull();
+            expect(await verify(`${head}.`)).toBeNull();
+            expect(await verify(`${head}.short`)).toBeNull();
+            const sig = token.split('.')[1]!;
+            const flipped = sig.slice(0, -1) + (sig.endsWith('A') ? 'B' : 'A');
+            expect(await verify(`${head}.${flipped}`)).toBeNull();
+        }
     });
 });

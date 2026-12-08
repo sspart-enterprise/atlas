@@ -302,6 +302,15 @@ describe('GET /api/dashboard pipelines', () => {
             await testDb.insertInto('runners').values({ id: 'runner-off', user_id: user.id, name: 'laptop', token_hash: 'h-off' }).execute();
             await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-1').execute();
             expect(await getQueue()).toMatchObject({ owners_without_runner: [user.id], runner_wait_reasons: { [user.id]: 'no runner online' } });
+
+            // A second Task of the same owner is filed under the owner once, not again per Task.
+            await insertItem({ id: 'ATL-2', type: 'task', project_id: 'p1', title: 'Second', status: 'ready' });
+            await testDb.updateTable('items').set({ owner_user_id: user.id }).where('id', '=', 'ATL-2').execute();
+            await queueFor('wf-dev', 'ATL-2');
+            const q = await getQueue();
+            expect(q.owners_without_runner).toEqual([user.id]);
+            expect(q.task_wait_reasons).not.toHaveProperty('ATL-1');
+            expect(q.task_wait_reasons).not.toHaveProperty('ATL-2');
         } finally {
             process.env['ATLAS_EXECUTION'] = prev;
         }

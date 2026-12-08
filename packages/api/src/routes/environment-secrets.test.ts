@@ -82,6 +82,12 @@ describe('GET /api/environment-secrets', () => {
         expect(JSON.parse(res.body)).toEqual({ key: 'MY_SECRET', value: 'hello' });
     });
 
+    it('refuses to reveal a key that is not UPPER_SNAKE_CASE, without looking it up', async () => {
+        const res = await app.inject({ method: 'GET', url: '/api/environment-secrets/my-secret/value' });
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toMatchObject({ kind: 'validation_error', error: expect.stringContaining('my-secret') });
+    });
+
     it('returns 404 revealing a key that does not exist', async () => {
         const res = await app.inject({
             method: 'GET',

@@ -201,6 +201,13 @@ describe('drainSink', () => {
         expect(await live('sy')).toEqual([]);
     });
 
+    it('an enabled sink with an empty outbox sends nothing', async () => {
+        const f = await webhookFake();
+        await webhookSink('s1', f);
+        await drainSink('s1');
+        expect(f.requests).toBe(0);
+    });
+
     it('an off or missing sink drains nothing', async () => {
         const f = await webhookFake();
         await webhookSink('s1', f);

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 import { broadcastSSE } from '../routes/events.js';
-import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
+import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { createUser } from './users.js';
 import { projectMembersService } from './project-members.js';
@@ -45,5 +45,21 @@ describe('a change to someone’s project access tells their tabs', () => {
         vi.mocked(broadcastSSE).mockClear();
         await teamsService.removeMember(req, team.id, bob.id);
         told(bob.id);
+    });
+});
+
+describe('project member changes that cannot apply', () => {
+    it('refuses an unknown or deactivated person, a second add, and a change or removal of a non-member', async () => {
+        const bob = await createUser({ email: 'bob@x.io', display_name: 'Bob', org_role: 'member' });
+        await expect(projectMembersService.add(req, 'p1', 'no-such-user', 'member')).rejects.toMatchObject({ status: 400, message: 'No active user with that id' });
+        await projectMembersService.add(req, 'p1', bob.id, 'member');
+        await expect(projectMembersService.add(req, 'p1', bob.id, 'admin')).rejects.toMatchObject({ status: 409 });
+        await projectMembersService.remove(req, 'p1', bob.id);
+        await expect(projectMembersService.update(req, 'p1', bob.id, 'admin')).rejects.toMatchObject({ status: 404 });
+        await expect(projectMembersService.remove(req, 'p1', bob.id)).rejects.toMatchObject({ status: 404 });
+        vi.mocked(broadcastSSE).mockClear();
+        await testDb.updateTable('users').set({ status: 'deactivated' } as never).where('id', '=', bob.id).execute();
+        await expect(projectMembersService.add(req, 'p1', bob.id, 'member')).rejects.toMatchObject({ status: 400 });
+        expect(broadcastSSE).not.toHaveBeenCalled();
     });
 });

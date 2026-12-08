@@ -1191,6 +1191,14 @@ describe('role_id not in the roles catalog', () => {
         expect(JSON.parse(res.body).code).toBe('ROLE_NOT_IN_CATALOG');
     });
 
+    it('accepts a catalogued role on create and on PATCH', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/agents', payload: agentPayload('agent-role-guard-4', { role_id: 'engineer' }) });
+        expect(created.statusCode).toBe(201);
+        const res = await app.inject({ method: 'PATCH', url: '/api/agents/agent-role-guard-4', payload: { role_id: 'qa' } });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().role_id).toBe('qa');
+    });
+
     it('accepts null role_id — autonomous agents sit outside the SDLC chain', async () => {
         const res = await app.inject({
             method: 'POST',

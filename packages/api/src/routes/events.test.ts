@@ -7,7 +7,7 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { broadcastSSE } from './events.js';
-import { closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope, runStartScope } from '../services/sse-streams.js';
+import { cliSessionScope, closeAllStreams, itemScope, refreshStreamScopes, registerSseBus, runScope, runStartScope } from '../services/sse-streams.js';
 import { createPeer, type Peer } from '../../tests/_peer.js';
 import { replicaTimings, setReplicaState, startReplica, stopReplica } from '../services/replica.js';
 import { busHooks, startBus, stopBus } from '../services/replica-bus.js';
@@ -143,6 +143,17 @@ describe('SSE scope', () => {
         expect(s3.received).toHaveLength(2);
         expect(s2.received).toEqual([]);
         [s1, s2, s3].forEach((s) => s.close());
+    });
+});
+
+// An event about a row that is gone (deleted while its event was on the way) still goes somewhere: the admins.
+describe('scopes of rows nobody can place', () => {
+    it('an unknown item, run or terminal session is for the admins; a run with no row yet uses its item', async () => {
+        expect(await itemScope('NO-SUCH-1')).toBe('admins');
+        expect(await runScope('no-such-run')).toBe('admins');
+        expect(await cliSessionScope('no-such-session')).toBe('admins');
+        expect(await runStartScope(null, 'NO-SUCH-1', 'p1')).toBe('admins');
+        expect(await runStartScope(null, null, 'p1')).toEqual({ work: { ownerUserId: null, projectId: 'p1' } });
     });
 });
 

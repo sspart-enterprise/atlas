@@ -52,6 +52,17 @@ describe('Admin → Users', () => {
         expect(JSON.stringify(row)).not.toContain('a-long-password-1');
     });
 
+    it('refuses a second user with the same email, whatever its case, and 404s an unknown user', async () => {
+        await licensed(5);
+        const payload = { email: 'twin@x.io', display_name: 'Twin', org_role: 'member', password: 'a-long-password-1' };
+        expect((await app.inject({ method: 'POST', url: '/api/admin/users', payload })).statusCode).toBe(201);
+        const again = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { ...payload, email: 'Twin@X.io' } });
+        expect(again.statusCode).toBe(409);
+        expect(again.json().error).toBe('A user with that email already exists');
+        const missing = await app.inject({ method: 'PATCH', url: '/api/admin/users/no-such-user', payload: { org_role: 'member' } });
+        expect(missing.statusCode).toBe(404);
+    });
+
     it('refuses a new user when every seat is taken (unlicensed = one seat)', async () => {
         await ensureTestSession('admin');
         const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'n@x.io', display_name: 'N' } });
@@ -228,6 +239,22 @@ describe('Admin → Users', () => {
         const filtered = (await app.inject({ method: 'GET', url: '/api/admin/audit?action=member.add' })).json();
         expect(filtered.entries).toHaveLength(1);
         expect(filtered.entries[0].detail).toEqual({ role: 'viewer' });
+    });
+
+    it('filters by target type and by a date window', async () => {
+        await ensureTestSession('admin');
+        await testDb
+            .insertInto('audit_log')
+            .values([
+                { user_id: null, action: 'repo.add', target_type: 'project_repo', target_id: 'r1', detail: '{}', created_at: '2026-01-01T00:00:00Z' },
+                { user_id: null, action: 'runner.revoke', target_type: 'runner', target_id: 'x1', detail: '{}', created_at: '2026-01-05T00:00:00Z' },
+                { user_id: null, action: 'runner.revoke', target_type: 'runner', target_id: 'x2', detail: '{}', created_at: '2026-02-01T00:00:00Z' },
+            ] as never)
+            .execute();
+        const ids = async (query: string) =>
+            ((await app.inject({ method: 'GET', url: `/api/admin/audit?${query}` })).json().entries as Array<{ target_id: string }>).map((e) => e.target_id);
+        expect((await ids('target_type=runner')).sort()).toEqual(['x1', 'x2']);
+        expect(await ids('target_type=runner&from=2026-01-02T00:00:00Z&to=2026-01-10T00:00:00Z')).toEqual(['x1']);
     });
 
     it('pages through rows that share a timestamp without dropping or repeating any', async () => {
