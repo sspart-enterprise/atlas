@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { ShellScrollContext, useShellVirtualizer } from './useShellVirtualizer.js';
+import { ShellScrollContext } from './shellScrollContext.js';
+import { useShellVirtualizer } from './useShellVirtualizer.js';
 
 // The list starts somewhere down the shell's scroller; rows are positioned
 // relative to that, so the offset has to be measured, not assumed.

@@ -1,15 +1,7 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { ShellScrollContext } from './shellScrollContext.js';
 
-/**
- * The app shell's scroll container.
- *
- * The window never scrolls in Atlas: `App.tsx` pins the shell to 100vh and
- * scrolls an inner Box. A list virtualised against `window` therefore never
- * heard a scroll event and rendered only its first screen of rows — the rest
- * of a long table was blank space.
- */
-export const ShellScrollContext = createContext<RefObject<HTMLElement | null> | null>(null);
 
 /**
  * A virtualizer for a list that scrolls with the page, i.e. with the shell.

@@ -20,7 +20,7 @@ import { AuthGate } from './components/AuthGate.js';
 import { useCurrentUser } from './hooks/useAuth.js';
 import { LicenseBanner } from './components/LicenseBanner.js';
 import { useSSE } from './hooks/useSSE.js';
-import { ShellScrollContext } from './hooks/useShellVirtualizer.js';
+import { ShellScrollContext } from './hooks/shellScrollContext.js';
 
 // Route components are code-split: each page lands in its own chunk and is
 // fetched on first navigation. See `utils/lazyNamed.ts` for why the helper
