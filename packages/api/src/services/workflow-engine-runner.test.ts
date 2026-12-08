@@ -55,7 +55,23 @@ beforeEach(async () => {
     runnerId = r.id;
     sock = await connectFake(r);
 });
-afterEach(() => resetRunnerGateway());
+// A runner-pinned run begins in the background, and its park or finish keeps
+// writing (issue events, notes, the dispatch kick) after the status a test
+// waits for. Left running, those writes land after the next test's truncate has
+// restarted the id sequences and collide with its own rows
+// (`issue_events_pkey`), parking the next test's run. So every job a test left
+// unanswered is failed now and the runs waiting on it are drained before the
+// truncate. A begin waiting on a job the test dropped itself (it reset the
+// gateway or closed the socket mid-test) never wakes and never writes, so the
+// drain stops waiting for it after a few seconds.
+afterEach(async () => {
+    sock.reply = () => {
+        throw new Error('test over');
+    };
+    for (const j of sock.of('job.start')) sock.receive({ type: 'job.result', job_id: j.job_id, ok: false, error: 'test over' });
+    await Promise.race([Promise.all([beginsSettled(), dispatchSettled()]), new Promise((r) => setTimeout(r, 5_000))]);
+    resetRunnerGateway();
+});
 afterAll(async () => {
     await closeTestDb();
 });
@@ -117,7 +133,10 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
         ]);
         expect(git.map(op).indexOf('git.op:commitPending')).toBeGreaterThan(git.map(op).indexOf('git.op:exec'));
         expect(git.map(op).indexOf('git.op:push')).toBeGreaterThan(git.map(op).lastIndexOf('git.op:exec'));
-        await until(async () => JSON.stringify(await testDb.selectFrom('notifications').select('message').execute()).includes('merged main'), 'the finish note to name the merge', 10_000);
+        // The finish note is written after the status this test waited for, in the same background begin.
+        await beginsSettled();
+        const notes = await testDb.selectFrom('notifications').select('message').execute();
+        expect(notes.map((n) => n.message).join('\n')).toContain('merged main');
     });
 
     it('a runner with no git identity gets one for the merge commit only', async () => {
