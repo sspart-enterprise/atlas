@@ -1,0 +1,116 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runExtractAction, runHttpAction } from './workflow-actions.js';
+
+let server: Server;
+let base = '';
+let last: IncomingMessage | null = null;
+let respond: (res: import('node:http').ServerResponse) => void = (res) => res.end();
+
+beforeAll(async () => {
+    server = createServer((req, res) => {
+        last = req;
+        respond(res);
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => {
+    server.closeAllConnections();
+    server.close();
+});
+afterEach(() => {
+    respond = (res) => res.end();
+});
+
+describe('runHttpAction', () => {
+    it('passes on 2xx and writes status, body and picked values', async () => {
+        respond = (res) => res.writeHead(200, { 'content-type': 'application/json' }).end('{"version":{"name":"10"}}');
+        const r = await runHttpAction({ method: 'GET', url: `${base}/v`, pick: { ver: 'version.name' } }, {}, {});
+        expect(r).toMatchObject({ kind: 'pass', vars: { status: '200', body: '{"version":{"name":"10"}}', ver: '10' } });
+    });
+    it('fails on 500, passes on 500 with route_on_status false', async () => {
+        respond = (res) => res.writeHead(500).end('boom');
+        expect((await runHttpAction({ method: 'GET', url: base }, {}, {})).kind).toBe('fail');
+        expect(await runHttpAction({ method: 'GET', url: base, route_on_status: false }, {}, {})).toMatchObject({ kind: 'pass', vars: { status: '500' } });
+    });
+    it('is unavailable, never fail, when the port is closed', async () => {
+        const closed = createServer();
+        await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
+        const port = (closed.address() as AddressInfo).port;
+        await new Promise((r) => closed.close(r));
+        expect((await runHttpAction({ method: 'GET', url: `http://127.0.0.1:${port}` }, {}, {})).kind).toBe('unavailable');
+    });
+    it('is unavailable on timeout', async () => {
+        respond = (res) => void setTimeout(() => res.end(), 2000).unref();
+        const r = await runHttpAction({ method: 'GET', url: base, timeout_s: 1 }, {}, {});
+        expect(r).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('timed out') });
+    }, 10_000);
+    it('is unavailable on an unusable URL or an unknown variable or secret', async () => {
+        expect((await runHttpAction({ method: 'GET', url: 'not a url' }, {}, {})).kind).toBe('unavailable');
+        const r = await runHttpAction({ method: 'GET', url: `${base}/{{x}}`, headers: { A: '{{secret:T}}' } }, {}, {});
+        expect(r).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('secret:T') });
+    });
+    it('sends the secret in a header and body and keeps it out of the result', async () => {
+        let body = '';
+        respond = (res) => {
+            const chunks: Buffer[] = [];
+            last?.on('data', (c: Buffer) => chunks.push(c));
+            last?.on('end', () => {
+                body = Buffer.concat(chunks).toString();
+                res.writeHead(200).end('ok');
+            });
+        };
+        const r = await runHttpAction(
+            { method: 'POST', url: `${base}/p`, headers: { Authorization: 'Bearer {{secret:TOK}}' }, body: 'k={{v}}' },
+            { v: '1' },
+            { TOK: 'sup3r-secret' },
+        );
+        expect(last?.headers['authorization']).toBe('Bearer sup3r-secret');
+        expect(body).toBe('k=1');
+        expect(JSON.stringify(r)).not.toContain('sup3r-secret');
+    });
+});
+
+describe('runExtractAction', () => {
+    let repo = '';
+    beforeAll(async () => {
+        repo = await mkdtemp(join(tmpdir(), 'atlas-extract-'));
+        await mkdir(join(repo, 'src'), { recursive: true });
+        await mkdir(join(repo, 'node_modules/x'), { recursive: true });
+        await writeFile(join(repo, 'src/App.csproj'), '<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
+        await writeFile(join(repo, 'node_modules/x/Z.csproj'), '<TargetFramework>bad</TargetFramework>');
+        await writeFile(join(repo, 'Dir.props'), '<Import Version="1.2.3" />');
+        await writeFile(join(repo, 'global.json'), '{"sdk":{"version":"8.0.100"}}');
+        const outside = await mkdtemp(join(tmpdir(), 'atlas-outside-'));
+        await writeFile(join(outside, 'secret.txt'), 'Version="9"');
+        await symlink(join(outside, 'secret.txt'), join(repo, 'link.txt'));
+    });
+    afterAll(() => rm(repo, { recursive: true, force: true }));
+
+    it('xml reads the first matching tag across a glob and skips node_modules', async () => {
+        expect(await runExtractAction({ file: '**/*.csproj', mode: 'xml', pattern: 'TargetFramework', var: 'tfm' }, repo)).toMatchObject({
+            kind: 'pass',
+            vars: { tfm: 'net8.0' },
+        });
+    });
+    it('regex returns the capture group', async () => {
+        expect(await runExtractAction({ file: 'Dir.props', mode: 'regex', pattern: 'Version="([^"]+)"', var: 'v' }, repo)).toMatchObject({ kind: 'pass', vars: { v: '1.2.3' } });
+    });
+    it('json follows a dot-path', async () => {
+        expect(await runExtractAction({ file: 'global.json', mode: 'json', pattern: 'sdk.version', var: 'sdk' }, repo)).toMatchObject({ kind: 'pass', vars: { sdk: '8.0.100' } });
+    });
+    it('fails when nothing matches or no file does', async () => {
+        expect((await runExtractAction({ file: 'global.json', mode: 'json', pattern: 'nope', var: 'x' }, repo)).kind).toBe('fail');
+        expect((await runExtractAction({ file: 'missing/*.json', mode: 'json', pattern: 'a', var: 'x' }, repo)).kind).toBe('fail');
+    });
+    it('refuses a path that leaves the repo, including through a symlink', async () => {
+        expect(await runExtractAction({ file: '../x', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
+        expect(await runExtractAction({ file: '/etc/passwd', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toMatchObject({ kind: 'unavailable' });
+        expect((await runExtractAction({ file: 'link.txt', mode: 'regex', pattern: 'Version="(\\d)"', var: 'x' }, repo)).kind).toBe('fail');
+    });
+});

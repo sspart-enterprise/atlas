@@ -26,6 +26,9 @@ import {
     validateWorkflowGraph,
     evaluateCondition,
     parseConditionExpression,
+    buildHttpRequest,
+    secretRefs,
+    type ActionResult,
     type IFailureHint,
     type IProjectRepo,
     type IRunOutcome,
@@ -52,6 +55,7 @@ import { commentsService } from './comments.js';
 import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
+import { resolveSecrets, runExtractAction, runHttpAction } from './workflow-actions.js';
 import { labelPrefix, loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
 import { recordGateResult } from './run-gate-results.js';
 import { runReceiptLines } from './run-receipt.js';
@@ -535,6 +539,10 @@ async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
         await runConditionNode(run, node);
         return;
     }
+    if (node.type === 'http' || node.type === 'extract') {
+        await runActionNode(run, node);
+        return;
+    }
     await spawnNode(run, node);
 }
 
@@ -594,6 +602,107 @@ async function runConditionNode(run: RunRow, node: IWorkflowNode): Promise<void>
         return;
     }
     await followFail(run, node, `The condition \`${expression}\` is false (${parsed.var} = ${value})`);
+}
+
+/**
+ * An HTTP or Extract step: no agent, no cost. HTTP sends one request; Extract
+ * reads one value out of a file in every repo of the Task. Either writes run
+ * variables (`<label>.<k>` and `<k>`) and routes pass / fail like a Script step.
+ * A request that could not be made or a file that could not be read parks
+ * `check_unavailable` rather than failing (ADR 0020).
+ *
+ * Secrets (`{{secret:NAME}}`) are resolved here and used only for the request;
+ * every secret the run can see is masked out of the vars and the recorded row.
+ */
+async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
+    await db
+        .updateTable('workflow_runs')
+        .set({ current_node_id: node.id, updated_at: new Date().toISOString() })
+        .where('id', '=', run.id)
+        .execute();
+    const label = node.label?.trim() || node.id;
+    const kindName = node.type === 'http' ? 'HTTP' : 'Extract';
+    const spec = node.type === 'http' ? node.http : node.extract;
+    if (!spec) {
+        await park(run, node.id, `The ${kindName} step "${label}" has no settings. Fill them in the workflow builder, then resume the run.`, 'wiring_gap');
+        return;
+    }
+    // A runner's files and network are the runner's: that needs the runner protocol's action job, which this in-process path does not send.
+    if (run.runner_id) {
+        await park(run, node.id, `The ${kindName} step "${label}" cannot run on a runner yet: it needs a runner that supports protocol 7.`, 'check_unavailable');
+        return;
+    }
+    let mask: string[];
+    try {
+        mask = await secretValues(run.project_id);
+    } catch {
+        await park(run, node.id, `The ${kindName} step "${label}" could not run: the secret set could not be loaded to mask its output. Resume the run to retry.`, 'check_unavailable');
+        return;
+    }
+    const settle = async (result: ActionResult, command: string, repo: { id: string; name: string } | null, tag: string, prefixes: string[]): Promise<boolean> => {
+        // Stopped (or moved on) while the request / read ran: its answer routes nothing.
+        if (!(await stillOnStep(run.id, node.id))) return false;
+        const hide = (text: string): string => redactSecretValues(text, mask);
+        const shownCommand = hide(command);
+        if (result.kind === 'unavailable') {
+            const reason = hide(result.reason);
+            await recordGateResult({ workflow_run_id: run.id, node_id: node.id, repo_id: repo?.id ?? null, script_id: node.id, command: shownCommand, verdict: 'unavailable', output_tail: reason });
+            await park(run, node.id, `${tag}${shownCommand} could not run (${reason}), so nothing was checked. This is not a failure: resume the run to retry.`, 'check_unavailable');
+            return false;
+        }
+        const vars: Record<string, string> = {};
+        for (const [k, v] of Object.entries(result.vars)) vars[k] = hide(v);
+        await mergeRunVars(run.id, vars, { prefix: labelPrefix(label), alsoUnprefixed: true });
+        for (const prefix of prefixes) await mergeRunVars(run.id, vars, { prefix });
+        const summary = hide(result.summary);
+        await recordGateResult({ workflow_run_id: run.id, node_id: node.id, repo_id: repo?.id ?? null, script_id: node.id, command: shownCommand, verdict: result.kind, output_tail: summary });
+        if (result.kind === 'fail') {
+            await followFail(run, node, `${tag}${summary}`, `${shownCommand} did not pass`);
+            return false;
+        }
+        return true;
+    };
+
+    if (node.type === 'http') {
+        const http = node.http as NonNullable<IWorkflowNode['http']>;
+        const command = `${http.method} ${http.url}`;
+        const vars = await loadRunVars(run.id);
+        const names = [...new Set([http.url, http.body ?? '', ...Object.values(http.headers ?? {})].flatMap(secretRefs))];
+        let secrets: Record<string, string> = {};
+        if (names.length > 0 && run.project_id) {
+            try {
+                secrets = await resolveSecrets(run.project_id, names);
+            } catch {
+                await park(run, node.id, `The HTTP step "${label}" could not run: its secrets could not be loaded. Resume the run to retry.`, 'check_unavailable');
+                return;
+            }
+        }
+        const unset = buildHttpRequest(http, vars, secrets).missing.filter((m) => !m.startsWith('secret:'));
+        if (unset.length > 0) {
+            await park(run, node.id, `The HTTP step "${label}" reads ${unset.map((m) => `\`${m}\``).join(', ')}, which no earlier step has set.`, 'missing_var');
+            return;
+        }
+        // The secrets just resolved are masked even when the project-wide set could not name them.
+        mask = [...mask, ...Object.values(secrets)];
+        if (await settle(await runHttpAction(http, vars, secrets), command, null, '', [])) {
+            await goTo(run, passTarget(run.graph_snapshot, node.id));
+        }
+        return;
+    }
+
+    const extract = node.extract as NonNullable<IWorkflowNode['extract']>;
+    const { repos, workspace } = await runRepos(run);
+    if (repos.length === 0) {
+        await park(run, node.id, `The Extract step "${label}" had no repo to read from`, 'check_unavailable');
+        return;
+    }
+    const command = `extract ${extract.var} from ${extract.file}`;
+    for (const { repo, path } of repos) {
+        const tag = workspace ? `${repo.name}: ` : '';
+        const result = await runExtractAction(extract, path);
+        if (!(await settle(result, command, repo, tag, repos.length > 1 ? [labelPrefix(repo.name)] : []))) return;
+    }
+    await goTo(run, passTarget(run.graph_snapshot, node.id));
 }
 
 /**

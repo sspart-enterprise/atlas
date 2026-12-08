@@ -733,3 +733,4 @@ export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
 
 export * from './condition.js';
 export * from './template.js';
+export * from './actions.js';

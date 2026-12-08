@@ -60,6 +60,13 @@ const gate = vi.hoisted(() => ({
     runNamedCommand: vi.fn(async () => ({ kind: 'pass' as const })),
 }));
 vi.mock('./verification-gate.js', () => gate);
+// HTTP and Extract do real network and file I/O (covered in workflow-actions.test.ts); the engine test only needs their verdicts.
+const actions = vi.hoisted(() => ({
+    runHttpAction: vi.fn(),
+    runExtractAction: vi.fn(),
+    resolveSecrets: vi.fn(async () => ({})),
+}));
+vi.mock('./workflow-actions.js', () => actions);
 // The log writer touches the disk; the engine test only needs to know it was
 // asked for the right entry. `script-step-log.test.ts` covers the files.
 const scriptLog = vi.hoisted(() => ({
@@ -2979,5 +2986,94 @@ describe('condition step', () => {
         await finishStep('completed', 'done'); // loop 3 > max_loops 2
         expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'cond', loop_count: 2 });
         expect(await parkKind(runId)).toBe('loop_limit');
+    });
+});
+
+describe('http and extract steps', () => {
+    // start -> ping(http) --pass--> pass-owner ; ping --fail--> fail-owner
+    const httpGraph = (http: object) =>
+        JSON.stringify({
+            nodes: [
+                node('start', 'start'),
+                { ...node('ping', 'http'), label: 'ping', http },
+                node('pass-owner', 'owner'),
+                node('fail-owner', 'owner'),
+                node('end', 'end'),
+            ],
+            edges: [edge('start', 'ping'), edge('ping', 'pass-owner'), edge('pass-owner', 'end'), edge('fail-owner', 'end'), edge('ping', 'fail-owner', 'fail')],
+        });
+    const spec = { method: 'GET', url: 'https://h/ping' };
+    beforeEach(() => {
+        // `clearAllMocks` leaves queued once-values from an earlier test in place.
+        actions.runHttpAction.mockReset();
+        actions.runExtractAction.mockReset();
+        actions.resolveSecrets.mockReset();
+    });
+    const gateRowsOf = (runId: string) => testDb.selectFrom('run_gate_results').select(['command', 'verdict', 'output_tail', 'repo_id']).where('workflow_run_id', '=', runId).execute();
+
+    it('a passing request leaves <label>.<k> and <k> in the vars and takes the pass target', async () => {
+        await insertWorkflow('wf-http', { graph: httpGraph(spec) });
+        actions.runHttpAction.mockResolvedValueOnce({ kind: 'pass', vars: { status: '200' }, summary: 'GET returned 200' });
+        const runId = await startWorkflowRun('wf-http', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'pass-owner', vars: { 'ping.status': '200', status: '200' } });
+        expect(await gateRowsOf(runId)).toEqual([{ command: 'GET https://h/ping', verdict: 'pass', output_tail: 'GET returned 200', repo_id: null }]);
+    });
+
+    it('a failing response takes the fail connection and counts a loop', async () => {
+        await insertWorkflow('wf-http2', { graph: httpGraph(spec) });
+        actions.runHttpAction.mockResolvedValueOnce({ kind: 'fail', vars: { status: '500' }, summary: 'GET returned 500' });
+        const runId = await startWorkflowRun('wf-http2', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ parked_node_id: 'fail-owner', loop_count: 1, vars: { 'ping.status': '500' } });
+    });
+
+    it('an unreachable host parks check_unavailable and is not a failure', async () => {
+        await insertWorkflow('wf-http3', { graph: httpGraph(spec) });
+        actions.runHttpAction.mockResolvedValueOnce({ kind: 'unavailable', reason: 'the request timed out after 30s' });
+        const runId = await startWorkflowRun('wf-http3', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'ping', loop_count: 0 });
+        expect(await parkKind(runId)).toBe('check_unavailable');
+        expect((await gateRowsOf(runId))[0]).toMatchObject({ verdict: 'unavailable' });
+    });
+
+    it('an unset variable in the request parks missing_var without sending it', async () => {
+        await insertWorkflow('wf-http4', { graph: httpGraph({ method: 'GET', url: 'https://h/{{id}}' }) });
+        const runId = await startWorkflowRun('wf-http4', 'ATL-2');
+        expect((await runOf(runId)).park_reason).toContain('id');
+        expect(await parkKind(runId)).toBe('missing_var');
+        expect(actions.runHttpAction).not.toHaveBeenCalled();
+    });
+
+    it('never stores a secret: it is resolved for the request and masked out of vars and the recorded row', async () => {
+        await insertWorkflow('wf-http5', { graph: httpGraph({ method: 'GET', url: 'https://h', headers: { Authorization: 'Bearer {{secret:TOK}}' } }) });
+        actions.resolveSecrets.mockResolvedValueOnce({ TOK: 'sup3r-secret-value' });
+        actions.runHttpAction.mockResolvedValueOnce({ kind: 'pass', vars: { status: '200', body: 'echo sup3r-secret-value' }, summary: 'saw sup3r-secret-value' });
+        const runId = await startWorkflowRun('wf-http5', 'ATL-2');
+        expect(actions.resolveSecrets).toHaveBeenCalledWith('p1', ['TOK']);
+        expect(actions.runHttpAction).toHaveBeenCalledWith(expect.anything(), {}, { TOK: 'sup3r-secret-value' });
+        const run = await runOf(runId);
+        expect(JSON.stringify(run.vars)).not.toContain('sup3r-secret-value');
+        expect(JSON.stringify(await gateRowsOf(runId))).not.toContain('sup3r-secret-value');
+        expect(run.vars).toMatchObject({ body: 'echo ***' });
+    });
+
+    const extractGraph = JSON.stringify({
+            nodes: [node('start', 'start'), { ...node('tfm', 'extract'), label: 'tfm', extract: { file: '*.csproj', mode: 'xml', pattern: 'TargetFramework', var: 'tf' } }, node('ok', 'owner'), node('bad', 'owner'), node('end', 'end')],
+            edges: [edge('start', 'tfm'), edge('tfm', 'ok'), edge('ok', 'end'), edge('bad', 'end'), edge('tfm', 'bad', 'fail')],
+    });
+
+    it('an extract step writes its var under its label and unprefixed', async () => {
+        await insertWorkflow('wf-ext', { graph: extractGraph });
+        actions.runExtractAction.mockResolvedValueOnce({ kind: 'pass', vars: { tf: 'net8.0' }, summary: 'tf = net8.0' });
+        const runId = await startWorkflowRun('wf-ext', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ parked_node_id: 'ok', vars: { tf: 'net8.0', 'tfm.tf': 'net8.0' } });
+        expect((await gateRowsOf(runId))[0]).toMatchObject({ command: 'extract tf from *.csproj', verdict: 'pass', repo_id: 'p1' });
+
+    });
+
+    it('an extract step that finds nothing takes the fail connection', async () => {
+        await insertWorkflow('wf-ext2', { graph: extractGraph });
+        actions.runExtractAction.mockResolvedValueOnce({ kind: 'fail', vars: {}, summary: 'no match' });
+        const runId = await startWorkflowRun('wf-ext2', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ parked_node_id: 'bad', loop_count: 1 });
     });
 });
