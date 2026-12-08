@@ -284,6 +284,28 @@ describe.skipIf(!posix)('runNamedCommand under bash', () => {
         expect(res).toMatchObject({ kind: 'pass', output: 'hi' });
     });
 
+    it('redacts a secret value written to $ATLAS_OUTPUT', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockResolvedValueOnce(new Map([['GITHUB_TOKEN', 'ghp_realtokenvalue']]) as never);
+        try {
+            const res = await run('echo "tok=ghp_realtokenvalue" >> "$ATLAS_OUTPUT"');
+            expect(JSON.stringify(res)).not.toContain('ghp_realtokenvalue');
+            expect(res).toMatchObject({ kind: 'pass', outputs: { tok: expect.any(String) } });
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('drops $ATLAS_OUTPUT values when the secret set cannot be loaded', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValueOnce(new Error('workspace key unreadable'));
+        try {
+            const res = await run('echo "tok=ghp_realtokenvalue" >> "$ATLAS_OUTPUT"; echo more');
+            expect(res).not.toHaveProperty('outputs');
+            expect(JSON.stringify(res)).not.toContain('ghp_realtokenvalue');
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     it('keeps outputs written before a failure', async () => {
         const res = await run('echo a=1 >> "$ATLAS_OUTPUT"; exit 3');
         expect(res).toMatchObject({ kind: 'fail', outputs: { a: '1' } });

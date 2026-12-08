@@ -50,7 +50,7 @@ import { commentsService } from './comments.js';
 import { assertDepsAllDoneForDispatch } from './dependency-guard.js';
 import { decideRunRouting } from './agent-runner-outcome-routing.js';
 import { runNamedCommand } from './verification-gate.js';
-import { loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
+import { labelPrefix, loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
 import { recordGateResult } from './run-gate-results.js';
 import { runReceiptLines } from './run-receipt.js';
 import { checkLogPath, writeScriptStepLog } from './script-step-log.js';
@@ -633,17 +633,19 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, stepCommand:
             }
         } else {
             result = await runNamedCommand({ repoPath: path, projectId: repo.project_id, command, extraEnv: varsEnv(await loadRunVars(run.id)) });
-            // `KEY=value` lines the command wrote to $ATLAS_OUTPUT: `<label>.<k>` and `<k>`,
-            // plus `<repo>.<k>` when the step ran in several repos.
-            if ('outputs' in result && result.outputs) {
-                const stepOutputs = result.outputs;
-                if (node.label?.trim()) await mergeRunVars(run.id, stepOutputs, { prefix: node.label.trim(), alsoUnprefixed: true });
-                else await mergeRunVars(run.id, stepOutputs);
-                if (plan.length > 1) await mergeRunVars(run.id, stepOutputs, { prefix: repo.name });
-            }
         }
         // Stopped (or moved on) while the command ran: its answer routes nothing.
         if (!(await stillOnStep(run.id, node.id))) return;
+
+        // `KEY=value` lines the command wrote to $ATLAS_OUTPUT: `<label>.<k>` and `<k>`,
+        // plus `<repo>.<k>` when the step ran in several repos. Only a step still current writes them.
+        if ('outputs' in result && result.outputs) {
+            const stepOutputs = result.outputs;
+            const label = node.label?.trim();
+            if (label) await mergeRunVars(run.id, stepOutputs, { prefix: labelPrefix(label), alsoUnprefixed: true });
+            else await mergeRunVars(run.id, stepOutputs);
+            if (plan.length > 1) await mergeRunVars(run.id, stepOutputs, { prefix: labelPrefix(repo.name) });
+        }
 
         // One repo's log goes in the Task's workspace when there is one, so the
         // fixer finds every repo's output under the same folder.

@@ -211,8 +211,12 @@ export async function runNamedCommand(opts: {
     const outputPath = join(tmpdir(), `atlas-out-${randomUUID()}.txt`);
     await writeFile(outputPath, '', { encoding: 'utf8', mode: 0o600 });
     const readOutputs = async (): Promise<{ outputs?: Record<string, string> }> => {
+        // Values are masked like the log is; with no secret set to mask by they are dropped.
+        if (secrets === null) return {};
         const parsed = parseOutputLines(await readFile(outputPath, 'utf8').catch(() => ''));
-        return Object.keys(parsed).length > 0 ? { outputs: parsed } : {};
+        const masked: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed)) masked[k] = redactSecretValues(v, secrets);
+        return Object.keys(masked).length > 0 ? { outputs: masked } : {};
     };
 
     // Same secret set the setup runner masks with. Failing to load them must
@@ -247,7 +251,7 @@ export async function runNamedCommand(opts: {
         // and this text is persisted to the step's log file.
         const raw = ok.stdout.trim();
         const masked = secrets ? redactSecretValues(raw, secrets) : null;
-        if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD, ...(await readOutputs()) };
+        if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD };
         const said = tail(masked ?? '');
         const log = capLog(masked ?? '');
         const outs = await readOutputs();

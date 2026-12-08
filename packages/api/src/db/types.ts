@@ -1341,7 +1341,7 @@ export interface WorkflowRunEventsTable {
     id: string;
     workflow_run_id: string;
     item_id: StrN;
-    kind: 'parked' | 'resumed';
+    kind: 'parked' | 'resumed' | 'vars_capped' | 'condition';
     node_id: StrN;
     reason: StrN;
     /** Migration 014 — why it parked; set on every park, null on a resume. */

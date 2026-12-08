@@ -2906,4 +2906,16 @@ describe('run variables', () => {
         await finishStep('completed', 'done');
         expect(await runOf(runId)).toMatchObject({ vars: { x: '1' } });
     });
+
+    it('a label with other characters is normalized into the prefix', async () => {
+        await insertWorkflow('wf-vars3', {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), { ...node('probe', 'script'), command: 'x', label: 'build & test' }, node('end', 'end')],
+                edges: [edge('start', 'probe'), edge('probe', 'end')],
+            }),
+        });
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', outputs: { k: 'v' } } as never);
+        const runId = await startWorkflowRun('wf-vars3', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ vars: { k: 'v', 'build___test.k': 'v' } });
+    });
 });

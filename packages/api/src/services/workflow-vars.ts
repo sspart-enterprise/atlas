@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { MAX_VAR_VALUE_CHARS, VAR_NAME_RE } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { appLog } from './app-log.js';
+import { recordRunEvent } from './workflow-run-events.js';
 
 // Run variables (`workflow_runs.vars`, migration 059): a flat string map every
 // step of a run can read as `{{name}}` or `$ATLAS_VAR_NAME`. Written by Script
@@ -41,26 +42,41 @@ export async function mergeRunVars(
         const names = opts.prefix ? [`${opts.prefix}.${k}`, ...(opts.alsoUnprefixed ? [k] : [])] : [k];
         for (const n of names) if (VAR_NAME_RE.test(n)) wanted[n] = value;
     }
-    return db.transaction().execute(async (trx) => {
+    let cappedNames: string[] = [];
+    const merged = await db.transaction().execute(async (trx) => {
         const row = await trx.selectFrom('workflow_runs').select('vars').where('id', '=', runId).forUpdate().executeTakeFirst();
         if (!row) return {};
         const current = row.vars;
         const accepted: Record<string, string> = {};
         let size = Object.keys(current).length;
-        let dropped = 0;
+        const dropped: string[] = [];
         for (const [n, v] of Object.entries(wanted)) {
             if (!(n in current)) {
                 if (size >= MAX_RUN_VARS) {
-                    dropped++;
+                    dropped.push(n);
                     continue;
                 }
                 size++;
             }
             accepted[n] = v;
         }
-        if (dropped > 0) appLog().warn({ runId, dropped }, `[workflow] run variable cap (${MAX_RUN_VARS}) reached; ${dropped} name(s) dropped`);
+        if (dropped.length > 0) {
+            appLog().warn({ runId, dropped: dropped.length }, `[workflow] run variable cap (${MAX_RUN_VARS}) reached; ${dropped.length} name(s) dropped`);
+            cappedNames = dropped;
+        }
         if (Object.keys(accepted).length === 0) return current;
         await sql`UPDATE workflow_runs SET vars = vars || ${JSON.stringify(accepted)}::jsonb WHERE id = ${runId}`.execute(trx);
         return { ...current, ...accepted };
     });
+    // After the commit, so a failed insert cannot undo the merge (the insert is best-effort anyway).
+    if (cappedNames.length > 0) {
+        await recordRunEvent(runId, 'vars_capped', `Run variable cap (${MAX_RUN_VARS}) reached; dropped: ${cappedNames.join(', ')}`);
+    }
+    return merged;
+}
+
+/** A Script label as a variable-name prefix: other characters become `_`, a leading digit gets a `_` in front. */
+export function labelPrefix(label: string): string {
+    const clean = label.trim().replace(/[^A-Za-z0-9_]/g, '_');
+    return /^[0-9]/.test(clean) ? `_${clean}` : clean;
 }

@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
+import { listRunEvents } from './workflow-run-events.js';
 import { insertProject } from '../../tests/_items.js';
-import { loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
+import { labelPrefix, loadRunVars, mergeRunVars, varsEnv } from './workflow-vars.js';
 
 async function seedRun(vars: Record<string, string> = {}): Promise<string> {
     await insertProject('p1', 'ATL');
@@ -63,5 +64,23 @@ describe('mergeRunVars', () => {
     it('does nothing for an empty entry set', async () => {
         const id = await seedRun({ a: '1' });
         expect(await mergeRunVars(id, {})).toEqual({ a: '1' });
+    });
+});
+
+describe('cap event and label prefix', () => {
+    it('records a vars_capped run event naming the dropped keys', async () => {
+        const id = await seedRun(Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`k${i}`, 'x'])));
+        await mergeRunVars(id, { extra: '1' });
+        const ev = await testDb.selectFrom('workflow_run_events').select(['kind', 'reason']).where('workflow_run_id', '=', id).execute();
+        expect(ev).toHaveLength(1);
+        expect(ev[0]).toMatchObject({ kind: 'vars_capped' });
+        expect(ev[0]!.reason).toContain('extra');
+        expect(await listRunEvents(id)).toBeDefined();
+    });
+
+    it('normalizes labels into prefixes', () => {
+        expect(labelPrefix('build & test')).toBe('build___test');
+        expect(labelPrefix('1st')).toBe('_1st');
+        expect(labelPrefix('ok_1')).toBe('ok_1');
     });
 });
