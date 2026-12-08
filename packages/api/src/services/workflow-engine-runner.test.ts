@@ -237,7 +237,7 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
 
     it('records a pass with what it said and where the runner kept the log, and finishes', async () => {
         const { run: r, gates } = await settle({ kind: 'pass', output: 'ok', log_path: '/w/run/.atlas/checks/tests.log' });
-        expect(r.status).toBe('completed');
+        expect({ status: r.status, park: r.park_reason }).toEqual({ status: 'completed', park: null });
         expect(gates).toEqual([{ verdict: 'pass', exit_code: null, output_tail: 'ok', log_path: '/w/run/.atlas/checks/tests.log' }]);
     });
 
