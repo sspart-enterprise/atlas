@@ -3262,6 +3262,36 @@ describe('for-each step', () => {
         await insertWorkflow('wf-loop', { input_kind: 'none', use_worktree: false, name: 'Migrate all', graph: loopGraph() });
     });
 
+    it('a loop child refuses an item, a missing parent, a parent not looping over it, another project and a repo outside it', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const child = (foreach: { parentRunId?: string; nodeId?: string; repoId?: string }, itemId: string | null = null) =>
+            startWorkflowRun('wf-child', itemId, undefined, { foreach: { parentRunId: parentId, nodeId: 'loop', repoId: 'r3', ...foreach } });
+        await expect(child({}, 'ATL-2')).rejects.toMatchObject({ code: 'invalid', message: 'A repo workflow runs on a repo, not on an item' });
+        await expect(child({ parentRunId: 'no-such-run' })).rejects.toMatchObject({ code: 'not_found', message: 'Parent run not found' });
+        await expect(child({ nodeId: 'end' })).rejects.toMatchObject({ code: 'invalid', message: 'The parent run has no For-each step looping over this workflow' });
+        await expect(child({ repoId: 'no-such-repo' })).rejects.toMatchObject({ code: 'not_found', message: 'Repo not found in this project' });
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        await testDb.updateTable('workflows').set({ project_id: 'p2' }).where('id', '=', 'wf-child').execute();
+        await expect(child({})).rejects.toMatchObject({ code: 'invalid', message: 'The loop workflow belongs to a different project than its parent' });
+        // A repo workflow started on its own is refused.
+        await expect(startWorkflowRun('wf-child', null)).rejects.toMatchObject({ code: 'invalid', message: 'A repo workflow runs only from a For-each step' });
+    });
+
+    it('a child that cannot be created for a reason other than a slot or the budget parks the loop, naming the repo', async () => {
+        await testDb.updateTable('workflows').set({ graph: JSON.stringify({ nodes: [node('start', 'start')], edges: [] }) }).where('id', '=', 'wf-child').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const parent = await runOf(parentId);
+        expect(parent).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop' });
+        expect(parent?.park_reason).toMatch(/^Could not start the run for repo-r1: Workflow graph is invalid: /);
+        expect(await children(parentId)).toEqual([]);
+    });
+
+    it('only a run at its For-each step can retry its repos', async () => {
+        await expect(retryForeachFailed('no-such-run')).rejects.toMatchObject({ code: 'conflict', message: 'Only a run at its For-each step can retry its repos' });
+        const id = await startWorkflowRun('wf-dev', 'ATL-2');
+        await expect(retryForeachFailed(id)).rejects.toMatchObject({ code: 'conflict' });
+    });
+
     it('runs two children then the third and passes when all complete', async () => {
         const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
         let kids = await children(parentId);

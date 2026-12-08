@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { runNamedCommand } from './verification-gate.js';
 
 // ADR 0020/0024. These spawn a real shell (bash; PowerShell on Windows) against
@@ -304,6 +305,25 @@ describe.skipIf(!posix)('runNamedCommand under bash', () => {
         } finally {
             spy.mockRestore();
         }
+    });
+
+    it('masks project and repo secret values in $ATLAS_OUTPUT too', async () => {
+        const project = vi.spyOn(projectEnvFileService, 'dbList').mockResolvedValueOnce([{ key: 'DB_PASS', value: 'pr0ject-pass' }]);
+        const repo = vi.spyOn(repoEnvFileService, 'dbListForProject').mockResolvedValueOnce([{ key: 'NPM_TOKEN', value: 'npm-rep0-token' }]);
+        try {
+            const res = await run('echo "a=pr0ject-pass" >> "$ATLAS_OUTPUT"; echo "b=npm-rep0-token" >> "$ATLAS_OUTPUT"');
+            expect(JSON.stringify(res)).not.toMatch(/pr0ject-pass|npm-rep0-token/);
+            expect(res).toMatchObject({ kind: 'pass', outputs: { a: expect.any(String), b: expect.any(String) } });
+        } finally {
+            project.mockRestore();
+            repo.mockRestore();
+        }
+    });
+
+    it.skipIf(!posix)('a command that deletes its own $ATLAS_OUTPUT still has its result, with no outputs', async () => {
+        const res = await run('rm -f "$ATLAS_OUTPUT"; echo done');
+        expect(res).toMatchObject({ kind: 'pass' });
+        expect(res).not.toHaveProperty('outputs');
     });
 
     it('keeps outputs written before a failure', async () => {

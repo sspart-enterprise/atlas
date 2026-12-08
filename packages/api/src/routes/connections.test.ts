@@ -131,3 +131,70 @@ describe('OAuth apps and start for the added providers', () => {
         expect((await app.inject({ method: 'GET', url: '/api/me/connections/jira/start', headers: { cookie } })).statusCode).toBe(404);
     });
 });
+
+describe('the browser legs of a connection', () => {
+    const SET = { github_client_id: 'gh-id', github_secret: 'gh-secret' };
+    async function setUp() {
+        const { cookie: admin } = await createTestUser({ org_role: 'admin' });
+        await app.inject({ method: 'PUT', url: '/api/admin/oauth-apps', headers: { cookie: admin, origin: TEST_ORIGIN }, payload: SET });
+        return createTestUser();
+    }
+    const flowCookie = (setCookie: string | string[] | undefined) => String(setCookie).split(';')[0]!;
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('sends the browser back with not_configured when the org has no app', async () => {
+        const { cookie } = await createTestUser();
+        const res = await app.inject({ method: 'GET', url: '/api/me/connections/github/start', headers: { cookie } });
+        expect(res.statusCode).toBe(302);
+        expect(res.headers['location']).toMatch(/&error=not_configured$/);
+    });
+
+    it('a completed callback connects the account, audits it and clears the flow cookie', async () => {
+        const { cookie } = await setUp();
+        const start = await app.inject({ method: 'GET', url: '/api/me/connections/github/start', headers: { cookie } });
+        const state = new URL(String(start.headers['location'])).searchParams.get('state');
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (input: string | URL) =>
+                String(input) === 'https://api.github.com/user'
+                    ? Response.json({ id: 42, login: 'me-gh' })
+                    : Response.json({ access_token: 'gho_x', scope: 'repo' }),
+            ),
+        );
+        const res = await app.inject({
+            method: 'GET',
+            url: `/api/me/connections/github/callback?code=c0de&state=${state}`,
+            headers: { cookie: `${cookie}; ${flowCookie(start.headers['set-cookie'])}` },
+        });
+        expect(res.headers['location']).toMatch(/&connected=github$/);
+        expect(String(res.headers['set-cookie'])).toMatch(/Max-Age=0/i);
+        const audit = await testDb.selectFrom('audit_log').select(['action']).where('action', '=', 'connection.add').execute();
+        expect(audit).toHaveLength(1);
+        const list = (await app.inject({ method: 'GET', url: '/api/me/connections', headers: { cookie } })).json() as Array<{ provider: string; connected: boolean; account_name: string | null }>;
+        expect(list.find((c) => c.provider === 'github')).toMatchObject({ connected: true, account_name: 'me-gh' });
+
+        // Disconnecting forgets it, audits it, and a second disconnect finds nothing.
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+        const del = () => app.inject({ method: 'DELETE', url: '/api/me/connections/github', headers: { cookie, origin: TEST_ORIGIN } });
+        expect((await del()).statusCode).toBe(204);
+        expect((await del()).statusCode).toBe(404);
+        expect(await testDb.selectFrom('audit_log').select('action').where('action', '=', 'connection.remove').execute()).toHaveLength(1);
+    });
+
+    it('a callback with no flow cookie fails back to Settings without calling the provider', async () => {
+        const { cookie } = await setUp();
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        const res = await app.inject({ method: 'GET', url: '/api/me/connections/github/callback?code=c&state=s', headers: { cookie } });
+        expect(res.headers['location']).toMatch(/&error=oauth_failed$/);
+        expect(String(res.headers['set-cookie'])).toMatch(/Max-Age=0/i);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('reads the org OAuth apps for an admin', async () => {
+        const { cookie: admin } = await createTestUser({ org_role: 'admin' });
+        const res = await app.inject({ method: 'GET', url: '/api/admin/oauth-apps', headers: { cookie: admin } });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ github_client_id: null, github_secret_set: false });
+    });
+});

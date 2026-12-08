@@ -4,7 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runExtractAction, runHttpAction } from './workflow-actions.js';
+import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
+import { environmentSecretsService } from './environment-secrets.js';
+import { resolveSecrets, runExtractAction, runHttpAction } from './workflow-actions.js';
 
 let server: Server;
 let base = '';
@@ -162,9 +164,25 @@ describe('runExtractAction', () => {
     it('is unavailable when the checkout is missing', async () => {
         expect(await runExtractAction({ file: 'a', mode: 'regex', pattern: 'a', var: 'x' }, join(repo, 'nope'))).toEqual({ kind: 'unavailable', reason: 'the repo checkout is missing' });
     });
+    it('a dangling link or a directory that matches is skipped as unreadable, not an error', async () => {
+        await symlink(join(repo, 'gone.txt'), join(repo, 'dangling.cfg'));
+        await mkdir(join(repo, 'dir.cfg'));
+        expect(await runExtractAction({ file: '*.cfg', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toMatchObject({ kind: 'fail' });
+    });
     it('refuses a path that leaves the repo, including through a symlink', async () => {
         expect(await runExtractAction({ file: '../x', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
         expect(await runExtractAction({ file: '/etc/passwd', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toMatchObject({ kind: 'unavailable' });
         expect((await runExtractAction({ file: 'link.txt', mode: 'regex', pattern: 'Version="(\\d)"', var: 'x' }, repo)).kind).toBe('fail');
+    });
+});
+
+describe('resolveSecrets', () => {
+    afterAll(() => closeTestDb());
+
+    it('reads nothing when no secret is named, and leaves out a name nobody defined', async () => {
+        await truncateAll();
+        expect(await resolveSecrets('p-none', [])).toEqual({});
+        await environmentSecretsService.replaceAll([{ key: 'API_TOKEN', value: 'org-tok' }]);
+        expect(await resolveSecrets('p-none', ['API_TOKEN', 'NOBODY'])).toEqual({ API_TOKEN: 'org-tok' });
     });
 });

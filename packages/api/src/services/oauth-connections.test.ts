@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OAuthProvider } from '@atlas/shared';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { decrypt, encrypt } from './crypto.js';
@@ -392,5 +392,99 @@ describe('oauth connections: Azure DevOps, Linear and Asana', () => {
             { url: 'https://app.asana.com/-/oauth_revoke', body: { client_id: 'as-id', client_secret: 'as-secret', token: 'rt-asana' } },
         ]);
         expect(await connectedAccount(ME, 'linear')).toBeNull();
+    });
+});
+
+describe('oauth connections: thin or failed answers from the provider', () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    const finish = async (provider: OAuthProvider, site: string | null = null) => {
+        const { cookie, flow } = await begin(provider, site);
+        await finishConnection(ME, provider, { code: 'c', state: flow.s }, cookie);
+        return (await listConnections(ME)).find((c) => c.provider === provider);
+    };
+    /** Answer `url` with `body` and leave every other call to the shared fake. */
+    const shared = fakeFetch.getMockImplementation()!;
+    const answer = (url: string, res: () => Response | Promise<Response>) => {
+        fakeFetch.mockImplementation(async (input, init) => (String(input) === url ? res() : shared(input, init)));
+    };
+    afterEach(() => fakeFetch.mockImplementation(shared));
+
+    it.each([
+        ['github', 'https://api.github.com/user', { name: 'Only Name' }, { account_id: null, account_name: 'Only Name' }],
+        ['github', 'https://api.github.com/user', {}, { account_id: null, account_name: null }],
+        ['azure_devops', 'https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=7.1', { id: 'guid', emailAddress: 'a@b.test' }, { account_id: 'guid', account_name: 'a@b.test' }],
+        ['azure_devops', 'https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=7.1', {}, { account_id: null, account_name: null }],
+        ['linear', 'https://api.linear.app/graphql', { data: { viewer: { id: 'l', email: 'l@x.test' } } }, { account_id: 'l', account_name: 'l@x.test' }],
+        ['linear', 'https://api.linear.app/graphql', {}, { account_id: null, account_name: null }],
+        ['asana', 'https://app.asana.com/api/1.0/users/me?opt_fields=name,email', { data: { gid: 'g', email: 'g@x.test' } }, { account_id: 'g', account_name: 'g@x.test' }],
+        ['asana', 'https://app.asana.com/api/1.0/users/me?opt_fields=name,email', {}, { account_id: null, account_name: null }],
+    ] as const)('%s: an account with fewer fields is stored with what it has (%#)', async (provider, url, body, want) => {
+        const answerOnce = vi.fn(() => json(body));
+        answer(url, answerOnce);
+        await finish(provider);
+        expect(answerOnce).toHaveBeenCalled();
+        expect(await connectedAccount(ME, provider)).toEqual(want);
+    });
+
+    it('Atlassian: an account with no id or name is stored as such', async () => {
+        answer('https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/myself', () => json({}));
+        expect(await finish('atlassian')).toMatchObject({ connected: true, account_id: null, account_name: null });
+    });
+
+    it('Atlassian: an account that reaches no Jira site is refused', async () => {
+        answer('https://api.atlassian.com/oauth/token/accessible-resources', () => json([]));
+        await expect(finish('atlassian')).rejects.toMatchObject({ kind: 'validation_error', message: 'This Atlassian account reaches no Jira site' });
+    });
+
+    it('a profile call that fails or cannot connect is an upstream error', async () => {
+        answer('https://api.github.com/user', () => json({}, 503));
+        await expect(finish('github')).rejects.toMatchObject({ kind: 'upstream_unavailable', message: 'api.github.com answered 503' });
+        answer('https://api.github.com/user', () => Promise.reject(new Error('ECONNRESET')));
+        await expect(finish('github')).rejects.toMatchObject({ kind: 'upstream_unavailable', message: 'api.github.com is unreachable: Error: ECONNRESET' });
+    });
+
+    it('a token endpoint that cannot connect, or answers non-JSON, is said so', async () => {
+        answer('https://github.com/login/oauth/access_token', () => Promise.reject(new Error('ETIMEDOUT')));
+        await expect(finish('github')).rejects.toMatchObject({ kind: 'upstream_unavailable', message: 'GitHub is unreachable: Error: ETIMEDOUT' });
+        answer('https://github.com/login/oauth/access_token', () => new Response('<html>', { status: 500 }));
+        await expect(finish('github')).rejects.toMatchObject({ message: 'GitHub refused the grant: 500. Reconnect in Settings → Connections' });
+        answer('https://github.com/login/oauth/access_token', () => json({ error: 'access_denied' }));
+        await expect(finish('github')).rejects.toMatchObject({ message: 'GitHub refused the grant: access_denied. Reconnect in Settings → Connections' });
+    });
+
+    it('a callback with an error or without a code or state is refused before any token call', async () => {
+        const { cookie, flow } = await begin('github');
+        await expect(finishConnection(ME, 'github', { error: 'access_denied', state: flow.s }, cookie)).rejects.toMatchObject({ message: 'GitHub did not grant access' });
+        await expect(finishConnection(ME, 'github', { state: flow.s }, cookie)).rejects.toMatchObject({ message: 'GitHub did not grant access' });
+        await expect(finishConnection(ME, 'github', { code: 'c' }, cookie)).rejects.toMatchObject({ message: 'State mismatch; start again' });
+        expect(tokenCalls).toEqual([]);
+    });
+
+    it('a flow cookie without a signature, or past its time, does not open', async () => {
+        const { cookie } = await begin('github');
+        expect(openFlow(cookie.split('.')[0]!)).toBeNull();
+        vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000, toFake: ['Date'] });
+        try {
+            expect(openFlow(cookie)).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a GitHub revoke that cannot connect still forgets the connection here', async () => {
+        await finish('github');
+        answer('https://api.github.com/applications/gh-id/grant', () => Promise.reject(new Error('down')));
+        expect(await disconnectConnection(ME, 'github')).toEqual({ removed: true, revoked: false });
+    });
+
+    it('Asana without a refresh token is only forgotten; a revoke that cannot connect is not revoked', async () => {
+        tokenAnswer = { access_token: 'at-asana' };
+        await finish('asana');
+        expect(await disconnectConnection(ME, 'asana')).toEqual({ removed: true, revoked: false });
+        tokenAnswer = { access_token: 'at-asana', refresh_token: 'rt-asana' };
+        await finish('asana');
+        answer('https://app.asana.com/-/oauth_revoke', () => Promise.reject(new Error('down')));
+        expect(await disconnectConnection(ME, 'asana')).toEqual({ removed: true, revoked: false });
+        expect(formRevokes).toEqual([]);
     });
 });
