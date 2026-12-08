@@ -1671,6 +1671,11 @@ export const api = {
         get: (id: string) => get<IWorkflowRunDetail>(`/workflow-runs/${id}`),
         stop: (id: string) => post<IWorkflowRunDetail>(`/workflow-runs/${id}/stop`, {}),
         resume: (id: string) => post<IWorkflowRunDetail>(`/workflow-runs/${id}/resume`, {}),
+        // For-each bulk actions; each answers a count and the run page reloads.
+        foreachCancelWaiting: (id: string) =>
+            post<{ cancelled: number }>(`/workflow-runs/${id}/foreach/cancel-waiting`, {}),
+        foreachRetryFailed: (id: string) =>
+            post<{ started: number }>(`/workflow-runs/${id}/foreach/retry-failed`, {}),
         // Gate nodes spawn no agent, so they have no `agent_runs` row and no
         // place on the steps list. Their verdicts come from their own route.
         gateResults: (id: string) => get<GateResultRow[]>(`/workflow-runs/${id}/gate-results`),

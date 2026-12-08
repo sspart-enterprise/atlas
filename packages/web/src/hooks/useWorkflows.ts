@@ -233,6 +233,24 @@ export function useResumeWorkflowRun() {
     return useRunAction((id) => api.workflowRuns.resume(id));
 }
 
+function useForeachAction<T>(action: (id: string) => Promise<T>) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: action,
+        onSuccess: (_res, id) => {
+            void qc.invalidateQueries({ queryKey: ['workflow-run', id] });
+        },
+    });
+}
+
+export function useForeachCancelWaiting() {
+    return useForeachAction((id) => api.workflowRuns.foreachCancelWaiting(id));
+}
+
+export function useForeachRetryFailed() {
+    return useForeachAction((id) => api.workflowRuns.foreachRetryFailed(id));
+}
+
 export function useSetItemWorkflow() {
     const qc = useQueryClient();
     return useMutation({

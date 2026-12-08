@@ -37,6 +37,7 @@ import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
+import { ForeachPanel } from './ForeachPanel.js';
 import { RunChangesSection } from './RunChangesSection.js';
 import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
@@ -361,6 +362,42 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
     return null;
 }
 
+function VariablesSection({ vars }: { vars: Record<string, string> }) {
+    const [open, setOpen] = useState(false);
+    const entries = Object.entries(vars);
+    if (entries.length === 0) return null;
+    return (
+        <Box sx={{ mt: 3 }}>
+            <Button
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                endIcon={
+                    <Box component="span" className="material-symbols-rounded" aria-hidden>
+                        {open ? 'expand_more' : 'chevron_right'}
+                    </Box>
+                }
+                sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+                Variables · {entries.length}
+            </Button>
+            {open && (
+                <Box component="dl" sx={{ m: 0, px: 2, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 4, rowGap: 1 }}>
+                    {entries.map(([k, v]) => (
+                        <Box key={k} sx={{ display: 'contents' }}>
+                            <Typography component="dt" sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}>
+                                {k}
+                            </Typography>
+                            <Typography component="dd" sx={{ m: 0, fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, overflowWrap: 'anywhere' }}>
+                                {v}
+                            </Typography>
+                        </Box>
+                    ))}
+                </Box>
+            )}
+        </Box>
+    );
+}
+
 function RunView({ run }: { run: IWorkflowRunDetail }) {
     const navigate = useNavigate();
     const toast = useToast();
@@ -618,6 +655,17 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     )}
                 </Box>
             </Box>
+            {run.foreach.map((p) => (
+                <ForeachPanel
+                    key={p.node_id}
+                    runId={run.id}
+                    progress={p}
+                    repoChildren={run.repo_children}
+                    graph={run.graph_snapshot}
+                    mayAct={mayAct}
+                />
+            ))}
+            <VariablesSection vars={run.vars} />
             <RunChangesSection runId={run.id} />
         </Box>
     );

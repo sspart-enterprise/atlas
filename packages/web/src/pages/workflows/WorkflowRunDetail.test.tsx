@@ -233,6 +233,128 @@ describe('WorkflowRunDetail', () => {
         );
     });
 
+    describe('for-each panel and variables', () => {
+        const kid = (o: Partial<IWorkflowRunDetail> & { repo_id: string }) =>
+            ({
+                ...makeRunDetail({ id: `k-${o.repo_id}`, workflow_id: 'wf-kid' }),
+                parent_workflow_run_id: 'wfr-1',
+                ...o,
+            }) as IWorkflowRunDetail;
+        const withForeach = (extra: Partial<IWorkflowRunDetail> = {}) =>
+            makeRunDetail({
+                vars: { region: 'eu', ticket: 'ATL-9' },
+                foreach: [
+                    {
+                        node_id: 'fe',
+                        total: 3,
+                        pending: 1,
+                        running: 0,
+                        needs_attention: 1,
+                        completed: 0,
+                        skipped: 1,
+                        cancelled: 0,
+                        targets: [
+                            { repo_id: 'r1', repo_name: 'api' },
+                            { repo_id: 'r2', repo_name: 'web' },
+                            { repo_id: 'r3', repo_name: 'docs' },
+                        ],
+                    },
+                ],
+                repo_children: [
+                    kid({ repo_id: 'r1', repo_name: 'api', status: 'waiting_for_owner', pr_url: 'https://github.com/o/api/pull/1' }),
+                    kid({ repo_id: 'r2', repo_name: 'web', status: 'completed', result: 'skipped' }),
+                    kid({ repo_id: 'r2', repo_name: 'web', status: 'error', superseded_at: ISO_OLD, id: 'old' }),
+                ],
+                ...extra,
+            });
+        const ISO_OLD = '2026-01-01T00:00:00.000Z';
+
+        it('renders one row per repo with state badges', async () => {
+            mount(withForeach());
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('needs attention');
+            expect(screen.getByTestId('foreach-row-r2')).toHaveTextContent('skipped');
+            expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('pending');
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
+            expect(screen.getByRole('link', { name: 'PR' })).toHaveAttribute('href', 'https://github.com/o/api/pull/1');
+            expect(screen.getAllByRole('link', { name: 'Open run' })[0]).toHaveAttribute('href', '/workflows/wf-kid/runs/k-r1');
+        });
+
+        it('filters by tab', async () => {
+            const user = userEvent.setup();
+            mount(withForeach());
+            await screen.findByTestId('foreach-row-r1');
+            await user.click(screen.getByRole('tab', { name: /^Skipped/ }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
+            expect(screen.getByTestId('foreach-row-r2')).toBeInTheDocument();
+            await user.click(screen.getByRole('tab', { name: /^Pending/ }));
+            expect(screen.getByTestId('foreach-row-r3')).toBeInTheDocument();
+            await user.click(screen.getByRole('tab', { name: /^All/ }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
+        });
+
+        it('Retry failed and Cancel all waiting call their routes', async () => {
+            const user = userEvent.setup();
+            const calls: string[] = [];
+            server.use(
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/retry-failed`, () => {
+                    calls.push('retry');
+                    return HttpResponse.json({ started: 1 });
+                }),
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/cancel-waiting`, () => {
+                    calls.push('cancel');
+                    return HttpResponse.json({ cancelled: 1 });
+                })
+            );
+            mount(withForeach());
+            await user.click(await screen.findByRole('button', { name: 'Retry failed (1)' }));
+            await waitFor(() => expect(calls).toEqual(['retry']));
+            await user.click(screen.getByRole('button', { name: 'Cancel all waiting (1)' }));
+            await waitFor(() => expect(calls).toEqual(['retry', 'cancel']));
+        });
+
+        it('hides the bulk buttons at zero and shows an error toast on failure', async () => {
+            const user = userEvent.setup();
+            server.use(
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/retry-failed`, () =>
+                    HttpResponse.json({ error: { code: 'x', message: 'nope' } }, { status: 500 })
+                )
+            );
+            mount(withForeach());
+            await user.click(await screen.findByRole('button', { name: 'Retry failed (1)' }));
+            expect(await screen.findByText('Could not retry failed')).toBeInTheDocument();
+        });
+
+        it('shows no buttons when nothing needs them, and lists variables', async () => {
+            const user = userEvent.setup();
+            const run = withForeach();
+            run.foreach[0]!.needs_attention = 0;
+            run.repo_children = [];
+            mount(run);
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+            await user.click(screen.getByRole('button', { name: /Variables/ }));
+            expect(screen.getByText('region')).toBeInTheDocument();
+            expect(screen.getByText('ATL-9')).toBeInTheDocument();
+        });
+
+        it('badges a cancelled child', async () => {
+            mount(
+                withForeach({
+                    repo_children: [kid({ repo_id: 'r3', repo_name: 'docs', status: 'cancelled' })],
+                })
+            );
+            expect(await screen.findByTestId('foreach-row-r3')).toHaveTextContent('cancelled');
+        });
+
+        it('hides the panel and variables when empty', async () => {
+            mount(makeRunDetail());
+            await screen.findByText('Steps · 1');
+            expect(screen.queryByRole('button', { name: /Variables/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+        });
+    });
+
     // Gate nodes spawn no agent, so they have no `agent_runs` row and never
     // appeared on this page. The Owner therefore could not see why a gate
     // passed — or that it had not run at all.
