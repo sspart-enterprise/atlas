@@ -97,6 +97,7 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import {
     cancelWorkflowRun,
     computeNextWorkflowFire,
+    onForeachChildDone,
     continueResumedRun,
     kickWorkflowDispatch,
     onStepFinished,
@@ -3075,5 +3076,217 @@ describe('http and extract steps', () => {
         actions.runExtractAction.mockResolvedValueOnce({ kind: 'fail', vars: {}, summary: 'no match' });
         const runId = await startWorkflowRun('wf-ext2', 'ATL-2');
         expect(await runOf(runId)).toMatchObject({ parked_node_id: 'bad', loop_count: 1 });
+    });
+});
+
+describe('for-each step', () => {
+    // A project with repos r1, r2, r3. The loop (project-level, no worktree):
+    // Start → For each(wf-child, max 2) → End. The child (one repo): Start →
+    // Script `probe` (fail → End skipped) → Coder → End (PR).
+    const childGraph = JSON.stringify({
+        nodes: [
+            node('start', 'start'),
+            { ...node('probe', 'script'), command: 'grep -q x .', label: 'probe' },
+            node('coder', 'agent', { agent_id: 'agent-coder' }),
+            node('end', 'end'),
+            { ...node('skip', 'end'), result: 'skipped' },
+        ],
+        edges: [edge('start', 'probe'), edge('probe', 'coder'), edge('probe', 'skip', 'fail'), edge('coder', 'end')],
+    });
+    const loopGraph = (opts: { failEdge?: boolean; repoIds?: string[]; maxParallel?: number } = {}) =>
+        JSON.stringify({
+            nodes: [
+                node('start', 'start'),
+                { ...node('loop', 'foreach' as never), sub_workflow_id: 'wf-child', max_parallel: opts.maxParallel ?? 2, ...(opts.repoIds ? { repo_ids: opts.repoIds } : {}) },
+                ...(opts.failEdge ? [node('fix', 'owner')] : []),
+                node('end', 'end'),
+            ],
+            edges: [edge('start', 'loop'), edge('loop', 'end'), ...(opts.failEdge ? [edge('loop', 'fix', 'fail'), edge('fix', 'end')] : [])],
+        });
+    const children = (parentId: string) =>
+        testDb
+            .selectFrom('workflow_runs')
+            .selectAll()
+            .where('parent_workflow_run_id', '=', parentId)
+            .orderBy('started_at')
+            .orderBy('id')
+            .execute();
+    const childFor = async (parentId: string, repoId: string) => {
+        const row = (await children(parentId)).filter((c) => c.repo_id === repoId).at(-1);
+        if (!row) throw new Error(`no child for ${repoId}`);
+        return row;
+    };
+    /** Finishes the live agent step of the child run on `repoId`, the way the runner would. */
+    const finish = async (parentId: string, repoId: string, status: RunStatus = 'completed', outcome: RunOutcomeKind | null = 'done', reason?: string) => {
+        const child = await childFor(parentId, repoId);
+        const step = await testDb
+            .selectFrom('agent_runs')
+            .select('id')
+            .where('workflow_run_id', '=', child.id)
+            .where('status', 'in', ['queued', 'in_progress'])
+            .executeTakeFirstOrThrow();
+        await testDb
+            .updateTable('agent_runs')
+            .set({ status, completed_at: new Date().toISOString(), outcome_kind: outcome, outcome_reason: reason ?? null })
+            .where('id', '=', step.id)
+            .execute();
+        await onStepFinished(step.id);
+    };
+    const workflowNotes = () => testDb.selectFrom('notifications').select(['id', 'message', 'link_url']).where('event_type', '=', 'workflow_run').orderBy('id').execute();
+
+    beforeEach(async () => {
+        await testDb.deleteFrom('project_repos').where('project_id', '=', 'p1').execute();
+        for (const [i, id] of ['r1', 'r2', 'r3'].entries()) {
+            await testDb
+                .insertInto('project_repos')
+                .values({ id, project_id: 'p1', name: `repo-${id}`, git_url: `https://github.com/o/${id}`, git_path: `/tmp/${id}`, position: i })
+                .execute();
+        }
+        await insertWorkflow('wf-child', { input_kind: 'repo', graph: childGraph });
+        await insertWorkflow('wf-loop', { input_kind: 'none', use_worktree: false, name: 'Migrate all', graph: loopGraph() });
+    });
+
+    it('runs two children then the third and passes when all complete', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        let kids = await children(parentId);
+        expect(kids.map((c) => c.repo_id)).toEqual(['r1', 'r2']);
+        const [first] = kids;
+        expect(first).toMatchObject({
+            parent_node_id: 'loop',
+            item_id: null,
+            status: 'running',
+            started_by_user_id: 'owner-1',
+            repo_ids: ['r1'],
+            vars: { repo_id: 'r1', repo_name: 'repo-r1', repo_url: 'https://github.com/o/r1' },
+        });
+        expect(first?.branch).toBe(`atlas/wf/${first?.id}`);
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+
+        await finish(parentId, 'r1');
+        kids = await children(parentId);
+        expect(kids.map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+        expect(await childFor(parentId, 'r1')).toMatchObject({ status: 'completed', result: null, pr_url: 'https://github.com/o/r/pull/7' });
+
+        await finish(parentId, 'r2');
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+        await finish(parentId, 'r3');
+        expect(await runOf(parentId)).toMatchObject({
+            status: 'completed',
+            vars: { 'foreach.loop.completed': '3', 'foreach.loop.skipped': '0', 'foreach.loop.failed': '0' },
+        });
+        expect(git.openPullRequest).toHaveBeenCalledTimes(3);
+    });
+
+    it('a child whose filter fails is skipped and opens no PR', async () => {
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass' } as never).mockResolvedValueOnce({ kind: 'fail', output: 'no match' } as never);
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        // r2 skipped at once, so its slot went straight to r3.
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+        expect(await childFor(parentId, 'r2')).toMatchObject({ status: 'completed', result: 'skipped', current_node_id: 'skip', pr_url: null });
+        expect(git.openPullRequest).not.toHaveBeenCalled();
+        expect(git.cleanupWorktreeAfterPush).toHaveBeenCalledTimes(1);
+
+        await finish(parentId, 'r1');
+        await finish(parentId, 'r3');
+        expect(git.openPullRequest).toHaveBeenCalledTimes(2);
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '2', 'foreach.loop.skipped': '1', 'foreach.loop.failed': '0' } });
+    });
+
+    it('a parked child frees its slot and the parent routes to fail when done', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ failEdge: true }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
+        expect(await childFor(parentId, 'r1')).toMatchObject({ status: 'waiting_for_owner' });
+        // The parked child does not park its parent, and r3 takes its slot.
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        expect(await runOf(parentId)).toMatchObject({
+            status: 'waiting_for_owner',
+            parked_node_id: 'fix',
+            loop_count: 1,
+            vars: { 'foreach.loop.completed': '2', 'foreach.loop.failed': '1' },
+        });
+    });
+
+    it('with no fail edge the parent parks foreach_failed with a count', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: '1 of 3 repos need you' });
+        expect(await parkKind(parentId)).toBe('foreach_failed');
+    });
+
+    it('keeps a repo pending when its child cannot start yet', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ maxParallel: 3 }) }).where('id', '=', 'wf-loop').execute();
+        // A live Task run holds r3, whose limit is 1: r3's run waits for it (call 7).
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['r3']) }).where('id', '=', 'ATL-2').execute();
+        const taskRun = await startWorkflowRun('wf-dev', 'ATL-2');
+
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2']);
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+
+        await tickWorkflowDispatch();
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2']);
+
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', taskRun).execute();
+        await tickWorkflowDispatch();
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+        expect(await childFor(parentId, 'r3')).toMatchObject({ status: 'running' });
+    });
+
+    it('concurrent child finishes start one replacement each and route once', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const [c1, c2] = (await children(parentId)).map((c) => c.id) as [string, string];
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', 'in', [c1, c2]).execute();
+        await Promise.all([onForeachChildDone(c1), onForeachChildDone(c2)]);
+        const kids = await children(parentId);
+        expect(kids.map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+        const c3 = (await childFor(parentId, 'r3')).id;
+
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', c3).execute();
+        await Promise.all([onForeachChildDone(c3), onForeachChildDone(c3), onForeachChildDone(c1)]);
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed' });
+        const finished = (await workflowNotes()).filter((n) => n.message.startsWith('Migrate all finished'));
+        expect(finished).toHaveLength(1);
+    });
+
+    it('parks when there are no repos to loop over', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ repoIds: ['gone'] }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: 'No repos to run on' });
+        expect(await parkKind(parentId)).toBe('foreach_failed');
+        expect(await children(parentId)).toEqual([]);
+    });
+
+    it('loops over only the repos the step names', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ repoIds: ['r3', 'gone', 'r1'] }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r3', 'r1']);
+    });
+
+    it('child notifications are not sent; parent notifies once', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
+        await finish(parentId, 'r2');
+        expect(sendExternal).not.toHaveBeenCalled();
+        await finish(parentId, 'r3');
+        expect(sendExternal).toHaveBeenCalledTimes(1);
+        expect(sendExternal.mock.calls[0]?.[1]).toContain('1 of 3 repos need you');
+        const notes = await workflowNotes();
+        expect(notes).toHaveLength(1);
+        expect(notes[0]?.link_url).toBe(`/workflows/wf-loop/runs/${parentId}`);
+    });
+
+    it('refuses a repo workflow started on its own, and a For-each child of another kind of workflow', async () => {
+        await expect(startWorkflowRun('wf-child', null)).rejects.toMatchObject({ code: 'invalid' });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await expect(
+            startWorkflowRun('wf-dev', null, undefined, { foreach: { parentRunId: parentId, nodeId: 'loop', repoId: 'r1' } }),
+        ).rejects.toMatchObject({ code: 'invalid' });
     });
 });
