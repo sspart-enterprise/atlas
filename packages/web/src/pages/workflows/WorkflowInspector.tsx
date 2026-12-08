@@ -822,8 +822,10 @@ export function WorkflowInspector(props: Props) {
                     pass connection.
                 </Explain>
             )}
+            {/* Each step panel is keyed by its node: field text not yet saved (a bad number, a header row with no key) belongs to the step it was typed in. */}
             {type === 'subtasks' && props.node && (
                 <SubtasksPanel
+                    key={props.node.id}
                     workflow={props.workflow}
                     workflows={props.workflows}
                     node={props.node}
@@ -831,10 +833,11 @@ export function WorkflowInspector(props: Props) {
                 />
             )}
             {type === 'script' && props.node && (
-                <ScriptPanel node={props.node} onNodeData={props.onNodeData} />
+                <ScriptPanel key={props.node.id} node={props.node} onNodeData={props.onNodeData} />
             )}
             {type === 'foreach' && props.node && (
                 <ForeachPanel
+                    key={props.node.id}
                     workflow={props.workflow}
                     workflows={props.workflows}
                     node={props.node}
@@ -842,13 +845,13 @@ export function WorkflowInspector(props: Props) {
                 />
             )}
             {type === 'condition' && props.node && (
-                <ConditionPanel node={props.node} onNodeData={props.onNodeData} />
+                <ConditionPanel key={props.node.id} node={props.node} onNodeData={props.onNodeData} />
             )}
             {type === 'http' && props.node && (
-                <HttpPanel node={props.node} onNodeData={props.onNodeData} />
+                <HttpPanel key={props.node.id} node={props.node} onNodeData={props.onNodeData} />
             )}
             {type === 'extract' && props.node && (
-                <ExtractPanel node={props.node} onNodeData={props.onNodeData} />
+                <ExtractPanel key={props.node.id} node={props.node} onNodeData={props.onNodeData} />
             )}
             {type === 'end' && (
                 <EndPanel

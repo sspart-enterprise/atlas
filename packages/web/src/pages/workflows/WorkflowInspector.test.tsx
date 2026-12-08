@@ -683,6 +683,30 @@ describe('WorkflowInspector', () => {
         expect(screen.getAllByLabelText(/^Header \d$/)).toHaveLength(2);
     });
 
+    it('drops a bad timeout and a blank header row when another step is picked', async () => {
+        const a = { ...node('http', { label: 'a', http: { method: 'GET', url: 'u' } }), id: 'a' };
+        const b = { ...node('http', { label: 'b', http: { method: 'GET', url: 'v' } }), id: 'b' };
+        const { rerender, onNodeData } = mount({ node: a });
+        fireEvent.change(screen.getByLabelText('Timeout (seconds)'), { target: { value: '500' } });
+        await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+        expect(screen.getByLabelText('Header 1')).toHaveValue('');
+        rerender({ node: b });
+        expect(screen.getByLabelText('URL')).toHaveValue('v');
+        expect(screen.getByLabelText('Timeout (seconds)')).toHaveValue(null);
+        expect(screen.getByLabelText('Timeout (seconds)')).toBeValid();
+        expect(screen.queryByText('Enter a whole number from 1 to 300; not saved')).toBeNull();
+        expect(screen.queryByLabelText('Header 1')).toBeNull();
+        expect(onNodeData).not.toHaveBeenCalled();
+    });
+
+    it('drops a bad max parallel when another For-each step is picked', () => {
+        const { rerender } = mount({ node: { ...node('foreach'), id: 'a' } });
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '99' } });
+        rerender({ node: { ...node('foreach'), id: 'b' } });
+        expect(screen.getByLabelText('Max parallel')).toHaveValue(null);
+        expect(screen.getByLabelText('Max parallel')).toBeValid();
+    });
+
     it('starts an HTTP step with no request set from a GET', () => {
         mount({ node: node('http') });
         expect(screen.getByLabelText('URL')).toHaveValue('');
