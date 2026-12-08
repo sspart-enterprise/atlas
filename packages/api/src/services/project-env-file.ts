@@ -13,7 +13,7 @@ import { encrypt, decrypt } from './crypto.js';
 // What remains here: DB-only CRUD. The `read` / `write` disk helpers
 // (and the `assertInsideGitPath` guard) were removed.
 
-export interface ProjectEnvVarMetadata {
+interface ProjectEnvVarMetadata {
     key: string;
     updated_at: string;
     has_value: true;
