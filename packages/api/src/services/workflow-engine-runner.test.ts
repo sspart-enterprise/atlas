@@ -11,7 +11,7 @@ import { sql } from 'kysely';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
 import { projectEnvFileService } from './project-env-file.js';
-import { RUNNER_REMOVED_REASON, cancelWorkflowRun, continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
+import { RUNNER_REMOVED_REASON, beginsSettled, cancelWorkflowRun, continueResumedRun, dispatchSettled, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
 
 let userId: string;
 let runnerId: string;
@@ -227,6 +227,10 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
         sock.reply = answers({ 'command.run:': reply });
         const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
         await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        // The run's status is set before its End's notes and the dispatch kick: left
+        // running, they land in the next test, against its truncate and its own run.
+        await beginsSettled();
+        await dispatchSettled();
         const gates = await testDb.selectFrom('run_gate_results').select(['verdict', 'exit_code', 'output_tail', 'log_path']).where('workflow_run_id', '=', id).execute();
         return { run: await run(id), gates };
     };

@@ -50,7 +50,7 @@ import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../..
 import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
 import type { IWorkflow } from '@atlas/shared';
 import { recordGateResult } from '../services/run-gate-results.js';
-import { foreachBeginsSettled, stoppedPushesSettled } from '../services/workflow-engine.js';
+import { beginsSettled, stoppedPushesSettled } from '../services/workflow-engine.js';
 
 /** Delivery's full agent closure: its own graph's four plus Build's and Test's. */
 // Derived, not restated: every agent the Delivery template needs, its
@@ -1219,7 +1219,7 @@ describe('For-each bulk actions over HTTP', () => {
         const res = await app.inject({ method: 'POST', url: '/api/workflows/wf-loop/runs' });
         expect(res.statusCode).toBe(202);
         // The children begin after the answer (M10).
-        await foreachBeginsSettled();
+        await beginsSettled();
         const parentId = res.json().run_id as string;
         const kids = await testDb.selectFrom('workflow_runs').select('id').where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
         expect(kids).toHaveLength(2);

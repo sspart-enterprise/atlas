@@ -609,8 +609,10 @@ async function createWorkflowRun(
             if (run.runner_id && !parent) {
                 // A remote checkout cannot be awaited inside the request
                 // that started the run; progress reaches the page over SSE.
-                void begin().catch((err: unknown) =>
-                    parkFailed(run, firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch(() => undefined),
+                trackBegin(
+                    begin().catch((err: unknown) =>
+                        parkFailed(run, firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch(() => undefined),
+                    ),
                 );
                 return;
             }
@@ -809,29 +811,33 @@ async function runForeachNode(run: RunRow, node: IWorkflowNode): Promise<void> {
 }
 
 /**
- * Children begun and not yet settled. A child's begin (worktree, first steps)
- * never runs inside the request or dispatch tick that started it: in local mode
- * it would run one child after another there, and a child that ends at once
- * would cascade into the next pass in the same call. Runner mode already
- * returns from `begin` at once. Local mode is single-replica, so this
+ * Runs begun in the background and not yet settled: a runner-pinned run's
+ * begin (its checkout cannot be awaited inside the request), and every
+ * For-each child's. A child's begin (worktree, first steps) never runs inside
+ * the request or dispatch tick that started it: in local mode it would run one
+ * child after another there, and a child that ends at once would cascade into
+ * the next pass in the same call. Each begin is this replica's own work, so a
  * replica-local set is all there is.
  */
 const pendingBegins = new Set<Promise<void>>();
 
+function trackBegin(begin: Promise<void>): void {
+    const tracked: Promise<void> = begin.finally(() => pendingBegins.delete(tracked));
+    pendingBegins.add(tracked);
+}
+
 function beginInBackground(child: CreatedRun): void {
-    const begun: Promise<void> = child
-        .begin()
-        .catch((err: unknown) =>
+    trackBegin(
+        child.begin().catch((err: unknown) =>
             parkFailed(child.run, child.firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch((parkErr: unknown) => {
                 appLog().warn({ err: parkErr, runId: child.run.id }, '[workflow] For-each child could not be parked after a failed start');
             }),
-        )
-        .finally(() => pendingBegins.delete(begun));
-    pendingBegins.add(begun);
+        ),
+    );
 }
 
-/** Resolves once every For-each child begun so far, and every child those begins started in turn, has settled (tests, shutdown). */
-export async function foreachBeginsSettled(): Promise<void> {
+/** Resolves once every run begun in the background so far, and every run those begins started in turn, has settled (tests, shutdown). */
+export async function beginsSettled(): Promise<void> {
     while (pendingBegins.size > 0) await Promise.allSettled([...pendingBegins]);
 }
 
@@ -2812,8 +2818,9 @@ export function stoppedPushesSettled(): Promise<void> {
 }
 
 /**
- * Shutdown: waits, at most `timeoutMs`, for the For-each begins and the
- * stopped-child pushes this process started, and for any work those start in
+ * Shutdown: waits, at most `timeoutMs`, for the runs begun in the background
+ * (runner-pinned runs, For-each children) and the stopped-child pushes this
+ * process started, and for any work those start in
  * turn. False when time ran out: a begin cut short leaves its child to the
  * reconcile tick, and a push cut short keeps its lease until a live replica's
  * tick finds it stale.
@@ -2824,7 +2831,7 @@ export async function backgroundWorkSettled(timeoutMs: number): Promise<boolean>
         timer = setTimeout(() => resolve(false), timeoutMs);
     });
     const settled = (async (): Promise<true> => {
-        while (pendingBegins.size > 0 || stoppedPushesActive > 0) await Promise.all([foreachBeginsSettled(), stoppedPushesSettled()]);
+        while (pendingBegins.size > 0 || stoppedPushesActive > 0) await Promise.all([beginsSettled(), stoppedPushesSettled()]);
         return true;
     })();
     try {
@@ -3269,6 +3276,17 @@ function enqueueDispatch<T>(pass: () => Promise<T>): Promise<T> {
     const next = dispatchChain.then(() => withAdvisoryLock('atlas:dispatch', pass));
     dispatchChain = next.catch(() => undefined);
     return next;
+}
+
+/**
+ * Resolves once every dispatch pass queued so far, and any queued while
+ * waiting, has run (tests: a kick left by one test must not fire in the next).
+ */
+export async function dispatchSettled(): Promise<void> {
+    for (let seen = dispatchChain; ; seen = dispatchChain) {
+        await seen;
+        if (seen === dispatchChain) return;
+    }
 }
 
 /**

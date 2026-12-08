@@ -98,7 +98,7 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import {
     cancelWorkflowRun,
     computeNextWorkflowFire,
-    foreachBeginsSettled,
+    beginsSettled,
     stoppedPushesSettled,
     repoAtLimitFor,
     continueResumedRun,
@@ -201,6 +201,9 @@ const itemOf = (id: string) =>
     testDb.selectFrom('items').select(['status', 'assignee_agent_id', 'workflow_id']).where('id', '=', id).executeTakeFirstOrThrow();
 
 beforeEach(async () => {
+    // A finished run kicks dispatch in the background; one left by the last test
+    // would otherwise run in this one, after its setup and ahead of its own tick.
+    await engine.dispatchSettled();
     spawned.length = 0;
     vi.clearAllMocks();
     // `clearAllMocks` clears calls, not implementations — and every gate in
@@ -3180,7 +3183,7 @@ describe('for-each step', () => {
             try {
                 return await fn(...args);
             } finally {
-                await foreachBeginsSettled();
+                await beginsSettled();
             }
         };
     const startWorkflowRun = drained(engine.startWorkflowRun);
@@ -3773,7 +3776,7 @@ describe('for-each step', () => {
             await vi.waitFor(() => expect(probing).toBe(2));
         } finally {
             release();
-            await foreachBeginsSettled();
+            await beginsSettled();
         }
     });
 

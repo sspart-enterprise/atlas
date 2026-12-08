@@ -214,24 +214,34 @@ describe('replica registry', () => {
     });
 
     it('d3) a slow dead-replica cleanup does not hold up its own heartbeat', async () => {
-        replicaTimings.beatMs = 30;
-        await startReplica({ onFenced });
-        let release = () => {};
-        const gate = new Promise<void>((r) => {
-            release = r;
-        });
-        let calls = 0;
-        replicaHooks.dead.push(async () => {
-            calls += 1;
-            await gate;
-        });
-        await insertReplica('dead3', { heartbeatAgoMs: replicaTimings.deadMs + 1_000 });
-        await vi.waitFor(() => expect(calls).toBe(1));
-        const before = (await replicaRow(replicaId()))!.heartbeat_at.getTime(); // reason: own row exists
-        await vi.waitFor(async () => expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeGreaterThan(before)); // reason: own row exists
-        expect(calls).toBe(1);
-        release();
-        await vi.waitFor(async () => expect(await replicaRow('dead3')).toBeUndefined());
+        // Any beat more than 1.5 beats after the last one counts as a lapse and holds
+        // claims off for deadMs (d2d). At 30 ms a beat, a busy machine lapses now and
+        // then, and a 30 s hold outlasted every wait here: deadMs is short in this
+        // test, so a lapse only delays the claim, and the waits allow for it.
+        const deadMs = replicaTimings.deadMs;
+        replicaTimings.deadMs = 500;
+        try {
+            replicaTimings.beatMs = 30;
+            await startReplica({ onFenced });
+            let release = () => {};
+            const gate = new Promise<void>((r) => {
+                release = r;
+            });
+            let calls = 0;
+            replicaHooks.dead.push(async () => {
+                calls += 1;
+                await gate;
+            });
+            await insertReplica('dead3', { heartbeatAgoMs: 60_000 });
+            await vi.waitFor(() => expect(calls).toBe(1), { timeout: 10_000 });
+            const before = (await replicaRow(replicaId()))!.heartbeat_at.getTime(); // reason: own row exists
+            await vi.waitFor(async () => expect((await replicaRow(replicaId()))!.heartbeat_at.getTime()).toBeGreaterThan(before), { timeout: 10_000 }); // reason: own row exists
+            expect(calls).toBe(1);
+            release();
+            await vi.waitFor(async () => expect(await replicaRow('dead3')).toBeUndefined(), { timeout: 10_000 });
+        } finally {
+            replicaTimings.deadMs = deadMs;
+        }
     });
 
     it('runs every beat hook on a healthy beat', async () => {

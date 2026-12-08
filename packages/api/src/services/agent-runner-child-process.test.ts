@@ -19,7 +19,7 @@ vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 import { broadcastSSE } from '../routes/events.js';
 import { spawnAgentRun } from './agent-runner.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent } from '../../tests/_items.js';
+import { insertAgent as insertAnyAgent } from '../../tests/_items.js';
 
 interface FakeChild extends EventEmitter {
     stdout: PassThrough;
@@ -39,6 +39,18 @@ function fakeChild(): FakeChild {
     child.stdin.on('data', (b: Buffer) => written.push(b));
     child.stdinText = () => Buffer.concat(written).toString();
     return child;
+}
+
+/**
+ * An agent whose memory is not regenerated after these runs. A finished run
+ * regenerates the agent's memory in the background (cadence 1 by default),
+ * and with AI on that spawns `claude` through this same mocked `spawn`: it
+ * landed in the next test, after its `mockReset`, as a second call or the
+ * first one, depending on timing. Memory has its own tests (agent-memory*.test.ts).
+ */
+async function insertAgent(o: Parameters<typeof insertAnyAgent>[0] & { id: string }): Promise<void> {
+    await insertAnyAgent(o);
+    await testDb.updateTable('agents').set({ memory_cadence: 100 }).where('id', '=', o.id).execute();
 }
 
 const sse = vi.mocked(broadcastSSE);
