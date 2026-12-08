@@ -36,18 +36,19 @@ function mount(opts: MountOptions = {}) {
             HttpResponse.json([makeProjectRepo({ id: 'p1', name: 'atlas' })])
         )
     );
-    renderWithProviders(
+    const view = (o: MountOptions) => (
         <WorkflowInspector
-            workflow={makeWorkflow(opts.workflow ?? {})}
-            node={opts.node ?? null}
-            agents={opts.agents ?? [makeAgent()]}
-            projects={opts.projects ?? [makeProject()]}
-            workflows={opts.workflows ?? []}
+            workflow={makeWorkflow(o.workflow ?? {})}
+            node={o.node ?? null}
+            agents={o.agents ?? [makeAgent()]}
+            projects={o.projects ?? [makeProject()]}
+            workflows={o.workflows ?? []}
             onChange={onChange}
             onNodeData={onNodeData}
         />
     );
-    return { onChange, onNodeData };
+    const { rerender } = renderWithProviders(view(opts));
+    return { onChange, onNodeData, rerender: (o: MountOptions) => rerender(view(o)) };
 }
 
 /** Like the builder: each `onNodeData` patch lands on the node, so typing sees its own result. */
@@ -544,16 +545,31 @@ describe('WorkflowInspector', () => {
         expect(screen.getByRole('link', { name: 'Open Per repo' })).toHaveAttribute('href', '/workflows/loop');
     });
 
-    it('picks repos (empty means All repos) and clamps max parallel to 1-50', async () => {
+    it('picks repos (empty means All repos), and flags max parallel out of 1-50 instead of clamping it', async () => {
         const { onNodeData } = mount({ node: node('foreach'), workflow: { project_id: 'p1' } });
         expect(screen.getByText('All repos')).toBeInTheDocument();
         openSelect('Repos');
         await userEvent.click(await screen.findByRole('option', { name: 'atlas' }));
         expect(onNodeData).toHaveBeenLastCalledWith({ repo_ids: ['p1'] });
+        onNodeData.mockClear();
         fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '99' } });
-        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: 50 });
+        expect(screen.getByLabelText('Max parallel')).toHaveValue(99);
+        expect(screen.getByLabelText('Max parallel')).toBeInvalid();
+        expect(screen.getByText('Enter a whole number from 1 to 50; not saved')).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '0' } });
-        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: 1 });
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '2.5' } });
+        expect(onNodeData).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '7' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: 7 });
+        expect(screen.getByLabelText('Max parallel')).toBeValid();
+        expect(screen.getByText('Repo runs going at once, 1-50 (default 5)')).toBeInTheDocument();
+    });
+
+    it('shows a new saved max parallel when the node changes under the field', () => {
+        const { rerender } = mount({ node: node('foreach', { max_parallel: 3 }) });
+        expect(screen.getByLabelText('Max parallel')).toHaveValue(3);
+        rerender({ node: node('foreach', { max_parallel: 9 }) });
+        expect(screen.getByLabelText('Max parallel')).toHaveValue(9);
     });
 
     it('puts max parallel back to the default when its field is emptied', () => {
@@ -587,7 +603,7 @@ describe('WorkflowInspector', () => {
         const { onNodeData } = mount({
             node: node('http', { label: 'ping', http: { method: 'GET', url: 'https://x.io' } }),
         });
-        expect(screen.getByText('Use {{var}} for run variables and {{secret:NAME}} for project credentials')).toBeInTheDocument();
+        expect(screen.getByText('Use {{var}} for run variables (URL-encoded). Put {{secret:NAME}} in a header or the body, never the URL')).toBeInTheDocument();
         openSelect('Method');
         await userEvent.click(await screen.findByRole('option', { name: 'POST' }));
         expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'POST', url: 'https://x.io' } });
@@ -596,8 +612,12 @@ describe('WorkflowInspector', () => {
         fireEvent.change(screen.getByLabelText('Body'), { target: { value: '{}' } });
         expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://x.io', body: '{}' } });
         fireEvent.change(screen.getByLabelText('Body'), { target: { value: '' } });
+        onNodeData.mockClear();
         fireEvent.change(screen.getByLabelText('Timeout (seconds)'), { target: { value: '500' } });
-        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://x.io', timeout_s: 300 } });
+        expect(onNodeData).not.toHaveBeenCalled();
+        expect(screen.getByText('Enter a whole number from 1 to 300; not saved')).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Timeout (seconds)'), { target: { value: '45' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://x.io', timeout_s: 45 } });
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } });
         expect(onNodeData).toHaveBeenLastCalledWith({ label: undefined });
         const toggle = screen.getByRole('switch', { name: 'Route on status' });
@@ -617,32 +637,50 @@ describe('WorkflowInspector', () => {
     });
 
     it('edits HTTP headers and the pick list as key/value rows', async () => {
-        const { onNodeData } = mount({
-            node: node('http', {
-                label: 'p',
-                http: { method: 'GET', url: 'u', headers: { A: '1' }, pick: { id: '$.id' } },
-            }),
-        });
+        const { onNodeData } = mountLive(
+            node('http', { label: 'p', http: { method: 'GET', url: 'u', headers: { A: '1' }, pick: { id: '$.id' } } })
+        );
         fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: 'B' } });
         expect(onNodeData).toHaveBeenLastCalledWith({
             http: { method: 'GET', url: 'u', headers: { B: '1' }, pick: { id: '$.id' } },
         });
         fireEvent.change(screen.getByLabelText('Header value 1'), { target: { value: '2' } });
         expect(onNodeData).toHaveBeenLastCalledWith({
-            http: { method: 'GET', url: 'u', headers: { A: '2' }, pick: { id: '$.id' } },
+            http: { method: 'GET', url: 'u', headers: { B: '2' }, pick: { id: '$.id' } },
         });
         await userEvent.click(screen.getByRole('button', { name: 'Remove header 1' }));
         expect(onNodeData).toHaveBeenLastCalledWith({
             http: { method: 'GET', url: 'u', pick: { id: '$.id' } },
         });
+        onNodeData.mockClear();
         await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+        // A row with no key yet stays in the list and is not saved.
+        expect(screen.getByLabelText('Header 1')).toHaveValue('');
+        expect(onNodeData).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText('Header value 1'), { target: { value: 'v' } });
+        expect(onNodeData).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: 'X' } });
         expect(onNodeData).toHaveBeenLastCalledWith({
-            http: { method: 'GET', url: 'u', headers: { A: '1', '': '' }, pick: { id: '$.id' } },
+            http: { method: 'GET', url: 'u', headers: { X: 'v' }, pick: { id: '$.id' } },
         });
         fireEvent.change(screen.getByLabelText('JSON path 1'), { target: { value: '$.name' } });
         expect(onNodeData).toHaveBeenLastCalledWith({
-            http: { method: 'GET', url: 'u', headers: { A: '1' }, pick: { id: '$.name' } },
+            http: { method: 'GET', url: 'u', headers: { X: 'v' }, pick: { id: '$.name' } },
         });
+    });
+
+    it('keeps a header row whose key is cleared, saving the list without it (24)', () => {
+        const { onNodeData } = mountLive(node('http', { label: 'p', http: { method: 'GET', url: 'u', headers: { A: '1', B: '2' } } }));
+        fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u', headers: { B: '2' } } });
+        expect(screen.getByLabelText('Header 1')).toHaveValue('');
+        expect(screen.getByLabelText('Header value 1')).toHaveValue('1');
+        fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: 'C' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u', headers: { C: '1', B: '2' } } });
+        fireEvent.change(screen.getByLabelText('Header 2'), { target: { value: ' ' } });
+        fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u' } });
+        expect(screen.getAllByLabelText(/^Header \d$/)).toHaveLength(2);
     });
 
     it('starts an HTTP step with no request set from a GET', () => {

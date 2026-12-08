@@ -313,7 +313,7 @@ describe('WorkflowRunDetail', () => {
             await waitFor(() => expect(calls).toEqual(['retry', 'cancel']));
         });
 
-        it('hides the bulk buttons at zero and shows an error toast on failure', async () => {
+        it('shows an error toast when Retry failed fails', async () => {
             const user = userEvent.setup();
             server.use(
                 http.post(`${BASE}/workflow-runs/wfr-1/foreach/retry-failed`, () =>
@@ -357,6 +357,44 @@ describe('WorkflowRunDetail', () => {
             run.foreach[0]!.waiting_reason = 'No runner can take this now: missing CLI codex.';
             mount(run);
             expect(await screen.findByText('Waiting: No runner can take this now: missing CLI codex.')).toBeInTheDocument();
+        });
+
+        it('hides Cancel all waiting when no child is waiting, keeping Retry failed', async () => {
+            const run = withForeach();
+            run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'error' })];
+            mount(run);
+            expect(await screen.findByRole('button', { name: 'Retry failed (1)' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+        });
+
+        it('shows no PR link for an unsafe PR address', async () => {
+            const run = withForeach();
+            run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'completed', pr_url: 'javascript:alert(1)' })];
+            mount(run);
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('completed');
+            expect(screen.queryByRole('link', { name: 'PR' })).not.toBeInTheDocument();
+            expect(screen.getByRole('link', { name: 'Open run' })).toBeInTheDocument();
+        });
+
+        it('takes the latest child of a repo by start time, then id, not by list order (26)', async () => {
+            const run = withForeach();
+            run.repo_children = [
+                kid({ repo_id: 'r1', repo_name: 'api', id: 'newer', status: 'running', started_at: '2026-03-02T00:00:00.000Z' }),
+                kid({ repo_id: 'r1', repo_name: 'api', id: 'older', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
+                kid({ repo_id: 'r2', repo_name: 'web', id: 'b', status: 'completed', started_at: '2026-03-01T00:00:00.000Z' }),
+                kid({ repo_id: 'r2', repo_name: 'web', id: 'a', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
+            ];
+            mount(run);
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('running');
+            expect(screen.getByTestId('foreach-row-r2')).toHaveTextContent('completed');
+        });
+
+        it('counts in the singular for one repo', async () => {
+            const run = withForeach();
+            run.foreach[0] = { ...run.foreach[0]!, total: 1, pending: 0, skipped: 0, needs_attention: 1, targets: [{ repo_id: 'r1', repo_name: 'api' }] };
+            mount(run);
+            expect(await screen.findByText(/· 1 repo$/)).toBeInTheDocument();
+            expect(screen.getByText(/1 needs attention/)).toBeInTheDocument();
         });
 
         it('badges a cancelled child', async () => {

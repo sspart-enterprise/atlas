@@ -67,6 +67,16 @@ const WorkflowRunsTab = lazy(() => import('./WorkflowRunsTab.js').then((m) => ({
 const RunWorkflowDialog = lazy(() => import('./RunWorkflowDialog.js').then((m) => ({ default: m.RunWorkflowDialog })));
 const WorkflowEvalsTab = lazy(() => import('./WorkflowEvalsTab.js').then((m) => ({ default: m.WorkflowEvalsTab })));
 
+/** While a lazy tab loads: centered, holding the tab's height so the page does not jump when it lands. */
+const TAB_LOADING = (
+    <Box
+        data-testid="wf-tab-loading"
+        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320 }}
+    >
+        <CircularProgress size={24} aria-label="Loading" />
+    </Box>
+);
+
 const TAB_KEYS = ['builder', 'runs', 'evals'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
 
@@ -424,11 +434,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             </Box>
 
             {tab === 'runs' ? (
-                <Suspense fallback={<CircularProgress size={24} />}>
+                <Suspense fallback={TAB_LOADING}>
                     <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
                 </Suspense>
             ) : tab === 'evals' ? (
-                <Suspense fallback={<CircularProgress size={24} />}>
+                <Suspense fallback={TAB_LOADING}>
                     <WorkflowEvalsTab workflowId={baseline.id} />
                 </Suspense>
             ) : (

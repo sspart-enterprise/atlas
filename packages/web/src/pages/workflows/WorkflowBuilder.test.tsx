@@ -551,6 +551,8 @@ describe('WorkflowBuilder', () => {
         await user.click(screen.getByRole('tab', { name: 'Runs' }));
 
         expect(await screen.findByText(/No runs yet/i)).toBeInTheDocument();
+        // The lazy tab has landed: its loading placeholder is gone.
+        expect(screen.queryByTestId('wf-tab-loading')).not.toBeInTheDocument();
         expect(screen.queryByTestId('workflow-canvas')).not.toBeInTheDocument();
         // The header stays — it belongs to the workflow, not to the tab.
         expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();

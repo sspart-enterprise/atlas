@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -282,12 +283,61 @@ function SubtasksPanel({
 const NAME_ERROR = 'Name this step: its label prefixes the variables it sets';
 const nameMissing = (node: WfNode) => (node.data.label ?? '').trim() === '';
 
-/** A number field that keeps `undefined` for "left blank" and clamps what is typed into [min, max]. */
-function parseBounded(raw: string, min: number, max: number): number | undefined {
-    if (raw.trim() === '') return undefined;
-    const n = Math.round(Number(raw));
-    if (!Number.isFinite(n)) return undefined;
-    return Math.min(max, Math.max(min, n));
+/** What a bounded number field holds: blank (the default), a whole number in [min, max], or nothing valid yet. */
+function parseBounded(raw: string, min: number, max: number): { ok: true; value: number | undefined } | { ok: false } {
+    if (raw.trim() === '') return { ok: true, value: undefined };
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= min && n <= max ? { ok: true, value: n } : { ok: false };
+}
+
+/**
+ * A number field bounded to [min, max]. Blank saves `undefined` (the default).
+ * A value out of range, or not a whole number, stays in the field with an
+ * inline error and is not saved, rather than being silently clamped.
+ */
+function BoundedNumberField({
+    label,
+    value,
+    min,
+    max,
+    helperText,
+    placeholder,
+    onValue,
+}: {
+    label: string;
+    value: number | undefined;
+    min: number;
+    max: number;
+    helperText: string;
+    placeholder?: string;
+    onValue: (next: number | undefined) => void;
+}) {
+    const [raw, setRaw] = useState(value === undefined ? '' : String(value));
+    const [seen, setSeen] = useState(value);
+    // The saved value changed under the field (another node, an undo): show it.
+    if (value !== seen) {
+        setSeen(value);
+        setRaw(value === undefined ? '' : String(value));
+    }
+    const invalid = !parseBounded(raw, min, max).ok;
+    return (
+        <TextField
+            label={label}
+            size="small"
+            type="number"
+            value={raw}
+            placeholder={placeholder}
+            onChange={(e) => {
+                setRaw(e.target.value);
+                const parsed = parseBounded(e.target.value, min, max);
+                if (parsed.ok) onValue(parsed.value);
+            }}
+            error={invalid}
+            helperText={invalid ? `Enter a whole number from ${min} to ${max}; not saved` : helperText}
+            slotProps={{ htmlInput: { min, max }, ...(placeholder ? { inputLabel: { shrink: true } } : {}) }}
+            fullWidth
+        />
+    );
 }
 
 function ForeachPanel({
@@ -371,15 +421,13 @@ function ForeachPanel({
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField
+            <BoundedNumberField
                 label="Max parallel"
-                size="small"
-                type="number"
-                value={node.data.max_parallel ?? ''}
-                onChange={(e) => onNodeData({ max_parallel: parseBounded(e.target.value, 1, 50) })}
-                slotProps={{ htmlInput: { min: 1, max: 50 } }}
+                value={node.data.max_parallel}
+                min={1}
+                max={50}
+                onValue={(max_parallel) => onNodeData({ max_parallel })}
                 helperText="Repo runs going at once, 1-50 (default 5)"
-                fullWidth
             />
             <Explain>
                 The step starts one run of the loop workflow per repo and waits for them all. Done
@@ -419,7 +467,15 @@ function ConditionPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node
     );
 }
 
-/** An editable key/value list stored as a record; an empty list is `undefined`. */
+type KvRow = [string, string];
+const savedRows = (rows: KvRow[]) => rows.filter(([k]) => k.trim() !== '');
+const sameRows = (a: KvRow[], b: KvRow[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * An editable key/value list stored as a record; an empty list is `undefined`.
+ * A row whose key is still blank lives only here, in the field, until it has
+ * one: the record saves only rows with a key.
+ */
 function KeyValueList({
     label,
     value,
@@ -433,9 +489,19 @@ function KeyValueList({
     valueLabel: string;
     onChange: (next: Record<string, string> | undefined) => void;
 }) {
-    const rows = Object.entries(value ?? {});
-    const commit = (next: Array<[string, string]>) =>
-        onChange(next.length > 0 ? Object.fromEntries(next) : undefined);
+    const stored = Object.entries(value ?? {});
+    const [rows, setRows] = useState<KvRow[]>(stored);
+    const [seen, setSeen] = useState(JSON.stringify(stored));
+    // The saved record changed under the list (another node, an undo): show it.
+    if (JSON.stringify(stored) !== seen) {
+        setSeen(JSON.stringify(stored));
+        if (!sameRows(savedRows(rows), stored)) setRows(stored);
+    }
+    const commit = (next: KvRow[]) => {
+        setRows(next);
+        const saved = savedRows(next);
+        if (!sameRows(saved, savedRows(rows))) onChange(saved.length > 0 ? Object.fromEntries(saved) : undefined);
+    };
     return (
         <Box>
             <SectionLabel>{label}</SectionLabel>
@@ -521,7 +587,7 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 label="URL"
                 value={req.url}
                 onChange={(e) => set({ url: e.target.value })}
-                helperText="Use {{var}} for run variables and {{secret:NAME}} for project credentials"
+                helperText="Use {{var}} for run variables (URL-encoded). Put {{secret:NAME}} in a header or the body, never the URL"
                 fullWidth
             />
             <KeyValueList
@@ -541,16 +607,14 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 onChange={(e) => set({ body: e.target.value || undefined })}
                 fullWidth
             />
-            <TextField
-                size="small"
-                type="number"
+            <BoundedNumberField
                 label="Timeout (seconds)"
-                value={req.timeout_s ?? ''}
+                value={req.timeout_s}
+                min={1}
+                max={300}
                 placeholder="30"
-                onChange={(e) => set({ timeout_s: parseBounded(e.target.value, 1, 300) })}
-                slotProps={{ htmlInput: { min: 1, max: 300 }, inputLabel: { shrink: true } }}
+                onValue={(timeout_s) => set({ timeout_s })}
                 helperText="1-300, default 30"
-                fullWidth
             />
             <ToggleRow
                 label="Route on status"

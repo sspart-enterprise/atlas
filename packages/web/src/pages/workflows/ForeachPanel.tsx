@@ -6,21 +6,20 @@ import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import type { IForeachProgress, IWorkflowGraph, IWorkflowRunSummary } from '@atlas/shared';
+import { foreachChildState, type ForeachChildState, type IForeachProgress, type IWorkflowGraph, type IWorkflowRunSummary } from '@atlas/shared';
 import { useForeachCancelWaiting, useForeachRetryFailed } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 
-type ChildState = 'pending' | 'running' | 'needs_attention' | 'completed' | 'skipped' | 'cancelled';
+/** The API's own classification, so a badge and a count never disagree. */
+type ChildState = ForeachChildState;
+const childState = foreachChildState;
 
-/** Mirrors the API's childState so a badge and a count never disagree. */
-function childState(child: IWorkflowRunSummary | undefined): ChildState {
-    if (!child) return 'pending';
-    if (child.status === 'running') return 'running';
-    if (child.status === 'waiting_for_owner' || child.status === 'error') return 'needs_attention';
-    if (child.status === 'completed') return child.result === 'skipped' ? 'skipped' : 'completed';
-    return 'cancelled';
+/** Later start wins; the id breaks a tie, so the pick never depends on list order. */
+function isLater(a: IWorkflowRunSummary, b: IWorkflowRunSummary): boolean {
+    if (a.started_at !== b.started_at) return a.started_at > b.started_at;
+    return a.id > b.id;
 }
 
 const STATE_LABEL: Record<ChildState, string> = {
@@ -83,7 +82,8 @@ export function ForeachPanel({
     const latest = new Map<string, IWorkflowRunSummary>();
     for (const c of repoChildren) {
         if (c.superseded_at || !c.repo_id) continue;
-        latest.set(c.repo_id, c);
+        const seen = latest.get(c.repo_id);
+        if (!seen || isLater(c, seen)) latest.set(c.repo_id, c);
     }
     const rows: Row[] = progress.targets.map((t) => {
         const child = latest.get(t.repo_id);
@@ -127,11 +127,12 @@ export function ForeachPanel({
             >
                 <Box>
                     <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60 }}>
-                        {label} · {progress.total} repos
+                        {label} · {progress.total} {progress.total === 1 ? 'repo' : 'repos'}
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                         {progress.completed} completed · {progress.skipped} skipped · {progress.running}{' '}
-                        running · {progress.needs_attention} need attention · {progress.pending} pending
+                        running · {progress.needs_attention}{' '}
+                        {progress.needs_attention === 1 ? 'needs' : 'need'} attention · {progress.pending} pending
                     </Typography>
                     {progress.waiting_reason && (
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber }}>
