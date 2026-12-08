@@ -1333,6 +1333,8 @@ export interface WorkflowRunsTable {
     repo_id: StrN;
     /** Migration 059 — `skipped` when a Condition stopped the run on purpose. */
     result: ColumnType<'skipped' | null, 'skipped' | null | undefined, 'skipped' | null>;
+    /** Migration 062 — a For-each retry replaced this repo child; kept for history, left out of the step's plan. */
+    superseded_at: TSn;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds

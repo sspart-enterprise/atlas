@@ -93,6 +93,7 @@ export function makeRunDetail(overrides: Partial<IWorkflowRunDetail> = {}): IWor
         vars: {},
         repo_id: null,
         result: null,
+        superseded_at: null,
         started_at: ISO,
         updated_at: ISO,
         finished_at: null,

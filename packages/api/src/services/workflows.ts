@@ -25,7 +25,7 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { materializeCron } from './cron-materializer.js';
-import { computeNextWorkflowFire, kickWorkflowDispatch } from './workflow-engine.js';
+import { computeNextWorkflowFire, foreachProgress, kickWorkflowDispatch } from './workflow-engine.js';
 import { marketplaceService } from './marketplace.js';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -97,10 +97,11 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         setup_done: row['setup_done'] as boolean,
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
-        // repo_name is joined by the callers that need it (Task 8).
+        // repo_name is joined by the callers that need it (`getRun`'s repo children).
         vars: (row['vars'] as Record<string, string> | null) ?? {},
         repo_id: (row['repo_id'] as string | null) ?? null,
         result: (row['result'] as 'skipped' | null) ?? null,
+        superseded_at: (row['superseded_at'] as string | null) ?? null,
         repo_name: (row['repo_name'] as string | null) ?? null,
         started_at: row['started_at'] as string,
         updated_at: row['updated_at'] as string,
@@ -649,6 +650,8 @@ export const workflowsService = {
             .selectAll('wr')
             .select('i.title as item_title')
             .where('wr.workflow_id', '=', workflowId)
+            // A For-each child is listed under its parent's run, not as a run of its own.
+            .where('wr.repo_id', 'is', null)
             .where(workWhere(work, ...workflowRunWorkCols('wr')))
             .orderBy('wr.started_at', 'desc')
             .limit(limit)
@@ -704,22 +707,27 @@ export const workflowsService = {
             .where('ar.workflow_run_id', '=', runId)
             .orderBy('ar.created_at', 'asc')
             .execute();
-        const children = await db
+        const kids = await db
             .selectFrom('workflow_runs as wr')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
+            .leftJoin('project_repos as pr', 'pr.id', 'wr.repo_id')
             .selectAll('wr')
-            .select('i.title as item_title')
+            .select(['i.title as item_title', 'pr.name as repo_name'])
             .where('wr.parent_workflow_run_id', '=', runId)
             .orderBy('wr.started_at', 'asc')
+            .orderBy('wr.id', 'asc')
             .execute();
+        // Sub-task runs, and For-each children (every attempt per repo, a retry's included).
+        const children = kids.filter((c) => !c.repo_id);
+        const repoChildren = kids.filter((c) => c.repo_id);
         return {
             ...asRunSummary(row as never),
             workflow_name: row.workflow_name,
             item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),
-            foreach: [],
-            repo_children: [],
-            total_cost_usd: await runCost([runId, ...children.map((c) => c.id)]),
+            foreach: await foreachProgress(row),
+            repo_children: repoChildren.map((c) => asRunSummary(c as never)),
+            total_cost_usd: await runCost([runId, ...kids.map((c) => c.id)]),
             steps: steps.map((s) => ({
                 id: s.id,
                 node_id: s.node_id ?? null,

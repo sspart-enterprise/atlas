@@ -42,7 +42,7 @@ import { addMember, buildTestApp, createTestUser, runAs } from '../../tests/_aut
 import { daysFrom, testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from '../services/license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
 import type { IWorkflow } from '@atlas/shared';
 import { recordGateResult } from '../services/run-gate-results.js';
@@ -1082,5 +1082,92 @@ describe('park hints per viewer on the run routes', () => {
         const res = await app.inject({ method: 'POST', url: '/api/workflow-runs/run-h/stop', headers: { cookie: ann.cookie } });
         expect(res.statusCode).toBe(200);
         expect(res.json().park_hint).toEqual({ ...credHint, link: null });
+    });
+});
+
+describe('For-each bulk actions over HTTP', () => {
+    async function startLoop(): Promise<{ parentId: string; kids: string[] }> {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'second', git_path: '/tmp/repo2' });
+        const step = (id: string, type: string, extra: Record<string, unknown> = {}) => ({ id, type, position: { x: 0, y: 0 }, ...extra });
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-child',
+                project_id: 'p1',
+                name: 'Per repo',
+                input_kind: 'repo',
+                graph: JSON.stringify({
+                    nodes: [step('start', 'start'), step('coder', 'agent', { agent_id: 'agent-coder' }), step('end', 'end')],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'coder', kind: 'pass' },
+                        { id: 'b', source: 'coder', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-loop',
+                project_id: 'p1',
+                name: 'All repos',
+                input_kind: 'none',
+                use_worktree: false,
+                graph: JSON.stringify({
+                    nodes: [step('start', 'start'), step('loop', 'foreach', { sub_workflow_id: 'wf-child', max_parallel: 5 }), step('end', 'end')],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'loop', kind: 'pass' },
+                        { id: 'b', source: 'loop', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/wf-loop/runs' });
+        expect(res.statusCode).toBe(202);
+        const parentId = res.json().run_id as string;
+        const kids = await testDb.selectFrom('workflow_runs').select('id').where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
+        expect(kids).toHaveLength(2);
+        return { parentId, kids: kids.map((k) => k.id) };
+    }
+
+    it('cancel-waiting cancels the waiting repo runs and answers the count', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ cancelled: 1 });
+        const statuses = await testDb.selectFrom('workflow_runs').select(['id', 'status']).where('parent_workflow_run_id', '=', parentId).execute();
+        expect(Object.fromEntries(statuses.map((s) => [s.id, s.status]))).toEqual({ [kids[0]!]: 'cancelled', [kids[1]!]: 'running' });
+    });
+
+    it('retry-failed starts a new run for the repo that needs attention', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ started: 1 });
+        const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${parentId}` })).json();
+        expect(detail.repo_children).toHaveLength(3);
+        expect(detail.children).toEqual([]);
+        expect(detail.foreach[0]).toMatchObject({ node_id: 'loop', total: 2, running: 2 });
+    });
+
+    it('retry-failed on a run that is not at a For-each step is 409, and an unknown run 404', async () => {
+        const wf = (await createWorkflow({ name: 'Plain', input_kind: 'none', use_worktree: false })).json() as IWorkflow;
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs` })).json().run_id as string;
+        expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/foreach/retry-failed` })).statusCode).toBe(409);
+        expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/retry-failed' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/cancel-waiting' })).statusCode).toBe(404);
+    });
+
+    it('a project viewer gets 403 on retry-failed and cancel-waiting', async () => {
+        const { parentId } = await startLoop();
+        const { user, cookie } = await createTestUser({ org_role: 'member' });
+        await addMember('p1', user.id, 'viewer');
+        for (const action of ['retry-failed', 'cancel-waiting']) {
+            const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/${action}`, headers: { cookie } });
+            expect(res.statusCode).toBe(403);
+        }
+        expect(await testDb.selectFrom('workflow_runs').select('id').where('parent_workflow_run_id', '=', parentId).execute()).toHaveLength(2);
     });
 });

@@ -186,6 +186,8 @@ export interface IWorkflowRun {
     repo_id: string | null;
     /** `skipped` when it ended on a skipping End; null otherwise. */
     result: 'skipped' | null;
+    /** A For-each child a retry replaced: kept for history, no longer counted. */
+    superseded_at: string | null;
     started_at: string;
     updated_at: string;
     finished_at: string | null;

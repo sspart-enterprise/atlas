@@ -18,8 +18,10 @@ import { workflowsService } from '../services/workflows.js';
 import { agentTestsService } from '../services/agent-tests.js';
 import {
     WorkflowStartError,
+    cancelForeachWaiting,
     cancelWorkflowRun,
     resumeWorkflowRun,
+    retryForeachFailed,
     startWorkflowRun,
 } from '../services/workflow-engine.js';
 import { DependenciesNotReadyError } from '../services/dependency-guard.js';
@@ -381,6 +383,27 @@ export async function workflowsRoutes(app: FastifyInstance) {
             mapStartError(err);
         }
         return reply.send(await runForViewerOrNull(req, id));
+    });
+
+    // For-each bulk actions (call 4). Both answer a count; the run page reloads its detail.
+    app.post('/api/workflow-runs/:id/foreach/cancel-waiting', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
+        const cancelled = await cancelForeachWaiting(id);
+        await auditFrom(req, 'workflow.stop', { type: 'workflow_run', id }, { foreach_cancel_waiting: cancelled });
+        return reply.send({ cancelled });
+    });
+
+    app.post('/api/workflow-runs/:id/foreach/retry-failed', async (req, reply) => {
+        const { id } = req.params as { id: string };
+        if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
+        try {
+            const started = await retryForeachFailed(id);
+            await auditFrom(req, 'workflow.start', { type: 'workflow_run', id }, { foreach_retry_failed: started });
+            return reply.send({ started });
+        } catch (err) {
+            mapStartError(err);
+        }
     });
 
     app.get('/api/items/:id/workflow-runs', async (req, reply) => {
