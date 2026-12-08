@@ -32,7 +32,7 @@ The eleven calls, as built:
 10. **Runner protocol 7** (`RUNNER_PROTOCOL_VERSION`; older runners are refused with "Update your runner"): `command.run` takes an `env` and returns `outputs` from a 0600 `$ATLAS_OUTPUT` file, and the `step.exec` job (`runner_jobs.type`, migration 061) carries HTTP and Extract.
 11. **Notifications are rolled up:** one when the parent finishes or parks. A child's park shows on the parent's run page and notifies no one. Stopping the parent cancels its children; a stopped child delivers committed work with `openPr: false` (a push, no PR).
 
-The `migrate-all-repos` template pair (`Migrate all repos` for project runs, `Migrate one repo` for `input_kind: repo`) ships as the worked example: Extract the `TargetFramework`, Condition `tf contains net8` (false: skipped End), Coder, Script `dotnet build && dotnet test` (red goes back to the Coder), End with a PR.
+The `migrate-all-repos` template pair (`Migrate all repos` for project runs, `Migrate one repo` for `input_kind: repo`) ships as the worked example: a Script filter `grep -rqE '<TargetFrameworks?>[^<]*net8\.0' --include=*.csproj --include=*.props .` (no match: skipped End), Coder, Script `dotnet build && dotnet test` (red goes back to the Coder), End with a PR. The filter is a Script step, not Extract and Condition: Extract reads one value from the first matching file, which missed `Directory.Build.props`, `<TargetFrameworks>` (plural) and a repo whose first csproj targets netstandard, and so skipped repos that needed the migration.
 
 ## Consequences
 

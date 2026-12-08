@@ -2,6 +2,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as WorktreeOrchestratorModule from '../services/worktree-orchestrator.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
@@ -285,9 +289,41 @@ describe('workflow CRUD', () => {
         const nodes = (child as IWorkflow).graph.nodes;
         // Two different Ends: skipped and PR.
         expect(nodes.filter((n) => n.type === 'end').map((n) => n.result)).toEqual([undefined, 'skipped']);
-        expect(nodes.find((n) => n.type === 'extract')).toMatchObject({ label: 'framework', extract: { file: '**/*.csproj', mode: 'xml', pattern: 'TargetFramework', var: 'tf' } });
-        expect(nodes.find((n) => n.type === 'condition')).toMatchObject({ expression: 'tf contains net8' });
-        expect(nodes.find((n) => n.type === 'script')).toMatchObject({ label: 'build', command: 'dotnet build && dotnet test' });
+        // The repo filter is one Script step over every csproj and props file
+        // (TargetFramework or TargetFrameworks, Directory.Build.props included):
+        // its fail edge is the skipped End. No Extract or Condition gates it.
+        expect(nodes.filter((n) => n.type === 'extract' || n.type === 'condition')).toEqual([]);
+        const filter = nodes.find((n) => n.type === 'script' && n.label === 'filter');
+        expect(filter).toMatchObject({ command: "grep -rqE '<TargetFrameworks?>[^<]*net8\\.0' --include=*.csproj --include=*.props ." });
+        const skipped = nodes.find((n) => n.type === 'end' && n.result === 'skipped');
+        const edges = (child as IWorkflow).graph.edges;
+        expect(edges).toContainEqual(expect.objectContaining({ source: filter?.id, target: skipped?.id, kind: 'fail' }));
+        expect(edges.find((e) => e.source === 'start')?.target).toBe(filter?.id);
+        expect(nodes.find((n) => n.type === 'script' && n.label === 'build')).toMatchObject({ command: 'dotnet build && dotnet test' });
+    });
+
+    it('Migrate one repo’s filter finds net8.0 wherever a .NET repo declares it (I4)', () => {
+        const loop = workflowsService.listTemplates().find((t) => t.id === 'migrate-all-repos-loop');
+        const command = loop?.graph.nodes.find((n) => n.type === 'script' && n.label === 'filter')?.command ?? '';
+        const matches = (files: Record<string, string>) => {
+            const dir = mkdtempSync(join(tmpdir(), 'atlas-filter-'));
+            try {
+                for (const [name, body] of Object.entries(files)) {
+                    mkdirSync(join(dir, dirname(name)), { recursive: true });
+                    writeFileSync(join(dir, name), body);
+                }
+                return spawnSync('sh', ['-c', command], { cwd: dir }).status === 0;
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        };
+        const proj = (tag: string, tf: string) => `<Project><PropertyGroup><${tag}>${tf}</${tag}></PropertyGroup></Project>`;
+        // A first csproj on netstandard does not hide a later net8.0 one.
+        expect(matches({ 'a/Lib.csproj': proj('TargetFramework', 'netstandard2.0'), 'b/App.csproj': proj('TargetFramework', 'net8.0') })).toBe(true);
+        expect(matches({ 'App.csproj': proj('TargetFrameworks', 'net6.0;net8.0') })).toBe(true);
+        expect(matches({ 'Directory.Build.props': proj('TargetFramework', 'net8.0'), 'src/App.csproj': '<Project Sdk="Microsoft.NET.Sdk" />' })).toBe(true);
+        expect(matches({ 'App.csproj': proj('TargetFramework', 'net9.0') })).toBe(false);
+        expect(matches({ 'README.md': 'net8.0' })).toBe(false);
     });
 
     it('creates Delivery with its Sub-tasks steps pointing at this project’s Build and Test sub-workflows', async () => {
