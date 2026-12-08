@@ -258,6 +258,24 @@ describe('pull', () => {
         expect(await notes()).toHaveLength(after.length);
     });
 
+    it('a reopen in Asana is stored only; completed while already Draft notifies without a transition; a long name is cut', async () => {
+        await addSource();
+        const name = 'A'.repeat(70);
+        tasks = [asTask({ name })];
+        await sync();
+        const task = await taskOf();
+        const before = (await notes()).length;
+        tasks = [asTask({ name, completed: true })];
+        await setStatus(task.id, 'draft');
+        await sync();
+        expect((await taskOf()).status).toBe('draft');
+        expect((await notes()).slice(before).map((n) => n.message)).toEqual([`Asana task "${'A'.repeat(60)}…" was completed in Asana: ${task.id} moved to Draft`]);
+        tasks = [asTask({ name, completed: false })];
+        await sync();
+        expect(await asRow()).toMatchObject({ completed: false });
+        expect(await notes()).toHaveLength(before + 1);
+    });
+
     it('h) a rate limit on the list creates nothing and notifies once over two passes', async () => {
         await addSource();
         tasks = [asTask()];
@@ -600,6 +618,11 @@ describe('connection and sources', () => {
         expect(await asanaSync.deleteSource('p1', s.id)).toBe(false);
     });
 
+    it('a token with no known workspace must be connected again before listing projects', async () => {
+        await testDb.updateTable('org_settings').set({ asana_workspace_gid: null }).where('id', '=', 1).execute();
+        await expect(asanaSync.listProjects()).rejects.toMatchObject({ status: 409, message: 'Reconnect Asana: no workspace is known for its token' });
+    });
+
     it('refuses with no token, a foreign repo, an unknown project or section, Asana unreachable, and a 21st source', async () => {
         const input = { asana_project_gid: 'proj-1', section_gid: null, tags: [], workflow_id: null, repo_ids: ['r1'] };
         await asanaSync.clearToken();
@@ -733,6 +756,34 @@ describe('personal sources (migration 054)', () => {
             `complete Bearer ${TOKEN}`,
         ]);
         expect(completed).toEqual([GID]);
+    });
+
+    it("a member's refused query is recorded and skipped; a rate limit stops the pass; a Disconnect pauses the source", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M2, ME);
+        oauth.set(M1, { token: 'tok-m1', gid: 'g-m1' });
+        oauth.set(M2, { token: 'tok-m2', gid: 'g-m2' });
+        tasks = [mine()];
+        fail.set('tasks', REFUSED);
+        await sync();
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: false, last_sync_message: expect.stringContaining('text: Invalid') });
+        expect((await source(id)).last_sync_message).toContain('2 member queries skipped');
+        fail.set('tasks', RATELIMITED);
+        await sync();
+        expect((await source(id)).last_sync_message).not.toContain('member queries skipped');
+        fail.clear();
+        await asanaSync.clearToken();
+        calls = [];
+        await sync();
+        expect(calls.filter((c) => c.op === 'tasks')).toHaveLength(0);
+    });
+
+    it('updates a personal source with a workflow; an unknown or non-numeric id is no source', async () => {
+        const id = await personalSetup();
+        expect(await asanaSync.updateSource('p1', id, { workflow_id: 'wf2', personal: true })).toMatchObject({ workflow_id: 'wf2', personal: true });
+        expect(await asanaSync.updateSource('p1', 99999, {})).toBeNull();
+        await expect(asanaSync.getMyQuery(M1, Number.NaN)).rejects.toMatchObject({ status: 404 });
     });
 
     it('my-query: needs a connection, workflow kept when omitted, team sources refused', async () => {
