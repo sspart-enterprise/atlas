@@ -950,6 +950,8 @@ Everything not exposed directly goes through `IApiClient.call(method, path, body
 | WORKFLOWS | `list_agent_runs` | all | read | List agent runs |
 | WORKFLOWS | `get_agent_run` | all | read | Get an agent run |
 | WORKFLOWS | `list_runners` | assistant | read | List your runners |
+| WORKFLOWS | `retry_foreach_failed` | assistant | write | Retry failed For-each repos |
+| WORKFLOWS | `cancel_foreach_waiting` | assistant | write | Cancel waiting For-each repos |
 
 `run_script` (PROJECTS, assistant, destructive) is added by the assistant itself
 (`packages/api/src/services/assistant/tools.ts`), because it runs on the
