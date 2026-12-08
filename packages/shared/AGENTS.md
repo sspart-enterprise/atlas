@@ -42,6 +42,7 @@ src/
 - Zod schemas for API input validation
 - Schema names: `Create<Entity>Schema`, `Update<Entity>Schema`, `Assign<Entity>Schema`
 - Always derive schema field names from the TypeScript interface in `types/`
+- Mark every top-level schema constant `/* @__PURE__ */` (in `schemas/` and `workflows/`): the web bundler keeps any top-level call it cannot prove pure, and with it zod and the schemas module on every page that imports one helper from the same file
 
 ### Constants (`src/constants/index.ts`)
 - `ISSUE_STATUSES`, `SUB_TASK_STATUSES` — ordered arrays

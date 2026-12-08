@@ -202,11 +202,11 @@ export interface IWorkflowGraphError {
     message: string;
 }
 
-const ID = z.string().min(1).max(200);
-const OutputKey = z.string().regex(OUTPUT_KEY_RE);
-const Label = z.string().trim().min(1).max(40);
+const ID = /* @__PURE__ */ z.string().min(1).max(200);
+const OutputKey = /* @__PURE__ */ z.string().regex(OUTPUT_KEY_RE);
+const Label = /* @__PURE__ */ z.string().trim().min(1).max(40);
 
-const HttpSchema = z.object({
+const HttpSchema = /* @__PURE__ */ z.object({
     method: z.enum(WORKFLOW_HTTP_METHODS),
     url: z.string().min(1).max(2000),
     headers: z.record(z.string().min(1).max(200), z.string().max(4000)).optional(),
@@ -215,15 +215,15 @@ const HttpSchema = z.object({
     route_on_status: z.boolean().optional(),
     pick: z.record(OutputKey, z.string().min(1).max(500)).optional(),
 });
-const ExtractSchema = z.object({
+const ExtractSchema = /* @__PURE__ */ z.object({
     file: z.string().min(1).max(500),
     mode: z.enum(WORKFLOW_EXTRACT_MODES),
     pattern: z.string().min(1).max(1000),
     var: OutputKey,
 });
-const MaxParallel = z.number().int().min(1).max(50);
+const MaxParallel = /* @__PURE__ */ z.number().int().min(1).max(50);
 
-export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = z.object({
+export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = /* @__PURE__ */ z.object({
     nodes: z
         .array(
             z.object({
@@ -327,7 +327,7 @@ export interface IWorkflowRunDetail extends IWorkflowRunSummary, IWorkflowRunWit
     total_cost_usd: number;
 }
 
-const WorkflowFieldsSchema = z.object({
+const WorkflowFieldsSchema = /* @__PURE__ */ z.object({
     name: z.string().trim().min(1).max(200),
     description: z.string().max(4000).nullable(),
     project_id: ID.nullable(),
@@ -351,18 +351,18 @@ const WorkflowFieldsSchema = z.object({
     runner_labels: RunnerLabelsSchema,
 });
 
-export const CreateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
+export const CreateWorkflowSchema = /* @__PURE__ */ WorkflowFieldsSchema.partial().extend({
     name: WorkflowFieldsSchema.shape.name,
 });
 export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>;
 
-export const UpdateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
+export const UpdateWorkflowSchema = /* @__PURE__ */ WorkflowFieldsSchema.partial().extend({
     /** The `updated_at` the editor loaded. If someone saved since, the save is refused (409). */
     base_updated_at: z.string().datetime().optional(),
 });
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;
 
-export const StartWorkflowRunSchema = z.object({
+export const StartWorkflowRunSchema = /* @__PURE__ */ z.object({
     item_id: ID.optional(),
     /**
      * Continue a Task after review: start at the first Sub-tasks step instead
@@ -373,15 +373,15 @@ export const StartWorkflowRunSchema = z.object({
 });
 
 /** Queue an item for a workflow, or take it off every workflow with null. */
-export const SetItemWorkflowSchema = z.object({ workflow_id: ID.nullable() });
-export const BulkQueueSchema = z.object({ item_ids: z.array(ID).min(1).max(100) });
+export const SetItemWorkflowSchema = /* @__PURE__ */ z.object({ workflow_id: ID.nullable() });
+export const BulkQueueSchema = /* @__PURE__ */ z.object({ item_ids: z.array(ID).min(1).max(100) });
 
 export interface IBulkQueueResult {
     queued: string[];
     failed: Array<{ id: string; error: string }>;
 }
 
-export const CreateWorkflowFromTemplateSchema = z.object({
+export const CreateWorkflowFromTemplateSchema = /* @__PURE__ */ z.object({
     template_id: ID,
     project_id: ID,
 });
@@ -551,7 +551,7 @@ export interface IPublishedWorkflowDetail extends IPublishedWorkflow {
 }
 
 /** POST /api/marketplace/workflows/:id/use */
-export const UsePublishedWorkflowSchema = z.object({ project_id: ID });
+export const UsePublishedWorkflowSchema = /* @__PURE__ */ z.object({ project_id: ID });
 
 /**
  * Structural rules. Pass `inputKind` to also check the rules that depend on
@@ -721,12 +721,12 @@ const STEP_ROW_GAP = 140;
 const SKIP = 'skip';
 const SKIPPED_END_ID = 'end-skipped';
 
-const FailTarget = z.union([z.number().int().min(0), z.literal(SKIP)]);
-const OnFail = FailTarget.optional().describe(
+const FailTarget = /* @__PURE__ */ z.union([z.number().int().min(0), z.literal(SKIP)]);
+const OnFail = /* @__PURE__ */ FailTarget.optional().describe(
     "Index of the step a failure goes to, or 'skip' to end on a skipped End (a repo workflow's repo that does not apply). Agent, script, HTTP and extract steps only",
 );
 
-export const WorkflowStepSchema = z.union([
+export const WorkflowStepSchema = /* @__PURE__ */ z.union([
     z.object({ agent_id: ID, on_fail: OnFail }).strict(),
     z.object({ script: z.string().min(1).max(4000), label: z.string().trim().min(1).max(40).optional(), on_fail: OnFail }).strict(),
     z.object({ owner: z.literal(true) }).strict(),
