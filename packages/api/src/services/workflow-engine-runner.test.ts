@@ -1,7 +1,8 @@
 // A workflow run pinned to a runner — checkout, End's git
 // (commit leftovers, push, PR) and teardown all go to the runner as jobs;
 // here a fake socket answers them.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
@@ -700,6 +701,33 @@ describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 
                 park_reason: '3 repos cannot start: GitHub CLI not logged in; 1: GitLab CLI not logged in',
             });
             expect(await kids(parentId)).toEqual([]);
+        });
+
+        it('runs the runner-fit queries once per kind of repo in a pass, not once per repo', async () => {
+            for (let i = 3; i <= 8; i++) {
+                await insertProjectRepo('p1', { id: `p1-r${i}`, name: `repo${i}`, git_path: `/srv/r${i}`, git_url: `https://github.com/o/r${i}.git` });
+            }
+            await insertProjectRepo('p1', { id: 'p1-gl', name: 'gl', git_path: '/srv/gl', git_url: 'https://gitlab.com/o/gl.git' });
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            // `runnerFit` is the one query that reads a runner's max_parallel_jobs.
+            const fits: string[] = [];
+            const query = pg.Client.prototype.query;
+            const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+                const text = typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string } | undefined)?.text;
+                if (text?.includes('"r"."max_parallel_jobs"')) fits.push(text);
+                return (query as (...a: unknown[]) => unknown).apply(this, args);
+            } as never);
+            try {
+                const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+                await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+                expect(await run(parentId)).toMatchObject({ park_reason: '8 repos cannot start: GitHub CLI not logged in; 1: GitLab CLI not logged in' });
+            } finally {
+                spy.mockRestore();
+            }
+            // One for the parent's own start, then one per login the 9 repos need (gh, glab).
+            expect(fits).toHaveLength(3);
         });
     });
 

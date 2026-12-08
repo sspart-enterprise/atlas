@@ -300,6 +300,12 @@ interface ForeachChild {
     parentRunId: string;
     nodeId: string;
     repoId: string;
+    /**
+     * One pass's setup refusals by runner-fit key (`foreachFitKey`): the repos
+     * after the first one refused for a key get the same verdict without
+     * running the runner-fit queries again (up to 500 repos a pass).
+     */
+    setupVerdicts?: Map<string, WorkflowStartError>;
 }
 
 type StartOpts = {
@@ -350,6 +356,23 @@ async function repoFullForChild(repoId: string, on: Kysely<DB> = db): Promise<{ 
     return row && row.held >= row.limit ? { repo_name: row.repo_name, limit: row.limit } : null;
 }
 
+function taskRepoFullError(full: { repo_name: string; limit: number; holder_title: string }): WorkflowStartError {
+    return new WorkflowStartError('conflict', full.limit === 1
+        ? `${full.holder_title} is running in the same repo. Wait for it to finish, or stop it.`
+        : `${full.repo_name} already has ${full.limit} Tasks running. Wait for one to finish, or stop one.`);
+}
+
+/** The repos a Task's run takes a slot in (`effectiveRepos`), sorted: the order their slot locks are taken in. */
+async function taskSlotRepos(itemId: string): Promise<string[]> {
+    const { rows } = await sql<{ rid: string }>`select jsonb_array_elements_text(${effectiveRepos('i')}) as rid from items i where i.id = ${itemId}`.execute(db);
+    return [...new Set(rows.map((r) => r.rid))].sort();
+}
+
+/** Holds a repo's slot lock until the transaction ends: the same key For-each children and Tasks take. */
+async function lockRepoSlot(trx: Kysely<DB>, repoId: string): Promise<void> {
+    await sql`select pg_advisory_xact_lock(hashtext(${`repo-slot:${repoId}`}))`.execute(trx);
+}
+
 function repoFullError(full: { repo_name: string; limit: number }): WorkflowStartError {
     return new WorkflowStartError('conflict', `${full.repo_name} already has ${countOf(full.limit, 'run')} going. This repo's run starts when one finishes.`);
 }
@@ -381,7 +404,7 @@ async function createWorkflowRun(
         throw new WorkflowStartError('invalid', foreach ? 'A For-each step loops over a repo workflow only' : 'A repo workflow runs only from a For-each step');
     }
     let item: Awaited<ReturnType<typeof loadItem>>;
-    let loop: { parent: RunRow; repo: { id: string; name: string; git_url: string } } | null = null;
+    let loop: { parent: RunRow; repo: { id: string; name: string; git_url: string; credential_id: string | null } } | null = null;
     if (foreach) {
         if (itemId) throw new WorkflowStartError('invalid', 'A repo workflow runs on a repo, not on an item');
         const parentRun = await loadRun(foreach.parentRunId);
@@ -395,7 +418,7 @@ async function createWorkflowRun(
         }
         const repo = await db
             .selectFrom('project_repos')
-            .select(['id', 'name', 'git_url'])
+            .select(['id', 'name', 'git_url', 'credential_id'])
             .where('id', '=', foreach.repoId)
             .where('project_id', '=', parentRun.project_id)
             .executeTakeFirst();
@@ -421,11 +444,7 @@ async function createWorkflowRun(
             const firstAgent = nodeById(graph, firstNodeId)?.agent_id ?? workflowId;
             await assertDepsAllDoneForDispatch(item.id, firstAgent);
             const full = await repoAtLimitFor(item.id);
-            if (full) {
-                throw new WorkflowStartError('conflict', full.limit === 1
-                    ? `${full.holder_title} is running in the same repo. Wait for it to finish, or stop it.`
-                    : `${full.repo_name} already has ${full.limit} Tasks running. Wait for one to finish, or stop one.`);
-            }
+            if (full) throw taskRepoFullError(full);
         }
     } else if (itemId) {
         throw new WorkflowStartError('invalid', 'This workflow runs on the project, not on an item');
@@ -443,10 +462,17 @@ async function createWorkflowRun(
     let runnerId: string | null = parent ? parent.run.runner_id : (opts.runnerId ?? null);
     if (!parent && !runnerId && executionMode() === 'runner') {
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
+        const verdicts = foreach?.setupVerdicts;
+        const fitKey = loop && verdicts ? foreachFitKey(userId, workflowId, loop.repo) : null;
+        const known = fitKey === null ? undefined : verdicts?.get(fitKey);
+        if (known) throw known;
         const fit = await runnerFit(userId, workflow, item ? item.project_id : (loop?.parent.project_id ?? null), item?.repo_ids ?? (loop ? [loop.repo.id] : null));
         if ('runner_id' in fit) runnerId = fit.runner_id;
-        else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`, fit.reason !== RUNNER_WAIT.busy, fit.reason);
-        else {
+        else if (fit.reason !== RUNNER_WAIT.none) {
+            const refusal = new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`, fit.reason !== RUNNER_WAIT.busy, fit.reason);
+            if (refusal.setup && fitKey !== null) verdicts?.set(fitKey, refusal);
+            throw refusal;
+        } else {
             const who = userId ? (await db.selectFrom('users').select('display_name').where('id', '=', userId).executeTakeFirst())?.display_name : null;
             throw new WorkflowStartError(
                 'conflict',
@@ -521,13 +547,26 @@ async function createWorkflowRun(
             })
             .execute();
     };
+    // A Task's run does the same for each of its repos (sorted, so two Tasks
+    // never wait on each other's locks), so a Task and a For-each child cannot
+    // both take a repo's last slot. Nothing here takes a foreach or dispatch
+    // lock while it holds a repo's.
+    const slotRepos = item && !parent ? await taskSlotRepos(item.id) : [];
     try {
         if (loop) {
             const repoId = loop.repo.id;
             await db.transaction().execute(async (trx) => {
-                await sql`select pg_advisory_xact_lock(hashtext(${`repo-slot:${repoId}`}))`.execute(trx);
+                await lockRepoSlot(trx, repoId);
                 const full = await repoFullForChild(repoId, trx);
                 if (full) throw repoFullError(full);
+                await insertRun(trx);
+            });
+        } else if (item && !parent) {
+            const itemId = item.id;
+            await db.transaction().execute(async (trx) => {
+                for (const repoId of slotRepos) await lockRepoSlot(trx, repoId);
+                const full = await repoAtLimitFor(itemId, trx);
+                if (full) throw taskRepoFullError(full);
                 await insertRun(trx);
             });
         } else {
@@ -571,7 +610,7 @@ async function createWorkflowRun(
                 // A remote checkout cannot be awaited inside the request
                 // that started the run; progress reaches the page over SSE.
                 void begin().catch((err: unknown) =>
-                    parkFailed(run, firstNodeId, `Could not start the run: ${(err as Error).message}`, failureKind(err)).catch(() => undefined),
+                    parkFailed(run, firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch(() => undefined),
                 );
                 return;
             }
@@ -583,6 +622,23 @@ async function createWorkflowRun(
 /** A failure caused by the run's runner going away parks as `runner_offline`. */
 function failureKind(err: unknown, otherwise: WorkflowParkKind = 'setup_failed'): WorkflowParkKind {
     return isRunnerGone(err) ? 'runner_offline' : otherwise;
+}
+
+/**
+ * What decides a For-each child's runner fit within one pass. The pass's
+ * starter, loop workflow (its labels and CLIs) and project (its required
+ * tools) are the same for every repo; a repo differs only in the PR CLI login
+ * its host needs, if any (`prLogins` in runner-exec).
+ */
+function foreachFitKey(userId: string | null, workflowId: string, repo: { git_url: string; credential_id: string | null }): string {
+    const pr = providerFor(repo.git_url).pr;
+    const login = pr?.cli && !opensOnServer(pr, repo) ? pr.cli : '';
+    return JSON.stringify([userId, workflowId, login]);
+}
+
+/** The text of a thrown value: a rejection need not be an Error (it can even be undefined). */
+function errorText(err: unknown): string {
+    return err instanceof Error ? err.message : String(err);
 }
 
 /** A workflow that pushes to the default branch never publishes its run branch. */
@@ -766,7 +822,7 @@ function beginInBackground(child: CreatedRun): void {
     const begun: Promise<void> = child
         .begin()
         .catch((err: unknown) =>
-            parkFailed(child.run, child.firstNodeId, `Could not start the run: ${(err as Error).message}`, failureKind(err)).catch((parkErr: unknown) => {
+            parkFailed(child.run, child.firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch((parkErr: unknown) => {
                 appLog().warn({ err: parkErr, runId: child.run.id }, '[workflow] For-each child could not be parked after a failed start');
             }),
         )
@@ -800,13 +856,14 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
     // a repo uses no slot: the pass goes on down the pending list, so one blocked
     // repo never holds up the ones after it. Bounded by the pending list itself.
     const blockedBy = new Map<string, number>();
+    const setupVerdicts = new Map<string, WorkflowStartError>();
     let free = plan.free;
     for (const repoId of plan.pending) {
         if (free <= 0) break;
         try {
             started.push(
                 await createWorkflowRun(node.sub_workflow_id as string, null, undefined, {
-                    foreach: { parentRunId: runId, nodeId: node.id, repoId },
+                    foreach: { parentRunId: runId, nodeId: node.id, repoId, setupVerdicts },
                     startedByUserId: parent.started_by_user_id,
                 }),
             );
@@ -831,7 +888,7 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
                 continue;
             }
             const name = targets.find((t) => t.repo_id === repoId)?.repo_name ?? repoId;
-            await parkFailed(parent, node.id, `Could not start the run for ${name}: ${(err as Error).message}`, 'foreach_failed');
+            await parkFailed(parent, node.id, `Could not start the run for ${name}: ${errorText(err)}`, 'foreach_failed');
             return { started, route: null };
         }
     }
@@ -1232,7 +1289,7 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
             return await onRunner();
         } catch (err) {
             if (await stillOnStep(run.id, node.id)) {
-                await parkFailed(run, node.id, `${tag}${redactSecretValues(command, mask)} could not run: ${redactSecretValues((err as Error).message, mask)}`, failureKind(err, 'check_unavailable'));
+                await parkFailed(run, node.id, `${tag}${redactSecretValues(command, mask)} could not run: ${redactSecretValues(errorText(err), mask)}`, failureKind(err, 'check_unavailable'));
             }
             return null;
         }
@@ -2647,12 +2704,17 @@ const STOPPED_PUSH_LIMIT = 4;
 /** A push still running after this long is taken to have died with its process. */
 const STOPPED_PUSH_LEASE_MS = 15 * 60_000;
 const stoppedPushQueue: string[] = [];
+/**
+ * Pushes this process is running now. A push that outlasts its lease is
+ * requeued by the tick; this keeps it from starting again here alongside itself.
+ */
+const stoppedPushesRunning = new Set<string>();
 let stoppedPushesActive = 0;
 let stoppedPushesIdle: Promise<void> = Promise.resolve();
 let markStoppedPushesIdle: (() => void) | null = null;
 
 function queueStoppedPush(runId: string): void {
-    if (stoppedPushQueue.includes(runId)) return;
+    if (stoppedPushQueue.includes(runId) || stoppedPushesRunning.has(runId)) return;
     stoppedPushQueue.push(runId);
     if (!markStoppedPushesIdle) stoppedPushesIdle = new Promise((resolve) => (markStoppedPushesIdle = resolve));
     while (stoppedPushesActive < STOPPED_PUSH_LIMIT && stoppedPushQueue.length > 0) {
@@ -2661,47 +2723,68 @@ function queueStoppedPush(runId: string): void {
     }
 }
 
-/** Take the push of `runId` if it is still pending and nobody holds a live lease on it. */
-async function claimStoppedPush(runId: string): Promise<RunRow | null> {
-    const stale = new Date(Date.now() - STOPPED_PUSH_LEASE_MS).toISOString();
+/**
+ * Take the push of `runId` if it is a stopped run still pending and nobody
+ * holds a live lease on it. Returns the run and this claim's lease stamp.
+ */
+async function claimStoppedPush(runId: string): Promise<{ run: RunRow; claimedAt: string } | null> {
+    const now = Date.now();
+    const stale = new Date(now - STOPPED_PUSH_LEASE_MS).toISOString();
+    const claimedAt = new Date(now).toISOString();
     const row = await db
         .updateTable('workflow_runs')
-        .set({ stopped_push_claimed_at: new Date().toISOString() })
+        .set({ stopped_push_claimed_at: claimedAt })
         .where('id', '=', runId)
+        .where('status', '=', 'cancelled')
         .where('stopped_push', '=', 'pending')
         .where((eb) => eb.or([eb('stopped_push_claimed_at', 'is', null), eb('stopped_push_claimed_at', '<', stale)]))
         .returningAll()
         .executeTakeFirst();
-    return (row as unknown as RunRow | undefined) ?? null;
+    return row ? { run: row as unknown as RunRow, claimedAt } : null;
 }
 
 async function drainStoppedPushes(): Promise<void> {
     for (let id = stoppedPushQueue.shift(); id; id = stoppedPushQueue.shift()) {
-        let outcome: 'pushed' | 'failed' = 'failed';
+        stoppedPushesRunning.add(id);
         try {
-            const run = await claimStoppedPush(id);
-            if (!run) continue;
-            const result = await deliver(run, { openPr: false });
-            if (result.failure) appLog().warn({ runId: run.id, failure: result.failure }, '[workflow] stopped For-each child: push failed');
-            else outcome = 'pushed';
-        } catch (err) {
-            // The worktree stays on disk when delivery fails.
-            appLog().warn({ err, runId: id }, '[workflow] stopped For-each child: push failed');
+            await pushStoppedChild(id);
+        } finally {
+            stoppedPushesRunning.delete(id);
         }
-        await db
-            .updateTable('workflow_runs')
-            .set({ stopped_push: outcome, stopped_push_claimed_at: null })
-            .where('id', '=', id)
-            .where('stopped_push', '=', 'pending')
-            .where('stopped_push_claimed_at', 'is not', null)
-            .execute()
-            .catch((err: unknown) => appLog().warn({ err, runId: id }, '[workflow] stopped For-each child: could not record the push'));
     }
     stoppedPushesActive--;
     if (stoppedPushesActive === 0) {
         markStoppedPushesIdle?.();
         markStoppedPushesIdle = null;
     }
+}
+
+/** Claim, push and record one stopped child's push. */
+async function pushStoppedChild(id: string): Promise<void> {
+    let outcome: 'pushed' | 'failed' = 'failed';
+    let claimedAt: string | null = null;
+    try {
+        const claim = await claimStoppedPush(id);
+        if (!claim) return;
+        claimedAt = claim.claimedAt;
+        const result = await deliver(claim.run, { openPr: false });
+        if (result.failure) appLog().warn({ runId: id, failure: result.failure }, '[workflow] stopped For-each child: push failed');
+        else outcome = 'pushed';
+    } catch (err) {
+        // The worktree stays on disk when delivery fails.
+        appLog().warn({ err, runId: id }, '[workflow] stopped For-each child: push failed');
+    }
+    if (claimedAt === null) return;
+    // Only under this push's own lease: a push that outlived it was taken over
+    // by another process, whose outcome is the one that stands.
+    await db
+        .updateTable('workflow_runs')
+        .set({ stopped_push: outcome, stopped_push_claimed_at: null })
+        .where('id', '=', id)
+        .where('stopped_push', '=', 'pending')
+        .where('stopped_push_claimed_at', '=', claimedAt)
+        .execute()
+        .catch((err: unknown) => appLog().warn({ err, runId: id }, '[workflow] stopped For-each child: could not record the push'));
 }
 
 /**
@@ -2726,6 +2809,29 @@ async function requeueStoppedPushes(): Promise<number> {
 /** Resolves once every queued push of a stopped For-each child has been tried (tests, shutdown). */
 export function stoppedPushesSettled(): Promise<void> {
     return stoppedPushesIdle;
+}
+
+/**
+ * Shutdown: waits, at most `timeoutMs`, for the For-each begins and the
+ * stopped-child pushes this process started, and for any work those start in
+ * turn. False when time ran out: a begin cut short leaves its child to the
+ * reconcile tick, and a push cut short keeps its lease until a live replica's
+ * tick finds it stale.
+ */
+export async function backgroundWorkSettled(timeoutMs: number): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    const settled = (async (): Promise<true> => {
+        while (pendingBegins.size > 0 || stoppedPushesActive > 0) await Promise.all([foreachBeginsSettled(), stoppedPushesSettled()]);
+        return true;
+    })();
+    try {
+        return await Promise.race([settled, timedOut]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** Marks these runs cancelled if still in one of `from`; returns the ones it changed. */
@@ -2914,13 +3020,14 @@ function unmetDeps(alias: string): RawBuilder<{ id: string }> {
  */
 export async function repoAtLimitFor(
     itemId: string,
+    on: Kysely<DB> = db,
 ): Promise<{ repo_name: string; limit: number; holder_id: string; holder_title: string } | null> {
     const { rows } = await sql<{ repo_name: string; limit: number; holder_id: string; holder_title: string }>`select
             f.repo_name, f.repo_limit as "limit", f.holder_id, f.holder_title
         from items i
         cross join lateral (${fullRepos('i')}) f
         where i.id = ${itemId}
-        order by f.started_at, f.holder_id limit 1`.execute(db);
+        order by f.started_at, f.holder_id limit 1`.execute(on);
     return rows[0] ?? null;
 }
 

@@ -26,6 +26,7 @@ import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
 import { closeAllViewers, registerTerminalBus } from './services/terminal-relay.js';
 import { registerStaticWeb } from './plugins/static-web.js';
+import { backgroundWorkSettled } from './services/workflow-engine.js';
 
 const isDev = process.env['NODE_ENV'] !== 'production';
 
@@ -61,6 +62,8 @@ process.on('unhandledRejection', (reason) => {
 const ORPHAN_REAPER_INTERVAL_MS = 60_000;
 const ORPHAN_REAPER_PERIODIC_CUTOFF_MS = 30 * 60_000;
 const SHUTDOWN_FORCE_EXIT_MS = 25_000;
+/** The share of it For-each begins and stopped-child pushes get to settle. */
+const SHUTDOWN_BACKGROUND_MS = 10_000;
 let orphanReaperTimer: NodeJS.Timeout | null = null;
 let orphanReaperRunning = false;
 
@@ -271,6 +274,11 @@ async function main(): Promise<void> {
             // Requests still in flight finish here, while the row and the bus are up:
             // their broadcasts still reach peers, and runs they start are still claimable.
             await server.close();
+            // Work those requests and the ticks left running in the background (For-each
+            // begins, stopped-child pushes), bounded so the force-exit above never fires on it.
+            if (!(await backgroundWorkSettled(SHUTDOWN_BACKGROUND_MS))) {
+                server.log.warn(`[workflow] background work still running after ${SHUTDOWN_BACKGROUND_MS / 1000} s; exiting without it`);
+            }
             // A database already gone must not hold up the exit; the row then goes stale in 30 s.
             await stopReplica().catch((err: unknown) => {
                 server.log.warn({ err }, '[replica] could not mark this replica stopped');
