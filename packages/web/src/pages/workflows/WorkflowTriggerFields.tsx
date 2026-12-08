@@ -21,7 +21,7 @@ interface Props {
  * workflow's Sub-tasks step.
  */
 export function WorkflowTriggerFields({ workflow: wf, onChange, columns = 2 }: Props) {
-    if (wf.input_kind === 'sub_task') return null;
+    if (wf.input_kind === 'sub_task' || wf.input_kind === 'repo') return null;
     const needsTime = wf.schedule_preset === 'daily' || wf.schedule_preset === 'weekly';
 
     return (

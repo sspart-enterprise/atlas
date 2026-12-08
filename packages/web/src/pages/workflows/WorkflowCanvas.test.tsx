@@ -56,6 +56,72 @@ describe('WorkflowCanvas', () => {
         expect(canvas.querySelectorAll('.react-flow__node').length).toBe(4);
     });
 
+    it('draws For-each, Condition, HTTP, Extract and a skipped End with what each does', () => {
+        const at = (y: number) => ({ x: 0, y });
+        const graph = {
+            nodes: [
+                { id: 'start', type: 'start' as const, position: at(0) },
+                { id: 'fe', type: 'foreach' as const, sub_workflow_id: 'wf-loop', max_parallel: 3, position: at(130) },
+                { id: 'fe2', type: 'foreach' as const, position: at(260) },
+                { id: 'co', type: 'condition' as const, expression: 'a == b', position: at(390) },
+                { id: 'co2', type: 'condition' as const, position: at(520) },
+                { id: 'ht', type: 'http' as const, label: 'ping', http: { method: 'POST' as const, url: 'https://api.x.io/v1/a?q=1' }, position: at(650) },
+                { id: 'ht1', type: 'http' as const, http: { method: 'GET' as const, url: 'https://x.io/' }, position: at(660) },
+                { id: 'ht2', type: 'http' as const, http: { method: 'GET' as const, url: '{{base}}/x' }, position: at(670) },
+                { id: 'ht3', type: 'http' as const, position: at(680) },
+                { id: 'ex', type: 'extract' as const, label: 'ver', extract: { file: 'a.txt', mode: 'regex' as const, pattern: 'x', var: 'v' }, position: at(780) },
+                { id: 'ex2', type: 'extract' as const, position: at(910) },
+                { id: 'end', type: 'end' as const, result: 'skipped' as const, position: at(1040) },
+            ],
+            edges: [],
+        };
+        const flow = toFlow(graph);
+        const loop = makeWorkflow({ id: 'wf-loop', name: 'Per repo', input_kind: 'repo' });
+        renderWithProviders(
+            <WorkflowCanvas
+                nodes={flow.nodes}
+                edges={flow.edges}
+                context={context({ workflowsById: new Map([['wf-loop', loop]]) })}
+            />
+        );
+        expect(screen.getByText('Per repo')).toBeInTheDocument();
+        expect(screen.getByText('max 3 at once')).toBeInTheDocument();
+        expect(screen.getByText('Choose a loop workflow')).toBeInTheDocument();
+        expect(screen.getByText('max 5 at once')).toBeInTheDocument();
+        expect(screen.getByText('a == b')).toBeInTheDocument();
+        expect(screen.getByText('No expression yet')).toBeInTheDocument();
+        expect(screen.getAllByText('true')).toHaveLength(2);
+        expect(screen.getAllByText('false')).toHaveLength(2);
+        expect(screen.getByText('POST api.x.io/v1/a')).toBeInTheDocument();
+        expect(screen.getByText('GET x.io')).toBeInTheDocument();
+        expect(screen.getByText('GET {{base}}/x')).toBeInTheDocument();
+        expect(screen.getAllByText('No URL yet')).toHaveLength(1);
+        expect(screen.getByText('v ← a.txt')).toBeInTheDocument();
+        expect(screen.getByText('Not set up yet')).toBeInTheDocument();
+        expect(screen.getByText('Counts as skipped')).toBeInTheDocument();
+    });
+
+    it('shows a For-each step’s completed+skipped / total badge during a run', () => {
+        const graph = {
+            nodes: [
+                { id: 'start', type: 'start' as const, position: { x: 0, y: 0 } },
+                { id: 'fe', type: 'foreach' as const, sub_workflow_id: 'wf-loop', position: { x: 0, y: 130 } },
+            ],
+            edges: [],
+        };
+        const flow = toFlow(graph);
+        renderWithProviders(
+            <WorkflowCanvas
+                nodes={flow.nodes}
+                edges={flow.edges}
+                context={context({
+                    runStates: new Map([['fe', { state: 'current', visits: 1, foreach: { done: 3, total: 5 } }]]),
+                })}
+            />
+        );
+        expect(screen.getByTestId('foreach-progress')).toHaveTextContent('3/5');
+    });
+
     it('draws a gate step named after its checker agent', () => {
         // A Script step is named after the Owner's label, and its caption shows
         // the command that will run.

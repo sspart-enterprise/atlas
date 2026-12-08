@@ -95,6 +95,22 @@ function toUpdate(w: IWorkflow): UpdateWorkflowInput {
     };
 }
 
+/** What a fresh node starts with: the validator wants a name and a request or extract on HTTP and Extract steps. */
+function newNodeData(item: IPaletteItem): IWfNodeData {
+    switch (item.type) {
+        case 'agent':
+            return item.agent_id ? { agent_id: item.agent_id } : {};
+        case 'condition':
+            return { expression: '' };
+        case 'http':
+            return { label: 'http', http: { method: 'GET', url: '' } };
+        case 'extract':
+            return { label: 'extract', extract: { file: '', mode: 'regex', pattern: '', var: '' } };
+        default:
+            return {};
+    }
+}
+
 function graphErrorsOf(err: unknown): IWorkflowGraphError[] {
     if (!(err instanceof AtlasApiError)) return [];
     const details = err.details as { graph_errors?: IWorkflowGraphError[] } | undefined;
@@ -239,7 +255,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                     id,
                     type: item.type,
                     position,
-                    data: item.agent_id ? { agent_id: item.agent_id } : {},
+                    data: newNodeData(item),
                     selected: true,
                 };
                 return [...ns.map((n) => ({ ...n, selected: false })), node];
@@ -444,6 +460,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                                 <NodePalette
                                     agents={agents}
                                     showSubtasks={settings.input_kind === 'item'}
+                                    showForeach={settings.input_kind === 'none'}
                                     onAdd={(item) => addNode(item)}
                                 />
                             </Box>

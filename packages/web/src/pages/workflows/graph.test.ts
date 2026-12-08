@@ -67,6 +67,38 @@ describe('workflow graph helpers', () => {
         expect(nodeRunStates(run).get('build')).toEqual({ state: 'current', visits: 1, subtasks: { done: 1, started: 2 } });
     });
 
+    it('round-trips For-each, Condition, HTTP, Extract and End fields, only on their own step type', () => {
+        const at = { x: 0, y: 0 };
+        const graph = {
+            nodes: [
+                { id: 'fe', type: 'foreach' as const, sub_workflow_id: 'wf-loop', repo_ids: ['r1'], max_parallel: 3, position: at },
+                { id: 'co', type: 'condition' as const, expression: 'a == b', position: at },
+                { id: 'ht', type: 'http' as const, label: 'ping', http: { method: 'GET' as const, url: 'https://x.io/a' }, position: at },
+                { id: 'ex', type: 'extract' as const, label: 'v', extract: { file: 'a.txt', mode: 'regex' as const, pattern: 'x', var: 'y' }, position: at },
+                { id: 'en', type: 'end' as const, result: 'skipped' as const, position: at },
+            ],
+            edges: [],
+        };
+        const flow = toFlow(graph);
+        expect(toGraph(flow.nodes, flow.edges)).toEqual(graph);
+        // An empty repo list is "all repos": it is not written back.
+        const all = toFlow({ nodes: [{ id: 'fe', type: 'foreach', sub_workflow_id: 'w', repo_ids: [], position: at }], edges: [] });
+        expect(toGraph(all.nodes, all.edges).nodes[0]).not.toHaveProperty('repo_ids');
+        // A new Condition keeps its empty expression so the validator can flag it.
+        expect(toGraph([{ id: 'c', type: 'condition', position: at, data: {} }], []).nodes[0]).toMatchObject({ expression: '' });
+    });
+
+    it('shows a For-each step’s progress and state from the run’s per-step counts', () => {
+        const base = makeRunDetail();
+        const f = { node_id: 'loop', total: 4, pending: 0, running: 0, needs_attention: 0, completed: 2, skipped: 1, cancelled: 0, targets: [] };
+        const states = (over: Partial<typeof f>) =>
+            nodeRunStates(makeRunDetail({ graph_snapshot: base.graph_snapshot, steps: [], foreach: [{ ...f, ...over }] })).get('loop');
+        expect(states({ completed: 3, skipped: 1 })).toEqual({ state: 'done', visits: 1, foreach: { done: 4, total: 4 } });
+        expect(states({ running: 1, completed: 1 })).toMatchObject({ state: 'current', foreach: { done: 2, total: 4 } });
+        expect(states({ needs_attention: 1, completed: 1 })?.state).toBe('failed');
+        expect(states({ cancelled: 1, completed: 2 })?.state).toBe('cancelled');
+    });
+
     it('draws a connection back up the graph into the node’s side, and forward ones into its top', () => {
         const { edges } = toFlow(makeWorkflow().graph);
         expect(edges.find((e) => e.id === 'e1')).toMatchObject({ targetHandle: 'in', type: 'smoothstep' });

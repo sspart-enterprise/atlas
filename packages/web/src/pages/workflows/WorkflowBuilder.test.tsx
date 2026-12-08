@@ -573,6 +573,44 @@ describe('WorkflowBuilder', () => {
 
     // Dragging anything else (a file, selected text) over the canvas must not
     // conjure a node out of an unreadable payload.
+    it('adds a Condition node when its chip is dropped, and selects it', async () => {
+        mount(makeWorkflow());
+        const canvas = await screen.findByTestId('workflow-canvas');
+        fireEvent.drop(canvas, {
+            dataTransfer: dataTransfer(JSON.stringify({ type: 'condition' })),
+            clientX: 120,
+            clientY: 90,
+        });
+        await waitFor(() =>
+            expect(document.querySelectorAll('.react-flow__node[data-id^="condition"]')).toHaveLength(1)
+        );
+        expect(await screen.findByRole('heading', { name: 'Condition step' })).toBeInTheDocument();
+        // A fresh Condition has no expression: the client validator says so.
+        expect(await screen.findByTestId('graph-errors')).toBeInTheDocument();
+    });
+
+    it('adds HTTP and Extract nodes with the name and settings the validator wants', async () => {
+        const user = userEvent.setup();
+        mount(makeWorkflow());
+        await user.click(await screen.findByRole('button', { name: 'Add HTTP request' }));
+        expect(await screen.findByRole('heading', { name: 'HTTP step' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Name')).toHaveValue('http');
+        await user.click(screen.getByRole('button', { name: 'Add Extract' }));
+        expect(await screen.findByRole('heading', { name: 'Extract step' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Name')).toHaveValue('extract');
+    });
+
+    it('offers For each repo only on a project workflow', async () => {
+        mount(makeWorkflow({ input_kind: 'none' }));
+        expect(await screen.findByRole('button', { name: 'Add For each repo' })).toBeInTheDocument();
+    });
+
+    it('does not offer For each repo on a Task workflow', async () => {
+        mount(makeWorkflow({ input_kind: 'item' }));
+        await screen.findByRole('button', { name: 'Add Condition' });
+        expect(screen.queryByRole('button', { name: 'Add For each repo' })).toBeNull();
+    });
+
     it('ignores a drop that carries no palette payload', async () => {
         mount(makeWorkflow());
         const canvas = await screen.findByTestId('workflow-canvas');

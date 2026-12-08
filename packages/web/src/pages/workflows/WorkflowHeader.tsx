@@ -156,7 +156,7 @@ export function WorkflowHeader({
                 </Box>
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 1 }}>
                     {projectName} · {INPUT_KIND_LABEL[wf.input_kind]} ·{' '}
-                    {onScheduleChange && wf.input_kind !== 'sub_task' ? (
+                    {onScheduleChange && wf.input_kind !== 'sub_task' && wf.input_kind !== 'repo' ? (
                         <Box
                             component="button"
                             type="button"

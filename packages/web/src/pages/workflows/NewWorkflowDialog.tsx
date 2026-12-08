@@ -10,7 +10,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
-import { WORKFLOW_TRIGGERS, type WorkflowTrigger } from '@atlas/shared';
+import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useAgents } from '../../hooks/useAgents.js';
@@ -92,11 +92,14 @@ export function NewWorkflowDialog({
     open,
     onClose,
     templateId = BLANK,
+    inputKind,
 }: {
     open: boolean;
     onClose: () => void;
     /** Pre-selects a template (the marketplace's "Use in a project"). */
     templateId?: string;
+    /** Blank workflows are born with this input kind (the For-each inspector's "New loop workflow"). */
+    inputKind?: WorkflowInputKind;
 }) {
     const navigate = useNavigate();
     const { data: allProjects = [] } = useProjects();
@@ -133,7 +136,9 @@ export function NewWorkflowDialog({
                 ? await createBlank.mutateAsync({
                       name: 'Untitled workflow',
                       project_id: projectId,
-                      trigger,
+                      // A loop workflow only ever starts from a For-each step.
+                      trigger: inputKind === 'repo' ? 'manual' : trigger,
+                      ...(inputKind ? { input_kind: inputKind } : {}),
                       // Same seed the Start inspector uses: the API refuses a
                       // schedule trigger with no preset. The cadence is tuned
                       // afterwards from the header's schedule chip.

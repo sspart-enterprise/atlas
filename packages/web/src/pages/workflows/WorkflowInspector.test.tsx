@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { IAgent, IProject, IWorkflow, WorkflowNodeType } from '@atlas/shared';
-import { makeAgent, makeProject } from '../../test-utils/factories.js';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../test-setup.js';
+import { makeAgent, makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { WorkflowInspector } from './WorkflowInspector.js';
@@ -28,6 +30,11 @@ interface MountOptions {
 function mount(opts: MountOptions = {}) {
     const onChange = vi.fn();
     const onNodeData = vi.fn();
+    server.use(
+        http.get('http://localhost:3000/api/projects/:id/repos', () =>
+            HttpResponse.json([makeProjectRepo({ id: 'p1', name: 'atlas' })])
+        )
+    );
     renderWithProviders(
         <WorkflowInspector
             workflow={makeWorkflow(opts.workflow ?? {})}
@@ -466,5 +473,211 @@ describe('WorkflowInspector', () => {
         mount({ node: node('end'), workflow: { use_worktree: true } });
         expect(screen.getByRole('switch', { name: 'Use a worktree' })).toBeInTheDocument();
         expect(screen.queryByRole('switch', { name: /All steps share one checkout/ })).toBeNull();
+    });
+
+    // ─── For-each, Condition, HTTP, Extract ─────────────────────────────────
+
+    it('lists only repo workflows of the same project in the For-each picker', async () => {
+        const wfs = [
+            makeWorkflow({ id: 'loop', name: 'Per repo', input_kind: 'repo', project_id: 'p1' }),
+            makeWorkflow({ id: 'other-project', name: 'Elsewhere', input_kind: 'repo', project_id: 'p2' }),
+            makeWorkflow({ id: 'task', name: 'Per task', input_kind: 'item', project_id: 'p1' }),
+        ];
+        const { onNodeData } = mount({
+            node: node('foreach'),
+            workflow: { project_id: 'p1', input_kind: 'none' },
+            workflows: wfs,
+        });
+        openSelect('Loop workflow');
+        expect(screen.getByRole('option', { name: 'Per repo' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'Elsewhere' })).toBeNull();
+        expect(screen.queryByRole('option', { name: 'Per task' })).toBeNull();
+        await userEvent.click(screen.getByRole('option', { name: 'Per repo' }));
+        expect(onNodeData).toHaveBeenCalledWith({ sub_workflow_id: 'loop' });
+        expect(screen.getByRole('link', { name: 'New loop workflow' })).toHaveAttribute(
+            'href',
+            '/workflows?new=repo'
+        );
+    });
+
+    it('says so when the loop workflow is gone, and when there is none yet', () => {
+        mount({ node: node('foreach', { sub_workflow_id: 'gone' }), workflows: [] });
+        expect(screen.getByText(/no longer a loop workflow in this project/)).toBeInTheDocument();
+    });
+
+    it('guides the Owner to create a loop workflow first', () => {
+        mount({ node: node('foreach'), workflows: [] });
+        expect(screen.getByText(/Create a workflow with the "Once per repo" input first/)).toBeInTheDocument();
+    });
+
+    it('links to the picked loop workflow', () => {
+        mount({
+            node: node('foreach', { sub_workflow_id: 'loop' }),
+            workflow: { project_id: 'p1' },
+            workflows: [makeWorkflow({ id: 'loop', name: 'Per repo', input_kind: 'repo', project_id: 'p1' })],
+        });
+        expect(screen.getByRole('link', { name: 'Open Per repo' })).toHaveAttribute('href', '/workflows/loop');
+    });
+
+    it('picks repos (empty means All repos) and clamps max parallel to 1-50', async () => {
+        const { onNodeData } = mount({ node: node('foreach'), workflow: { project_id: 'p1' } });
+        expect(screen.getByText('All repos')).toBeInTheDocument();
+        openSelect('Repos');
+        await userEvent.click(await screen.findByRole('option', { name: 'atlas' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({ repo_ids: ['p1'] });
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '99' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: 50 });
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '0' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: 1 });
+    });
+
+    it('puts max parallel back to the default when its field is emptied', () => {
+        const { onNodeData } = mount({ node: node('foreach', { max_parallel: 8 }) });
+        fireEvent.change(screen.getByLabelText('Max parallel'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ max_parallel: undefined });
+    });
+
+    it('shows the picked repo names, and clears the list when the last one is unpicked', async () => {
+        const { onNodeData } = mount({ node: node('foreach', { repo_ids: ['p1'] }), workflow: { project_id: 'p1' } });
+        expect(await screen.findByText('atlas')).toBeInTheDocument();
+        openSelect('Repos');
+        await userEvent.click(await screen.findByRole('option', { name: 'atlas' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({ repo_ids: undefined });
+    });
+
+    it('shows the parser error for a bad Condition expression, with the operators in the help', () => {
+        const { onNodeData } = mount({ node: node('condition', { expression: 'a ~= b' }) });
+        expect(screen.getByText(/Write the condition as "variable operator value"/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'a == b' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ expression: 'a == b' });
+    });
+
+    it('lists the operators while the expression is valid or still empty', () => {
+        mount({ node: node('condition', { expression: 'build.status == 200' }) });
+        expect(screen.getByText(/Operators: == != contains > < >= <= exists/)).toBeInTheDocument();
+        expect(screen.queryByText(/Write the condition as/)).toBeNull();
+    });
+
+    it('edits an HTTP step: method, URL, body, timeout, name and route on status', async () => {
+        const { onNodeData } = mount({
+            node: node('http', { label: 'ping', http: { method: 'GET', url: 'https://x.io' } }),
+        });
+        expect(screen.getByText('Use {{var}} for run variables and {{secret:NAME}} for project credentials')).toBeInTheDocument();
+        openSelect('Method');
+        await userEvent.click(await screen.findByRole('option', { name: 'POST' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'POST', url: 'https://x.io' } });
+        fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://y.io' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://y.io' } });
+        fireEvent.change(screen.getByLabelText('Body'), { target: { value: '{}' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://x.io', body: '{}' } });
+        fireEvent.change(screen.getByLabelText('Body'), { target: { value: '' } });
+        fireEvent.change(screen.getByLabelText('Timeout (seconds)'), { target: { value: '500' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'https://x.io', timeout_s: 300 } });
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ label: undefined });
+        const toggle = screen.getByRole('switch', { name: 'Route on status' });
+        expect(toggle).toBeChecked();
+        await userEvent.click(toggle);
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'https://x.io', route_on_status: false },
+        });
+    });
+
+    it('turns Route on status back on by dropping the flag', async () => {
+        const { onNodeData } = mount({
+            node: node('http', { label: 'p', http: { method: 'GET', url: 'u', route_on_status: false } }),
+        });
+        await userEvent.click(screen.getByRole('switch', { name: 'Route on status' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u' } });
+    });
+
+    it('edits HTTP headers and the pick list as key/value rows', async () => {
+        const { onNodeData } = mount({
+            node: node('http', {
+                label: 'p',
+                http: { method: 'GET', url: 'u', headers: { A: '1' }, pick: { id: '$.id' } },
+            }),
+        });
+        fireEvent.change(screen.getByLabelText('Header 1'), { target: { value: 'B' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'u', headers: { B: '1' }, pick: { id: '$.id' } },
+        });
+        fireEvent.change(screen.getByLabelText('Header value 1'), { target: { value: '2' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'u', headers: { A: '2' }, pick: { id: '$.id' } },
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Remove header 1' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'u', pick: { id: '$.id' } },
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'u', headers: { A: '1', '': '' }, pick: { id: '$.id' } },
+        });
+        fireEvent.change(screen.getByLabelText('JSON path 1'), { target: { value: '$.name' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            http: { method: 'GET', url: 'u', headers: { A: '1' }, pick: { id: '$.name' } },
+        });
+    });
+
+    it('starts an HTTP step with no request set from a GET', () => {
+        mount({ node: node('http') });
+        expect(screen.getByLabelText('URL')).toHaveValue('');
+    });
+
+    it('edits an Extract step and calls the pattern "Tag name" in xml mode', async () => {
+        const { onNodeData } = mount({
+            node: node('extract', {
+                label: 'ver',
+                extract: { file: 'pom.xml', mode: 'xml', pattern: 'version', var: 'v' },
+            }),
+        });
+        expect(screen.getByLabelText('Tag name')).toHaveValue('version');
+        expect(screen.queryByLabelText('Pattern')).toBeNull();
+        fireEvent.change(screen.getByLabelText('File'), { target: { value: 'a.xml' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            extract: { file: 'a.xml', mode: 'xml', pattern: 'version', var: 'v' },
+        });
+        fireEvent.change(screen.getByLabelText('Tag name'), { target: { value: 'id' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            extract: { file: 'pom.xml', mode: 'xml', pattern: 'id', var: 'v' },
+        });
+        fireEvent.change(screen.getByLabelText('Variable name'), { target: { value: 'w' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            extract: { file: 'pom.xml', mode: 'xml', pattern: 'version', var: 'w' },
+        });
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'x' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ label: 'x' });
+        openSelect('Mode');
+        await userEvent.click(await screen.findByRole('option', { name: 'json' }));
+        expect(onNodeData).toHaveBeenLastCalledWith({
+            extract: { file: 'pom.xml', mode: 'json', pattern: 'version', var: 'v' },
+        });
+    });
+
+    it('labels the Extract pattern "Pattern" outside xml mode, even before it is set up', () => {
+        mount({ node: node('extract') });
+        expect(screen.getByLabelText('Pattern')).toHaveValue('');
+    });
+
+    // ─── End: counts as skipped ─────────────────────────────────────────────
+
+    it('offers Counts as skipped on a repo workflow End, and saves it', async () => {
+        const { onNodeData } = mount({ node: node('end'), workflow: { input_kind: 'repo' } });
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Counts as skipped' }));
+        expect(onNodeData).toHaveBeenCalledWith({ result: 'skipped' });
+    });
+
+    it('unticks Counts as skipped by dropping the result', async () => {
+        const { onNodeData } = mount({ node: node('end', { result: 'skipped' }), workflow: { input_kind: 'repo' } });
+        const box = screen.getByRole('checkbox', { name: 'Counts as skipped' });
+        expect(box).toBeChecked();
+        await userEvent.click(box);
+        expect(onNodeData).toHaveBeenCalledWith({ result: undefined });
+    });
+
+    it('hides Counts as skipped unless the workflow runs once per repo', () => {
+        mount({ node: node('end'), workflow: { input_kind: 'item' } });
+        expect(screen.queryByRole('checkbox', { name: 'Counts as skipped' })).toBeNull();
     });
 });

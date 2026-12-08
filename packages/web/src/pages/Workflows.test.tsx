@@ -33,7 +33,7 @@ const DEV_TEMPLATE: IWorkflowTemplate = {
     graph: makeWorkflow().graph,
 };
 
-function mount(workflows = [makeWorkflow()]) {
+function mount(workflows = [makeWorkflow()], entry = '/workflows') {
     server.use(
         http.get(`${BASE}/workflows`, () => HttpResponse.json(workflows)),
         http.get(`${BASE}/workflows/templates`, () => HttpResponse.json([DEV_TEMPLATE])),
@@ -49,13 +49,29 @@ function mount(workflows = [makeWorkflow()]) {
             <Route path="/workflows" element={<Workflows />} />
             <Route path="/workflows/:id" element={<div>builder page</div>} />
         </Routes>,
-        { initialEntries: ['/workflows'] }
+        { initialEntries: [entry] }
     );
 }
 
 describe('Workflows page', () => {
     beforeEach(() => {
         isMobile = false;
+    });
+
+    it('opens the create flow with the repo input kind when sent from a For-each step', async () => {
+        let body: unknown = null;
+        server.use(
+            http.post(`${BASE}/workflows`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(makeWorkflow({ id: 'wf-new' }), { status: 201 });
+            })
+        );
+        mount([makeWorkflow()], '/workflows?new=repo');
+        await userEvent.click(await screen.findByRole('combobox', { name: 'Project' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Atlas' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
+        await screen.findByText('builder page');
+        expect(body).toMatchObject({ project_id: 'p1', input_kind: 'repo', trigger: 'manual' });
     });
 
     it('renders a card per workflow', async () => {

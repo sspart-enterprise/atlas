@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -184,7 +184,11 @@ export function Workflows() {
     const navigate = useNavigate();
     const { data: workflows, isLoading, error } = useWorkflows();
     const { data: projects = [] } = useProjects();
-    const [newOpen, setNewOpen] = useState(false);
+    // `/workflows?new=repo` (the For-each inspector's "New loop workflow") opens the create flow
+    // with the repo input kind preset.
+    const [params] = useSearchParams();
+    const presetKind = params.get('new') === 'repo' ? ('repo' as const) : undefined;
+    const [newOpen, setNewOpen] = useState(presetKind !== undefined);
     const [importOpen, setImportOpen] = useState(false);
     // Creating or importing a workflow needs admin on some project.
     const roleOf = useProjectRoles(projects.map((p) => p.id));
@@ -337,7 +341,13 @@ export function Workflows() {
                 </Box>
             )}
 
-            {newOpen && <NewWorkflowDialog open onClose={() => setNewOpen(false)} />}
+            {newOpen && (
+                <NewWorkflowDialog
+                    open
+                    onClose={() => setNewOpen(false)}
+                    {...(presetKind ? { inputKind: presetKind } : {})}
+                />
+            )}
             {importOpen && <ImportWorkflowDialog open onClose={() => setImportOpen(false)} />}
             {canCreate && <PageFab onClick={() => setNewOpen(true)} label="New workflow" />}
         </Box>

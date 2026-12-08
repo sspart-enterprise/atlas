@@ -11,7 +11,7 @@ import { NewWorkflowDialog } from './NewWorkflowDialog.js';
 
 const BASE = 'http://localhost:3000/api';
 
-function mount(templateId?: string) {
+function mount(templateId?: string, inputKind?: 'repo') {
     const onClose = vi.fn();
     server.use(
         http.get(`${BASE}/workflows/templates`, () => HttpResponse.json(makeTemplates())),
@@ -22,7 +22,7 @@ function mount(templateId?: string) {
             HttpResponse.json([makeProject({ id: 'p1', name: 'Atlas' })])
         )
     );
-    const dialog = <NewWorkflowDialog open onClose={onClose} {...(templateId ? { templateId } : {})} />;
+    const dialog = <NewWorkflowDialog open onClose={onClose} {...(templateId ? { templateId } : {})} {...(inputKind ? { inputKind } : {})} />;
     renderWithProviders(
         <Routes>
             <Route path="/workflows" element={dialog} />
@@ -39,6 +39,26 @@ async function pickProject() {
 }
 
 describe('NewWorkflowDialog', () => {
+    it('creates a blank loop workflow with the repo input kind and a manual trigger', async () => {
+        let body: unknown = null;
+        server.use(
+            http.post(`${BASE}/workflows`, async ({ request }) => {
+                body = await request.json();
+                return HttpResponse.json(makeWorkflow({ id: 'wf-new' }), { status: 201 });
+            })
+        );
+        mount(undefined, 'repo');
+        await pickProject();
+        await userEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
+        expect(await screen.findByText('Builder page')).toBeInTheDocument();
+        expect(body).toEqual({
+            name: 'Untitled workflow',
+            project_id: 'p1',
+            trigger: 'manual',
+            input_kind: 'repo',
+        });
+    });
+
     it('creates a blank scheduled workflow seeded with a daily preset', async () => {
         let body: unknown = null;
         server.use(

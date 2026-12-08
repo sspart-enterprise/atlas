@@ -49,14 +49,14 @@ export const INPUT_KIND_LABEL: Record<WorkflowInputKind, string> = {
     item: 'Per Task',
     none: 'Project run',
     sub_task: 'Sub-task workflow',
-    repo: 'Repo workflow',
+    repo: 'Once per repo (from a For-each step)',
 };
 
 export const INPUT_KIND_HINT: Record<WorkflowInputKind, string> = {
     item: 'Each ready Task assigned to this workflow, on its own branch',
     none: 'Runs on the project',
     sub_task: 'Runs inside a Task workflow’s Sub-tasks step, one sub-task at a time',
-    repo: 'Runs once per repo, from a For-each step',
+    repo: 'Each run works on a single repo of the project',
 };
 
 export function deliveryLabel(

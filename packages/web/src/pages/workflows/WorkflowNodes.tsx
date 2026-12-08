@@ -255,7 +255,7 @@ function Caption({ children, mono }: { children: ReactNode; mono?: boolean }) {
     );
 }
 
-function FailLabel() {
+function FailLabel({ children = 'fail' }: { children?: string }) {
     return (
         <Typography
             sx={{
@@ -271,7 +271,29 @@ function FailLabel() {
                 pointerEvents: 'none',
             }}
         >
-            fail
+            {children}
+        </Typography>
+    );
+}
+
+/** A Condition's pass handle is "true": it sits beside the bottom handle. */
+function TrueLabel() {
+    return (
+        <Typography
+            sx={{
+                position: 'absolute',
+                left: '50%',
+                bottom: 2,
+                ml: 2.5,
+                fontSize: 9.5,
+                fontWeight: 600,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                color: ATLAS_PALETTE.successFg,
+                pointerEvents: 'none',
+            }}
+        >
+            true
         </Typography>
     );
 }
@@ -461,14 +483,127 @@ function ScriptNode({ id, data, selected }: NodeProps<WfNode>) {
     );
 }
 
-function EndNode({ id, selected }: NodeProps<WfNode>) {
+function PassFailHandles() {
+    return (
+        <>
+            <TargetHandles />
+            <Handle type="source" position={Position.Bottom} id="pass" className="wf-handle-pass" />
+            <Handle type="source" position={Position.Right} id="fail" className="wf-handle-fail" />
+            <FailLabel />
+        </>
+    );
+}
+
+function ForeachNode({ id, data, selected }: NodeProps<WfNode>) {
+    const { workflowsById, runStates } = useContext(CanvasContext);
+    const loop = data.sub_workflow_id ? workflowsById.get(data.sub_workflow_id) : undefined;
+    const progress = runStates?.get(id)?.foreach;
+    const accent = ATLAS_PALETTE.brandBlue;
+    return (
+        <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
+            <Glyph name="loop" color={ATLAS_PALETTE.accentFg} bg={ATLAS_PALETTE.accentSoft} />
+            <Box sx={{ minWidth: 0, pr: 8 }}>
+                <Title>{loop?.name ?? 'Choose a loop workflow'}</Title>
+                <Caption>max {data.max_parallel ?? 5} at once</Caption>
+            </Box>
+            {progress && (
+                <Box
+                    data-testid="foreach-progress"
+                    sx={{
+                        position: 'absolute',
+                        bottom: -9,
+                        left: 12,
+                        px: 1.5,
+                        height: 18,
+                        borderRadius: '9px',
+                        background: ATLAS_PALETTE.slate,
+                        color: ATLAS_PALETTE.white,
+                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                    }}
+                >
+                    {progress.done}/{progress.total}
+                </Box>
+            )}
+        </NodeShell>
+    );
+}
+
+function ConditionNode({ id, data, selected }: NodeProps<WfNode>) {
+    const expression = (data.expression ?? '').trim();
+    return (
+        <NodeShell
+            id={id}
+            selected={selected}
+            accent={ATLAS_PALETTE.warning}
+            handles={
+                <>
+                    <TargetHandles />
+                    <Handle type="source" position={Position.Bottom} id="pass" className="wf-handle-pass" />
+                    <Handle type="source" position={Position.Right} id="fail" className="wf-handle-fail" />
+                    <TrueLabel />
+                    <FailLabel>false</FailLabel>
+                </>
+            }
+        >
+            <Glyph name="fork_right" color={ATLAS_PALETTE.warnFg} bg={ATLAS_PALETTE.warnSoft} />
+            <Box sx={{ minWidth: 0, pr: 8 }}>
+                <Title>Condition</Title>
+                <Caption mono>{expression || 'No expression yet'}</Caption>
+            </Box>
+        </NodeShell>
+    );
+}
+
+/** `https://api.example.com/v1/x?y=1` as `api.example.com/v1/x`; a template or bad URL stays as typed. */
+function hostPath(url: string): string {
+    try {
+        const u = new URL(url);
+        return `${u.host}${u.pathname === '/' ? '' : u.pathname}`;
+    } catch {
+        return url;
+    }
+}
+
+function HttpNode({ id, data, selected }: NodeProps<WfNode>) {
+    const accent = ATLAS_PALETTE.brandBlue;
+    const req = data.http;
+    return (
+        <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
+            <Glyph name="api" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
+            <Box sx={{ minWidth: 0, pr: 8 }}>
+                <Title>{data.label?.trim() || 'HTTP request'}</Title>
+                <Caption mono>{req?.url ? `${req.method} ${hostPath(req.url)}` : 'No URL yet'}</Caption>
+            </Box>
+        </NodeShell>
+    );
+}
+
+function ExtractNode({ id, data, selected }: NodeProps<WfNode>) {
+    const accent = ATLAS_PALETTE.warnFg;
+    const ex = data.extract;
+    return (
+        <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
+            <Glyph name="search" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
+            <Box sx={{ minWidth: 0, pr: 8 }}>
+                <Title>{data.label?.trim() || 'Extract'}</Title>
+                <Caption mono>{ex?.var && ex.file ? `${ex.var} ← ${ex.file}` : 'Not set up yet'}</Caption>
+            </Box>
+        </NodeShell>
+    );
+}
+
+function EndNode({ id, data, selected }: NodeProps<WfNode>) {
     const { delivery } = useContext(CanvasContext);
     return (
         <NodeShell id={id} selected={selected} pill handles={<TargetHandles />}>
             <Glyph name="flag" color={ATLAS_PALETTE.successFg} bg={ATLAS_PALETTE.successSoft} />
             <Box sx={{ minWidth: 0 }}>
                 <Title>End</Title>
-                <Caption>{deliveryLabel(delivery)}</Caption>
+                <Caption>{data.result === 'skipped' ? 'Counts as skipped' : deliveryLabel(delivery)}</Caption>
             </Box>
         </NodeShell>
     );
@@ -480,5 +615,9 @@ export const NODE_TYPES = {
     owner: OwnerNode,
     subtasks: SubtasksNode,
     script: ScriptNode,
+    foreach: ForeachNode,
+    condition: ConditionNode,
+    http: HttpNode,
+    extract: ExtractNode,
     end: EndNode,
 };

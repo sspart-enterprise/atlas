@@ -7,6 +7,8 @@ import {
 } from '@xyflow/react';
 import type {
     IWorkflowEdge,
+    IWorkflowExtract,
+    IWorkflowHttp,
     IWorkflowGraph,
     IWorkflowRunDetail,
     RunStatus,
@@ -35,6 +37,16 @@ export interface IWfNodeData extends Record<string, unknown> {
     label?: string | undefined;
     /** Script steps only: the command Atlas runs. */
     command?: string | undefined;
+    /** For-each steps only: the repos to loop over; unset means every repo. */
+    repo_ids?: string[] | undefined;
+    /** For-each steps only: how many repo runs go at once (1-50). */
+    max_parallel?: number | undefined;
+    /** Condition steps only: `<var> <op> <value>` or `<var> exists`. */
+    expression?: string | undefined;
+    http?: IWorkflowHttp | undefined;
+    extract?: IWorkflowExtract | undefined;
+    /** End steps only: `skipped` ends a For-each child as skipped. */
+    result?: 'skipped' | undefined;
 }
 export type WfNode = Node<IWfNodeData, WorkflowNodeType>;
 /** `pathOptions` is a render-time lane assignment (see `routeEdges`); `toGraph` drops it. */
@@ -165,6 +177,12 @@ export function toFlow(graph: IWorkflowGraph): { nodes: WfNode[]; edges: WfEdge[
                 ...(n.sub_workflow_id ? { sub_workflow_id: n.sub_workflow_id } : {}),
                 ...(n.label ? { label: n.label } : {}),
                 ...(n.command !== undefined ? { command: n.command } : {}),
+                ...(n.repo_ids ? { repo_ids: n.repo_ids } : {}),
+                ...(n.max_parallel !== undefined ? { max_parallel: n.max_parallel } : {}),
+                ...(n.expression !== undefined ? { expression: n.expression } : {}),
+                ...(n.http ? { http: n.http } : {}),
+                ...(n.extract ? { extract: n.extract } : {}),
+                ...(n.result ? { result: n.result } : {}),
             },
             deletable: n.type !== 'start',
         })),
@@ -184,6 +202,16 @@ export function toGraph(nodes: WfNode[], edges: WfEdge[]): IWorkflowGraph {
             // An empty command is kept on a Script step: "not typed yet" is what
             // the run page reads, and dropping the key would look like a bug.
             ...(n.type === 'script' ? { command: n.data.command ?? '' } : {}),
+            // The type-specific fields below are validated as "only on this step
+            // type", so they are written only for the type that owns them.
+            ...(n.type === 'foreach' && n.data.repo_ids?.length ? { repo_ids: n.data.repo_ids } : {}),
+            ...(n.type === 'foreach' && n.data.max_parallel !== undefined
+                ? { max_parallel: n.data.max_parallel }
+                : {}),
+            ...(n.type === 'condition' ? { expression: n.data.expression ?? '' } : {}),
+            ...(n.type === 'http' && n.data.http ? { http: n.data.http } : {}),
+            ...(n.type === 'extract' && n.data.extract ? { extract: n.data.extract } : {}),
+            ...(n.type === 'end' && n.data.result ? { result: n.data.result } : {}),
         })),
         edges: edges.map((e) => ({
             id: e.id,
@@ -221,6 +249,8 @@ export interface INodeRunInfo {
     visits: number;
     /** Sub-tasks steps: how many of the sub-task runs they started have finished. */
     subtasks?: { done: number; started: number };
+    /** For-each steps: repo runs that are finished (completed or skipped) of the total. */
+    foreach?: { done: number; total: number };
 }
 
 const STEP_STATE: Record<RunStatus, NodeRunState> = {
@@ -264,6 +294,18 @@ export function nodeRunStates(run: IWorkflowRunDetail): Map<string, INodeRunInfo
             visits: 1,
             subtasks: { done, started: kids.length },
         });
+    }
+    for (const f of run.foreach) {
+        const done = f.completed + f.skipped;
+        const state: NodeRunState =
+            f.needs_attention > 0
+                ? 'failed'
+                : f.pending + f.running > 0
+                  ? 'current'
+                  : f.cancelled > 0
+                    ? 'cancelled'
+                    : 'done';
+        out.set(f.node_id, { state, visits: out.get(f.node_id)?.visits ?? 1, foreach: { done, total: f.total } });
     }
     const mark = (id: string | null, state: NodeRunState) => {
         if (id) out.set(id, { ...out.get(id), state, visits: out.get(id)?.visits ?? 1 });
