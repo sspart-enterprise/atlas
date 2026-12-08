@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CreateWorkflowSchema, UpdateWorkflowSchema, WorkflowGraphSchema, WorkflowStepSchema, buildWorkflowGraph } from '@atlas/shared';
-import type { IWorkflowGraph, WorkflowStep } from '@atlas/shared';
+import { CreateWorkflowSchema, FOREACH_CHILD_STATES, UpdateWorkflowSchema, WorkflowGraphSchema, WorkflowStepSchema, buildWorkflowGraph, foreachChildState } from '@atlas/shared';
+import type { ForeachChildState, IWorkflowGraph, WorkflowInputKind, WorkflowRunStatus, WorkflowStep } from '@atlas/shared';
 import type { ToolRegistration } from '../registrations.js';
 import { defined, toToolResult } from './util.js';
 
@@ -30,30 +30,22 @@ const stepsOrGraph = {
     graph: WorkflowGraphSchema.optional(),
 };
 
-function graphFrom(a: { steps?: WorkflowStep[]; graph?: IWorkflowGraph }): IWorkflowGraph | undefined {
-    return a.steps ? buildWorkflowGraph(a.steps) : a.graph;
+/** `inputKind`, when the call names one, lets the builder refuse `'skip'` outside a repo workflow before the API is asked. */
+function graphFrom(a: { steps?: WorkflowStep[]; graph?: IWorkflowGraph }, inputKind?: unknown): IWorkflowGraph | undefined {
+    return a.steps ? buildWorkflowGraph(a.steps, inputKind as WorkflowInputKind | undefined) : a.graph;
 }
 
-const CHILD_STATES = ['pending', 'running', 'needs_attention', 'completed', 'skipped', 'cancelled'] as const;
-type ChildState = (typeof CHILD_STATES)[number];
+type ChildState = ForeachChildState;
 
 interface RunWithChildren {
     foreach: Array<{ targets: Array<{ repo_id: string; repo_name: string }> }>;
-    repo_children: Array<{ repo_id: string | null; status: string; result: string | null; superseded_at: string | null }>;
-}
-
-// The API's `childState` (services/workflow-foreach.ts) re-derived: MCP cannot import @atlas/api.
-function stateOf(c: { status: string; result: string | null }): ChildState {
-    if (c.status === 'running') return 'running';
-    if (c.status === 'completed') return c.result === 'skipped' ? 'skipped' : 'completed';
-    if (c.status === 'cancelled') return 'cancelled';
-    return 'needs_attention'; // waiting_for_owner, error
+    repo_children: Array<{ repo_id: string | null; status: WorkflowRunStatus; result: 'skipped' | null; superseded_at: string | null }>;
 }
 
 /** Keep the live (not superseded) repo runs in one state; `pending` has no run, so list the targets without one. */
 function filterChildren(run: RunWithChildren, state: ChildState): RunWithChildren & { repo_pending?: Array<{ repo_id: string; repo_name: string }> } {
     const live = run.repo_children.filter((c) => !c.superseded_at);
-    if (state !== 'pending') return { ...run, repo_children: live.filter((c) => stateOf(c) === state) };
+    if (state !== 'pending') return { ...run, repo_children: live.filter((c) => foreachChildState(c) === state) };
     const started = new Set(live.map((c) => c.repo_id));
     const seen = new Set<string>();
     const repo_pending = run.foreach
@@ -124,7 +116,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         confirm: true,
         inputSchema: { ...CreateWorkflowSchema.shape, ...stepsOrGraph },
         handler: async ({ steps, graph, ...settings }: { steps?: WorkflowStep[]; graph?: IWorkflowGraph } & Record<string, unknown>, { client }) => {
-            const built = graphFrom(defined({ steps, graph }));
+            const built = graphFrom(defined({ steps, graph }), settings['input_kind'] ?? 'item');
             return toToolResult(await client.call('POST', '/api/workflows', { ...settings, ...(built ? { graph: built } : {}) }));
         },
     },
@@ -139,7 +131,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         confirm: true,
         inputSchema: { id: z.string().min(1), ...UpdateWorkflowSchema.shape, ...stepsOrGraph },
         handler: async ({ id, steps, graph, ...settings }: { id: string; steps?: WorkflowStep[]; graph?: IWorkflowGraph } & Record<string, unknown>, { client }) => {
-            const built = graphFrom(defined({ steps, graph }));
+            const built = graphFrom(defined({ steps, graph }), settings['input_kind']);
             return toToolResult(await client.call('PATCH', `/api/workflows/${enc(id)}`, { ...settings, ...(built ? { graph: built } : {}) }));
         },
     },
@@ -198,12 +190,12 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         name: 'get_workflow_run',
         title: 'Get a workflow run',
         description:
-            'Run `run_id`: status, the step it is on, each step’s outcome and cost, sub-task runs, `vars`, and for For-each steps `foreach` (counts per step) and `repo_children` (one run per repo). `children_status` keeps only the repo runs in that state; `pending` instead lists the repos not started yet as `repo_pending`.',
+            'Run `run_id`: status, the step it is on, each step’s outcome and cost, sub-task runs, its own `vars`, and for For-each steps `foreach` (counts per step) and `repo_children` (one run per repo, without vars: get_workflow_run on a child for its own). `children_status` keeps only the repo runs in that state; `pending` instead lists the repos not started yet as `repo_pending`.',
         group_name: 'WORKFLOWS',
         sort_order: 90,
         audience: 'assistant',
         risk: 'read',
-        inputSchema: { run_id: z.string().min(1), children_status: z.enum(CHILD_STATES).optional() },
+        inputSchema: { run_id: z.string().min(1), children_status: z.enum(FOREACH_CHILD_STATES).optional() },
         handler: async ({ run_id, children_status }: { run_id: string; children_status?: ChildState }, { client }) => {
             const run = await client.call<RunWithChildren>('GET', `/api/workflow-runs/${enc(run_id)}`);
             return toToolResult(children_status ? filterChildren(run, children_status) : run);

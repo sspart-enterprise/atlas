@@ -98,7 +98,6 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
         // repo_name is joined by the callers that need it (`getRun`'s repo children).
-        vars: (row['vars'] as Record<string, string> | null) ?? {},
         repo_id: (row['repo_id'] as string | null) ?? null,
         result: (row['result'] as 'skipped' | null) ?? null,
         superseded_at: (row['superseded_at'] as string | null) ?? null,
@@ -680,6 +679,11 @@ export const workflowsService = {
         return rows.map((r) => asRunSummary(r as never));
     },
 
+    /** Whether the run exists: a route that only needs its 404 (its authz rule already checked access) reads one key, not the detail. */
+    async runExists(runId: string): Promise<boolean> {
+        return (await db.selectFrom('workflow_runs').select('id').where('id', '=', runId).executeTakeFirst()) !== undefined;
+    },
+
     async getRun(runId: string): Promise<IWorkflowRunDetail | null> {
         const row = await db
             .selectFrom('workflow_runs as wr')
@@ -730,6 +734,8 @@ export const workflowsService = {
         const repoChildren = kids.filter((c) => c.foreach_child);
         return {
             ...asRunSummary(row as never),
+            // Only the run itself carries its vars: up to 256 x 4 KB, they would repeat per list row and per child.
+            vars: (row.vars as Record<string, string> | null) ?? {},
             workflow_name: row.workflow_name,
             item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),

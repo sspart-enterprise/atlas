@@ -70,6 +70,31 @@ describe('runHttpAction', () => {
         const r = await runHttpAction({ method: 'GET', url: `${base}/{{x}}`, headers: { A: '{{secret:T}}' } }, {}, {});
         expect(r).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('secret:T') });
     });
+    it('URL-encodes var values in the URL; the body takes them raw', async () => {
+        let body = '';
+        respond = (res) => {
+            const chunks: Buffer[] = [];
+            last?.on('data', (c: Buffer) => chunks.push(c));
+            last?.on('end', () => {
+                body = Buffer.concat(chunks).toString();
+                res.writeHead(200).end('ok');
+            });
+        };
+        await runHttpAction({ method: 'POST', url: `${base}/q?v={{v}}`, body: '{{v}}' }, { v: 'a b&c' }, {});
+        expect(last?.url).toBe('/q?v=a%20b%26c');
+        expect(body).toBe('a b&c');
+    });
+    it('reads at most 1 MiB of the body, so a pick on a larger one fails and says why', async () => {
+        respond = (res) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ pad: 'p'.repeat(2_000_000), v: 1 }));
+        const r = await runHttpAction({ method: 'GET', url: base, pick: { v: 'v' } }, {}, {});
+        expect(r).toMatchObject({ kind: 'fail', vars: { status: '200' }, summary: expect.stringContaining('over 1 MiB, so nothing was picked') });
+        respond = (res) => res.writeHead(204).end();
+        expect(await runHttpAction({ method: 'GET', url: base }, {}, {})).toMatchObject({ kind: 'pass', vars: { status: '204', body: '' } });
+    });
+    it('clamps timeout_s to at least 1 second at run time', async () => {
+        respond = (res) => void setTimeout(() => res.end(), 2000).unref();
+        expect(await runHttpAction({ method: 'GET', url: base, timeout_s: 0 }, {}, {})).toEqual({ kind: 'unavailable', reason: 'the request timed out after 1s' });
+    }, 10_000);
     it('sends the secret in a header and body and keeps it out of the result', async () => {
         let body = '';
         respond = (res) => {
@@ -102,6 +127,7 @@ describe('runExtractAction', () => {
         await writeFile(join(repo, 'Dir.props'), '<Import Version="1.2.3" />');
         await writeFile(join(repo, 'global.json'), '{"sdk":{"version":"8.0.100"}}');
         await writeFile(join(repo, 'big.txt'), `Version="big"${' '.repeat(1_153_434)}`);
+        await writeFile(join(repo, '..dotted.props'), '<Import Version="4.5.6" />');
         const outside = await mkdtemp(join(tmpdir(), 'atlas-outside-'));
         await writeFile(join(outside, 'secret.txt'), 'Version="9"');
         await symlink(join(outside, 'secret.txt'), join(repo, 'link.txt'));
@@ -124,8 +150,17 @@ describe('runExtractAction', () => {
         expect((await runExtractAction({ file: 'global.json', mode: 'json', pattern: 'nope', var: 'x' }, repo)).kind).toBe('fail');
         expect((await runExtractAction({ file: 'missing/*.json', mode: 'json', pattern: 'a', var: 'x' }, repo)).kind).toBe('fail');
     });
-    it('skips a file over 1 MiB, so the step fails not-found', async () => {
-        expect((await runExtractAction({ file: 'big.txt', mode: 'regex', pattern: 'Version="([^"]+)"', var: 'x' }, repo)).kind).toBe('fail');
+    it('skips a file over 1 MiB, and the fail summary says so', async () => {
+        expect(await runExtractAction({ file: 'big.txt', mode: 'regex', pattern: 'Version="([^"]+)"', var: 'x' }, repo)).toEqual({ kind: 'fail', vars: {}, summary: 'skipped 1 file over 1 MiB' });
+    });
+    it('reads a file whose name starts with ..', async () => {
+        expect(await runExtractAction({ file: '..dotted.props', mode: 'regex', pattern: 'Version="([^"]+)"', var: 'v' }, repo)).toMatchObject({ kind: 'pass', vars: { v: '4.5.6' } });
+    });
+    it('refuses a brace glob that expands out of the repo', async () => {
+        expect(await runExtractAction({ file: '{..,x}/secret.txt', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
+    });
+    it('is unavailable when the checkout is missing', async () => {
+        expect(await runExtractAction({ file: 'a', mode: 'regex', pattern: 'a', var: 'x' }, join(repo, 'nope'))).toEqual({ kind: 'unavailable', reason: 'the repo checkout is missing' });
     });
     it('refuses a path that leaves the repo, including through a symlink', async () => {
         expect(await runExtractAction({ file: '../x', mode: 'regex', pattern: 'a', var: 'x' }, repo)).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });

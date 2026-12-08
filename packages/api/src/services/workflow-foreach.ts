@@ -1,11 +1,8 @@
-import type { IForeachProgress, WorkflowRunStatus } from '@atlas/shared';
+import { foreachChildState, type IForeachProgress, type WorkflowRunStatus } from '@atlas/shared';
 
 // For-each step (design 2026-12-08): pure planning over the step's per-repo
 // child runs. The engine (`runForeachNode` in workflow-engine.ts) loads the
 // rows, holds the parent's lock, and starts / routes on what this decides.
-
-/** Where one repo of a For-each step stands, judged by its latest child run. */
-export type ChildState = 'pending' | 'running' | 'needs_attention' | 'completed' | 'skipped' | 'cancelled';
 
 export interface ForeachChildRow {
     repo_id: string | null;
@@ -18,25 +15,6 @@ export interface ForeachChildRow {
 /** The default and the bounds of `max_parallel` (shared schema: 1-50, default 5). */
 export const FOREACH_DEFAULT_PARALLEL = 5;
 const FOREACH_MAX_PARALLEL = 50;
-
-/**
- * No child yet is pending. A parked or errored child needs the Owner and frees
- * its slot (call 1); only reaching an End marked `skipped` counts as skipped (call 5).
- */
-export function childState(row: Pick<ForeachChildRow, 'status' | 'result'> | undefined): ChildState {
-    if (!row) return 'pending';
-    switch (row.status) {
-        case 'running':
-            return 'running';
-        case 'waiting_for_owner':
-        case 'error':
-            return 'needs_attention';
-        case 'completed':
-            return row.result === 'skipped' ? 'skipped' : 'completed';
-        case 'cancelled':
-            return 'cancelled';
-    }
-}
 
 /** The newest child per repo by `started_at` (a later row wins a tie), so a retried repo is judged by its latest run. */
 export function latestChildPerRepo<R extends Pick<ForeachChildRow, 'repo_id' | 'started_at'>>(rows: R[]): Map<string, R> {
@@ -73,7 +51,8 @@ export function planForeach(
     };
     const pending: string[] = [];
     for (const t of targets) {
-        const state = childState(latest.get(t.repo_id));
+        // Shared with the MCP `get_workflow_run` filter, so both count a child the same way.
+        const state = foreachChildState(latest.get(t.repo_id));
         progress[state]++;
         if (state === 'pending') pending.push(t.repo_id);
     }

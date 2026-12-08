@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildHttpRequest, extractValue, interpretHttpResponse, isSafeRepoGlob } from './actions.js';
+import {
+    buildHttpRequest,
+    extractFromFiles,
+    extractValue,
+    httpErrorResult,
+    httpResult,
+    httpTimeoutS,
+    interpretHttpResponse,
+    isSafeRepoGlob,
+    isSkippedExtractDir,
+    leavesRoot,
+    missingValuesResult,
+    type ExtractFileRead,
+} from './actions.js';
 
 describe('extractValue', () => {
     it('regex returns the first capture group of the first match, or the whole match with no group', () => {
@@ -45,14 +58,32 @@ describe('buildHttpRequest', () => {
         expect(r).toEqual({ url: 'https://h/7', method: 'POST', headers: { Authorization: 'Bearer s3' }, body: '{"v":"x"}', missing: [] });
     });
     it('omits headers and body when the step has none and lists unknown vars and secrets', () => {
-        const r = buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}?t={{secret:NOPE}}' }, {}, {});
-        expect(r).toEqual({ url: 'https://h/?t=', method: 'GET', headers: {}, missing: ['a', 'secret:NOPE'] });
-        expect('body' in r).toBe(false);
-        expect(buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}/{{a}}/{{secret:N}}{{secret:N}}' }, {}, {}).missing).toEqual(['a', 'secret:N']);
+        const r = buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}', headers: { t: '{{secret:NOPE}}' } }, {}, {});
+        expect(r).toEqual({ url: 'https://h/', method: 'GET', headers: { t: '' }, missing: ['secret:NOPE', 'a'] });
+        expect('body' in buildHttpRequest({ method: 'GET', url: 'https://h' }, {}, {})).toBe(false);
+        expect(buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}/{{a}}', body: '{{secret:N}}{{secret:N}}' }, {}, {}).missing).toEqual(['a', 'secret:N']);
+    });
+    it('never puts a secret in the URL, even one that exists', () => {
+        const r = buildHttpRequest({ method: 'GET', url: 'https://h/?t={{secret:TOK}}' }, {}, { TOK: 's3' });
+        expect(r.url).toBe('https://h/?t=');
+        expect(r.missing).toEqual(['secret:TOK in the URL']);
+    });
+    it('percent-encodes var values in the URL only; headers and body stay raw', () => {
+        const r = buildHttpRequest(
+            { method: 'POST', url: 'https://h/{{p}}?q={{q}}', headers: { X: '{{q}}' }, body: '{{q}}' },
+            { p: 'a/b c', q: 'x&y=1#z' },
+            {},
+        );
+        expect(r.url).toBe('https://h/a%2Fb%20c?q=x%26y%3D1%23z');
+        expect(r.headers).toEqual({ X: 'x&y=1#z' });
+        expect(r.body).toBe('x&y=1#z');
+        // A lone surrogate cannot be encoded: it becomes U+FFFD rather than throwing.
+        expect(buildHttpRequest({ method: 'GET', url: 'https://h/{{v}}' }, { v: 'a\uD800b' }, {}).url).toBe('https://h/a%EF%BF%BDb');
     });
     it('never expands a secret reference that came from a variable value', () => {
-        const r = buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}' }, { a: '{{secret:TOK}}' }, { TOK: 's3' });
-        expect(r.url).toBe('https://h/{{secret:TOK}}');
+        const r = buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}', body: '{{a}}' }, { a: '{{secret:TOK}}' }, { TOK: 's3' });
+        expect(r.url).toBe('https://h/%7B%7Bsecret%3ATOK%7D%7D');
+        expect(r.body).toBe('{{secret:TOK}}');
     });
 });
 
@@ -80,7 +111,114 @@ describe('interpretHttpResponse', () => {
     });
 });
 
+describe('httpTimeoutS', () => {
+    it('defaults to 30 and clamps to 1-300', () => {
+        expect(httpTimeoutS({})).toBe(30);
+        expect(httpTimeoutS({ timeout_s: 45 })).toBe(45);
+        expect(httpTimeoutS({ timeout_s: 0 })).toBe(1);
+        expect(httpTimeoutS({ timeout_s: -5 })).toBe(1);
+        expect(httpTimeoutS({ timeout_s: 9999 })).toBe(300);
+        expect(httpTimeoutS({ timeout_s: 2.9 })).toBe(2);
+        expect(httpTimeoutS({ timeout_s: Number.NaN })).toBe(30);
+    });
+});
+
+describe('missingValuesResult and httpErrorResult', () => {
+    it('names the missing values', () => {
+        expect(missingValuesResult(['a', 'secret:B'])).toEqual({ kind: 'unavailable', reason: 'no value for `a`, `secret:B`' });
+    });
+    it('reports only the kind of a fetch error', () => {
+        expect(httpErrorResult({ name: 'TimeoutError' }, 7)).toEqual({ kind: 'unavailable', reason: 'the request timed out after 7s' });
+        expect(httpErrorResult({ name: 'AbortError' }, 7)).toEqual({ kind: 'unavailable', reason: 'the step was stopped' });
+        expect(httpErrorResult({ name: 'TypeError', cause: { code: 'ECONNREFUSED' } }, 7)).toEqual({ kind: 'unavailable', reason: 'the request could not be made (ECONNREFUSED)' });
+        expect(httpErrorResult({ name: 'TypeError' }, 7)).toEqual({ kind: 'unavailable', reason: 'the request could not be made (TypeError)' });
+        expect(httpErrorResult({}, 7)).toEqual({ kind: 'unavailable', reason: 'the request could not be made (error)' });
+        expect(httpErrorResult(null, 7)).toEqual({ kind: 'unavailable', reason: 'the request could not be made (error)' });
+    });
+});
+
+describe('httpResult', () => {
+    const spec = { method: 'GET', url: 'https://h/{{x}}' } as const;
+    it('summarises the step with the URL as written, not as sent', () => {
+        expect(httpResult(spec, 200, { text: 'ok', truncated: false })).toEqual({ kind: 'pass', vars: { status: '200', body: 'ok' }, summary: 'GET https://h/{{x}} returned 200' });
+    });
+    it('keeps the start of a body over the cap, and fails a step that picks from it', () => {
+        const big = `{"a":"${'z'.repeat(5000)}`;
+        expect(httpResult(spec, 200, { text: big, truncated: true })).toEqual({ kind: 'pass', vars: { status: '200', body: big.slice(0, 4096) }, summary: 'GET https://h/{{x}} returned 200' });
+        expect(httpResult({ ...spec, pick: { a: 'a' } }, 200, { text: big, truncated: true })).toEqual({
+            kind: 'fail',
+            vars: { status: '200', body: big.slice(0, 4096) },
+            summary: 'GET https://h/{{x}} returned 200; the body is over 1 MiB, so nothing was picked from it',
+        });
+        expect(httpResult({ ...spec, pick: {} }, 500, { text: 'x', truncated: true }).kind).toBe('fail');
+    });
+});
+
+describe('extractFromFiles', () => {
+    const spec = { file: '**/*.txt', mode: 'regex' as const, pattern: 'v=(\\d+)', var: 'v' };
+    const reader = (files: Record<string, ExtractFileRead>) => async (f: string) => files[f] as ExtractFileRead;
+    const summaryOf = (r: Awaited<ReturnType<typeof extractFromFiles>>) => ('summary' in r ? r.summary : r.reason);
+    it('reads files in sorted order and takes the first match', async () => {
+        const r = await extractFromFiles(spec, ['b.txt', 'a.txt'], reader({ 'a.txt': { content: 'v=1' }, 'b.txt': { content: 'v=2' } }));
+        expect(r).toEqual({ kind: 'pass', vars: { v: '1' }, summary: 'v = 1 (from a.txt)' });
+    });
+    it('says no file matched', async () => {
+        expect(await extractFromFiles(spec, [], reader({}))).toEqual({ kind: 'fail', vars: {}, summary: 'no file matches **/*.txt' });
+    });
+    it('says a lone file was skipped for its size, not that it had no match', async () => {
+        expect(await extractFromFiles(spec, ['a.txt'], reader({ 'a.txt': { skipped: 'too_large' } }))).toEqual({ kind: 'fail', vars: {}, summary: 'skipped 1 file over 1 MiB' });
+        expect(summaryOf(await extractFromFiles(spec, ['a.txt', 'b.txt'], reader({ 'a.txt': { skipped: 'too_large' }, 'b.txt': { skipped: 'too_large' } })))).toBe('skipped 2 files over 1 MiB');
+    });
+    it('counts the files read apart from the ones skipped', async () => {
+        const r = await extractFromFiles(spec, ['a.txt', 'b.txt', 'c.txt'], reader({ 'a.txt': { skipped: 'too_large' }, 'b.txt': { content: 'none' }, 'c.txt': { skipped: 'unreadable' } }));
+        expect(r).toEqual({ kind: 'fail', vars: {}, summary: 'no regex match for v=(\\d+) in 2 files; skipped 1 file over 1 MiB' });
+        expect(summaryOf(await extractFromFiles(spec, ['b.txt'], reader({ 'b.txt': { content: 'none' } })))).toBe('no regex match for v=(\\d+) in 1 file');
+    });
+    it('stops between files once aborted', async () => {
+        let n = 0;
+        const r = await extractFromFiles(spec, ['a.txt', 'b.txt'], async () => ({ content: 'x' }), () => n++ > 0);
+        expect(r).toEqual({ kind: 'unavailable', reason: 'the step was stopped' });
+    });
+});
+
+describe('isSkippedExtractDir', () => {
+    it('matches node_modules and .git by name or Dirent', () => {
+        expect(isSkippedExtractDir('node_modules')).toBe(true);
+        expect(isSkippedExtractDir({ name: '.git' })).toBe(true);
+        expect(isSkippedExtractDir({ name: 'src' })).toBe(false);
+        expect(isSkippedExtractDir({})).toBe(false);
+        expect(isSkippedExtractDir(null)).toBe(false);
+    });
+});
+
+describe('leavesRoot', () => {
+    it('is true for .. and paths under it, and absolute paths', () => {
+        for (const r of ['..', '../x', '..\\x', '/etc', '\\x', 'C:\\x']) expect(leavesRoot(r)).toBe(true);
+    });
+    it('keeps a file named ..foo inside', () => {
+        for (const r of ['..foo', '..foo/bar', 'a/..b', '', 'x']) expect(leavesRoot(r)).toBe(false);
+    });
+});
+
 describe('isSafeRepoGlob', () => {
+    it('rejects brace expansions that reach a parent directory', () => {
+        for (const f of ['{..,x}/secret', 'a/{x,..}/b', '{.,x}./secret', '{a..c}/x', '{+../}/x', 'a/{{.,b}.,c}/d', '{x,{..,y}}', 'a{/x,/../y}', 'x/{a/{..,b}', 'x/{a/{.,b}./c']) {
+            expect(isSafeRepoGlob(f), f).toBe(false);
+        }
+    });
+    it('accepts ordinary brace globs', () => {
+        for (const f of ['**/*.{csproj,fsproj}', 'src/{a,b}/c.json', '{x}', 'x/{a,b', 'a}b', 'x/{a,b/{c']) expect(isSafeRepoGlob(f), f).toBe(true);
+    });
+    it('refuses a brace glob that expands too far', () => {
+        expect(isSafeRepoGlob('{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}')).toBe(false);
+        expect(isSafeRepoGlob('{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}')).toBe(true);
+        expect(isSafeRepoGlob('x{{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}')).toBe(false);
+    });
+    it('rejects a brace that expands to an absolute path', () => {
+        expect(isSafeRepoGlob('{/etc,x}/passwd')).toBe(false);
+        expect(isSafeRepoGlob('{\\x,y}')).toBe(false);
+        expect(isSafeRepoGlob('{C:,y}/x')).toBe(false);
+    });
     it('accepts relative paths and globs', () => {
         for (const f of ['a.txt', '**/*.csproj', 'src/a..b/c', './x']) expect(isSafeRepoGlob(f)).toBe(true);
     });

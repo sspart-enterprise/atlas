@@ -187,6 +187,23 @@ describe('tool details', () => {
         }
     });
 
+    it("refuses 'skip' outside a repo workflow before calling the API (I3)", async () => {
+        const { client, calls } = recorder();
+        const steps = [{ agent_id: 'coder', on_fail: 'skip' }];
+        await expect(tool('create_workflow').handler({ name: 'W', steps }, { client })).rejects.toThrow(/only a repo workflow/);
+        await expect(tool('create_workflow').handler({ name: 'W', input_kind: 'none', steps }, { client })).rejects.toThrow(/only a repo workflow/);
+        await expect(tool('update_workflow').handler({ id: 'w1', input_kind: 'item', steps }, { client })).rejects.toThrow(/only a repo workflow/);
+        expect(calls).toEqual([]);
+        // An update that does not name the kind leaves the check to the API, which knows it.
+        await tool('update_workflow').handler({ id: 'w1', steps }, { client });
+        expect(calls).toHaveLength(1);
+    });
+
+    it('describes get_workflow_run vars as the run’s own, not its repo children’s (I5)', () => {
+        expect(tool('get_workflow_run').description).toContain('its own `vars`');
+        expect(tool('get_workflow_run').description).toContain('without vars');
+    });
+
     describe('get_workflow_run children_status', () => {
         const run = {
             id: 'r1',

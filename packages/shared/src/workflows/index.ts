@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AgentCli, AgentEffort, IFailureHint, ITask, RunOutcomeKind, RunStatus, SchedulePreset } from '../types/index.js';
 import { RunnerLabelsSchema, SchedulePresetSchema } from '../schemas/index.js';
 import { parseConditionExpression } from './condition.js';
-import { OUTPUT_KEY_RE } from './template.js';
+import { OUTPUT_KEY_RE, secretRefs } from './template.js';
 
 // `script` runs a command the Owner typed on the step, in every repo the Task
 // touches, with no AI in the loop. Atlas runs it, saves the full output under
@@ -180,8 +180,6 @@ export interface IWorkflowRun {
      * set. Empty when the run opened none.
      */
     pr_urls: string[];
-    /** Vars the run's steps have set (`KEY=value` outputs, HTTP and Extract results). */
-    vars: Record<string, string>;
     /** Set on a For-each child run: the repo it runs on. */
     repo_id: string | null;
     /** `skipped` when it ended on a skipping End; null otherwise. */
@@ -191,6 +189,12 @@ export interface IWorkflowRun {
     started_at: string;
     updated_at: string;
     finished_at: string | null;
+}
+
+/** A run with its vars: the single-run detail only, never a list (a For-each batch would repeat them per child). */
+export interface IWorkflowRunWithVars extends IWorkflowRun {
+    /** Vars the run's steps have set (`KEY=value` outputs, HTTP and Extract results). */
+    vars: Record<string, string>;
 }
 
 export interface IWorkflowGraphError {
@@ -251,6 +255,30 @@ export interface IWorkflowRunSummary extends IWorkflowRun {
     repo_name: string | null;
 }
 
+/** Where one repo of a For-each step stands, judged by its latest child run. */
+export const FOREACH_CHILD_STATES = ['pending', 'running', 'needs_attention', 'completed', 'skipped', 'cancelled'] as const;
+export type ForeachChildState = (typeof FOREACH_CHILD_STATES)[number];
+
+/**
+ * No child yet is pending. A parked or errored child needs the Owner and frees
+ * its slot; only reaching an End marked `skipped` counts as skipped. The API
+ * counts with it and the MCP `get_workflow_run` filter matches with it.
+ */
+export function foreachChildState(row: { status: WorkflowRunStatus; result: 'skipped' | null } | undefined): ForeachChildState {
+    if (!row) return 'pending';
+    switch (row.status) {
+        case 'running':
+            return 'running';
+        case 'waiting_for_owner':
+        case 'error':
+            return 'needs_attention';
+        case 'completed':
+            return row.result === 'skipped' ? 'skipped' : 'completed';
+        case 'cancelled':
+            return 'cancelled';
+    }
+}
+
 /** How one For-each step's per-repo runs are doing. */
 export interface IForeachProgress {
     node_id: string;
@@ -284,7 +312,7 @@ export interface IWorkflowRunStep {
     completed_at: string | null;
 }
 
-export interface IWorkflowRunDetail extends IWorkflowRunSummary {
+export interface IWorkflowRunDetail extends IWorkflowRunSummary, IWorkflowRunWithVars {
     workflow_name: string;
     /** Who owns the run's Task (a sub-task run: its own owner, else its Task's); null = nobody. */
     item_owner_user_id: string | null;
@@ -293,7 +321,7 @@ export interface IWorkflowRunDetail extends IWorkflowRunSummary {
     children: IWorkflowRunSummary[];
     /** Per For-each step progress. */
     foreach: IForeachProgress[];
-    /** The per-repo runs a For-each step started, oldest first. */
+    /** The per-repo runs a For-each step started, oldest first; without vars (open the child run for its own). */
     repo_children: IWorkflowRunSummary[];
     /** What the run's own steps and its sub-task runs' steps cost together. */
     total_cost_usd: number;
@@ -577,6 +605,12 @@ export function validateWorkflowGraph(graph: IWorkflowGraph, inputKind?: Workflo
             errors.push({ node_id: n.id, message: 'Only For-each steps take repos or a parallel limit' });
         }
         if (n.type !== 'end' && n.result !== undefined) errors.push({ node_id: n.id, message: 'Only End steps take a result' });
+        if (n.type === 'end' && n.result === 'skipped' && inputKind !== undefined && inputKind !== 'repo') {
+            errors.push({ node_id: n.id, message: 'Only a repo workflow (run by a For-each step) can end as skipped' });
+        }
+        if (n.type === 'http' && n.http && secretRefs(n.http.url).length > 0) {
+            errors.push({ node_id: n.id, message: 'Secrets go in a header or the body, never the URL' });
+        }
         if (n.type === 'http' || n.type === 'extract') {
             if (!n.label) errors.push({ node_id: n.id, message: 'Name this step: its label prefixes the variables it sets' });
             if (n.type === 'http' && !n.http) errors.push({ node_id: n.id, message: 'Fill in the HTTP request' });
@@ -706,7 +740,11 @@ export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
 
 export class WorkflowStepsError extends Error {}
 
-export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
+/**
+ * `inputKind`, when known, refuses `'skip'` outside a repo workflow: only a
+ * For-each child can end as skipped (`validateWorkflowGraph` says the same).
+ */
+export function buildWorkflowGraph(steps: WorkflowStep[], inputKind?: WorkflowInputKind): IWorkflowGraph {
     const stepId = (i: number) => `step-${i + 1}`;
     const at = (row: number) => ({ x: 0, y: row * STEP_ROW_GAP });
     const nodes: IWorkflowNode[] = [{ id: 'start', type: 'start', position: at(0) }];
@@ -737,6 +775,9 @@ export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
         const failTo = 'condition' in s ? s.else_step : 'on_fail' in s ? s.on_fail : undefined;
         if (failTo === undefined) return;
         if (failTo === SKIP) {
+            if (inputKind !== undefined && inputKind !== 'repo') {
+                throw new WorkflowStepsError(`Step ${i + 1}: 'skip' ends on a skipped End, which only a repo workflow (input_kind 'repo') has`);
+            }
             skips = true;
             edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: SKIPPED_END_ID, kind: 'fail' });
             return;

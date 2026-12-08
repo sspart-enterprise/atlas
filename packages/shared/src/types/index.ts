@@ -956,6 +956,8 @@ export type AuditAction =
     | 'project.delete'
     | 'workflow.start'
     | 'workflow.stop'
+    | 'workflow.foreach_retry'
+    | 'workflow.foreach_cancel_waiting'
     | 'status.override'
     | 'license.update'
     | 'user.create'

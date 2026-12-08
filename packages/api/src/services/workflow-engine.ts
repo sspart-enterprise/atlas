@@ -34,6 +34,7 @@ import {
     parseConditionExpression,
     buildHttpRequest,
     secretRefs,
+    foreachChildState,
     type ActionResult,
     type IFailureHint,
     type IForeachProgress,
@@ -92,7 +93,7 @@ import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } fr
 import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, runnerStepExec, secretValues } from './runner-exec.js';
 import { cancelWorkflowRunJobs, isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { withAdvisoryLock } from './cluster-lock.js';
-import { childState, FOREACH_DEFAULT_PARALLEL, foreachVerdict, latestChildPerRepo, planForeach } from './workflow-foreach.js';
+import { FOREACH_DEFAULT_PARALLEL, foreachVerdict, latestChildPerRepo, planForeach } from './workflow-foreach.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
 
 const exec = promisify(execFile);
@@ -851,7 +852,7 @@ async function supersedeFailedRepos(parentId: string, node: IWorkflowNode): Prom
     const cancelled = await withAdvisoryLock(`foreach:${parentId}`, async () => {
         const latest = [...latestChildPerRepo(await foreachChildRows(parentId, node.id)).values()];
         const retry = latest.filter((r) => {
-            const state = childState(r);
+            const state = foreachChildState(r);
             return state === 'needs_attention' || state === 'cancelled';
         });
         if (retry.length === 0) return [];
@@ -1167,7 +1168,8 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
         const http = node.http as NonNullable<IWorkflowNode['http']>;
         const command = `${http.method} ${http.url}`;
         const vars = await loadRunVars(run.id);
-        const names = [...new Set([http.url, http.body ?? '', ...Object.values(http.headers ?? {})].flatMap(secretRefs))];
+        // A secret is never sent in the URL (`buildHttpRequest` refuses one there), so only the body and headers name any.
+        const names = [...new Set([http.body ?? '', ...Object.values(http.headers ?? {})].flatMap(secretRefs))];
         let secrets: Record<string, string> = {};
         if (names.length > 0 && run.project_id) {
             try {

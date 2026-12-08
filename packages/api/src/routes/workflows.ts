@@ -386,20 +386,21 @@ export async function workflowsRoutes(app: FastifyInstance) {
     });
 
     // For-each bulk actions (call 4). Both answer a count; the run page reloads its detail.
+    // Access is decided by the route's authz rule; this only needs the run to exist.
     app.post('/api/workflow-runs/:id/foreach/cancel-waiting', async (req, reply) => {
         const { id } = req.params as { id: string };
-        if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
+        if (!(await workflowsService.runExists(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         const cancelled = await cancelForeachWaiting(id);
-        await auditFrom(req, 'workflow.stop', { type: 'workflow_run', id }, { foreach_cancel_waiting: cancelled });
+        await auditFrom(req, 'workflow.foreach_cancel_waiting', { type: 'workflow_run', id }, { cancelled });
         return reply.send({ cancelled });
     });
 
     app.post('/api/workflow-runs/:id/foreach/retry-failed', async (req, reply) => {
         const { id } = req.params as { id: string };
-        if (!(await workflowsService.getRun(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
+        if (!(await workflowsService.runExists(id))) throw new ApiError('not_found', 'Workflow run not found', 404);
         try {
             const started = await retryForeachFailed(id);
-            await auditFrom(req, 'workflow.start', { type: 'workflow_run', id }, { foreach_retry_failed: started });
+            await auditFrom(req, 'workflow.foreach_retry', { type: 'workflow_run', id }, { started });
             return reply.send({ started });
         } catch (err) {
             mapStartError(err);

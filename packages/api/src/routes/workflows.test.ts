@@ -288,7 +288,10 @@ describe('workflow CRUD', () => {
         ]);
         const nodes = (child as IWorkflow).graph.nodes;
         // Two different Ends: skipped and PR.
-        expect(nodes.filter((n) => n.type === 'end').map((n) => n.result)).toEqual([undefined, 'skipped']);
+        const ends = nodes.filter((n) => n.type === 'end');
+        expect(ends).toHaveLength(2);
+        expect(ends.filter((n) => n.result === 'skipped')).toHaveLength(1);
+        expect(ends.filter((n) => n.result === undefined)).toHaveLength(1);
         // The repo filter is one Script step over every csproj and props file
         // (TargetFramework or TargetFrameworks, Directory.Build.props included):
         // its fail edge is the skipped End. No Extract or Condition gates it.
@@ -1278,6 +1281,46 @@ describe('For-each bulk actions over HTTP', () => {
             (await testDb.selectFrom('workflow_runs').select('branch').where('id', 'in', kids).execute()).map((r) => r.branch).sort(),
         );
         vi.mocked(pushWorktree).mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
+    });
+
+    it('audits retry-failed and cancel-waiting under their own actions (I8)', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` });
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[1]!).execute();
+        await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id', 'detail']).where('target_id', '=', parentId).orderBy('id').execute();
+        expect(audit.map((a) => [a.action, a.detail])).toEqual([
+            ['workflow.start', { workflow_id: 'wf-loop', item_id: null }],
+            ['workflow.foreach_retry', { started: 1 }],
+            ['workflow.foreach_cancel_waiting', { cancelled: 1 }],
+        ]);
+    });
+
+    it('the bulk actions check the run exists without loading its whole detail (I9)', async () => {
+        const { parentId } = await startLoop();
+        const spy = vi.spyOn(workflowsService, 'getRun');
+        try {
+            expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` })).statusCode).toBe(200);
+            expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` })).statusCode).toBe(200);
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('vars travel only in the run detail: not in run lists or repo_children (I5)', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ vars: JSON.stringify({ big: 'x'.repeat(100) }) } as never).where('id', 'in', [parentId, ...kids]).execute();
+        const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${parentId}` })).json();
+        expect(detail.vars).toEqual({ big: 'x'.repeat(100) });
+        expect(detail.repo_children).toHaveLength(2);
+        for (const c of detail.repo_children) expect(c).not.toHaveProperty('vars');
+        const child = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${kids[0]}` })).json();
+        expect(child.vars).toMatchObject({ big: 'x'.repeat(100) });
+        const list = (await app.inject({ method: 'GET', url: '/api/workflows/wf-loop/runs' })).json() as Array<Record<string, unknown>>;
+        expect(list).toHaveLength(1);
+        expect(list[0]).not.toHaveProperty('vars');
     });
 
     it('a project viewer gets 403 on retry-failed and cancel-waiting', async () => {

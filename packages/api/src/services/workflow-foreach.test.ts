@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childState, foreachVerdict, latestChildPerRepo, planForeach, type ForeachChildRow } from './workflow-foreach.js';
+import { foreachVerdict, latestChildPerRepo, planForeach, type ForeachChildRow } from './workflow-foreach.js';
 
 const row = (repo_id: string, status: ForeachChildRow['status'], extra: Partial<ForeachChildRow> = {}): ForeachChildRow => ({
     repo_id,
@@ -13,18 +13,6 @@ const targets = [
     { repo_id: 'r2', repo_name: 'two' },
     { repo_id: 'r3', repo_name: 'three' },
 ];
-
-describe('childState', () => {
-    it('maps every run status', () => {
-        expect(childState(undefined)).toBe('pending');
-        expect(childState({ status: 'running', result: null })).toBe('running');
-        expect(childState({ status: 'waiting_for_owner', result: null })).toBe('needs_attention');
-        expect(childState({ status: 'error', result: null })).toBe('needs_attention');
-        expect(childState({ status: 'completed', result: 'skipped' })).toBe('skipped');
-        expect(childState({ status: 'completed', result: null })).toBe('completed');
-        expect(childState({ status: 'cancelled', result: null })).toBe('cancelled');
-    });
-});
 
 describe('latestChildPerRepo', () => {
     it('keeps the newest child per repo, so a retried repo is judged by its latest run', () => {

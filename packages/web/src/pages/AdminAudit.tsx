@@ -63,6 +63,8 @@ const ACTIONS: AuditAction[] = [
     'workflow.delete',
     'workflow.start',
     'workflow.stop',
+    'workflow.foreach_retry',
+    'workflow.foreach_cancel_waiting',
     'run.delete',
     'cli_session.delete',
     'transcript.export',

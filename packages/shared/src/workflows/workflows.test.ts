@@ -4,6 +4,8 @@ import {
     WorkflowStepSchema,
     WorkflowStepsError,
     buildWorkflowGraph,
+    foreachChildState,
+    FOREACH_CHILD_STATES,
     validateWorkflowGraph,
     parseConditionExpression,
     type IWorkflowEdge,
@@ -305,6 +307,13 @@ describe('buildWorkflowGraph (ADR 0051)', () => {
         expect(buildWorkflowGraph([{ agent_id: 'a' }]).nodes.some((n) => n.id === 'end-skipped')).toBe(false);
     });
 
+    it("refuses 'skip' when the workflow is known not to be a repo workflow", () => {
+        expect(() => buildWorkflowGraph([{ agent_id: 'a', on_fail: 'skip' }], 'none')).toThrow(/only a repo workflow/);
+        expect(() => buildWorkflowGraph([{ condition: 'a == 1', else_step: 'skip' }], 'item')).toThrow(WorkflowStepsError);
+        expect(buildWorkflowGraph([{ agent_id: 'a', on_fail: 'skip' }], 'repo').nodes.some((n) => n.result === 'skipped')).toBe(true);
+        expect(buildWorkflowGraph([{ agent_id: 'a' }], 'none').nodes.some((n) => n.result === 'skipped')).toBe(false);
+    });
+
     it('validates step shapes', () => {
         expect(WorkflowStepSchema.safeParse({ agent_id: 'a', command: 'x' }).success).toBe(false);
         expect(WorkflowStepSchema.safeParse({ owner: true }).success).toBe(true);
@@ -370,11 +379,34 @@ describe('foreach, condition, http and extract steps', () => {
     it('lets only agent, script, http, extract and foreach fail; owner still cannot', () => {
         expect(msgs(wrap(node('o', 'owner'), 'other'))).toContain('Only agent, script, HTTP, extract and for-each steps can have a fail connection');
     });
-    it('accepts result skipped on End', () => {
+    it('accepts result skipped on End, in a repo workflow or when the kind is unknown', () => {
         const g = devGraph();
         g.nodes[3] = node('end', 'end', { result: 'skipped' });
         expect(msgs(g)).toEqual([]);
+        expect(msgs(g, 'repo')).toEqual([]);
         expect(WorkflowGraphSchema.safeParse(g).success).toBe(true);
+    });
+    it('refuses a skipped End outside a repo workflow', () => {
+        const g = devGraph();
+        g.nodes[3] = node('end', 'end', { result: 'skipped' });
+        for (const kind of ['item', 'none', 'sub_task'] as const) {
+            expect(validateWorkflowGraph(g, kind)).toEqual([{ node_id: 'end', message: 'Only a repo workflow (run by a For-each step) can end as skipped' }]);
+        }
+    });
+    it('refuses a secret in an HTTP URL', () => {
+        const g = wrap(node('h', 'http', { http: { method: 'GET', url: 'https://x.test/?t={{secret:TOK}}' }, label: 'h' }), 'other');
+        expect(msgs(g)).toEqual(['Secrets go in a header or the body, never the URL']);
+        expect(msgs(wrap(node('h', 'http', { http: { method: 'GET', url: 'https://x.test/', headers: { a: '{{secret:TOK}}' } }, label: 'h' }), 'other'))).toEqual([]);
+    });
+    it('classifies a For-each child by its status and result', () => {
+        expect(foreachChildState(undefined)).toBe('pending');
+        expect(foreachChildState({ status: 'running', result: null })).toBe('running');
+        expect(foreachChildState({ status: 'waiting_for_owner', result: null })).toBe('needs_attention');
+        expect(foreachChildState({ status: 'error', result: null })).toBe('needs_attention');
+        expect(foreachChildState({ status: 'completed', result: null })).toBe('completed');
+        expect(foreachChildState({ status: 'completed', result: 'skipped' })).toBe('skipped');
+        expect(foreachChildState({ status: 'cancelled', result: null })).toBe('cancelled');
+        expect(FOREACH_CHILD_STATES).toEqual(['pending', 'running', 'needs_attention', 'completed', 'skipped', 'cancelled']);
     });
     it('schema accepts http and extract nodes and rejects a bad timeout', () => {
         expect(WorkflowGraphSchema.safeParse(wrap(node('h', 'http', { http: { ...http, timeout_s: 30, headers: { a: 'b' }, body: 'x', route_on_status: false, pick: { id: 'a.b' } }, label: 'h' }))).success).toBe(true);

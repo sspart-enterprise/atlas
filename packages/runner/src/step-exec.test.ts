@@ -31,6 +31,8 @@ beforeAll(async () => {
     mkdirSync(join(origin, 'node_modules', 'dep'), { recursive: true });
     writeFileSync(join(origin, 'node_modules', 'dep', 'package.json'), JSON.stringify({ version: '9.9.9' }));
     writeFileSync(join(origin, 'big.txt'), `version=7\n${'x'.repeat(1_100_000)}`);
+    // A file whose name starts with `..` is still inside the repo.
+    writeFileSync(join(origin, '..dotted.json'), JSON.stringify({ version: '3.0.0' }));
     g('add', '-A', '-f');
     g('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
     cwd = (await prepareCheckout(workspace, { ...ref, push_upstream: false, commit_message: null }, () => undefined)).cwd;
@@ -47,6 +49,11 @@ beforeAll(async () => {
                 return;
             }
             if (req.url === '/slow') return void setTimeout(() => res.end('late'), 3_000);
+            if (req.url === '/big') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify({ pad: 'p'.repeat(2_000_000), state: 'green' }));
+                return;
+            }
             res.writeHead(req.url === '/missing' ? 404 : 200, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ state: 'green', echo: req.headers.authorization ?? '' }));
         });
@@ -77,8 +84,24 @@ describe('step.exec extract', () => {
         expect(await extract({ file: 'nope/*.json' })).toEqual({ kind: 'fail', vars: {}, summary: 'no file matches nope/*.json' });
     });
 
-    it('skips a file over 1 MiB', async () => {
-        expect(await extract({ file: 'big.txt', mode: 'regex', pattern: 'version=(\\d+)' })).toMatchObject({ kind: 'fail' });
+    it('skips a file over 1 MiB and says so', async () => {
+        expect(await extract({ file: 'big.txt', mode: 'regex', pattern: 'version=(\\d+)' })).toEqual({ kind: 'fail', vars: {}, summary: 'skipped 1 file over 1 MiB' });
+    });
+
+    it('reads a file whose name starts with ..', async () => {
+        expect(await extract({ file: '..dotted.json' })).toEqual({ kind: 'pass', vars: { version: '3.0.0' }, summary: 'version = 3.0.0 (from ..dotted.json)' });
+    });
+
+    it('refuses a brace glob that expands out of the repo', async () => {
+        expect(await extract({ file: '{..,x}/outside.json' })).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
+        expect(await extract({ file: '{.,x}./outside.json' })).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
+    });
+
+    it('stops when the job is cancelled', async () => {
+        const ac = new AbortController();
+        ac.abort();
+        const payload: IStepExecPayload = { ...ref, repo_id: repo.id, action: { kind: 'extract', spec: { file: '*.json', mode: 'json', pattern: 'version', var: 'v' } } };
+        expect(await runStepExec(workspace, payload, ac.signal)).toEqual({ kind: 'unavailable', reason: 'the step was stopped' });
     });
 
     it('refuses a path that leaves the repo, and a symlink pointing out of it', async () => {
@@ -91,7 +114,7 @@ describe('step.exec extract', () => {
     it('passes over a dangling symlink and a directory the glob matches', async () => {
         mkdirSync(join(cwd, 'conf.d'));
         if (!isWin) symlinkSync(join(root, 'gone.json'), join(cwd, 'conf.json'));
-        expect(await extract({ file: 'conf*' })).toEqual({ kind: 'fail', vars: {}, summary: `no json match for version in ${isWin ? 1 : 2} file(s)` });
+        expect(await extract({ file: 'conf*' })).toEqual({ kind: 'fail', vars: {}, summary: `no json match for version in ${isWin ? '1 file' : '2 files'}` });
     });
 
     it('is unavailable when the checkout is not on this runner', async () => {
@@ -126,6 +149,30 @@ describe('step.exec http', () => {
         expect(await http({ headers: { a: '{{secret:GONE}}' } })).toEqual({ kind: 'unavailable', reason: 'no value for `secret:GONE`' });
         expect(await http({ url: `${base}/slow`, timeout_s: 1 })).toEqual({ kind: 'unavailable', reason: 'the request timed out after 1s' });
         expect(await http({ url: 'http://127.0.0.1:1/' })).toMatchObject({ kind: 'unavailable', reason: expect.stringMatching(/^the request could not be made \(/) });
+    });
+
+    it('URL-encodes var values in the URL only', async () => {
+        await http({ method: 'POST', url: `${base}/ok?q={{q}}`, body: '{{q}}' }, { q: 'a b&c=d' });
+        expect(seen.at(-1)?.url).toBe('/ok?q=a%20b%26c%3Dd');
+        expect(bodies.at(-1)).toBe('a b&c=d');
+    });
+
+    it('reads at most 1 MiB of the body: a pick on a larger one fails and says why', async () => {
+        const res = await http({ url: `${base}/big`, pick: { state: 'state' } });
+        expect(res).toMatchObject({ kind: 'fail', vars: { status: '200' }, summary: expect.stringContaining('the body is over 1 MiB, so nothing was picked from it') });
+        expect((res as { vars: Record<string, string> }).vars['body']).toHaveLength(4096);
+        expect(await http({ url: `${base}/big` })).toMatchObject({ kind: 'pass', vars: { status: '200' } });
+    });
+
+    it('clamps timeout_s to at least 1 second at run time', async () => {
+        expect(await http({ url: `${base}/slow`, timeout_s: 0 })).toEqual({ kind: 'unavailable', reason: 'the request timed out after 1s' });
+    });
+
+    it('aborts the request when the job is cancelled', async () => {
+        const ac = new AbortController();
+        const pending = runStepExec(workspace, { ...ref, repo_id: repo.id, action: { kind: 'http', spec: { method: 'GET', url: `${base}/slow` }, vars: {}, secrets: {} } }, ac.signal);
+        setTimeout(() => ac.abort(), 100);
+        expect(await pending).toEqual({ kind: 'unavailable', reason: 'the step was stopped' });
     });
 
     it('masks env-file values in what it returns', async () => {

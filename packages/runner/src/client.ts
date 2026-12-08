@@ -194,7 +194,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
             case 'repo.op':
                 return repoOp(opts.workspace, payload as IRepoOpPayload, progress);
             case 'step.exec':
-                return runStepExec(opts.workspace, payload as IStepExecPayload);
+                return runStepExec(opts.workspace, payload as IStepExecPayload, signal);
             case 'agent.run': {
                 const p = payload as IAgentRunPayload;
                 proxy.allow(p.run_token);
