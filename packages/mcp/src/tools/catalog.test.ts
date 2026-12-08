@@ -168,6 +168,25 @@ describe('tool details', () => {
         expect(JSON.stringify(body.graph.nodes[1])).toContain('"max_parallel":3');
     });
 
+    it("builds a repo workflow whose filter skips the repo with on_fail: 'skip', and documents it (I6)", async () => {
+        const { client, calls } = recorder();
+        await tool('create_workflow').handler(
+            { name: 'One repo', input_kind: 'repo', steps: [{ script: 'grep -q net8 x', label: 'filter', on_fail: 'skip' }, { agent_id: 'coder' }] },
+            { client },
+        );
+        const body = calls[0]?.[3] as { graph: { nodes: Array<{ id: string; type: string; result?: string }>; edges: Array<{ source: string; target: string; kind: string }> } };
+        expect(body.graph.nodes.filter((n) => n.result === 'skipped').map((n) => n.id)).toEqual(['end-skipped']);
+        expect(body.graph.edges).toContainEqual(expect.objectContaining({ source: 'step-1', target: 'end-skipped', kind: 'fail' }));
+        for (const name of ['create_workflow', 'update_workflow']) {
+            const help = tool(name).description;
+            expect(help).toContain("'skip'");
+            expect(help).toContain('reads one value from a file in each repo');
+            expect(help).toContain('writes it to run var `var`');
+            expect(help).toContain("the project's repos");
+            expect(help).not.toContain('Task’s or project’s repos');
+        }
+    });
+
     describe('get_workflow_run children_status', () => {
         const run = {
             id: 'r1',

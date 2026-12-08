@@ -680,10 +680,17 @@ function findPassLoop(graph: IWorkflowGraph): string | null {
 // Coder on fail, then review". `buildWorkflowGraph` turns it into a graph:
 // Start → steps in order → End on pass edges, a fail edge where a step names
 // `on_fail`, laid out top to bottom with the editor's row gap (Tidy up).
+// `'skip'` instead of an index ends there on a skipped End (a repo workflow's
+// "this repo does not apply"), added once and only when a step names it.
 
 const STEP_ROW_GAP = 140;
+const SKIP = 'skip';
+const SKIPPED_END_ID = 'end-skipped';
 
-const OnFail = z.number().int().min(0).optional().describe('Index of the step a failure goes to (an agent, script, HTTP or extract step only)');
+const FailTarget = z.union([z.number().int().min(0), z.literal(SKIP)]);
+const OnFail = FailTarget.optional().describe(
+    "Index of the step a failure goes to, or 'skip' to end on a skipped End (a repo workflow's repo that does not apply). Agent, script, HTTP and extract steps only",
+);
 
 export const WorkflowStepSchema = z.union([
     z.object({ agent_id: ID, on_fail: OnFail }).strict(),
@@ -691,7 +698,7 @@ export const WorkflowStepSchema = z.union([
     z.object({ owner: z.literal(true) }).strict(),
     z.object({ subtasks: ID.describe('The sub-workflow each sub-task runs through'), label: z.string().trim().min(1).max(40).optional() }).strict(),
     z.object({ foreach: ID.describe('The project workflow run once per repo'), repo_ids: z.array(ID).max(500).optional(), max_parallel: MaxParallel.optional() }).strict(),
-    z.object({ condition: z.string().min(1).max(1000), else_step: z.number().int().min(0).describe('Index of the step the false branch goes to') }).strict(),
+    z.object({ condition: z.string().min(1).max(1000), else_step: FailTarget.describe("Index of the step the false branch goes to, or 'skip' to end on a skipped End") }).strict(),
     z.object({ http: HttpSchema, label: Label, on_fail: OnFail }).strict(),
     z.object({ extract: ExtractSchema, label: Label, on_fail: OnFail }).strict(),
 ]);
@@ -725,13 +732,20 @@ export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
         const [from, to] = [nodes[i] as IWorkflowNode, nodes[i + 1] as IWorkflowNode];
         edges.push({ id: `pass-${from.id}`, source: from.id, target: to.id, kind: 'pass' });
     }
+    let skips = false;
     steps.forEach((s, i) => {
         const failTo = 'condition' in s ? s.else_step : 'on_fail' in s ? s.on_fail : undefined;
         if (failTo === undefined) return;
+        if (failTo === SKIP) {
+            skips = true;
+            edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: SKIPPED_END_ID, kind: 'fail' });
+            return;
+        }
         const field = 'condition' in s ? 'else_step' : 'on_fail';
         if (failTo === i || failTo >= steps.length) throw new WorkflowStepsError(`Step ${i + 1}: ${field} must name another step (0–${steps.length - 1})`);
         edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: stepId(failTo), kind: 'fail' });
     });
+    if (skips) nodes.push({ id: SKIPPED_END_ID, type: 'end', result: 'skipped', position: { x: 320, y: (steps.length + 1) * STEP_ROW_GAP } });
     return { nodes, edges };
 }
 

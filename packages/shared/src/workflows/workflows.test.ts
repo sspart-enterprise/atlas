@@ -285,6 +285,26 @@ describe('buildWorkflowGraph (ADR 0051)', () => {
         expect(() => buildWorkflowGraph([{ agent_id: 'a', on_fail: 3 }])).toThrow(/on_fail/);
     });
 
+    it("'skip' sends a failure or a false condition to one skipped End, added only when named (I6)", () => {
+        const graph = buildWorkflowGraph([
+            { script: 'grep -q net8 x', label: 'filter', on_fail: 'skip' },
+            { condition: 'tf contains net8', else_step: 'skip' },
+            { agent_id: 'coder' },
+        ]);
+        const skipped = graph.nodes.filter((n) => n.type === 'end' && n.result === 'skipped');
+        expect(skipped).toEqual([{ id: 'end-skipped', type: 'end', result: 'skipped', position: { x: 320, y: 560 } }]);
+        expect(graph.edges.filter((e) => e.kind === 'fail')).toEqual([
+            { id: 'fail-step-1', source: 'step-1', target: 'end-skipped', kind: 'fail' },
+            { id: 'fail-step-2', source: 'step-2', target: 'end-skipped', kind: 'fail' },
+        ]);
+        // No pass edge runs into or out of it.
+        expect(graph.edges.filter((e) => e.kind === 'pass' && (e.source === 'end-skipped' || e.target === 'end-skipped'))).toEqual([]);
+        expect(validateWorkflowGraph(graph, 'repo')).toEqual([]);
+        expect(WorkflowStepSchema.safeParse({ agent_id: 'a', on_fail: 'skip' }).success).toBe(true);
+        expect(WorkflowStepSchema.safeParse({ agent_id: 'a', on_fail: 'other' }).success).toBe(false);
+        expect(buildWorkflowGraph([{ agent_id: 'a' }]).nodes.some((n) => n.id === 'end-skipped')).toBe(false);
+    });
+
     it('validates step shapes', () => {
         expect(WorkflowStepSchema.safeParse({ agent_id: 'a', command: 'x' }).success).toBe(false);
         expect(WorkflowStepSchema.safeParse({ owner: true }).success).toBe(true);

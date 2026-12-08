@@ -37,7 +37,7 @@ The `migrate-all-repos` template pair (`Migrate all repos` for project runs, `Mi
 ## Consequences
 
 - The "no for-each node" decision of ADR 0014 is reversed for project runs only: a For-each belongs to an `input_kind: none` workflow, and a loop workflow (`repo`) is never dispatched, scheduled or queued for an item. ADR 0014's *Skipped* list points here.
-- Every graph validator, builder and MCP builder (`create_workflow` steps `foreach`, `condition`, `http`, `extract`) learns four node types; existing workflows validate unchanged.
+- Every graph validator, builder and MCP builder (`create_workflow` steps `foreach`, `condition`, `http`, `extract`) learns four node types; existing workflows validate unchanged. The steps builder (`buildWorkflowGraph`) takes `on_fail: 'skip'` and `else_step: 'skip'` for "this repo does not apply": it adds one skipped End (`end-skipped`) only when a step names it.
 - Saving a workflow checks each For-each step's loop workflow: it must exist, be a `repo` workflow and be in the same project (as a Sub-tasks step's sub-workflow is checked). Workflow bundles carry the loop workflow as they carry sub-workflows.
 - Runs that hold many children cost many worktrees. The per-parent advisory lock (`foreach:<id>`) is a session lock on its own pool, not a transaction lock, so waiting children never exhaust the main pool.
 - Extract and HTTP I/O exist twice (`services/workflow-actions.ts` in the API and `packages/runner/src/step-exec.ts`): a change to a safety rule must be made in both. Pure parts live in `@atlas/shared` (`workflows/actions.ts`, `condition.ts`, `template.ts`).

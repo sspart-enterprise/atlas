@@ -18,11 +18,11 @@ const STEPS_HELP = [
     "- `{script, label?}` a shell command in each repo of the Task, routed on its exit code (e.g. `{script: 'npm test', label: 'Tests'}`);",
     '- `{owner: true}` waits for the person to approve;',
     '- `{subtasks, label?}` runs the Task’s sub-tasks through sub-workflow `subtasks`;',
-    '- `{foreach: <workflow id>, repo_ids?, max_parallel?}` runs that project workflow once per repo (all the Task’s or project’s repos, or `repo_ids`), up to `max_parallel` at a time;',
-    '- `{condition: <expression on run vars>, else_step: <step index, 0-based>}` continues to the next step when true, else jumps to `else_step`;',
-    '- `{http: {...}, label, on_fail?}` calls a URL and stores the answer in run vars;',
-    '- `{extract: {...}, label, on_fail?}` pulls values out of a var or file into run vars.',
-    'An agent or script step may add `on_fail: <step index, 0-based>` to loop back on failure (e.g. tests → back to the coder). Pass `graph` instead only to place nodes yourself.',
+    "- `{foreach: <repo workflow id>, repo_ids?, max_parallel?}` (a project workflow, `input_kind: 'none'`) runs that `input_kind: 'repo'` workflow once per repo (all the project's repos, or `repo_ids`), up to `max_parallel` at a time;",
+    "- `{condition: <expression on run vars>, else_step: <step index, 0-based, or 'skip'>}` continues to the next step when true, else jumps to `else_step`;",
+    '- `{http: {...}, label, on_fail?}` calls a URL and stores picked parts of the answer in run vars;',
+    '- `{extract: {file, mode, pattern, var}, label, on_fail?}` reads one value from a file in each repo (regex, json or xml) and writes it to run var `var`.',
+    "An agent, script, HTTP or extract step may add `on_fail: <step index, 0-based>` to loop back on failure (e.g. tests → back to the coder). In a repo workflow, `on_fail: 'skip'` (or a condition's `else_step: 'skip'`) ends on a skipped End: the repo does not apply, so no PR and it counts as skipped. Pass `graph` instead only to place nodes yourself.",
 ].join('\n');
 
 const stepsOrGraph = {
@@ -115,7 +115,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         description: [
             'Create a workflow. Required: `name`, and `steps` (or `graph`). Set `project_id` for one that works on Tasks.',
             STEPS_HELP,
-            "Settings (defaults in brackets): `input_kind` ('item' Tasks [item] | 'none' | 'sub_task'), `trigger` ('manual' [manual] | 'item_ready' | 'schedule' with `schedule_preset` / `schedule_time_of_day` / `schedule_weekday` / `cron_expr`), `push_code` [true], `raises_pr` [true], `push_to_default`, `max_loops` [3], `max_parallel_runs` [1], `runner_labels`.",
+            "Settings (defaults in brackets): `input_kind` ('item' Tasks [item] | 'none' | 'sub_task' | 'repo' a For-each loop workflow), `trigger` ('manual' [manual] | 'item_ready' | 'schedule' with `schedule_preset` / `schedule_time_of_day` / `schedule_weekday` / `cron_expr`), `push_code` [true], `raises_pr` [true], `push_to_default`, `max_loops` [3], `max_parallel_runs` [1], `runner_labels`.",
         ].join('\n'),
         group_name: 'WORKFLOWS',
         sort_order: 84,
