@@ -146,3 +146,122 @@ describe('interactive atlas-runner configure', () => {
         expect(h.start).toHaveBeenCalledWith('desk');
     });
 });
+
+describe('interactive configure: the less common answers', () => {
+    /** Deps with scripted answers, a scripted `sh` and a scripted `fetch`. */
+    function deps(answers: string[], probe: IRunnerCapabilities, sh: IWizardDeps['sh'], fetchFn: (url: string) => Promise<Response>) {
+        const questions: string[] = [];
+        const lines: string[] = [];
+        const configured: IConfigureOptions[] = [];
+        const start = vi.fn(async () => undefined);
+        const d: IWizardDeps = {
+            ask: async (q) => {
+                questions.push(q);
+                const a = answers.shift();
+                if (a === undefined) throw new Error(`unexpected question: ${q}`);
+                return a;
+            },
+            log: (l) => lines.push(l),
+            sh,
+            probe: async () => probe,
+            configure: async (opts) => {
+                configured.push(opts);
+                opts.log?.('Waiting for approval…');
+                return { url: opts.url, name: opts.name, runner_id: 'r2', token: 'atrn_y', workspace: opts.workspace, proxy_port: opts.proxyPort ?? 4510 };
+            },
+            start,
+            fetch: (async (input: string | URL | Request) => fetchFn(String(input))) as typeof fetch,
+        };
+        return { d, questions, lines, configured, start };
+    }
+    const health = (u: string) => (u.endsWith('/api/health') ? Response.json({ service: 'atlas-api' }) : null);
+
+    it('takes an answer that is not JSON as not an Atlas server', async () => {
+        const h = deps(
+            ['http://html.test', 'http://atlas.test', '', 'n'],
+            caps({ gh: false }),
+            vi.fn(async (): Promise<IShResult> => ({ code: 0, stdout: 'set' })),
+            async (u) => (u.startsWith('http://html.test') ? new Response('<html>', { status: 200 }) : (health(u) ?? Response.json({ atlassian: { connected: false, account_name: null } }))),
+        );
+        await runWizard({ name: 'desk', workspace: join(root, 'ws-f'), proxyPort: 4513 }, h.d);
+        expect(h.lines).toContain('✗ http://html.test answered, but it is not an Atlas server.');
+        expect(h.configured[0]).toMatchObject({ url: 'http://atlas.test' });
+    });
+
+    it('re-asks a blank URL, a bad name and a bad port; a declined git fix; glab and AI CLI logins; a gh that refuses the token', async () => {
+        const home = process.env['HOME'];
+        process.env['HOME'] = join(root, 'tilde-home');
+        try {
+            const sh = vi.fn(async (cmd: string, args: string[]): Promise<IShResult> => {
+                // Neither identity is set; setting user.email fails; gh refuses the token.
+                if (cmd === 'git' && args.length === 3) return { code: 0, stdout: '' };
+                if (cmd === 'git') return { code: 1, stdout: '' };
+                if (cmd === 'gh' && args.includes('--with-token')) return { code: 1, stdout: '' };
+                return { code: 0, stdout: '' };
+            });
+            const h = deps(
+                ['', 'http://atlas.test', 'bad name!', 'desk', '~/ws-c', 'port', '70000', '4600', 'n', 'y', 'me@acme.com', 'y', '', 'y', 'n', ''],
+                caps(
+                    { glab: true, claude: true, codex: true, gemini: true, versions: { codex: '0.9' } },
+                    { gh: false, glab: false, claude: false, codex: true },
+                ),
+                sh,
+                async (u) => health(u) ?? (u.endsWith('/github-token') ? Response.json({ token: TOKEN, login: null }) : Response.json({ atlassian: { connected: true, account_name: null } })),
+            );
+            await runWizard({}, h.d);
+
+            expect(h.configured[0]).toMatchObject({ name: 'desk', proxyPort: 4600, workspace: join(root, 'tilde-home', 'ws-c') });
+            expect(statSync(join(root, 'tilde-home', 'ws-c')).isDirectory()).toBe(true);
+            const out = h.lines.join('\n');
+            expect(out).toContain('✗ Letters, digits, dot, dash and underscore only (up to 64).');
+            expect(out.match(/A port is a number from 0 to 65535/g)).toHaveLength(2);
+            expect(out).toContain('✗ git user.name is not set.');
+            expect(out).not.toContain('✓ git user.email');
+            expect(out).toContain('✗ glab is not logged in.');
+            expect(out).toContain('✓ claude (not logged in: run `claude auth login`)');
+            expect(out).toContain('✓ codex 0.9 (logged in)');
+            expect(out).toContain('✓ gemini (login not checked)');
+            expect(out).toContain('Waiting for approval…');
+            expect(out).toContain('✗ gh refused the token.');
+            expect(out).toContain('✓ Jira is connected.');
+            expect(out).not.toContain(TOKEN);
+            expect(sh).toHaveBeenCalledWith('glab', ['auth', 'login'], { interactive: true });
+            expect(sh).toHaveBeenCalledWith('git', ['config', '--global', 'user.email', 'me@acme.com']);
+            expect(sh).not.toHaveBeenCalledWith('gh', ['auth', 'setup-git']);
+            // Declined the fallback `gh auth login`: started straight away.
+            expect(h.start).toHaveBeenCalledWith('desk');
+        } finally {
+            process.env['HOME'] = home;
+        }
+    });
+
+    it('with gh missing and its token refused by the server: says so, and points at Jira when the connections call fails', async () => {
+        const sh = vi.fn(async (): Promise<IShResult> => ({ code: 0, stdout: 'Set\n' }));
+        const h = deps(
+            ['', 'n'],
+            caps({ gh: false }),
+            sh,
+            async (u) => health(u) ?? Promise.reject(new Error('ECONNRESET')),
+        );
+        await runWizard({ url: 'http://atlas.test/', name: 'desk', workspace: join(root, 'ws-d'), proxyPort: 4511 }, h.d);
+        const out = h.lines.join('\n');
+        expect(out).toContain('✗ gh (GitHub CLI) not found; runs cannot open pull requests.');
+        expect(out).toContain('\nConnect Jira once in Atlas: http://atlas.test/settings?tab=connections');
+        expect(h.questions).toEqual(['Add a machine-only variable (KEY=VALUE, blank to finish): ', 'Start the runner now? [Y/n] ']);
+        expect(h.start).not.toHaveBeenCalled();
+    });
+
+    it('a server error for the GitHub token is reported with its status, and a failed connections answer reads as not connected', async () => {
+        const sh = vi.fn(async (): Promise<IShResult> => ({ code: 0, stdout: 'x' }));
+        const h = deps(
+            ['', 'y', 'n', 'n'],
+            caps({}, { gh: false }),
+            sh,
+            async (u) => health(u) ?? (u.endsWith('/github-token') ? new Response('{}', { status: 500 }) : new Response('{}', { status: 502 })),
+        );
+        await runWizard({ url: 'http://atlas.test', name: 'desk', workspace: join(root, 'ws-e'), proxyPort: 4512 }, h.d);
+        const out = h.lines.join('\n');
+        expect(out).toContain('✗ http://atlas.test answered 500 for your GitHub connection.');
+        expect(out).toContain('\nConnect Jira once in Atlas: http://atlas.test/settings?tab=connections');
+    });
+});

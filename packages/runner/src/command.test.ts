@@ -213,6 +213,12 @@ describe.skipIf(isWin)('command.run step outputs and run variables (protocol 7)'
         expect(res).toMatchObject({ kind: 'pass', outputs: { s: 'pre-***-post', t: '***' } });
     });
 
+    it('a command that deletes its own output file and script still passes, with no outputs', async () => {
+        const res = await run('rm -f "$ATLAS_OUTPUT" "$0"; echo done');
+        expect(res).toMatchObject({ kind: 'pass', output: 'done' });
+        expect(res).not.toHaveProperty('outputs');
+    });
+
     it('removes its output file when the command ends', async () => {
         const res = await run('echo "p=$ATLAS_OUTPUT" >> "$ATLAS_OUTPUT"');
         const path = res.kind !== 'unavailable' ? res.outputs?.['p'] : undefined;
