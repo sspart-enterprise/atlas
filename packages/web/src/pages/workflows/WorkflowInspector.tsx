@@ -279,6 +279,9 @@ function SubtasksPanel({
     );
 }
 
+const NAME_ERROR = 'Name this step: its label prefixes the variables it sets';
+const nameMissing = (node: WfNode) => (node.data.label ?? '').trim() === '';
+
 /** A number field that keeps `undefined` for "left blank" and clamps what is typed into [min, max]. */
 function parseBounded(raw: string, min: number, max: number): number | undefined {
     if (raw.trim() === '') return undefined;
@@ -495,7 +498,8 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 label="Name"
                 value={node.data.label ?? ''}
                 onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                helperText="Prefixes the variables this step sets, e.g. name.status"
+                error={nameMissing(node)}
+                helperText={nameMissing(node) ? NAME_ERROR : 'Prefixes the variables this step sets, e.g. name.status'}
                 fullWidth
             />
             <TextField
@@ -541,7 +545,7 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 size="small"
                 type="number"
                 label="Timeout (seconds)"
-                value={req.timeout_s ?? ''}
+                value={req.timeout_s ?? 30}
                 onChange={(e) => set({ timeout_s: parseBounded(e.target.value, 1, 300) })}
                 slotProps={{ htmlInput: { min: 1, max: 300 } }}
                 helperText="1-300, default 30"
@@ -578,7 +582,8 @@ function ExtractPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: 
                 label="Name"
                 value={node.data.label ?? ''}
                 onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                helperText="Prefixes the variable this step sets, e.g. name.var"
+                error={nameMissing(node)}
+                helperText={nameMissing(node) ? NAME_ERROR : 'Prefixes the variable this step sets, e.g. name.var'}
                 fullWidth
             />
             <TextField

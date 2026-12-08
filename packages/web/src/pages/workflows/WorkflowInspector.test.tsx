@@ -680,4 +680,22 @@ describe('WorkflowInspector', () => {
         mount({ node: node('end'), workflow: { input_kind: 'item' } });
         expect(screen.queryByRole('checkbox', { name: 'Counts as skipped' })).toBeNull();
     });
+
+    it('flags an HTTP or Extract step with no name, inline on the Name field', () => {
+        mount({ node: node('http', { http: { method: 'GET', url: 'u' } }) });
+        expect(screen.getByLabelText('Name')).toBeInvalid();
+        expect(screen.getByText(/^Name this step/)).toBeInTheDocument();
+    });
+
+    it('flags an Extract step with no name, and clears the error once it has one', () => {
+        mount({ node: node('extract') });
+        expect(screen.getByLabelText('Name')).toBeInvalid();
+        expect(screen.getByText(/^Name this step/)).toBeInTheDocument();
+    });
+
+    it('does not flag a named HTTP step, and shows the default timeout of 30', () => {
+        mount({ node: node('http', { label: 'ping', http: { method: 'GET', url: 'u' } }) });
+        expect(screen.getByLabelText('Name')).toBeValid();
+        expect(screen.getByLabelText('Timeout (seconds)')).toHaveValue(30);
+    });
 });

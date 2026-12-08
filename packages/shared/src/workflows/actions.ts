@@ -89,7 +89,7 @@ export function interpretHttpResponse(spec: IWorkflowHttp, status: number, bodyT
     return { kind: spec.route_on_status === false || ok ? 'pass' : 'fail', vars };
 }
 
-/** The value `pattern` selects from `content`, or null. `xml` takes a tag name, not XPath. */
+/** The value the pattern selects from `content`, or null. `xml` takes a tag name, not XPath. */
 export function extractValue(content: string, mode: IWorkflowExtract['mode'], pattern: string): string | null {
     let value: string | null = null;
     if (mode === 'regex') {

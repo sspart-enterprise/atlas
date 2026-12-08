@@ -573,7 +573,7 @@ function HttpNode({ id, data, selected }: NodeProps<WfNode>) {
     const req = data.http;
     return (
         <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
-            <Glyph name="api" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
+            <Glyph name="http" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
             <Box sx={{ minWidth: 0, pr: 8 }}>
                 <Title>{data.label?.trim() || 'HTTP request'}</Title>
                 <Caption mono>{req?.url ? `${req.method} ${hostPath(req.url)}` : 'No URL yet'}</Caption>

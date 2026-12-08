@@ -167,7 +167,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
             <PaletteChip
                 item={{ type: 'http' }}
                 label="HTTP request"
-                icon="api"
+                icon="http"
                 color={ATLAS_PALETTE.brandBlue}
                 onAdd={onAdd}
             />
