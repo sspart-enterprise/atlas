@@ -197,8 +197,17 @@ async function prLogins(projectId: string | null, repoIds: string[] | null): Pro
     );
 }
 
-/** What `max_parallel_jobs` limits: top-level workflow runs running on the runner. */
-const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`;
+/**
+ * What `max_parallel_jobs` limits: the workflow runs running on the runner.
+ * Top-level runs and For-each children (`repo_id`, each with its own runner and
+ * checkout) count; a sub-task's run shares its Task run's slot. A run sitting
+ * on a For-each step only waits for its children, so it holds no slot there:
+ * otherwise a parent on a one-slot runner would block every child of its own.
+ */
+const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running'
+    and (w.parent_workflow_run_id is null or w.repo_id is not null)
+    and not exists (select 1 from jsonb_array_elements(w.graph_snapshot->'nodes') n
+                    where n->>'id' = w.current_node_id and n->>'type' = 'foreach'))`;
 
 export type FitWorkflow = { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean; runner_labels: string[] };
 

@@ -5,6 +5,7 @@ import type * as WorktreeOrchestratorModule from './worktree-orchestrator.js';
 import type { SyncBaseResult } from './sync-base.js';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { sql } from 'kysely';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -3362,6 +3363,39 @@ describe('for-each step', () => {
         expect(await runOf(parentId)).toMatchObject({ status: 'running' });
         await finish(parentId, 'r1');
         expect(await runOf(parentId)).toMatchObject({ status: 'completed' });
+    });
+
+    it('a retry does not supersede a waiting child the Owner resumed before the cancel landed (fix I1)', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
+        const old = await childFor(parentId, 'r1');
+        // The Owner's resume races the retry: between the retry reading r1 as
+        // waiting and cancelling it, r1 turns running, so the cancel matches nothing.
+        await sql
+            .raw(
+                `CREATE FUNCTION test_resume_first() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF OLD.id = '${old.id}' AND OLD.status = 'waiting_for_owner' AND NEW.status = 'cancelled' THEN
+                        UPDATE workflow_runs SET status = 'running' WHERE id = OLD.id;
+                        RETURN NULL;
+                    END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER a_test_resume_first BEFORE UPDATE ON workflow_runs FOR EACH ROW EXECUTE FUNCTION test_resume_first();`,
+            )
+            .execute(testDb);
+        try {
+            expect(await retryForeachFailed(parentId)).toBe(0);
+        } finally {
+            await sql.raw('DROP TRIGGER a_test_resume_first ON workflow_runs; DROP FUNCTION test_resume_first();').execute(testDb);
+        }
+        expect(await runOf(old.id)).toMatchObject({ status: 'running', superseded_at: null });
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+        // The running r1 still counts: finishing the others does not start a second r1.
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        expect(await children(parentId)).toHaveLength(3);
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
     });
 
     it('retry-failed starts the new child at once when a slot is free, and refuses a run off its For-each step', async () => {

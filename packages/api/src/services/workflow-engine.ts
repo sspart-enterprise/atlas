@@ -819,14 +819,24 @@ async function supersedeFailedRepos(parentId: string, node: IWorkflowNode): Prom
             retry.filter((r) => r.status === 'waiting_for_owner').map((r) => r.id),
             ['waiting_for_owner'],
         );
-        await db
-            .updateTable('workflow_runs')
-            .set({ superseded_at: new Date().toISOString() })
-            .where('parent_workflow_run_id', '=', parentId)
-            .where('parent_node_id', '=', node.id)
-            .where('repo_id', 'in', retry.map((r) => r.repo_id as string))
-            .where('superseded_at', 'is', null)
-            .execute();
+        // Only the repos whose child is now surely over: one already cancelled
+        // or errored, or one this cancel changed. A waiting child the Owner
+        // resumed meanwhile (outside this lock) was not cancelled; superseding
+        // it would hide a running child and start a second one for its repo.
+        const repos = [
+            ...retry.filter((r) => r.status !== 'waiting_for_owner').map((r) => r.repo_id as string),
+            ...stopped.map((r) => r.repo_id as string),
+        ];
+        if (repos.length > 0) {
+            await db
+                .updateTable('workflow_runs')
+                .set({ superseded_at: new Date().toISOString() })
+                .where('parent_workflow_run_id', '=', parentId)
+                .where('parent_node_id', '=', node.id)
+                .where('repo_id', 'in', repos)
+                .where('superseded_at', 'is', null)
+                .execute();
+        }
         return stopped;
     });
     await stopCancelledRuns(cancelled);
@@ -2509,6 +2519,45 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
     void kickWorkflowDispatch('finished');
 }
 
+// Stopped For-each children keep their committed work: pushed in the
+// background, at most STOPPED_PUSH_LIMIT at a time across the API.
+const STOPPED_PUSH_LIMIT = 4;
+const stoppedPushQueue: RunRow[] = [];
+let stoppedPushesActive = 0;
+let stoppedPushesIdle: Promise<void> = Promise.resolve();
+let markStoppedPushesIdle: (() => void) | null = null;
+
+function queueStoppedPush(run: RunRow): void {
+    stoppedPushQueue.push(run);
+    if (!markStoppedPushesIdle) stoppedPushesIdle = new Promise((resolve) => (markStoppedPushesIdle = resolve));
+    while (stoppedPushesActive < STOPPED_PUSH_LIMIT && stoppedPushQueue.length > 0) {
+        stoppedPushesActive++;
+        void drainStoppedPushes();
+    }
+}
+
+async function drainStoppedPushes(): Promise<void> {
+    for (let run = stoppedPushQueue.shift(); run; run = stoppedPushQueue.shift()) {
+        try {
+            const result = await deliver(run, { openPr: false });
+            if (result.failure) appLog().warn({ runId: run.id, failure: result.failure }, '[workflow] stopped For-each child: push failed');
+        } catch (err) {
+            // The worktree stays on disk when delivery fails.
+            appLog().warn({ err, runId: run.id }, '[workflow] stopped For-each child: push failed');
+        }
+    }
+    stoppedPushesActive--;
+    if (stoppedPushesActive === 0) {
+        markStoppedPushesIdle?.();
+        markStoppedPushesIdle = null;
+    }
+}
+
+/** Resolves once every queued push of a stopped For-each child has been tried (tests, shutdown). */
+export function stoppedPushesSettled(): Promise<void> {
+    return stoppedPushesIdle;
+}
+
 /** Marks these runs cancelled if still in one of `from`; returns the ones it changed. */
 async function markCancelled(ids: string[], from: WorkflowRunStatus[] = ['running', 'waiting_for_owner']): Promise<RunRow[]> {
     if (ids.length === 0) return [];
@@ -2549,11 +2598,17 @@ async function stopCancelledRuns(runs: RunRow[]): Promise<void> {
 
     // Keep what the agents committed, but a stopped run opens no PR. A
     // sub-task's run owns no delivery of its own (it works in its Task's
-    // worktree); a For-each child owns its own. A run whose runner was
-    // removed has its worktree on that machine, not here.
+    // worktree). A run whose runner was removed has its worktree on that
+    // machine, not here.
     for (const r of runs) {
         if (r.parent_workflow_run_id && !r.repo_id) continue;
         if (!r.runner_id && executionMode() !== 'local') continue;
+        // A For-each child owns its worktree too, but a batch can stop
+        // hundreds at once: their pushes go to the background, off the request.
+        if (r.repo_id) {
+            queueStoppedPush(r);
+            continue;
+        }
         try {
             await deliver(r, { openPr: false });
         } catch {

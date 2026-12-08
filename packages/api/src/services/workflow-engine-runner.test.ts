@@ -548,3 +548,93 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
         expect((await run(stays)).status).toBe('waiting_for_owner');
     });
 });
+
+describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 60_000 }, () => {
+    const prev = process.env['ATLAS_EXECUTION'];
+    const pos = { x: 0, y: 0 };
+    afterEach(() => {
+        process.env['ATLAS_EXECUTION'] = prev;
+    });
+    beforeEach(async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        // Each child: Start → Script (a runner job left unanswered, so it keeps running) → End.
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-child',
+                project_id: 'p1',
+                name: 'Per repo',
+                input_kind: 'repo',
+                push_code: false,
+                raises_pr: false,
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'check', type: 'script', command: 'pnpm test', label: 'Tests', position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'check', kind: 'pass' },
+                        { id: 'b', source: 'check', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-loop',
+                project_id: 'p1',
+                name: 'All repos',
+                input_kind: 'none',
+                use_worktree: false,
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'loop', type: 'foreach', sub_workflow_id: 'wf-child', max_parallel: 5, position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'loop', kind: 'pass' },
+                        { id: 'b', source: 'loop', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+    });
+    const kids = (parentId: string) =>
+        testDb.selectFrom('workflow_runs').select(['id', 'repo_id', 'runner_id', 'status']).where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
+    const scriptJobs = (s: FakeSocket) => s.of('job.start').filter((j) => j.job_type === 'command.run');
+
+    it('a one-slot runner takes one child; the other repo waits until it finishes', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runnerId).execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => scriptJobs(sock).length === 1, 'the first child to reach its Script step');
+        expect((await kids(parentId)).map((k) => [k.repo_id, k.runner_id])).toEqual([['p1', runnerId]]);
+        expect((await run(parentId)).status).toBe('running');
+
+        // The first child's Script passes: it finishes, and r2 starts in the freed slot.
+        const [job] = scriptJobs(sock);
+        sock.receive({ type: 'job.result', job_id: job!.job_id, ok: true, result: { kind: 'pass', output: '', log_path: null } });
+        await until(async () => (await kids(parentId)).length === 2, 'the second child to start');
+        expect((await kids(parentId)).map((k) => [k.repo_id, k.status])).toEqual([['p1', 'completed'], ['p1-r2', 'running']]);
+    });
+
+    it('children spread across the runners by live runs', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', runnerId).execute();
+        const second = await makeRunner('desktop', userId);
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', second.id).execute();
+        const sock2 = new FakeSocket();
+        sock.reply = answers({ 'command.run:': undefined });
+        sock2.reply = answers({ 'command.run:': undefined });
+        await connectFake(second, {}, sock2);
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        // A runner-pinned run begins in the background.
+        await until(async () => scriptJobs(sock).length + scriptJobs(sock2).length === 2, 'both children to reach their Script step');
+        const children = await kids(parentId);
+        expect(children.map((k) => k.repo_id)).toEqual(['p1', 'p1-r2']);
+        expect(new Set(children.map((k) => k.runner_id))).toEqual(new Set([runnerId, second.id]));
+    });
+});

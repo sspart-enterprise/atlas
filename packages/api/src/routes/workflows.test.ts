@@ -46,6 +46,7 @@ import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../..
 import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
 import type { IWorkflow } from '@atlas/shared';
 import { recordGateResult } from '../services/run-gate-results.js';
+import { stoppedPushesSettled } from '../services/workflow-engine.js';
 
 /** Delivery's full agent closure: its own graph's four plus Build's and Test's. */
 // Derived, not restated: every agent the Delivery template needs, its
@@ -1158,6 +1159,35 @@ describe('For-each bulk actions over HTTP', () => {
         expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/foreach/retry-failed` })).statusCode).toBe(409);
         expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/retry-failed' })).statusCode).toBe(404);
         expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/cancel-waiting' })).statusCode).toBe(404);
+    });
+
+    it('stopping the batch answers before the stopped children are pushed, and every push is still tried (fix I2)', async () => {
+        const { parentId, kids } = await startLoop();
+        const { pushWorktree } = await import('../services/worktree-orchestrator.js');
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let finished = 0;
+        vi.mocked(pushWorktree).mockClear();
+        vi.mocked(pushWorktree).mockImplementation(async () => {
+            await gate;
+            finished++;
+            return { pushed: true, alreadyUpToDate: false };
+        });
+        try {
+            const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/stop` });
+            expect(res.statusCode).toBe(200);
+            expect(finished).toBe(0);
+            const statuses = await testDb.selectFrom('workflow_runs').select('status').where('id', 'in', kids).execute();
+            expect(statuses.map((s) => s.status)).toEqual(['cancelled', 'cancelled']);
+        } finally {
+            release();
+        }
+        await stoppedPushesSettled();
+        expect(finished).toBe(2);
+        expect(vi.mocked(pushWorktree).mock.calls.map((c) => c[1]).sort()).toEqual(
+            (await testDb.selectFrom('workflow_runs').select('branch').where('id', 'in', kids).execute()).map((r) => r.branch).sort(),
+        );
+        vi.mocked(pushWorktree).mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
     });
 
     it('a project viewer gets 403 on retry-failed and cancel-waiting', async () => {
