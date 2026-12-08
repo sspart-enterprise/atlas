@@ -310,6 +310,21 @@ describe.skipIf(!posix)('runNamedCommand under bash', () => {
         const res = await run('echo a=1 >> "$ATLAS_OUTPUT"; exit 3');
         expect(res).toMatchObject({ kind: 'fail', outputs: { a: '1' } });
     });
+
+    it('keeps outputs on a needs_review result', async () => {
+        const res = await run('echo a=2 >> "$ATLAS_OUTPUT"; echo ATLAS_GATE_NEEDS_REVIEW; exit 3');
+        expect(res).toMatchObject({ kind: 'needs_review', outputs: { a: '2' } });
+    });
+
+    it('withholds a passing output, and its outputs, when the secret set cannot be loaded', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValueOnce(new Error('workspace key unreadable'));
+        try {
+            const res = await run('echo a=3 >> "$ATLAS_OUTPUT"; echo printed');
+            expect(res).toEqual({ kind: 'pass', output: expect.stringContaining('withheld'), log: expect.stringContaining('withheld') });
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });
 
 // On Windows the gate runs the line under PowerShell. Same contract, its idioms.

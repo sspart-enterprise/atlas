@@ -61,7 +61,7 @@ export async function mergeRunVars(
             accepted[n] = v;
         }
         if (dropped.length > 0) {
-            appLog().warn({ runId, dropped: dropped.length }, `[workflow] run variable cap (${MAX_RUN_VARS}) reached; ${dropped.length} name(s) dropped`);
+            appLog().warn({ runId, dropped: dropped.length }, `[workflow] run variable cap (${MAX_RUN_VARS}) reached; ${dropped.length} ${dropped.length === 1 ? 'name' : 'names'} dropped`);
             cappedNames = dropped;
         }
         if (Object.keys(accepted).length === 0) return current;

@@ -28,19 +28,38 @@ export function latestChildPerRepo<R extends Pick<ForeachChildRow, 'repo_id' | '
     return latest;
 }
 
+/** `1 repo`, `3 repos`: every count the For-each messages print. */
+export function countOf(n: number, noun: string, nouns = `${noun}s`): string {
+    return `${n} ${n === 1 ? noun : nouns}`;
+}
+
+/**
+ * The park message when every pending repo waits on a setup fix: the repos
+ * actually blocked, grouped by reason, most first, e.g.
+ * "3 repos cannot start: GitHub CLI not logged in; 2: missing tool dotnet".
+ */
+export function blockedSummary(byReason: Map<string, number>): string {
+    const groups = [...byReason.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return groups.map(([reason, n], i) => (i === 0 ? `${countOf(n, 'repo')} cannot start: ${reason}` : `${n}: ${reason}`)).join('; ');
+}
+
 /**
  * What to do next: the pending repos to start, in target order, up to the free
- * slots; the counts; and whether the step is done (nothing pending or running).
+ * slots (`toStart`); every pending repo and the free slot count, so a pass can
+ * try past a repo that cannot start; the counts; and whether the step is done
+ * (nothing pending or running). `orphans` are the live (not superseded) child
+ * rows whose repo was deleted since they started.
  */
 export function planForeach(
     nodeId: string,
     targets: Array<{ repo_id: string; repo_name: string }>,
     latest: Map<string, Pick<ForeachChildRow, 'status' | 'result'>>,
     maxParallel: number,
-): { toStart: string[]; progress: IForeachProgress; done: boolean } {
+    orphans: Array<Pick<ForeachChildRow, 'status' | 'result'>> = [],
+): { toStart: string[]; pending: string[]; free: number; progress: IForeachProgress; done: boolean } {
     const progress: IForeachProgress = {
         node_id: nodeId,
-        total: targets.length,
+        total: targets.length + orphans.length,
         pending: 0,
         running: 0,
         needs_attention: 0,
@@ -56,9 +75,12 @@ export function planForeach(
         progress[state]++;
         if (state === 'pending') pending.push(t.repo_id);
     }
+    // A child whose repo was deleted (repo_id now NULL) still counts: running,
+    // it holds a slot and keeps the step from settling; over, by its outcome.
+    for (const o of orphans) progress[foreachChildState(o)]++;
     const cap = Math.min(FOREACH_MAX_PARALLEL, Math.max(1, Math.floor(maxParallel)));
-    const toStart = pending.slice(0, Math.max(0, cap - progress.running));
-    return { toStart, progress, done: progress.pending === 0 && progress.running === 0 };
+    const free = Math.max(0, cap - progress.running);
+    return { toStart: pending.slice(0, free), pending, free, progress, done: progress.pending === 0 && progress.running === 0 };
 }
 
 /** Every repo completed or skipped passes; any needing the Owner or cancelled fails (call 2). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foreachVerdict, latestChildPerRepo, planForeach, type ForeachChildRow } from './workflow-foreach.js';
+import { blockedSummary, countOf, foreachVerdict, latestChildPerRepo, planForeach, type ForeachChildRow } from './workflow-foreach.js';
 
 const row = (repo_id: string, status: ForeachChildRow['status'], extra: Partial<ForeachChildRow> = {}): ForeachChildRow => ({
     repo_id,
@@ -88,5 +88,27 @@ describe('foreachVerdict', () => {
     });
     it('fails when one repo was cancelled', () => {
         expect(foreachVerdict({ ...base, pending: 0, completed: 2, cancelled: 1 })).toBe('fail');
+    });
+});
+
+describe('planForeach pending and free', () => {
+    it('lists every pending repo past the free slots, so a pass can skip a blocked one', () => {
+        const targets = [1, 2, 3, 4].map((n) => ({ repo_id: `r${n}`, repo_name: `R${n}` }));
+        const latest = new Map([['r1', { status: 'running' as const, result: null }]]);
+        const plan = planForeach('loop', targets, latest, 2);
+        expect(plan).toMatchObject({ toStart: ['r2'], pending: ['r2', 'r3', 'r4'], free: 1 });
+    });
+});
+
+describe('message helpers', () => {
+    it('counts with the right plural', () => {
+        expect(countOf(1, 'repo')).toBe('1 repo');
+        expect(countOf(0, 'repo')).toBe('0 repos');
+        expect(countOf(3, 'run')).toBe('3 runs');
+        expect(countOf(2, 'file', 'files')).toBe('2 files');
+    });
+    it('groups blocked repos by reason, most first', () => {
+        expect(blockedSummary(new Map([['missing tool dotnet', 2], ['GitHub CLI not logged in', 3]]))).toBe('3 repos cannot start: GitHub CLI not logged in; 2: missing tool dotnet');
+        expect(blockedSummary(new Map([['b', 1], ['a', 1]]))).toBe('1 repo cannot start: a; 1: b');
     });
 });

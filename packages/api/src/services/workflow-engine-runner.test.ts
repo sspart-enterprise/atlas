@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
-import { connectFake, FakeSocket, makeRunner, makeSharedRunner, until, type JobReply } from '../../tests/_fake-runner.js';
+import { connectFake, FakeSocket, makeRunner, makeSharedRunner, SIMULATED_CAPS, until, type JobReply } from '../../tests/_fake-runner.js';
+import { sql } from 'kysely';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
 import { projectEnvFileService } from './project-env-file.js';
@@ -644,9 +645,11 @@ describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 
         await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
         const parked = await run(parentId);
         expect(parked).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop' });
-        expect(parked.park_reason).toBe('2 repos cannot start: No runner can take this now: no runner labelled gpu.');
-        const event = await testDb.selectFrom('workflow_run_events').select('park_kind').where('workflow_run_id', '=', parentId).where('kind', '=', 'parked').executeTakeFirstOrThrow();
-        expect(event.park_kind).toBe('foreach_failed');
+        expect(parked.park_reason).toBe('2 repos cannot start: no runner labelled gpu');
+        // The park's event is written after the status flips.
+        const parkedEvent = () => testDb.selectFrom('workflow_run_events').select('park_kind').where('workflow_run_id', '=', parentId).where('kind', '=', 'parked').executeTakeFirst();
+        await until(async () => (await parkedEvent()) !== undefined, 'the parked event');
+        expect((await parkedEvent())?.park_kind).toBe('foreach_failed');
         expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 2, waiting_reason: 'No runner can take this now: no runner labelled gpu.' });
         expect(await kids(parentId)).toEqual([]);
 
@@ -656,6 +659,46 @@ describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 
         await until(async () => (await kids(parentId)).length === 2, 'both children to start');
         expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1', 'p1-r2']);
         expect((await run(parentId)).status).toBe('running');
+    });
+
+    describe('per-repo setup reasons (I1)', () => {
+        const realCaps = { capabilities: { ...SIMULATED_CAPS, simulated: false, gh: true, glab: true } };
+        beforeEach(async () => {
+            // A PR-raising child needs the repo host's CLI logged in on the runner.
+            await testDb.updateTable('workflows').set({ push_code: true, raises_pr: true }).where('id', '=', 'wf-child').execute();
+            // The parent itself delivers nothing, so it needs no login.
+            await testDb.updateTable('workflows').set({ push_code: false, raises_pr: false }).where('id', '=', 'wf-loop').execute();
+            await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', runnerId).execute();
+        });
+
+        it('a repo blocked by a login does not hold up the repos after it', async () => {
+            // p1 is on GitHub (gh not logged in); r2 is on a push-only host that needs no CLI.
+            await testDb.updateTable('project_repos').set({ git_url: 'https://git.example.com/o/r2.git' }).where('id', '=', 'p1-r2').execute();
+            await testDb.updateTable('workflows').set({ graph: sql`jsonb_set(graph, '{nodes,1,max_parallel}', '1')` } as never).where('id', '=', 'wf-loop').execute();
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+            await until(async () => (await kids(parentId)).length === 1, 'the unblocked repo to start');
+            expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1-r2']);
+            expect((await run(parentId)).status).toBe('running');
+            expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 1, running: 1, waiting_reason: 'No runner can take this now: GitHub CLI not logged in.' });
+        });
+
+        it('parks with the repos actually blocked, grouped by reason, when none can start', async () => {
+            await insertProjectRepo('p1', { id: 'p1-r3', name: 'repo3', git_path: '/srv/r3', git_url: 'https://github.com/o/r3.git' });
+            await insertProjectRepo('p1', { id: 'p1-r4', name: 'repo4', git_path: '/srv/r4', git_url: 'https://gitlab.com/o/r4.git' });
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+            await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+            expect(await run(parentId)).toMatchObject({
+                status: 'waiting_for_owner',
+                park_reason: '3 repos cannot start: GitHub CLI not logged in; 1: GitLab CLI not logged in',
+            });
+            expect(await kids(parentId)).toEqual([]);
+        });
     });
 
     it('children spread across the runners by live runs', async () => {

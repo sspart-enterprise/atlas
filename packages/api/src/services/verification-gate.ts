@@ -206,88 +206,95 @@ export async function runNamedCommand(opts: {
               }
             : { ext: 'sh', bin: 'bash', args: (script: string) => [script], body: `set -u\n${command}\n` };
     const scriptPath = join(tmpdir(), `atlas-gate-${randomUUID()}.${shell.ext}`);
-    await writeFile(scriptPath, shell.body, { encoding: 'utf8', mode: 0o600 });
     // `KEY=value` lines the command appends to `$ATLAS_OUTPUT` become run variables.
     const outputPath = join(tmpdir(), `atlas-out-${randomUUID()}.txt`);
-    await writeFile(outputPath, '', { encoding: 'utf8', mode: 0o600 });
-    const readOutputs = async (): Promise<{ outputs?: Record<string, string> }> => {
-        // Values are masked like the log is; with no secret set to mask by they are dropped.
-        if (secrets === null) return {};
-        const parsed = parseOutputLines(await readFile(outputPath, 'utf8').catch(() => ''));
-        const masked: Record<string, string> = {};
-        for (const [k, v] of Object.entries(parsed)) masked[k] = redactSecretValues(v, secrets);
-        return Object.keys(masked).length > 0 ? { outputs: masked } : {};
-    };
-
-    // Same secret set the setup runner masks with. Failing to load them must
-    // not block delivery, but it does mean we cannot mask — in that case the
-    // output is dropped rather than risk persisting a plaintext secret.
-    let secrets: string[] | null = null;
     try {
-        const merged = mergeSecrets(
-            await environmentSecretsService.decryptAll(),
-            new Map((await projectEnvFileService.dbList(opts.projectId)).map((v) => [v.key, v.value])),
-        );
-        secrets = [...merged.values(), ...(await repoEnvFileService.dbListForProject(opts.projectId)).map((v) => v.value)];
-    } catch {
-        secrets = null;
-    }
-
-    const timeoutMs = Number(process.env['ATLAS_GATE_TIMEOUT_MS']) || DEFAULT_TIMEOUT_MS;
-
-    try {
-        const ok = await execFileAsync(shell.bin, shell.args(scriptPath), {
-            cwd: opts.repoPath,
-            env: { ...opts.extraEnv, ...gateEnv(), ATLAS_OUTPUT: outputPath },
-            timeout: timeoutMs,
-            maxBuffer: MAX_BUFFER,
-            windowsHide: true,
-        });
-        // A passing check still says something worth recording ("skipped - no
-        // perf harness in this repo" is the difference between a check that ran
-        // and one that had nothing to do). Omitted when empty so a silent pass
-        // is exactly `{ kind: 'pass' }`.
-        // Redacted like a failure is: a passing command can print a secret too,
-        // and this text is persisted to the step's log file.
-        const raw = ok.stdout.trim();
-        const masked = secrets ? redactSecretValues(raw, secrets) : null;
-        if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD };
-        const said = tail(masked ?? '');
-        const log = capLog(masked ?? '');
-        const outs = await readOutputs();
-        if (said && SKIPPED_RE.test(said)) return { kind: 'skipped', output: said, log, ...outs };
-        return said ? { kind: 'pass', output: said, log, ...outs } : { kind: 'pass', ...outs };
-    } catch (err: unknown) {
-        // execFile without an `encoding` hands back strings; a numeric exit
-        // always carries both streams.
-        const e = err as {
-            code?: number | string;
-            signal?: NodeJS.Signals;
-            killed?: boolean;
-            stdout: string;
-            stderr: string;
-        };
-        // A timeout or a signal kill is not a red suite — we never learned the
-        // answer. Same for a spawn failure, which surfaces as a string code
-        // (ENOENT, EACCES) rather than a numeric exit status.
-        if (e.killed || e.signal) {
-            return { kind: 'unavailable', reason: `the check timed out after ${timeoutMs}ms` };
-        }
-        if (typeof e.code !== 'number') {
-            return { kind: 'unavailable', reason: `could not run the check: ${String(e.code)}` };
-        }
-        const raw = `${e.stdout}${e.stderr}`.trim();
-        const output = secrets ? redactSecretValues(raw, secrets) : WITHHELD;
-        const clipped = tail(output);
-        const log = capLog(output);
-        if (NEEDS_REVIEW_RE.test(raw)) {
-            return { kind: 'needs_review', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
-        }
-        return { kind: 'fail', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
+        // Inside the try: a write that throws (disk full) still has both files removed.
+        await writeFile(scriptPath, shell.body, { encoding: 'utf8', mode: 0o600 });
+        await writeFile(outputPath, '', { encoding: 'utf8', mode: 0o600 });
+        return await runScript(scriptPath, outputPath);
     } finally {
         // One line of Atlas-written wrapper around a command from an LLM, in a
         // shared tmpdir — remove it even when the run throws.
         await unlink(scriptPath).catch(() => undefined);
         await unlink(outputPath).catch(() => undefined);
+    }
+
+    async function runScript(scriptPath: string, outputPath: string): Promise<GateResult> {
+        const readOutputs = async (): Promise<{ outputs?: Record<string, string> }> => {
+            // Values are masked like the log is; with no secret set to mask by they are dropped.
+            if (secrets === null) return {};
+            const parsed = parseOutputLines(await readFile(outputPath, 'utf8').catch(() => ''));
+            const masked: Record<string, string> = {};
+            for (const [k, v] of Object.entries(parsed)) masked[k] = redactSecretValues(v, secrets);
+            return Object.keys(masked).length > 0 ? { outputs: masked } : {};
+        };
+
+        // Same secret set the setup runner masks with. Failing to load them must
+        // not block delivery, but it does mean we cannot mask — in that case the
+        // output is dropped rather than risk persisting a plaintext secret.
+        let secrets: string[] | null = null;
+        try {
+            const merged = mergeSecrets(
+                await environmentSecretsService.decryptAll(),
+                new Map((await projectEnvFileService.dbList(opts.projectId)).map((v) => [v.key, v.value])),
+            );
+            secrets = [...merged.values(), ...(await repoEnvFileService.dbListForProject(opts.projectId)).map((v) => v.value)];
+        } catch {
+            secrets = null;
+        }
+
+        const timeoutMs = Number(process.env['ATLAS_GATE_TIMEOUT_MS']) || DEFAULT_TIMEOUT_MS;
+
+        try {
+            const ok = await execFileAsync(shell.bin, shell.args(scriptPath), {
+                cwd: opts.repoPath,
+                env: { ...opts.extraEnv, ...gateEnv(), ATLAS_OUTPUT: outputPath },
+                timeout: timeoutMs,
+                maxBuffer: MAX_BUFFER,
+                windowsHide: true,
+            });
+            // A passing check still says something worth recording ("skipped - no
+            // perf harness in this repo" is the difference between a check that ran
+            // and one that had nothing to do). Omitted when empty so a silent pass
+            // is exactly `{ kind: 'pass' }`.
+            // Redacted like a failure is: a passing command can print a secret too,
+            // and this text is persisted to the step's log file.
+            const raw = ok.stdout.trim();
+            const masked = secrets ? redactSecretValues(raw, secrets) : null;
+            if (raw && masked === null) return { kind: 'pass', output: WITHHELD, log: WITHHELD };
+            const said = tail(masked ?? '');
+            const log = capLog(masked ?? '');
+            const outs = await readOutputs();
+            if (said && SKIPPED_RE.test(said)) return { kind: 'skipped', output: said, log, ...outs };
+            return said ? { kind: 'pass', output: said, log, ...outs } : { kind: 'pass', ...outs };
+        } catch (err: unknown) {
+            // execFile without an `encoding` hands back strings; a numeric exit
+            // always carries both streams.
+            const e = err as {
+                code?: number | string;
+                signal?: NodeJS.Signals;
+                killed?: boolean;
+                stdout: string;
+                stderr: string;
+            };
+            // A timeout or a signal kill is not a red suite — we never learned the
+            // answer. Same for a spawn failure, which surfaces as a string code
+            // (ENOENT, EACCES) rather than a numeric exit status.
+            if (e.killed || e.signal) {
+                return { kind: 'unavailable', reason: `the check timed out after ${timeoutMs}ms` };
+            }
+            if (typeof e.code !== 'number') {
+                return { kind: 'unavailable', reason: `could not run the check: ${String(e.code)}` };
+            }
+            const raw = `${e.stdout}${e.stderr}`.trim();
+            const output = secrets ? redactSecretValues(raw, secrets) : WITHHELD;
+            const clipped = tail(output);
+            const log = capLog(output);
+            if (NEEDS_REVIEW_RE.test(raw)) {
+                return { kind: 'needs_review', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
+            }
+            return { kind: 'fail', output: clipped, exitCode: e.code, log, ...(await readOutputs()) };
+        }
     }
 }

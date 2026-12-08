@@ -2899,13 +2899,69 @@ describe('run variables', () => {
     it('a Script step with no outputs leaves the vars alone', async () => {
         await insertWorkflow('wf-vars2', {
             graph: JSON.stringify({
-                nodes: [node('start', 'start'), { ...node('probe', 'script'), command: 'x' }, node('end', 'end')],
-                edges: [edge('start', 'probe'), edge('probe', 'end')],
+                nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), { ...node('probe', 'script'), command: 'x', label: 'probe' }, node('end', 'end')],
+                edges: [edge('start', 'coder'), edge('coder', 'probe'), edge('probe', 'end')],
             }),
         });
         gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass' } as never);
         const runId = await startWorkflowRun('wf-vars2', 'ATL-2');
-        expect(await runOf(runId)).toMatchObject({ vars: {} });
+        await testDb.updateTable('workflow_runs').set({ vars: JSON.stringify({ seed: 'a' }) as never }).where('id', '=', runId).execute();
+        await finishStep('completed', 'done');
+        // The Script step really ran, past the agent step, and wrote nothing.
+        expect(gate.runNamedCommand).toHaveBeenCalledWith(expect.objectContaining({ command: 'x' }));
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', vars: { seed: 'a' } });
+    });
+
+    const scriptWorkflow = (id: string, label?: string) =>
+        insertWorkflow(id, {
+            graph: JSON.stringify({
+                nodes: [node('start', 'start'), { ...node('probe', 'script'), command: 'probe.sh', ...(label ? { label } : {}) }, node('end', 'end')],
+                edges: [edge('start', 'probe'), edge('probe', 'end')],
+            }),
+        });
+
+    it('an unlabelled Script step writes its outputs under their bare names only', async () => {
+        await scriptWorkflow('wf-vars4');
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', outputs: { tf: 'net8.0' } } as never);
+        const runId = await startWorkflowRun('wf-vars4', 'ATL-2');
+        expect((await runOf(runId)).vars).toEqual({ tf: 'net8.0' });
+    });
+
+    it('a needs_review Script step still publishes its outputs before it routes', async () => {
+        await scriptWorkflow('wf-vars5', 'probe');
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'needs_review', output: 'look', log: '', exitCode: 1, outputs: { seen: 'yes' } } as never);
+        const runId = await startWorkflowRun('wf-vars5', 'ATL-2');
+        expect((await runOf(runId)).vars).toEqual({ seen: 'yes', 'probe.seen': 'yes' });
+    });
+
+    it('a pass whose output was withheld (no secret set to mask by) publishes nothing', async () => {
+        await scriptWorkflow('wf-vars6', 'probe');
+        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass', output: '[output withheld]', log: '[output withheld]' } as never);
+        const runId = await startWorkflowRun('wf-vars6', 'ATL-2');
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', vars: {} });
+    });
+
+    it('in several repos: <repo>.<k> per repo, and the last repo wins <label>.<k> and <k>', async () => {
+        await testDb
+            .insertInto('project_repos')
+            .values({ id: 'repo-web', project_id: 'p1', name: 'web', git_url: 'https://github.com/o/web', git_path: '/tmp/atlas-vars-web', position: 1 })
+            .execute();
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'repo-web']) }).where('id', '=', 'ATL-2').execute();
+        await scriptWorkflow('wf-vars7', 'probe');
+        gate.runNamedCommand
+            .mockResolvedValueOnce({ kind: 'pass', outputs: { tf: 'net8.0', only_core: '1' } } as never)
+            .mockResolvedValueOnce({ kind: 'pass', outputs: { tf: 'net10.0' } } as never);
+        const runId = await startWorkflowRun('wf-vars7', 'ATL-2');
+        const repoNames = (await testDb.selectFrom('project_repos').select('name').where('id', '=', 'p1').executeTakeFirstOrThrow()).name;
+        expect((await runOf(runId)).vars).toEqual({
+            tf: 'net10.0',
+            'probe.tf': 'net10.0',
+            only_core: '1',
+            'probe.only_core': '1',
+            [`${repoNames}.tf`]: 'net8.0',
+            [`${repoNames}.only_core`]: '1',
+            'web.tf': 'net10.0',
+        });
     });
 
     it('an agent step\'s outcome_outputs land in the vars unprefixed', async () => {
@@ -2980,6 +3036,38 @@ describe('condition step', () => {
         expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'cond' });
         expect((await runOf(runId)).park_reason).toContain('status');
         expect(await parkKind(runId)).toBe('missing_var');
+    });
+
+    it('an invalid expression in the run\'s snapshot parks as a wiring gap (I13)', async () => {
+        await insertWorkflow('wf-cond5', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond5', 'ATL-2');
+        // Saved graphs are validated; only a snapshot written another way can hold a bad expression.
+        const snap = (await runOf(runId)).graph_snapshot as IWorkflowGraph;
+        const bad = { ...snap, nodes: snap.nodes.map((n) => (n.id === 'cond' ? { ...n, expression: '== 3' } : n)) };
+        await testDb.updateTable('workflow_runs').set({ graph_snapshot: JSON.stringify(bad) as never }).where('id', '=', runId).execute();
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'cond' });
+        expect((await runOf(runId)).park_reason).toMatch(/^The Condition step "cond" has an invalid expression: /);
+        expect(await parkKind(runId)).toBe('wiring_gap');
+    });
+
+    it('`exists` on an unset variable is false, follows the fail connection, and records the value as (unset) (I13)', async () => {
+        await insertWorkflow('wf-cond6', { graph: condGraph('build.status exists') });
+        const runId = await startWorkflowRun('wf-cond6', 'ATL-2');
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({ status: 'running', loop_count: 1 });
+        expect(spawned.map((s) => s.nodeId)).toEqual(['coder', 'coder']);
+        const [ev] = await events(runId, 'condition');
+        expect(ev?.reason).toBe('build.status exists | build.status = (unset) | false');
+    });
+
+    it('records a set value quoted in the condition event', async () => {
+        await insertWorkflow('wf-cond7', { graph: condGraph('build.status exists') });
+        const runId = await startWorkflowRun('wf-cond7', 'ATL-2');
+        await setVars(runId, { 'build.status': 'ok' });
+        await finishStep('completed', 'done');
+        const [ev] = await events(runId, 'condition');
+        expect(ev?.reason).toBe('build.status exists | build.status = "ok" | true');
     });
 
     it('parks with loop_limit once the fail loop exceeds max_loops', async () => {
@@ -3220,7 +3308,7 @@ describe('for-each step', () => {
         await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
         await finish(parentId, 'r2');
         await finish(parentId, 'r3');
-        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: '1 of 3 repos need you' });
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: '1 of 3 repos needs you' });
         expect(await parkKind(parentId)).toBe('foreach_failed');
     });
 
@@ -3238,7 +3326,7 @@ describe('for-each step', () => {
         expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2']);
         // A full repo is capacity, not setup: the step says why and keeps waiting.
         expect((await workflowsService.getRun(parentId))?.foreach[0]?.waiting_reason).toBe(
-            "repo-r3 already has 1 run(s) going. This repo's run starts when one finishes.",
+            "repo-r3 already has 1 run going. This repo's run starts when one finishes.",
         );
 
         await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', taskRun).execute();
@@ -3284,7 +3372,7 @@ describe('for-each step', () => {
         expect(sendExternal).not.toHaveBeenCalled();
         await finish(parentId, 'r3');
         expect(sendExternal).toHaveBeenCalledTimes(1);
-        expect(sendExternal.mock.calls[0]?.[1]).toContain('1 of 3 repos need you');
+        expect(sendExternal.mock.calls[0]?.[1]).toContain('1 of 3 repos needs you');
         const notes = await workflowNotes();
         expect(notes).toHaveLength(1);
         expect(notes[0]?.link_url).toBe(`/workflows/wf-loop/runs/${parentId}`);
@@ -3331,7 +3419,7 @@ describe('for-each step', () => {
         await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
         await finish(parentId, 'r2');
         await finish(parentId, 'r3');
-        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos need you' });
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos needs you' });
         const old = await childFor(parentId, 'r1');
         expect(old.status).toBe('waiting_for_owner');
 
@@ -3448,7 +3536,7 @@ describe('for-each step', () => {
         git.ensureWorktree.mockClear();
         await resumeWorkflowRun(r1.id);
         expect(await runOf(r1.id)).toMatchObject({ status: 'running' });
-        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos need you' });
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos needs you' });
         expect(git.ensureWorktree).toHaveBeenCalledWith(expect.objectContaining({ branch: r1.branch, pushUpstream: false }));
 
         await finish(parentId, 'r1');
@@ -3524,7 +3612,7 @@ describe('for-each step', () => {
         // r2 still runs: r3 just waits.
         expect(await runOf(parentId)).toMatchObject({ status: 'running' });
         await finish(parentId, 'r2');
-        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: 'Budget reached: 1 repos not started' });
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: 'Budget reached: 1 repo not started' });
         expect(await parkKind(parentId)).toBe('foreach_failed');
 
         await testDb.deleteFrom('budgets').execute();
@@ -3573,7 +3661,49 @@ describe('for-each step', () => {
         await onStepFinished(step.id);
         expect(await runOf(c2.id)).toMatchObject({ status: 'completed' });
         await finish(parentId, 'r3');
-        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '1' } });
+        // Each child of a deleted repo counts by its outcome (I2): c1 was cancelled.
+        expect(await runOf(parentId)).toMatchObject({
+            status: 'waiting_for_owner',
+            park_reason: '1 of 3 repos needs you',
+            vars: { 'foreach.loop.completed': '2', 'foreach.loop.failed': '1' },
+        });
+        // A retry cannot rerun a deleted repo: its cancelled child is dropped, and the step passes.
+        await resumeWorkflowRun(parentId);
+        expect(await runOf(c1.id)).toMatchObject({ status: 'cancelled', superseded_at: expect.anything() });
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '2', 'foreach.loop.failed': '0' } });
+    });
+
+    it('does not settle while a child whose repo was deleted is still running (I2)', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ maxParallel: 3 }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const c1 = await childFor(parentId, 'r1');
+        await testDb.deleteFrom('project_repos').where('id', '=', 'r1').execute();
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        // r1's child still runs: the step waits for it.
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+        expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ total: 3, running: 1, completed: 2 });
+        await reconcileWorkflowRuns();
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+
+        const step = await testDb.selectFrom('agent_runs').select('id').where('workflow_run_id', '=', c1.id).where('status', 'in', ['queued', 'in_progress']).executeTakeFirstOrThrow();
+        await testDb.updateTable('agent_runs').set({ status: 'completed', outcome_kind: 'done', completed_at: new Date().toISOString() }).where('id', '=', step.id).execute();
+        await onStepFinished(step.id);
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '3' } });
+    });
+
+    it('a waiting child of a deleted repo needs the Owner; a retry cancels and drops it (I2)', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ maxParallel: 3 }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'q');
+        const c1 = await childFor(parentId, 'r1');
+        await testDb.deleteFrom('project_repos').where('id', '=', 'r1').execute();
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos needs you' });
+        await resumeWorkflowRun(parentId);
+        expect(await runOf(c1.id)).toMatchObject({ status: 'cancelled', superseded_at: expect.anything() });
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '2', 'foreach.loop.failed': '0' } });
     });
 
     it('the run detail shows per-step progress and the repo children apart from sub-task children (ruling 7)', async () => {

@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as appLogModule from './app-log.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { listRunEvents } from './workflow-run-events.js';
 import { insertProject } from '../../tests/_items.js';
@@ -71,11 +72,27 @@ describe('cap event and label prefix', () => {
     it('records a vars_capped run event naming the dropped keys', async () => {
         const id = await seedRun(Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`k${i}`, 'x'])));
         await mergeRunVars(id, { extra: '1' });
-        const ev = await testDb.selectFrom('workflow_run_events').select(['kind', 'reason']).where('workflow_run_id', '=', id).execute();
-        expect(ev).toHaveLength(1);
-        expect(ev[0]).toMatchObject({ kind: 'vars_capped' });
-        expect(ev[0]!.reason).toContain('extra');
-        expect(await listRunEvents(id)).toBeDefined();
+        const ev = await testDb.selectFrom('workflow_run_events').select(['kind', 'reason', 'node_id', 'park_kind', 'item_id']).where('workflow_run_id', '=', id).execute();
+        expect(ev).toEqual([{ kind: 'vars_capped', reason: 'Run variable cap (256) reached; dropped: extra', node_id: null, park_kind: null, item_id: null }]);
+        // The park / resume timeline leaves it out.
+        expect(await listRunEvents(id)).toEqual([]);
+    });
+
+    it('logs the cap with how many names it dropped', async () => {
+        const warn = vi.fn();
+        const spy = vi.spyOn(appLogModule, 'appLog').mockReturnValue({ warn } as never);
+        try {
+            const id = await seedRun(Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`k${i}`, 'x'])));
+            await mergeRunVars(id, { extra: '1' });
+            await mergeRunVars(id, { a: '1', b: '2' });
+            expect(warn.mock.calls.map((c) => c[1])).toEqual([
+                '[workflow] run variable cap (256) reached; 1 name dropped',
+                '[workflow] run variable cap (256) reached; 2 names dropped',
+            ]);
+            expect(warn.mock.calls[0]?.[0]).toEqual({ runId: id, dropped: 1 });
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('normalizes labels into prefixes', () => {
