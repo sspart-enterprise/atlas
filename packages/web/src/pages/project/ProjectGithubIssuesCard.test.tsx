@@ -179,4 +179,75 @@ describe('ProjectGithubIssuesCard', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Add source' }));
         expect(await screen.findByText('Attach a GitLab credential to a repo on the Repos tab first.')).toBeInTheDocument();
     });
+    it('h) Edit saves the labels and workflow of a source, and shows why a save failed', async () => {
+        const patched: unknown[] = [];
+        let fail = true;
+        mock([SOURCE]);
+        server.use(
+            http.patch(`${BASE}/projects/p1/github-issue-sources/1`, async ({ request }) => {
+                patched.push(await request.json());
+                if (fail) return HttpResponse.json({ error: 'Label not found on GitHub' }, { status: 400 });
+                return HttpResponse.json(SOURCE);
+            })
+        );
+        renderCard();
+        await userEvent.click(await screen.findByRole('button', { name: 'Actions for source 1' }));
+        await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+        expect(await screen.findByText('Edit GitHub Issues source')).toBeInTheDocument();
+        // A source's repo is fixed.
+        expect(screen.queryByLabelText(/^Repo/)).not.toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText(/Workflow/));
+        await userEvent.click(await screen.findByRole('option', { name: 'No workflow (leave Tasks as Draft)' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Label not found on GitHub')).toBeInTheDocument();
+        fail = false;
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Source saved')).toBeInTheDocument();
+        expect(patched).toEqual([
+            { labels: ['atlas', 'bug'], workflow_id: null },
+            { labels: ['atlas', 'bug'], workflow_id: null },
+        ]);
+        await waitFor(() => expect(screen.queryByText('Edit GitHub Issues source')).not.toBeInTheDocument());
+    });
+
+    it('i) Delete removes a source after confirming, and a failed delete says why', async () => {
+        let fail = false;
+        mock([SOURCE]);
+        server.use(
+            http.delete(`${BASE}/projects/p1/github-issue-sources/1`, () =>
+                fail ? HttpResponse.json({ error: 'Source is busy' }, { status: 409 }) : new HttpResponse(null, { status: 204 })
+            )
+        );
+        renderCard();
+        const remove = async () => {
+            await userEvent.click(await screen.findByRole('button', { name: 'Actions for source 1' }));
+            await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+            expect(await screen.findByText('Delete this source?')).toBeInTheDocument();
+        };
+        await remove();
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByText('Delete this source?')).not.toBeInTheDocument());
+        fail = true;
+        await remove();
+        await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        expect(await screen.findByText('Source is busy')).toBeInTheDocument();
+        fail = false;
+        await remove();
+        await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        expect(await screen.findByText('Source deleted')).toBeInTheDocument();
+    });
+
+    it('j) names a repo or workflow it no longer knows by its id, and says when nobody syncs it', async () => {
+        mock([{ ...SOURCE, repo_id: 'r-gone', workflow_id: 'wf-gone', owner_name: null }]);
+        renderCard();
+        expect(await screen.findByText('r-gone')).toBeInTheDocument();
+        expect(screen.getByText(/wf-gone · Syncs as nobody/)).toBeInTheDocument();
+    });
+
+    it('k) shows a failed list', async () => {
+        mock([]);
+        server.use(http.get(`${BASE}/projects/p1/github-issue-sources`, () => HttpResponse.json({ error: 'No access' }, { status: 403 })));
+        renderCard();
+        expect(await screen.findByText('No access')).toBeInTheDocument();
+    });
 });

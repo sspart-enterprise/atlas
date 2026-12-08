@@ -7,7 +7,7 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import type { IIssueTreeNode } from '@atlas/shared';
-import { makeProject, makeProjectRepo, makeTask, makeAgent } from '../test-utils/factories.js';
+import { makeProject, makeProjectRepo, makeTask, makeAgent, makeUser } from '../test-utils/factories.js';
 
 function subTaskNode(overrides: Partial<IIssueTreeNode> = {}): IIssueTreeNode {
     return {
@@ -839,5 +839,81 @@ describe('ProjectDetail page', () => {
         repos = [makeProjectRepo({ id: 'r1' }), makeProjectRepo({ id: 'r2', provider: 'gitlab', git_url: 'https://gitlab.com/acme/web.git' })];
         renderWithProviders(route, { initialEntries: ['/projects/p1?tab=jira'] });
         expect(await screen.findByText('No GitLab Issues sources yet.')).toBeInTheDocument();
+    });
+    it('Retry on a failed overview or task list fetches it again', async () => {
+        let counts = 0;
+        let trees = 0;
+        registerProjectMocks(
+            undefined,
+            http.get('http://localhost:3000/api/counts/project/p1', () => {
+                counts++;
+                return HttpResponse.json({ error: 'boom' }, { status: 500 });
+            }),
+            http.get('http://localhost:3000/api/issues/tree', () => {
+                trees++;
+                return HttpResponse.json({ error: 'boom' }, { status: 500 });
+            })
+        );
+        renderWithProviders(
+            <Routes>
+                <Route path="/projects/:id" element={<ProjectDetail />} />
+            </Routes>,
+            { initialEntries: ['/projects/p1'] }
+        );
+        await screen.findByText(/Could not load the overview/);
+        const before = counts;
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(counts).toBe(before + 1));
+        await userEvent.click(screen.getByRole('tab', { name: /tasks/i }));
+        await screen.findByText(/Could not load tasks/);
+        const treesBefore = trees;
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(trees).toBe(treesBefore + 1));
+    });
+
+    it('a project admin opens Setup, Members and History, each loaded on first visit', async () => {
+        registerProjectMocks(
+            undefined,
+            http.get('http://localhost:3000/api/projects/p1/members', () => HttpResponse.json([])),
+            http.get('http://localhost:3000/api/projects/p1/budget', () => HttpResponse.json(null)),
+            http.get('http://localhost:3000/api/run', () => HttpResponse.json([])),
+            http.get('http://localhost:3000/api/runners', () => HttpResponse.json([]))
+        );
+        renderWithProviders(
+            <Routes>
+                <Route path="/projects/:id" element={<ProjectDetail />} />
+            </Routes>,
+            { initialEntries: ['/projects/p1?tab=setup'] }
+        );
+        expect((await screen.findAllByText('Branch prefix')).length).toBeGreaterThan(0);
+        expect(await screen.findByText('Monthly budget')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('tab', { name: /members/i }));
+        expect(await screen.findByRole('tab', { name: /members/i, selected: true })).toBeInTheDocument();
+        expect(await screen.findByText('No members yet')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('tab', { name: /history/i }));
+        expect(await screen.findByRole('tab', { name: /history/i, selected: true })).toBeInTheDocument();
+    });
+
+    it.each([
+        ['member', '?tab=setup', 'overview'],
+        ['viewer', '?tab=jira', 'overview'],
+        ['member', '?tab=jira', 'trackers'],
+    ])('a project %s asking for %s lands on %s', async (role, tab, landed) => {
+        const me = makeUser({ id: 'u-me', org_role: 'member' });
+        registerProjectMocks(
+            undefined,
+            http.get('http://localhost:3000/api/projects/p1/members', () =>
+                HttpResponse.json([{ project_id: 'p1', user_id: 'u-me', role, name: 'Me', email: 'me@acme.test' }])
+            )
+        );
+        renderWithProviders(
+            <Routes>
+                <Route path="/projects/:id" element={<ProjectDetail />} />
+            </Routes>,
+            { initialEntries: [`/projects/p1${tab}`], user: me }
+        );
+        expect(await screen.findByRole('tab', { name: new RegExp(landed, 'i'), selected: true })).toBeInTheDocument();
+        // A member's Trackers tab holds only their own queries, never the admin source cards.
+        expect(screen.queryByText('No GitHub Issues sources yet.')).toBeNull();
     });
 });
