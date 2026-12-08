@@ -452,6 +452,18 @@ describe('GET /api/workflows/templates/:id/export', () => {
         for (const s of steps) expect(subIds.has(s.sub_workflow_id ?? '')).toBe(true);
     });
 
+    it('bundles Migrate all repos with its loop workflow, and imports it with the For-each step remapped', async () => {
+        await resetToEmptyInstall();
+        await seedCatalog(workflowsService.templateAgentIds('migrate-all-repos'));
+        const zipBuf = await exportZip('/api/workflows/templates/migrate-all-repos/export');
+        expect([...(await unpackWorkflowBundle(zipBuf)).sub_workflows.keys()]).toEqual(['migrate-one-repo']);
+        const res = await importZip(zipBuf, 'p1');
+        expect(res.statusCode).toBe(201);
+        const result = res.json() as IWorkflowImportResult;
+        expect(result.sub_workflows).toEqual([expect.objectContaining({ name: 'Migrate one repo', input_kind: 'repo' })]);
+        expect(result.workflow.graph.nodes.find((n) => n.type === 'foreach')?.sub_workflow_id).toBe(result.sub_workflows[0]?.id);
+    });
+
     // The guarantee behind "imports never leave you with something missing":
     // after an import, nothing in any stored graph may still point at a
     // bundle-local ref, and every agent a graph names must exist.

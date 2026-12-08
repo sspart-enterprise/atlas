@@ -125,16 +125,24 @@ async function assertValidGraph(
             }
         }
     }
-    const subIds = [...new Set(graph.nodes.flatMap((n) => (n.type === 'subtasks' && n.sub_workflow_id ? [n.sub_workflow_id] : [])))];
+    // Sub-tasks steps run a sub-task workflow, For-each steps a repo workflow;
+    // either one must already exist in the same project (a template creates
+    // its child workflow first, so its `template:` ref is resolved by now).
+    const runsSub = (n: IWorkflowGraph['nodes'][number]) => (n.type === 'subtasks' || n.type === 'foreach') && !!n.sub_workflow_id;
+    const subIds = [...new Set(graph.nodes.flatMap((n) => (runsSub(n) ? [n.sub_workflow_id as string] : [])))];
     if (subIds.length > 0) {
         const subs = await db.selectFrom('workflows').select(['id', 'input_kind', 'project_id']).where('id', 'in', subIds).execute();
         const byId = new Map(subs.map((sw) => [sw.id, sw]));
         for (const node of graph.nodes) {
-            if (node.type !== 'subtasks' || !node.sub_workflow_id) continue;
-            const sub = byId.get(node.sub_workflow_id);
+            if (!runsSub(node)) continue;
+            const sub = byId.get(node.sub_workflow_id as string);
+            const loop = node.type === 'foreach';
             if (!sub) errors.push({ node_id: node.id, message: `Workflow ${node.sub_workflow_id} does not exist` });
-            else if (sub.input_kind !== 'sub_task') errors.push({ node_id: node.id, message: 'Pick a sub-task workflow for this step' });
-            else if (sub.project_id !== w.project_id) errors.push({ node_id: node.id, message: 'The sub-workflow belongs to a different project' });
+            else if (loop && sub.input_kind !== 'repo') errors.push({ node_id: node.id, message: 'Pick a repo workflow for this For-each step' });
+            else if (!loop && sub.input_kind !== 'sub_task') errors.push({ node_id: node.id, message: 'Pick a sub-task workflow for this step' });
+            else if (sub.project_id !== w.project_id) {
+                errors.push({ node_id: node.id, message: loop ? 'The loop workflow belongs to a different project' : 'The sub-workflow belongs to a different project' });
+            }
         }
     }
     const [first] = errors;
@@ -651,7 +659,7 @@ export const workflowsService = {
             .select('i.title as item_title')
             .where('wr.workflow_id', '=', workflowId)
             // A For-each child is listed under its parent's run, not as a run of its own.
-            .where('wr.repo_id', 'is', null)
+            .where('wr.foreach_child', '=', false)
             .where(workWhere(work, ...workflowRunWorkCols('wr')))
             .orderBy('wr.started_at', 'desc')
             .limit(limit)
@@ -718,8 +726,8 @@ export const workflowsService = {
             .orderBy('wr.id', 'asc')
             .execute();
         // Sub-task runs, and For-each children (every attempt per repo, a retry's included).
-        const children = kids.filter((c) => !c.repo_id);
-        const repoChildren = kids.filter((c) => c.repo_id);
+        const children = kids.filter((c) => !c.foreach_child);
+        const repoChildren = kids.filter((c) => c.foreach_child);
         return {
             ...asRunSummary(row as never),
             workflow_name: row.workflow_name,

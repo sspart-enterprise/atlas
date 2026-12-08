@@ -622,6 +622,42 @@ describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 
         expect((await kids(parentId)).map((k) => [k.repo_id, k.status])).toEqual([['p1', 'completed'], ['p1-r2', 'running']]);
     });
 
+    it('a repo waiting for a busy runner shows why on the step, and the reason clears once it starts', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runnerId).execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => scriptJobs(sock).length === 1, 'the first child to reach its Script step');
+        const detail = await workflowsService.getRun(parentId);
+        expect(detail?.foreach[0]).toMatchObject({ pending: 1, waiting_reason: 'No runner can take this now: all runners busy (max_parallel_jobs).' });
+        expect((await run(parentId)).status).toBe('running');
+
+        const [job] = scriptJobs(sock);
+        sock.receive({ type: 'job.result', job_id: job!.job_id, ok: true, result: { kind: 'pass', output: '', log_path: null } });
+        await until(async () => (await kids(parentId)).length === 2, 'the second child to start');
+        expect((await workflowsService.getRun(parentId))?.foreach[0]?.waiting_reason).toBeUndefined();
+    });
+
+    it('parks the parent foreach_failed, naming the reason, when every pending repo is blocked by setup; a resume retries', async () => {
+        await testDb.updateTable('workflows').set({ runner_labels: ['gpu'] }).where('id', '=', 'wf-child').execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+        const parked = await run(parentId);
+        expect(parked).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop' });
+        expect(parked.park_reason).toBe('2 repos cannot start: No runner can take this now: no runner labelled gpu.');
+        const event = await testDb.selectFrom('workflow_run_events').select('park_kind').where('workflow_run_id', '=', parentId).where('kind', '=', 'parked').executeTakeFirstOrThrow();
+        expect(event.park_kind).toBe('foreach_failed');
+        expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 2, waiting_reason: 'No runner can take this now: no runner labelled gpu.' });
+        expect(await kids(parentId)).toEqual([]);
+
+        // The Owner fixes the setup and resumes: the repos start.
+        await testDb.updateTable('workflows').set({ runner_labels: [] }).where('id', '=', 'wf-child').execute();
+        await resumeWorkflowRun(parentId);
+        await until(async () => (await kids(parentId)).length === 2, 'both children to start');
+        expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1', 'p1-r2']);
+        expect((await run(parentId)).status).toBe('running');
+    });
+
     it('children spread across the runners by live runs', async () => {
         await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', runnerId).execute();
         const second = await makeRunner('desktop', userId);

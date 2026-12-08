@@ -1335,6 +1335,10 @@ export interface WorkflowRunsTable {
     result: ColumnType<'skipped' | null, 'skipped' | null | undefined, 'skipped' | null>;
     /** Migration 062 — a For-each retry replaced this repo child; kept for history, left out of the step's plan. */
     superseded_at: TSn;
+    /** Migration 063 — per For-each step (node id → text): why its last pass could not start a pending repo. */
+    foreach_waiting: ColumnType<Record<string, string>, string | undefined, string>;
+    /** Migration 064 — a For-each repo child (its `repo_id` goes NULL if the repo is deleted; this stays). */
+    foreach_child: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds

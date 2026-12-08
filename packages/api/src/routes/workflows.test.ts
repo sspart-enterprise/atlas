@@ -842,6 +842,38 @@ describe('workflow service — refusals and edges', () => {
         expect(res.json().error).toBe('The sub-workflow belongs to a different project');
     });
 
+    it('rejects a For-each step whose loop workflow is missing, not a repo workflow, or in another project (M9)', async () => {
+        const loopGraph = (subId: string) => ({
+            nodes: [
+                { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+                { id: 'loop', type: 'foreach', sub_workflow_id: subId, position: { x: 0, y: 0 } },
+                { id: 'end', type: 'end', position: { x: 0, y: 0 } },
+            ],
+            edges: [
+                { id: 'e1', source: 'start', target: 'loop', kind: 'pass' },
+                { id: 'e2', source: 'loop', target: 'end', kind: 'pass' },
+            ],
+        });
+        const project = { input_kind: 'none', use_worktree: false };
+        const missing = await createWorkflow({ ...project, graph: loopGraph('no-such-workflow') });
+        expect(missing.statusCode).toBe(400);
+        expect(missing.json().details.graph_errors).toContainEqual({ node_id: 'loop', message: 'Workflow no-such-workflow does not exist' });
+
+        const task = (await createWorkflow({ name: 'A Task workflow' })).json() as IWorkflow;
+        const notRepo = await createWorkflow({ ...project, graph: loopGraph(task.id) });
+        expect(notRepo.statusCode).toBe(400);
+        expect(notRepo.json().error).toBe('Pick a repo workflow for this For-each step');
+
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        const foreign = (await createWorkflow({ name: 'Foreign loop', project_id: 'p2', input_kind: 'repo' })).json() as IWorkflow;
+        const res = await createWorkflow({ ...project, graph: loopGraph(foreign.id) });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('The loop workflow belongs to a different project');
+
+        const mine = (await createWorkflow({ name: 'Mine', input_kind: 'repo' })).json() as IWorkflow;
+        expect((await createWorkflow({ ...project, name: 'Loop', graph: loopGraph(mine.id) })).statusCode).toBe(201);
+    });
+
     it('a scheduled workflow needs a schedule; a daily one with no time runs at 09:00', async () => {
         const none = await createWorkflow({ trigger: 'schedule' });
         expect(none.statusCode).toBe(400);

@@ -113,6 +113,8 @@ export class WorkflowStartError extends Error {
     constructor(
         public readonly code: WorkflowStartErrorCode,
         message: string,
+        /** A `conflict` only the Owner can clear (a missing CLI or login, no runner with a label), not a busy slot. */
+        public readonly setup: boolean = false,
     ) {
         super(message);
         this.name = 'WorkflowStartError';
@@ -139,8 +141,10 @@ interface RunRow {
     started_at: string;
     /** The runner this run is pinned to; null = in-process. */
     runner_id: string | null;
-    /** A For-each child: the one repo it works on (it has no item). */
+    /** A For-each child: the one repo it works on (it has no item); NULL once the repo is deleted. */
     repo_id: string | null;
+    /** A For-each repo child (migration 064). The kind test: `repo_id` goes NULL when its repo is deleted. */
+    foreach_child: boolean;
 }
 
 async function loadRun(runId: string): Promise<RunRow | undefined> {
@@ -433,7 +437,7 @@ async function createWorkflowRun(
         const userId = item?.owner_user_id ?? opts.startedByUserId ?? workflow.run_as_user_id ?? null;
         const fit = await runnerFit(userId, workflow, item ? item.project_id : (loop?.parent.project_id ?? null), item?.repo_ids ?? (loop ? [loop.repo.id] : null));
         if ('runner_id' in fit) runnerId = fit.runner_id;
-        else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`);
+        else if (fit.reason !== RUNNER_WAIT.none) throw new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`, fit.reason !== RUNNER_WAIT.busy);
         else {
             const who = userId ? (await db.selectFrom('users').select('display_name').where('id', '=', userId).executeTakeFirst())?.display_name : null;
             throw new WorkflowStartError(
@@ -491,6 +495,7 @@ async function createWorkflowRun(
                           parent_workflow_run_id: loop.parent.id,
                           parent_node_id: foreach.nodeId,
                           repo_id: loop.repo.id,
+                          foreach_child: true,
                           vars: JSON.stringify({
                               ...(await loadRunVars(loop.parent.id)),
                               repo_id: loop.repo.id,
@@ -661,6 +666,11 @@ async function goTo(run: RunRow, nodeId: string, why?: string): Promise<void> {
         return;
     }
     if (node.type === 'foreach') {
+        // Entering the step again (a fail loop through an Owner step, say)
+        // means "retry the failed repos" (call 3): otherwise the step would
+        // re-settle at once on the old children. A pass of the same visit
+        // (resume, tick) already sits on it and keeps its children.
+        if (run.current_node_id !== node.id) await supersedeFailedRepos(run.id, node);
         await db
             .updateTable('workflow_runs')
             .set({ current_node_id: node.id, updated_at: new Date().toISOString() })
@@ -737,6 +747,8 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
 
     const started: CreatedRun[] = [];
     let waiting = 0;
+    let blocked = 0;
+    let waitReason: string | null = null;
     let overBudget = 0;
     for (const repoId of plan.toStart) {
         try {
@@ -751,6 +763,8 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
             // finish or dispatch tick tries again (call 6).
             if (err instanceof WorkflowStartError && err.code === 'conflict') {
                 waiting++;
+                if (err.setup) blocked++;
+                waitReason = err.message;
                 continue;
             }
             if (err instanceof OverBudgetError) {
@@ -759,8 +773,17 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
             }
             const name = targets.find((t) => t.repo_id === repoId)?.repo_name ?? repoId;
             await parkFailed(parent, node.id, `Could not start the run for ${name}: ${(err as Error).message}`, 'foreach_failed');
-            break;
+            return { started, route: null };
         }
+    }
+    await setForeachWaiting(runId, node.id, waitReason);
+    // Nothing runs and every repo it tried waits on something only the Owner
+    // can fix (a missing CLI or login, no runner with the label): no finish
+    // will come to retry, so it parks. A resume after the fix retries.
+    if (waitReason && blocked === waiting && overBudget === 0 && started.length === 0 && plan.progress.running === 0) {
+        const n = plan.progress.pending;
+        await parkFailed(parent, node.id, `${n} repo${n === 1 ? '' : 's'} cannot start: ${waitReason}`, 'foreach_failed');
+        return none;
     }
     // Only the budget holds the batch up and nothing is left to finish: no
     // child finish will come to retry, so it parks. A resume, once the budget
@@ -769,6 +792,19 @@ async function foreachPass(runId: string, node: IWorkflowNode): Promise<ForeachS
         await parkFailed(parent, node.id, `Budget reached: ${plan.progress.pending} repos not started`, 'foreach_failed');
     }
     return { started, route: null };
+}
+
+/** Record (or, with null, drop) why a For-each step's last pass left a repo pending. */
+async function setForeachWaiting(runId: string, nodeId: string, reason: string | null): Promise<void> {
+    await db
+        .updateTable('workflow_runs')
+        .set({
+            foreach_waiting: reason
+                ? sql`jsonb_set(foreach_waiting, array[${nodeId}]::text[], to_jsonb(${reason}::text))`
+                : sql`foreach_waiting - ${nodeId}::text`,
+        })
+        .where('id', '=', runId)
+        .execute();
 }
 
 /**
@@ -788,13 +824,17 @@ async function foreachChildRows(parentId: string, nodeId: string) {
 }
 
 /** Each For-each step's progress for the run page, in graph order. */
-export async function foreachProgress(run: Pick<RunRow, 'id' | 'project_id' | 'graph_snapshot'>): Promise<IForeachProgress[]> {
+export async function foreachProgress(
+    run: Pick<RunRow, 'id' | 'project_id' | 'graph_snapshot'> & { foreach_waiting?: Record<string, string> | null },
+): Promise<IForeachProgress[]> {
     const out: IForeachProgress[] = [];
     for (const node of run.graph_snapshot.nodes) {
         if (node.type !== 'foreach') continue;
         const targets = await foreachTargets(run as RunRow, node);
         const latest = latestChildPerRepo(await foreachChildRows(run.id, node.id));
-        out.push(planForeach(node.id, targets, latest, node.max_parallel ?? FOREACH_DEFAULT_PARALLEL).progress);
+        const progress = planForeach(node.id, targets, latest, node.max_parallel ?? FOREACH_DEFAULT_PARALLEL).progress;
+        const waiting = run.foreach_waiting?.[node.id];
+        out.push(waiting && progress.pending > 0 ? { ...progress, waiting_reason: waiting } : progress);
     }
     return out;
 }
@@ -873,7 +913,7 @@ export async function cancelForeachWaiting(runId: string): Promise<number> {
         .selectFrom('workflow_runs')
         .select('id')
         .where('parent_workflow_run_id', '=', runId)
-        .where('repo_id', 'is not', null)
+        .where('foreach_child', '=', true)
         .where('status', '=', 'waiting_for_owner')
         .execute();
     const stopped = await markCancelled(waiting.map((w) => w.id), ['waiting_for_owner']);
@@ -921,10 +961,10 @@ export async function onForeachChildDone(childRunId: string): Promise<void> {
     try {
         const child = await db
             .selectFrom('workflow_runs')
-            .select(['parent_workflow_run_id', 'parent_node_id', 'repo_id'])
+            .select(['parent_workflow_run_id', 'parent_node_id', 'foreach_child'])
             .where('id', '=', childRunId)
             .executeTakeFirst();
-        if (!child?.repo_id || !child.parent_workflow_run_id) return;
+        if (!child?.foreach_child || !child.parent_workflow_run_id) return;
         const parent = await loadRun(child.parent_workflow_run_id);
         const node = parent ? nodeById(parent.graph_snapshot, child.parent_node_id) : undefined;
         if (!parent || node?.type !== 'foreach') return;
@@ -1759,12 +1799,12 @@ async function park(
             'needs_you',
             failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info',
         );
-    } else if (!run.repo_id) {
+    } else if (!run.foreach_child) {
         await notifyOwner(run, `${name} needs you: ${reason}${fixSuffix}`, 'needs_you', failed ? 'workflow.failed' : 'item.status_changed:waiting_for_info');
     }
     // A For-each child that parks frees its slot and never parks its parent;
     // the parent notifies once for the batch (calls 1, 11).
-    if (run.repo_id) {
+    if (run.foreach_child) {
         await onForeachChildDone(run.id);
         return;
     }
@@ -1883,7 +1923,7 @@ export async function continueResumedRun(runId: string): Promise<void> {
     }
     if (await parkIfRunnerRemoved(run, run.parked_node_id ?? run.current_node_id)) return;
     // A For-each child resumes alone: its parent never parked on its account (call 1).
-    if (run.parent_workflow_run_id && !run.repo_id) {
+    if (run.parent_workflow_run_id && !run.foreach_child) {
         // The Owner answered on the sub-task: its Task run is working again.
         const reopened = await db
             .updateTable('workflow_runs')
@@ -1908,13 +1948,13 @@ export async function continueResumedRun(runId: string): Promise<void> {
     broadcastRun(run, 'running', parked.id);
     // A sub-task's run shares its Task's worktree; the Task run refreshes it.
     // A For-each child has its own.
-    if (parked.type !== 'end' && (!run.parent_workflow_run_id || run.repo_id)) {
+    if (parked.type !== 'end' && (!run.parent_workflow_run_id || run.foreach_child)) {
         // A parked run can wait days. Refresh the branch onto the latest
         // default branch so the next step sees what merged meanwhile.
         const workflow = await loadWorkflow(run.workflow_id);
         if (workflow?.use_worktree) {
             // A For-each child still publishes its branch only at End.
-            const failure = await prepareWorktree(run, run.repo_id ? false : pushesRunBranch(workflow));
+            const failure = await prepareWorktree(run, run.foreach_child ? false : pushesRunBranch(workflow));
             if (failure) {
                 await parkFailed(run, parked.id, `Could not refresh the worktree onto the latest default branch: ${failure.message}`, failureKind(failure));
                 return;
@@ -2277,12 +2317,12 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
 }
 
 async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
-    if (run.repo_id && endNode.result === 'skipped') {
+    if (run.foreach_child && endNode.result === 'skipped') {
         await skipRepoRun(run, endNode);
         return;
     }
     // A For-each child delivers its own PR below; a sub-task's run never does.
-    if (run.parent_workflow_run_id && !run.repo_id) {
+    if (run.parent_workflow_run_id && !run.foreach_child) {
         await finishChildRun(run, endNode);
         return;
     }
@@ -2315,7 +2355,7 @@ async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
         .where('id', '=', run.id)
         .execute();
     broadcastRun(run, 'completed', endNode.id);
-    if (run.repo_id) {
+    if (run.foreach_child) {
         // No notification per repo (call 11): the parent reports the batch.
         await onForeachChildDone(run.id);
         return;
@@ -2495,7 +2535,7 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
     // Stopping a sub-task stops its Task: the sub-tasks share one branch. A
     // For-each child has its own branch and stops alone.
     const target = await loadRun(runId);
-    if (target?.parent_workflow_run_id && !target.repo_id) {
+    if (target?.parent_workflow_run_id && !target.foreach_child) {
         const parent = await loadRun(target.parent_workflow_run_id);
         if (parent && (parent.status === 'running' || parent.status === 'waiting_for_owner')) {
             await cancelWorkflowRun(parent.id);
@@ -2515,7 +2555,7 @@ export async function cancelWorkflowRun(runId: string): Promise<void> {
         .execute();
     await stopCancelledRuns([run, ...(children as unknown as RunRow[])]);
     // A stopped For-each child counts as cancelled; its slot goes to the next repo.
-    if (run.repo_id) await onForeachChildDone(run.id);
+    if (run.foreach_child) await onForeachChildDone(run.id);
     void kickWorkflowDispatch('finished');
 }
 
@@ -2601,11 +2641,11 @@ async function stopCancelledRuns(runs: RunRow[]): Promise<void> {
     // worktree). A run whose runner was removed has its worktree on that
     // machine, not here.
     for (const r of runs) {
-        if (r.parent_workflow_run_id && !r.repo_id) continue;
+        if (r.parent_workflow_run_id && !r.foreach_child) continue;
         if (!r.runner_id && executionMode() !== 'local') continue;
         // A For-each child owns its worktree too, but a batch can stop
         // hundreds at once: their pushes go to the background, off the request.
-        if (r.repo_id) {
+        if (r.foreach_child) {
             queueStoppedPush(r);
             continue;
         }

@@ -262,6 +262,8 @@ export interface IForeachProgress {
     skipped: number;
     cancelled: number;
     targets: Array<{ repo_id: string; repo_name: string }>;
+    /** Why the step's last pass could not start a pending repo (no free runner, a missing CLI, a full repo); absent when nothing waits. */
+    waiting_reason?: string;
 }
 
 /** One agent step inside a workflow run — an `agent_runs` row projected for the run view. */
