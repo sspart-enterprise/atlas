@@ -126,6 +126,17 @@ describe('stageCliWorktree', () => {
         expect(writeCurrentTaskMock).not.toHaveBeenCalled();
     });
 
+    it('writes current-task.md for run variables alone (a For-each child has no item and no prompt)', async () => {
+        const result = await stageCliWorktree({ worktreePath: WORKTREE, projectId: PROJECT_ID, runVars: { repo_name: 'api' } });
+        expect(writeCurrentTaskMock).toHaveBeenCalledWith({ worktreePath: WORKTREE, runVars: { repo_name: 'api' } });
+        expect(result.currentTaskPath).toBe(`${WORKTREE}/.atlas/current-task.md`);
+    });
+
+    it('skips writeCurrentTask when the run variables are empty and there is no item or prompt', async () => {
+        await stageCliWorktree({ worktreePath: WORKTREE, projectId: PROJECT_ID, runVars: {} });
+        expect(writeCurrentTaskMock).not.toHaveBeenCalled();
+    });
+
     it('skips writeCurrentTask when userPrompt is blank (whitespace-only)', async () => {
         await stageCliWorktree({
             worktreePath: WORKTREE,

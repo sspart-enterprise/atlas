@@ -37,7 +37,8 @@ export interface WriteCurrentTaskInput {
      *  section appended after the item snapshot. Either this or the item
      *  pair must be provided. */
     userPrompt?: string;
-    /** Workflow run variables; a `## Run variables` section is written when non-empty. */
+    /** Workflow run variables; a `## Run variables` section is written when non-empty.
+     *  Enough on their own: a For-each child run has no item and no prompt. */
     runVars?: Record<string, string>;
 }
 
@@ -65,8 +66,9 @@ export async function writeCurrentTask(
 ): Promise<WriteCurrentTaskOutput> {
     const hasItem = !!(input.issueType && input.issueId);
     const hasPrompt = !!(input.userPrompt && input.userPrompt.trim().length > 0);
-    if (!hasItem && !hasPrompt) {
-        throw new Error('writeCurrentTask: at least one of (issueType+issueId, userPrompt) is required');
+    const hasVars = Object.keys(input.runVars ?? {}).length > 0;
+    if (!hasItem && !hasPrompt && !hasVars) {
+        throw new Error('writeCurrentTask: at least one of (issueType+issueId, userPrompt, runVars) is required');
     }
 
     const contextLines: string[] = [`# Current Task\n`];

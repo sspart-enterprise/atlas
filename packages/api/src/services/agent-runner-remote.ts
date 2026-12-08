@@ -20,6 +20,7 @@ import { callRunner, runnerInfo } from './runner-rpc.js';
 import { checkoutRef, isRunnerGone, jobSecretValues, secretValues } from './runner-exec.js';
 import { completeRun, errorRun, runOutputRegistry, settleRun, WRITABLE_RUN_STATUSES } from './agent-runner.js';
 import { API_DIALECTS } from './cli-dialects.js';
+import { loadRunVars } from './workflow-vars.js';
 
 /** Tags a step that failed because its runner vanished; the engine parks such a run `runner_offline`. */
 export const RUNNER_LOST_MARKER = '[runner-lost]';
@@ -57,7 +58,7 @@ export interface IStagedBundle {
     bundle: Record<string, string>;
     homeFiles: Record<string, string>;
     constitutionMd: string;
-    /** `.atlas/current-task.md` was written (an item or a user prompt). */
+    /** `.atlas/current-task.md` was written (an item, a user prompt or run variables). */
     currentTask: boolean;
 }
 
@@ -109,6 +110,7 @@ export async function spawnAgentRunOnRunner(input: IRemoteRunInput): Promise<str
             ...(issueType && issueId ? { item: { type: issueType, id: issueId } } : {}),
             ...(API_DIALECTS[CLI_DIALECT[agent.cli]].stagesHomeAgentFile ? { activeRunCopilotAgent: { runId, agentId: agent.id } } : {}),
             includeOutcome: { agentId: agent.id },
+            ...(workflowRun ? { runVars: await loadRunVars(workflowRun.id) } : {}),
         },
         async (stageDir) => {
             if (!checkout) return;
