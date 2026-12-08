@@ -308,3 +308,76 @@ describe('compile-prompt reads the named item under its project', () => {
         await expect(r.project(rq({ body: { issue_id: 'missing' } }))).resolves.toBeUndefined();
     });
 });
+
+describe('work-scope targets (ADR 0058)', () => {
+    const scope = (key: string) => project(key).scope!;
+
+    it('a missing, malformed or unknown id names no target, so the handler reports it', async () => {
+        await expect(scope('PATCH /api/tasks/:id')(rq({ params: {} }))).resolves.toBeUndefined();
+        await expect(scope('PATCH /api/tasks/:id')(rq({ params: { id: 'ATL-404' } }))).resolves.toBeUndefined();
+        await expect(scope('PATCH /api/comments/:id')(rq({ params: { id: 'abc' } }))).resolves.toBeUndefined();
+        await expect(scope('PATCH /api/comments/:id')(rq({ params: { id: '999999' } }))).resolves.toBeUndefined();
+        await expect(scope('DELETE /api/issues/links/:linkId')(rq({ params: { linkId: 'x' } }))).resolves.toBeUndefined();
+        await expect(scope('DELETE /api/issues/external-links/:linkId')(rq({ params: { linkId: 'x' } }))).resolves.toBeUndefined();
+        await expect(scope('GET /api/jira-attachments/:id')(rq({ params: {} }))).resolves.toBeUndefined();
+        await expect(scope('GET /api/workflow-runs/:id')(rq({ params: {} }))).resolves.toBeUndefined();
+        await expect(scope('GET /api/workflow-runs/:id')(rq({ params: { id: 'nope' } }))).resolves.toBeUndefined();
+        await expect(scope('GET /api/run/:id')(rq({ params: {} }))).resolves.toBeUndefined();
+        await expect(scope('GET /api/run/:id')(rq({ params: { id: 'nope' } }))).resolves.toBeUndefined();
+    });
+
+    it('a comment, link or external link belongs to its item’s owner; a sub-task with no owner to its Task’s', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        const sub = await insertItem({ type: 'sub_task', project_id: 'p1', parent_id: task, parent_type: 'task', title: 'S' });
+        const other = await insertItem({ type: 'task', project_id: 'p1', title: 'U' });
+        const want = { ownerUserId: alice, projectId: 'p1' };
+        const comment = await testDb.insertInto('comments').values({ item_id: sub, author: 'owner', body: 'b' } as never).returning('id').executeTakeFirstOrThrow();
+        await expect(scope('PATCH /api/comments/:id')(rq({ params: { id: String(comment.id) } }))).resolves.toEqual(want);
+        const link = await testDb.insertInto('item_links').values({ from_id: sub, to_id: other, relation_type: 'relates_to' } as never).returning('id').executeTakeFirstOrThrow();
+        await expect(scope('DELETE /api/issues/links/:linkId')(rq({ params: { linkId: String(link.id) } }))).resolves.toEqual(want);
+        const ext = await testDb.insertInto('item_external_links').values({ item_id: task, link_kind: 'branch', url: 'https://x/b' } as never).returning('id').executeTakeFirstOrThrow();
+        await expect(scope('DELETE /api/issues/external-links/:linkId')(rq({ params: { linkId: String(ext.id) } }))).resolves.toEqual(want);
+        // A Task nobody owns belongs to no one.
+        await expect(scope('PATCH /api/tasks/:id')(rq({ params: { id: other } }))).resolves.toEqual({ ownerUserId: null, projectId: 'p1' });
+    });
+
+    it('a workflow run is its Task owner’s, else its starter’s, under its own project or else its workflow’s', async () => {
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'W', graph: '{}' } as never).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values([
+                { id: 'wr-task', workflow_id: 'wf', project_id: 'p1', item_id: task, started_by_user_id: bob, status: 'running', graph_snapshot: '{}' },
+                { id: 'wr-proj', workflow_id: 'wf', project_id: null, item_id: null, started_by_user_id: bob, status: 'running', graph_snapshot: '{}' },
+            ] as never)
+            .execute();
+        await expect(scope('GET /api/workflow-runs/:id')(rq({ params: { id: 'wr-task' } }))).resolves.toEqual({ ownerUserId: alice, projectId: 'p1' });
+        await expect(scope('GET /api/workflow-runs/:id')(rq({ params: { id: 'wr-proj' } }))).resolves.toEqual({ ownerUserId: bob, projectId: 'p1' });
+    });
+
+    it('an agent run is who triggered it, else its item’s owner, else nobody’s', async () => {
+        await insertAgent({ id: 'agent-coder' });
+        const task = await insertItem({ type: 'task', project_id: 'p1', title: 'T' });
+        await testDb.updateTable('items').set({ owner_user_id: alice }).where('id', '=', task).execute();
+        await testDb
+            .insertInto('agent_runs')
+            .values([
+                { id: 'ar-mine', agent_id: 'agent-coder', item_id: task, triggered_by_user_id: bob, status: 'completed' },
+                { id: 'ar-item', agent_id: 'agent-coder', item_id: task, triggered_by_user_id: null, status: 'completed' },
+                { id: 'ar-none', agent_id: 'agent-coder', item_id: null, triggered_by_user_id: null, status: 'completed' },
+            ] as never)
+            .execute();
+        const s = scope('GET /api/run/:id');
+        await expect(s(rq({ params: { id: 'ar-mine' } }))).resolves.toMatchObject({ ownerUserId: bob });
+        await expect(s(rq({ params: { id: 'ar-item' } }))).resolves.toMatchObject({ ownerUserId: alice });
+        await expect(s(rq({ params: { id: 'ar-none' } }))).resolves.toMatchObject({ ownerUserId: null });
+    });
+
+    it('the bulk queue rule ignores a body with no item list, or none that are strings', async () => {
+        const bulk = custom('POST /api/workflows/:id/queue');
+        await expect(bulk.custom(rq({ body: {} }), user(bob))).resolves.toBeUndefined();
+        await expect(bulk.custom(rq({ body: { item_ids: [1, null] } }), user(bob))).resolves.toBeUndefined();
+    });
+});

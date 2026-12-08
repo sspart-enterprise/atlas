@@ -335,6 +335,54 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
     });
 });
 
+describe('runner steps a stopped run left behind', { timeout: 60_000 }, () => {
+    const pos = { x: 0, y: 0 };
+    const oneStep = (step: Record<string, unknown>) =>
+        JSON.stringify({
+            nodes: [{ id: 'start', type: 'start', position: pos }, { id: 'act', label: 'Act', position: pos, ...step }, { id: 'end', type: 'end', position: pos }],
+            edges: [
+                { id: 'e1', source: 'start', target: 'act', kind: 'pass' },
+                { id: 'e2', source: 'act', target: 'end', kind: 'pass' },
+            ],
+        });
+    /** Starts the run, holds `jobType` unanswered, stops the run, then fails that job: nothing must park. */
+    const stopThenFail = async (step: Record<string, unknown>, jobType: string) => {
+        await testDb.updateTable('workflows').set({ graph: oneStep(step) }).where('id', '=', workflowId).execute();
+        sock.reply = (start) => (start.job_type === jobType ? undefined : answers()(start));
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(() => sock.of('job.start').some((j) => j.job_type === jobType), `the ${jobType} job`, 20_000);
+        await cancelWorkflowRun(id);
+        const job = sock.of('job.start').find((j) => j.job_type === jobType)!;
+        sock.receive({ type: 'job.result', job_id: job.job_id, ok: false, error: 'socket closed under it' });
+        await beginsSettled();
+        const r = await run(id);
+        expect({ status: r.status, park_reason: r.park_reason }).toEqual({ status: 'cancelled', park_reason: null });
+        expect(await testDb.selectFrom('workflow_run_events').select('kind').where('workflow_run_id', '=', id).where('kind', '=', 'parked').execute()).toEqual([]);
+    };
+
+    it('a Script step whose runner job fails after the run was stopped parks nothing', async () => {
+        await stopThenFail({ type: 'script', command: 'pnpm test' }, 'command.run');
+    });
+
+    it('an HTTP step whose runner job fails after the run was stopped parks nothing', async () => {
+        await stopThenFail({ type: 'http', http: { method: 'GET', url: 'https://ci.example/slow' } }, 'step.exec');
+    });
+
+    it('a Script step on a multi-repo Task tells the runner which repo each log belongs to', async () => {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'p1-r2']) } as never).where('id', '=', itemId).execute();
+        await testDb.updateTable('workflows').set({ graph: oneStep({ type: 'script', command: 'pnpm test' }) }).where('id', '=', workflowId).execute();
+        sock.reply = answers({ 'command.run:': { kind: 'pass', output: 'ok', log_path: null } });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const logs = sock.of('job.start').filter((s) => s.job_type === 'command.run').map((s) => (s.payload as Record<string, unknown>)['log']);
+        expect(logs).toEqual([
+            { step_id: 'act', step_label: 'Act', repo_name: expect.any(String) },
+            { step_id: 'act', step_label: 'Act', repo_name: 'repo2' },
+        ]);
+    });
+});
+
 describe('HTTP and Extract steps on a runner (step.exec)', { timeout: 60_000 }, () => {
     const pos = { x: 0, y: 0 };
     const graph = (node: Record<string, unknown>) =>

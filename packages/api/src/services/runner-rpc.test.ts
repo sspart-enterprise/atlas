@@ -283,7 +283,9 @@ describe('callRunner', () => {
         const run = callRunner(runner.id, 'agent.run', null);
         const fail = callRunner(runner.id, 'command.run', 'not-an-object').catch((e: Error) => e);
         await until(() => sock.of('job.start').length === 2, 'two starts');
-        const [a, b] = sock.of('job.start');
+        // Each call records its job row before it sends, so under load the two starts can arrive in either order.
+        const a = sock.of('job.start').find((j) => j.job_type === 'agent.run');
+        const b = sock.of('job.start').find((j) => j.job_type === 'command.run');
         sock.receive({ type: 'job.result', job_id: a!.job_id, ok: true, result: { exit: 0, transcript: 'long' } });
         sock.receive({ type: 'job.result', job_id: b!.job_id, ok: false, error: 'boom' });
         await expect(run).resolves.toEqual({ exit: 0, transcript: 'long' });
@@ -821,6 +823,21 @@ describe('across replicas: jobs', () => {
         await setRunner(runner.id, { token_hash: 'h-rotated' });
         await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
         await until(() => sock.closed?.code === RUNNER_CLOSE.refused, 'closed');
+    });
+    it('h5) a revoke message for a runner the database does not know is ignored; a revoke fails only that runner’s jobs', async () => {
+        await connect(runner, { instance: 'i1' }, sock);
+        await peer.broadcast({ t: 'runner.revoked', runnerId: 'runner-gone-from-the-db' });
+        const other = await makeRunner('desk');
+        const otherSock = new FakeSocket();
+        await connect(other, { instance: 'i2' }, otherSock);
+        const mine = callRunner(other.id, 'command.run', {});
+        await until(() => otherSock.of('job.start').length === 1, 'start on desk');
+        await setRunner(runner.id, { revoked_at: new Date().toISOString() });
+        await peer.broadcast({ t: 'runner.revoked', runnerId: runner.id });
+        await until(() => sock.closed?.code === RUNNER_CLOSE.refused, 'closed');
+        expect(otherSock.closed).toBeNull();
+        otherSock.receive({ type: 'job.result', job_id: otherSock.of('job.start')[0]!.job_id, ok: true, result: { still: 'here' } });
+        await expect(mine).resolves.toEqual({ still: 'here' });
     });
     it('h2) a revoke here is announced to the other replicas', async () => {
         await connect(runner, { instance: 'i1' }, sock);

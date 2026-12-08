@@ -1094,6 +1094,13 @@ describe('bulk queue', () => {
         expect((await row('ATL-1')).workflow_id).toBeNull();
     });
 
+    it('f) an unknown workflow is 404 and queues nothing', async () => {
+        const res = await queue('no-such-workflow', ['ATL-1']);
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Workflow not found');
+        expect((await row('ATL-1')).workflow_id).toBeNull();
+    });
+
     it('e) duplicate ids are queued once', async () => {
         const wf = (await createWorkflow()).json();
         expect((await queue(wf.id, ['ATL-1', 'ATL-1'])).json()).toEqual({ queued: ['ATL-1'], failed: [] });

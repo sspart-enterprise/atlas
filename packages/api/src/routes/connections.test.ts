@@ -59,6 +59,14 @@ describe('runner connection routes', () => {
         expect((await get('/api/runner/github-token', token)).statusCode).toBe(404);
     });
 
+    it('a signed-in person (not a runner) is refused: the token is only ever handed to a runner', async () => {
+        const { user, cookie } = await createTestUser();
+        await connect(user.id, 'github', 'ada');
+        for (const url of ['/api/runner/connections', '/api/runner/github-token']) {
+            expect((await app.inject({ method: 'GET', url, headers: { cookie } })).statusCode).toBe(403);
+        }
+    });
+
     it('refuses a caller without a runner token', async () => {
         expect((await app.inject({ method: 'GET', url: '/api/runner/connections' })).statusCode).toBe(401);
     });

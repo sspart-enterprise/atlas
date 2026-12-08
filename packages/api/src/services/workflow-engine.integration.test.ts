@@ -3174,6 +3174,63 @@ describe('http and extract steps', () => {
     });
 });
 
+describe('http and extract step edges', () => {
+    const one = (step: object) =>
+        JSON.stringify({
+            nodes: [node('start', 'start'), step, node('ok', 'owner'), node('bad', 'owner'), node('end', 'end')],
+            edges: [edge('start', (step as { id: string }).id), edge((step as { id: string }).id, 'ok'), edge('ok', 'end'), edge('bad', 'end'), edge((step as { id: string }).id, 'bad', 'fail')],
+        });
+    const gateRowsOf = (runId: string) => testDb.selectFrom('run_gate_results').select(['command', 'verdict', 'output_tail', 'repo_id']).where('workflow_run_id', '=', runId).execute();
+    beforeEach(() => {
+        actions.runHttpAction.mockReset();
+        actions.runExtractAction.mockReset();
+        actions.resolveSecrets.mockReset();
+    });
+
+    it('a run stopped while its request is in flight records nothing and routes nowhere', async () => {
+        await insertWorkflow('wf-slow', { graph: one({ ...node('call', 'http'), label: 'call', http: { method: 'GET', url: 'https://h/slow' } }) });
+        let answer: (r: unknown) => void = () => {};
+        actions.runHttpAction.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+        const started = startWorkflowRun('wf-slow', 'ATL-2');
+        await vi.waitFor(() => expect(actions.runHttpAction).toHaveBeenCalled());
+        const run = await testDb.selectFrom('workflow_runs').select('id').where('workflow_id', '=', 'wf-slow').executeTakeFirstOrThrow();
+        await cancelWorkflowRun(run.id);
+        answer({ kind: 'pass', vars: { status: '200' }, summary: 'GET returned 200' });
+        await started;
+        expect(await runOf(run.id)).toMatchObject({ status: 'cancelled', parked_node_id: null });
+        expect((await runOf(run.id)).vars).not.toHaveProperty('status');
+        expect(await gateRowsOf(run.id)).toEqual([]);
+    });
+
+    it('an Extract step on a project run (no repo checked out) parks check_unavailable', async () => {
+        await insertWorkflow('wf-x-none', { input_kind: 'none', use_worktree: false, graph: one({ ...node('read', 'extract'), label: 'read', extract: { file: 'a.txt', mode: 'regex', pattern: '(x)', var: 'v' } }) });
+        const runId = await startWorkflowRun('wf-x-none', null);
+        expect(await runOf(runId)).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'read', park_reason: 'The Extract step "read" had no repo to read from' });
+        expect(await parkKind(runId)).toBe('check_unavailable');
+        expect(actions.runExtractAction).not.toHaveBeenCalled();
+    });
+
+    it('an Extract step reads every repo of a multi-repo Task: each repo tags its summary and keeps its own var', async () => {
+        await testDb.updateTable('project_repos').set({ name: 'core' }).where('id', '=', 'p1').execute();
+        await testDb.insertInto('project_repos').values({ id: 'repo-web', project_id: 'p1', name: 'web', git_url: 'https://github.com/o/web', git_path: '/tmp/atlas-web', position: 1 }).execute();
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'repo-web']) }).where('id', '=', 'ATL-2').execute();
+        await insertWorkflow('wf-x-multi', { graph: one({ ...node('read', 'extract'), label: 'tfm', extract: { file: '*.csproj', mode: 'xml', pattern: 'TargetFramework', var: 'tf' } }) });
+        actions.runExtractAction
+            .mockResolvedValueOnce({ kind: 'pass', vars: { tf: 'net8.0' }, summary: 'tf = net8.0' })
+            .mockResolvedValueOnce({ kind: 'fail', vars: {}, summary: 'no xml match for TargetFramework' });
+        const runId = await startWorkflowRun('wf-x-multi', 'ATL-2');
+        const run = await runOf(runId);
+        // core passed (its own var under its repo's name); web found nothing, so the step takes its fail edge naming web.
+        expect(run).toMatchObject({ parked_node_id: 'bad', loop_count: 1 });
+        expect(run.vars).toMatchObject({ 'core.tf': 'net8.0', 'tfm.tf': 'net8.0', tf: 'net8.0' });
+        expect((await gateRowsOf(runId)).map((g) => [g.repo_id, g.verdict])).toEqual([
+            ['p1', 'pass'],
+            ['repo-web', 'fail'],
+        ]);
+    });
+
+});
+
 describe('for-each step', () => {
     // For-each children begin in the background (M10): every engine entry point
     // used here waits for those begins, and the begins they start, to settle.
@@ -3987,5 +4044,67 @@ describe('for-each step', () => {
         // The loop workflow's own Runs list does not repeat the children.
         expect(await workflowsService.listRuns('wf-child')).toEqual([]);
         expect((await workflowsService.listRuns('wf-loop')).map((r) => r.id)).toEqual([parentId]);
+    });
+
+    it('retry-failed on a parked parent resumes it and reruns only the failed repo', async () => {
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ maxParallel: 3 }) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        await finish(parentId, 'r1', 'completed', 'asked_question', 'which framework?');
+        await finish(parentId, 'r2');
+        await finish(parentId, 'r3');
+        expect(await runOf(parentId)).toMatchObject({ status: 'waiting_for_owner', park_reason: '1 of 3 repos needs you' });
+        expect(await retryForeachFailed(parentId)).toBe(1);
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+        expect((await children(parentId)).map((c) => [c.repo_id, c.status])).toEqual([
+            ['r1', 'cancelled'],
+            ['r2', 'completed'],
+            ['r3', 'completed'],
+            ['r1', 'running'],
+        ]);
+        await finish(parentId, 'r1');
+        expect(await runOf(parentId)).toMatchObject({ status: 'completed', vars: { 'foreach.loop.completed': '3', 'foreach.loop.failed': '0' } });
+    });
+
+    it('a For-each step with no parallel limit runs up to the default (5) at once', async () => {
+        const graph = JSON.parse(loopGraph()) as { nodes: Array<Record<string, unknown>> };
+        delete graph.nodes[1]!['max_parallel'];
+        await testDb.updateTable('workflows').set({ graph: JSON.stringify(graph) }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
+    });
+
+    it('a skipped child with no checkout of its own (no worktree) completes skipped with nothing to clean up', async () => {
+        // The filter is a Condition on the repo's name: it needs no checkout.
+        const graph = JSON.stringify({
+            nodes: [node('start', 'start'), { ...node('cond', 'condition'), expression: 'repo_name != repo-r2' }, node('coder', 'agent', { agent_id: 'agent-coder' }), node('end', 'end'), { ...node('skip', 'end'), result: 'skipped' }],
+            edges: [edge('start', 'cond'), edge('cond', 'coder'), edge('cond', 'skip', 'fail'), edge('coder', 'end')],
+        });
+        await testDb.updateTable('workflows').set({ use_worktree: false, graph }).where('id', '=', 'wf-child').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect(await childFor(parentId, 'r2')).toMatchObject({ status: 'completed', result: 'skipped', worktree_path: null, branch: null });
+        expect(git.cleanupWorktreeAfterPush).not.toHaveBeenCalled();
+    });
+
+    it('a child run’s own detail names its repo (the run page titles it by the repo)', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const r1 = await childFor(parentId, 'r1');
+        expect(await workflowsService.getRun(r1.id)).toMatchObject({ repo_id: 'r1', repo_name: 'repo-r1', item_id: null, parent_workflow_run_id: parentId });
+        expect(await workflowsService.getRun(parentId)).toMatchObject({ repo_name: null });
+    });
+
+    it('a child-done callback is ignored for an unknown run, a run that is not a For-each child, or a parent no longer on a For-each step', async () => {
+        await onForeachChildDone('no-such-run');
+        const plain = await startWorkflowRun('wf-dev', 'ATL-2');
+        await onForeachChildDone(plain);
+        expect(await runOf(plain)).toMatchObject({ status: 'running' });
+
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const r1 = await childFor(parentId, 'r1');
+        await testDb.updateTable('workflow_runs').set({ parent_node_id: 'end' }).where('id', '=', r1.id).execute();
+        await testDb.updateTable('workflow_runs').set({ status: 'completed' }).where('id', '=', r1.id).execute();
+        await onForeachChildDone(r1.id);
+        // The pass never ran: r3 did not start in r1's slot.
+        expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2']);
+        expect(await runOf(parentId)).toMatchObject({ status: 'running', current_node_id: 'loop' });
     });
 });
