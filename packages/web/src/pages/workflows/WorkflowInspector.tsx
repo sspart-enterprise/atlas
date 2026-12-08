@@ -545,9 +545,10 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 size="small"
                 type="number"
                 label="Timeout (seconds)"
-                value={req.timeout_s ?? 30}
+                value={req.timeout_s ?? ''}
+                placeholder="30"
                 onChange={(e) => set({ timeout_s: parseBounded(e.target.value, 1, 300) })}
-                slotProps={{ htmlInput: { min: 1, max: 300 } }}
+                slotProps={{ htmlInput: { min: 1, max: 300 }, inputLabel: { shrink: true } }}
                 helperText="1-300, default 30"
                 fullWidth
             />

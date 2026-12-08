@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -47,6 +48,30 @@ function mount(opts: MountOptions = {}) {
         />
     );
     return { onChange, onNodeData };
+}
+
+/** Like the builder: each `onNodeData` patch lands on the node, so typing sees its own result. */
+function mountLive(start: WfNode) {
+    const onNodeData = vi.fn();
+    function Live() {
+        const [n, setN] = useState(start);
+        return (
+            <WorkflowInspector
+                workflow={makeWorkflow({})}
+                node={n}
+                agents={[makeAgent()]}
+                projects={[makeProject()]}
+                workflows={[]}
+                onChange={vi.fn()}
+                onNodeData={(patch) => {
+                    onNodeData(patch);
+                    setN((cur) => ({ ...cur, data: { ...cur.data, ...patch } }));
+                }}
+            />
+        );
+    }
+    renderWithProviders(<Live />);
+    return { onNodeData };
 }
 
 /** MUI selects open on mousedown, not click. */
@@ -693,9 +718,21 @@ describe('WorkflowInspector', () => {
         expect(screen.getByText(/^Name this step/)).toBeInTheDocument();
     });
 
-    it('does not flag a named HTTP step, and shows the default timeout of 30', () => {
+    it('does not flag a named HTTP step, and shows the default timeout of 30 as a placeholder', () => {
         mount({ node: node('http', { label: 'ping', http: { method: 'GET', url: 'u' } }) });
         expect(screen.getByLabelText('Name')).toBeValid();
-        expect(screen.getByLabelText('Timeout (seconds)')).toHaveValue(30);
+        expect(screen.getByLabelText('Timeout (seconds)')).toHaveValue(null);
+        expect(screen.getByLabelText('Timeout (seconds)')).toHaveAttribute('placeholder', '30');
+    });
+
+    it('lets the HTTP timeout be cleared and retyped: clear, type 5, and it is 5 (I5)', async () => {
+        const { onNodeData } = mountLive(node('http', { label: 'ping', http: { method: 'GET', url: 'u', timeout_s: 60 } }));
+        const field = screen.getByLabelText('Timeout (seconds)');
+        await userEvent.clear(field);
+        expect(field).toHaveValue(null);
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u' } });
+        await userEvent.type(field, '5');
+        expect(field).toHaveValue(5);
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u', timeout_s: 5 } });
     });
 });
