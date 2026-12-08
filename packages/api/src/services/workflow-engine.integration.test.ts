@@ -99,6 +99,8 @@ import {
     cancelForeachWaiting,
     cancelWorkflowRun,
     computeNextWorkflowFire,
+    foreachBeginsSettled,
+    stoppedPushesSettled,
     repoAtLimitFor,
     retryForeachFailed,
     onForeachChildDone,
@@ -114,6 +116,7 @@ import {
     tickWorkflowDispatch,
     WorkflowStartError,
 } from './workflow-engine.js';
+import * as engine from './workflow-engine.js';
 import { commentsService } from './comments.js';
 import { installLicense, loadLicense } from './license.js';
 import { daysFrom, testLicense } from '../../tests/_license.js';
@@ -3172,6 +3175,27 @@ describe('http and extract steps', () => {
 });
 
 describe('for-each step', () => {
+    // For-each children begin in the background (M10): every engine entry point
+    // used here waits for those begins, and the begins they start, to settle.
+    const drained =
+        <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+        async (...args: A): Promise<R> => {
+            try {
+                return await fn(...args);
+            } finally {
+                await foreachBeginsSettled();
+            }
+        };
+    const startWorkflowRun = drained(engine.startWorkflowRun);
+    const onStepFinished = drained(engine.onStepFinished);
+    const onForeachChildDone = drained(engine.onForeachChildDone);
+    const cancelWorkflowRun = drained(engine.cancelWorkflowRun);
+    const resumeWorkflowRun = drained(engine.resumeWorkflowRun);
+    const retryForeachFailed = drained(engine.retryForeachFailed);
+    const cancelForeachWaiting = drained(engine.cancelForeachWaiting);
+    const tickWorkflowDispatch = drained(engine.tickWorkflowDispatch);
+    const reconcileWorkflowRuns = drained(engine.reconcileWorkflowRuns);
+
     // A project with repos r1, r2, r3. The loop (project-level, no worktree):
     // Start → For each(wf-child, max 2) → End. The child (one repo): Start →
     // Script `probe` (fail → End skipped) → Coder → End (PR).
@@ -3269,8 +3293,13 @@ describe('for-each step', () => {
         expect(git.openPullRequest).toHaveBeenCalledTimes(3);
     });
 
+    /** The children begin side by side, so a filter answers by the repo it runs in, not by call order. */
+    const filterFailsOn = (repoId: string) =>
+        gate.runNamedCommand.mockImplementation((async (opts: { extraEnv?: Record<string, string> }) =>
+            opts.extraEnv?.['ATLAS_VAR_REPO_ID'] === repoId ? { kind: 'fail', output: 'no match' } : { kind: 'pass' }) as never);
+
     it('a child whose filter fails is skipped and opens no PR', async () => {
-        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass' } as never).mockResolvedValueOnce({ kind: 'fail', output: 'no match' } as never);
+        filterFailsOn('r2');
         const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
         // r2 skipped at once, so its slot went straight to r3.
         expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2', 'r3']);
@@ -3402,6 +3431,47 @@ describe('for-each step', () => {
         await tickWorkflowDispatch();
         await onForeachChildDone(c1);
         expect(await children(parentId)).toHaveLength(2);
+    });
+
+    it('a stopped child is marked for its push, and marked pushed once it is (I7)', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        git.pushWorktree.mockClear();
+        await cancelWorkflowRun(parentId);
+        await stoppedPushesSettled();
+        const kids = await children(parentId);
+        expect(kids.map((c) => [c.repo_id, c.status, c.stopped_push, c.stopped_push_claimed_at])).toEqual([
+            ['r1', 'cancelled', 'pushed', null],
+            ['r2', 'cancelled', 'pushed', null],
+        ]);
+        expect(git.pushWorktree).toHaveBeenCalledTimes(2);
+        // Nothing is left to requeue: the next reconcile pushes nothing again.
+        await reconcileWorkflowRuns();
+        await stoppedPushesSettled();
+        expect(git.pushWorktree).toHaveBeenCalledTimes(2);
+    });
+
+    it('a push lost to a restart is pushed by the reconcile tick, once; a live lease is left alone (I7)', async () => {
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        const [c1, c2] = (await children(parentId)).map((c) => c.id) as [string, string];
+        // As a crashed process leaves them: c1 never claimed, c2 claimed a minute ago (its lease is still live).
+        await testDb.updateTable('workflow_runs').set({ status: 'cancelled', finished_at: new Date().toISOString(), stopped_push: 'pending' }).where('id', 'in', [c1, c2]).execute();
+        await testDb.updateTable('workflow_runs').set({ stopped_push_claimed_at: new Date(Date.now() - 60_000).toISOString() }).where('id', '=', c2).execute();
+        git.pushWorktree.mockClear();
+        await reconcileWorkflowRuns();
+        await stoppedPushesSettled();
+        expect(await runOf(c1)).toMatchObject({ stopped_push: 'pushed', stopped_push_claimed_at: null });
+        expect(await runOf(c2)).toMatchObject({ stopped_push: 'pending' });
+        expect(git.pushWorktree).toHaveBeenCalledTimes(1);
+
+        // Once its lease is stale, c2 is taken too; a failed push is recorded and not retried.
+        await testDb.updateTable('workflow_runs').set({ stopped_push_claimed_at: new Date(Date.now() - 60 * 60_000).toISOString() }).where('id', '=', c2).execute();
+        git.pushWorktree.mockResolvedValueOnce({ pushed: false, alreadyUpToDate: false, error: 'no credential' } as never);
+        await reconcileWorkflowRuns();
+        await stoppedPushesSettled();
+        expect(await runOf(c2)).toMatchObject({ stopped_push: 'failed', stopped_push_claimed_at: null });
+        await reconcileWorkflowRuns();
+        await stoppedPushesSettled();
+        expect(git.pushWorktree).toHaveBeenCalledTimes(2);
     });
 
     it('stopping one child cancels only that child, and its slot goes to the next repo (ruling 1)', async () => {
@@ -3622,6 +3692,59 @@ describe('for-each step', () => {
         expect(await runOf(parentId)).toMatchObject({ status: 'completed' });
     });
 
+    it('starting the batch returns before the children begin, and the children begin side by side (M10)', async () => {
+        let release!: () => void;
+        const held = new Promise<void>((r) => (release = r));
+        let probing = 0;
+        gate.runNamedCommand.mockImplementation((async () => {
+            probing++;
+            await held;
+            return { kind: 'pass' };
+        }) as never);
+        try {
+            const started = engine.startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+            const parentId = await Promise.race([started, new Promise<never>((_, no) => setTimeout(() => no(new Error('start waited on its children')), 5_000))]);
+            expect((await children(parentId)).map((c) => c.repo_id)).toEqual(['r1', 'r2']);
+            // Both children reached their first step while neither had finished it.
+            await vi.waitFor(() => expect(probing).toBe(2));
+        } finally {
+            release();
+            await foreachBeginsSettled();
+        }
+    });
+
+    it('two For-each parents starting at once never overfill a repo (I6)', async () => {
+        // Both loops cover r1 only; r1 takes one run at a time.
+        await testDb.updateTable('workflows').set({ graph: loopGraph({ repoIds: ['r1'] }) }).where('id', '=', 'wf-loop').execute();
+        await insertWorkflow('wf-loop2', { input_kind: 'none', use_worktree: false, name: 'Migrate all again', graph: loopGraph({ repoIds: ['r1'] }) });
+        // Widen the window between each start's slot check and its insert.
+        await sql
+            .raw(
+                `CREATE FUNCTION test_slow_child() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.foreach_child THEN PERFORM pg_sleep(0.3); END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER a_test_slow_child BEFORE INSERT ON workflow_runs FOR EACH ROW EXECUTE FUNCTION test_slow_child();`,
+            )
+            .execute(testDb);
+        let parents: string[];
+        try {
+            parents = await Promise.all([
+                startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' }),
+                startWorkflowRun('wf-loop2', null, undefined, { startedByUserId: 'owner-1' }),
+            ]);
+        } finally {
+            await sql.raw('DROP TRIGGER a_test_slow_child ON workflow_runs; DROP FUNCTION test_slow_child();').execute(testDb);
+        }
+        const live = await testDb.selectFrom('workflow_runs').select(['id', 'parent_workflow_run_id']).where('repo_id', '=', 'r1').where('status', '=', 'running').execute();
+        expect(live).toHaveLength(1);
+        // The other parent keeps r1 pending, saying why.
+        const waiting = parents.find((p) => p !== live[0]?.parent_workflow_run_id) as string;
+        expect(await runOf(waiting)).toMatchObject({ status: 'running', current_node_id: 'loop' });
+        expect((await workflowsService.getRun(waiting))?.foreach[0]).toMatchObject({ pending: 1, waiting_reason: "repo-r1 already has 1 run going. This repo's run starts when one finishes." });
+    });
+
     it('a running For-each child holds its repo against Tasks; a parked one does not (ruling 6)', async () => {
         await testDb.updateTable('workflows').set({ graph: loopGraph({ maxParallel: 3 }) }).where('id', '=', 'wf-loop').execute();
         await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['r3']) }).where('id', '=', 'ATL-2').execute();
@@ -3707,7 +3830,7 @@ describe('for-each step', () => {
     });
 
     it('the run detail shows per-step progress and the repo children apart from sub-task children (ruling 7)', async () => {
-        gate.runNamedCommand.mockResolvedValueOnce({ kind: 'pass' } as never).mockResolvedValueOnce({ kind: 'fail', output: 'no match' } as never);
+        filterFailsOn('r2');
         const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
         const detail = await workflowsService.getRun(parentId);
         expect(detail?.foreach).toEqual([

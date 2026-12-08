@@ -1339,6 +1339,9 @@ export interface WorkflowRunsTable {
     foreach_waiting: ColumnType<Record<string, string>, string | undefined, string>;
     /** Migration 064 — a For-each repo child (its `repo_id` goes NULL if the repo is deleted; this stays). */
     foreach_child: ColumnType<boolean, boolean | undefined, boolean>;
+    /** Migration 065: a stopped For-each child's background push. */
+    stopped_push: 'pending' | 'pushed' | 'failed' | null;
+    stopped_push_claimed_at: TSn;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds

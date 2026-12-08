@@ -353,7 +353,7 @@ describe('HTTP and Extract steps on a runner (step.exec)', { timeout: 60_000 }, 
     it('an HTTP step parks check_unavailable when the runner could not make the request, masked', async () => {
         const secret = 'api-' + 'k3y-s3cr3t-other';
         await projectEnvFileService.dbUpsert('p1', [{ key: 'API_KEY', value: secret }]);
-        const { run: r } = await go({ type: 'http', http: { method: 'GET', url: 'https://x/{{secret:API_KEY}}' } }, { kind: 'unavailable', reason: `refused ${secret}` });
+        const { run: r } = await go({ type: 'http', http: { method: 'GET', url: 'https://x/', headers: { 'x-key': '{{secret:API_KEY}}' } } }, { kind: 'unavailable', reason: `refused ${secret}` });
         expect(r.status).toBe('waiting_for_owner');
         expect(r.park_reason).toContain('could not run (refused ***)');
         expect(r.park_reason).not.toContain(secret);
@@ -682,6 +682,8 @@ describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 
             await until(async () => (await kids(parentId)).length === 1, 'the unblocked repo to start');
             expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1-r2']);
             expect((await run(parentId)).status).toBe('running');
+            // The pass writes its wait after it inserts the child it started.
+            await until(async () => Boolean((await workflowsService.getRun(parentId))?.foreach[0]?.waiting_reason), 'the wait to be recorded');
             expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 1, running: 1, waiting_reason: 'No runner can take this now: GitHub CLI not logged in.' });
         });
 
