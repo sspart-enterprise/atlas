@@ -186,3 +186,37 @@ describe.skipIf(isWin)('command.run with the env file (W11 Task 2, fix round I2,
         expect(Number(/\[… (\d+) characters cut …\]/.exec(log)?.[1])).toBe(9_388_601 - 1024 * 1024);
     }, 60_000);
 });
+
+describe.skipIf(isWin)('command.run step outputs and run variables (protocol 7)', () => {
+    afterEach(() => setEnvFile({ path: '', env: {}, keys: [], warnings: [] }));
+
+    it('returns KEY=value lines written to $ATLAS_OUTPUT as outputs', async () => {
+        const res = await run('echo a=1 >> "$ATLAS_OUTPUT"; echo "bad line" >> "$ATLAS_OUTPUT"; echo ok');
+        expect(res).toMatchObject({ kind: 'pass', outputs: { a: '1' } });
+    });
+
+    it('returns outputs on a failing command too, and none when nothing was written', async () => {
+        expect(await run('echo b=2 >> "$ATLAS_OUTPUT"; exit 3')).toMatchObject({ kind: 'fail', outputs: { b: '2' } });
+        expect(await run('echo quiet')).not.toHaveProperty('outputs');
+    });
+
+    it('applies the payload env (run variables) without letting it replace Atlas’s own variables', async () => {
+        const res = await run('echo "[$ATLAS_VAR_BUILD_STATUS][$CI]"; echo "x=$ATLAS_OUTPUT" >> "$ATLAS_OUTPUT"', { env: { ATLAS_VAR_BUILD_STATUS: 'green', CI: '0', ATLAS_OUTPUT: '/tmp/hijack' } });
+        expect(res).toMatchObject({ kind: 'pass', output: '[green][1]' });
+        expect(res.kind !== 'unavailable' && res.outputs?.['x']).not.toBe('/tmp/hijack');
+    });
+
+    it('masks redact values and env-file values in outputs', async () => {
+        const tok = 'zyxwvutsrqponmlkjihgfedcba';
+        setEnvFile({ path: '/p/env', env: { OUT_TOKEN: tok }, keys: ['OUT_TOKEN'], warnings: [] });
+        const res = await run('echo "s=pre-sup3rsecret-post" >> "$ATLAS_OUTPUT"; echo "t=$OUT_TOKEN" >> "$ATLAS_OUTPUT"', { redact: ['sup3rsecret'] });
+        expect(res).toMatchObject({ kind: 'pass', outputs: { s: 'pre-***-post', t: '***' } });
+    });
+
+    it('removes its output file when the command ends', async () => {
+        const res = await run('echo "p=$ATLAS_OUTPUT" >> "$ATLAS_OUTPUT"');
+        const path = res.kind !== 'unavailable' ? res.outputs?.['p'] : undefined;
+        expect(path).toBeTruthy();
+        expect(existsSync(path ?? '')).toBe(false);
+    });
+});

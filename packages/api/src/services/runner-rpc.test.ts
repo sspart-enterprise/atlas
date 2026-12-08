@@ -95,20 +95,27 @@ describe('hello', () => {
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
-    // Protocol 5 (Gemini, W10 64404f24) then 6 (runner env, W11 49da01be): the message names the server's version.
+    // Protocol 5 (Gemini, W10 64404f24), 6 (runner env, W11 49da01be), 7 (step outputs, step.exec): the message names the server's version.
     it('refuses a protocol 3 runner (before GitLab) with the update message', async () => {
-        expect(RUNNER_PROTOCOL_VERSION).toBe(6);
+        expect(RUNNER_PROTOCOL_VERSION).toBe(7);
         const sock = await connect(runner, { protocol: 3 });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 6, yours speaks 3.') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 7, yours speaks 3.') });
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
     it('refuses a protocol 5 runner (before the runner env file) and stores nothing it sent', async () => {
         const sock = await connect(runner, { protocol: 5, capabilities: { ...CAPS, claude: true } });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('this server speaks runner protocol 6, yours speaks 5') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('this server speaks runner protocol 7, yours speaks 5') });
         expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
         expect(isRunnerOnline(runner.id)).toBe(false);
         expect((await testDb.selectFrom('runners').select('capabilities').where('id', '=', runner.id).executeTakeFirstOrThrow()).capabilities).toBeNull();
+    });
+
+    it('refuses a protocol 6 runner (before step outputs and step.exec) with the update message', async () => {
+        const sock = await connect(runner, { protocol: 6 });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 7, yours speaks 6.') });
+        expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
+        expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
     it('stores and serves normalized capabilities when a hello leaves Wave 11 fields out', async () => {

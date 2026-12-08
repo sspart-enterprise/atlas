@@ -82,7 +82,7 @@ import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
 import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
-import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, secretValues } from './runner-exec.js';
+import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, runnerStepExec, secretValues } from './runner-exec.js';
 import { cancelWorkflowRunJobs, isRunnerOnline, workflowHooks } from './runner-rpc.js';
 import { withAdvisoryLock } from './cluster-lock.js';
 import { RUNNER_LOST_MARKER } from './agent-runner-remote.js';
@@ -627,11 +627,6 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
         await park(run, node.id, `The ${kindName} step "${label}" has no settings. Fill them in the workflow builder, then resume the run.`, 'wiring_gap');
         return;
     }
-    // A runner's files and network are the runner's: that needs the runner protocol's action job, which this in-process path does not send.
-    if (run.runner_id) {
-        await park(run, node.id, `The ${kindName} step "${label}" cannot run on a runner yet: it needs a runner that supports protocol 7.`, 'check_unavailable');
-        return;
-    }
     let mask: string[];
     try {
         mask = await secretValues(run.project_id);
@@ -662,6 +657,18 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
         }
         return true;
     };
+    // A runner-pinned run's network and files are the runner's (`step.exec`). A job that failed parks like a Script step's.
+    const execute = async (local: () => Promise<ActionResult>, onRunner: () => Promise<ActionResult>, tag: string, command: string): Promise<ActionResult | null> => {
+        if (!run.runner_id) return local();
+        try {
+            return await onRunner();
+        } catch (err) {
+            if (await stillOnStep(run.id, node.id)) {
+                await parkFailed(run, node.id, `${tag}${redactSecretValues(command, mask)} could not run: ${redactSecretValues((err as Error).message, mask)}`, failureKind(err, 'check_unavailable'));
+            }
+            return null;
+        }
+    };
 
     if (node.type === 'http') {
         const http = node.http as NonNullable<IWorkflowNode['http']>;
@@ -684,7 +691,13 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
         }
         // The secrets just resolved are masked even when the project-wide set could not name them.
         mask = [...mask, ...Object.values(secrets)];
-        if (await settle(await runHttpAction(http, vars, secrets), command, null, '', [])) {
+        const result = await execute(
+            () => runHttpAction(http, vars, secrets),
+            () => runnerStepExec(run, '', { kind: 'http', spec: http, vars, secrets }),
+            '',
+            command,
+        );
+        if (result && (await settle(result, command, null, '', []))) {
             await goTo(run, passTarget(run.graph_snapshot, node.id));
         }
         return;
@@ -699,8 +712,8 @@ async function runActionNode(run: RunRow, node: IWorkflowNode): Promise<void> {
     const command = `extract ${extract.var} from ${extract.file}`;
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';
-        const result = await runExtractAction(extract, path);
-        if (!(await settle(result, command, repo, tag, repos.length > 1 ? [labelPrefix(repo.name)] : []))) return;
+        const result = await execute(() => runExtractAction(extract, path), () => runnerStepExec(run, repo.id, { kind: 'extract', spec: extract }), tag, command);
+        if (!result || !(await settle(result, command, repo, tag, repos.length > 1 ? [labelPrefix(repo.name)] : []))) return;
     }
     await goTo(run, passTarget(run.graph_snapshot, node.id));
 }
@@ -788,16 +801,23 @@ async function executeScriptCheck(run: RunRow, node: IWorkflowNode, stepCommand:
         if (run.runner_id) {
             // `command.run`: the runner runs it in its checkout and keeps the log there.
             try {
-                const r = await runnerCommand(run, repo, command, { step_id: node.id, step_label: stepLabel, ...(workspace ? { repo_name: repo.name } : {}) });
+                const r = await runnerCommand(
+                    run,
+                    repo,
+                    command,
+                    { step_id: node.id, step_label: stepLabel, ...(workspace ? { repo_name: repo.name } : {}) },
+                    varsEnv(await loadRunVars(run.id)),
+                );
                 if (r.kind === 'unavailable') result = { kind: 'unavailable', reason: r.reason };
                 else {
                     logPath = r.log_path;
+                    const outs = r.outputs ? { outputs: r.outputs } : {};
                     result =
                         r.kind === 'fail' || r.kind === 'needs_review'
-                            ? { kind: r.kind, output: r.output, log: '', ...(r.exit_code !== undefined ? { exitCode: r.exit_code } : {}) }
+                            ? { kind: r.kind, output: r.output, log: '', ...(r.exit_code !== undefined ? { exitCode: r.exit_code } : {}), ...outs }
                             : r.kind === 'skipped'
-                              ? { kind: 'skipped', output: r.output, log: '' }
-                              : { kind: 'pass', ...(r.output ? { output: r.output } : {}) };
+                              ? { kind: 'skipped', output: r.output, log: '', ...outs }
+                              : { kind: 'pass', ...(r.output ? { output: r.output } : {}), ...outs };
                 }
             } catch (err) {
                 if (!(await stillOnStep(run.id, node.id))) return;

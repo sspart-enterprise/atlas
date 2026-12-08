@@ -4,10 +4,11 @@
 // forgotten on the other.
 
 import type { AgentCli, IssueType } from '../types/index.js';
-import type { WorkflowRunStatus } from '../workflows/index.js';
+import type { IWorkflowExtract, IWorkflowHttp, WorkflowRunStatus } from '../workflows/index.js';
+import type { ActionResult } from '../workflows/actions.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 6;
+export const RUNNER_PROTOCOL_VERSION = 7;
 
 /** Toolchains every runner probes (`<tool> --version`); `ATLAS_RUNNER_TOOLS` adds more on the machine. */
 export const RUNNER_PROBED_TOOLS = ['node', 'pnpm', 'npm', 'python3', 'java', 'go', 'dotnet', 'docker', 'make'] as const;
@@ -111,7 +112,8 @@ export type RunnerJobType =
     | 'terminal'
     | 'prompt.oneshot'
     | 'local.rpc'
-    | 'repo.op';
+    | 'repo.op'
+    | 'step.exec';
 export type RunnerJobStatus = 'queued' | 'sent' | 'running' | 'done' | 'failed' | 'lost' | 'cancelled';
 
 export interface IRunnerJob {
@@ -215,11 +217,31 @@ export interface ICommandRunPayload extends IRunnerCheckoutRef {
     redact: string[];
     /** Where the step's log goes under `.atlas/checks/` (and the per-attempt copy). */
     log: { step_id: string; step_label: string; repo_name?: string };
+    /** The run's variables as `ATLAS_VAR_*`; below the allowlist, the env file and Atlas's own variables. */
+    env?: Record<string, string>;
 }
 
 export type ICommandRunResult =
-    | { kind: 'pass' | 'skipped' | 'fail' | 'needs_review'; output: string; exit_code?: number; log_path: string | null }
+    | {
+          kind: 'pass' | 'skipped' | 'fail' | 'needs_review';
+          output: string;
+          exit_code?: number;
+          log_path: string | null;
+          /** `KEY=value` lines the command wrote to `$ATLAS_OUTPUT`, masked. */
+          outputs?: Record<string, string>;
+      }
     | { kind: 'unavailable'; reason: string };
+
+/** An HTTP or Extract step's I/O on the runner (its network, its checkout). Secrets are only the ones the spec names. */
+export type IStepExecAction =
+    | { kind: 'http'; spec: IWorkflowHttp; vars: Record<string, string>; secrets: Record<string, string> }
+    | { kind: 'extract'; spec: IWorkflowExtract };
+
+/** `repo_id`: the repo an Extract reads; empty for HTTP. */
+export type IStepExecPayload = IRunnerCheckoutRef & { repo_id: string; action: IStepExecAction };
+
+/** Every secret sent is masked out of it on the runner. */
+export type IStepExecResult = ActionResult;
 
 export type IGitOpPayload = IRunnerCheckoutRef & { repo_id: string } & (
         | { op: 'commitPending'; message: string }

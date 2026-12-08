@@ -271,6 +271,106 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
         expect(r.park_reason).toBe('The check `pnpm test` could not run: job crashed');
         expect(gates).toEqual([]);
     });
+
+    it('sends the run variables as env and merges the outputs the runner returns, masked', async () => {
+        const secret = 'out-' + 'printed-s3cr3t-value';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'DEPLOY_TOKEN', value: secret }]);
+        const { run: r } = await settle({ kind: 'pass', output: '', log_path: null, outputs: { x: 'y', leak: `t=${secret}` } });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ x: 'y', 'Tests.x': 'y', leak: 't=***', 'Tests.leak': 't=***' });
+        const payload = sock.of('job.start').find((s) => s.job_type === 'command.run')?.payload as Record<string, unknown>;
+        expect(payload['env']).toEqual({});
+    });
+
+    it('a second Script step sees the first one’s outputs as ATLAS_VAR_* env', async () => {
+        await testDb
+            .updateTable('workflows')
+            .set({
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'one', type: 'script', command: 'make a', label: 'Build', position: pos },
+                        { id: 'two', type: 'script', command: 'make b', label: 'Ship', position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'e1', source: 'start', target: 'one', kind: 'pass' },
+                        { id: 'e2', source: 'one', target: 'two', kind: 'pass' },
+                        { id: 'e3', source: 'two', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            })
+            .where('id', '=', workflowId)
+            .execute();
+        sock.reply = answers({ 'command.run:': { kind: 'pass', output: '', log_path: null, outputs: { status: 'green' } } });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const envs = sock.of('job.start').filter((s) => s.job_type === 'command.run').map((s) => (s.payload as Record<string, unknown>)['env']);
+        expect(envs).toEqual([{}, { ATLAS_VAR_BUILD_STATUS: 'green', ATLAS_VAR_STATUS: 'green' }]);
+    });
+});
+
+describe('HTTP and Extract steps on a runner (step.exec)', { timeout: 60_000 }, () => {
+    const pos = { x: 0, y: 0 };
+    const graph = (node: Record<string, unknown>) =>
+        JSON.stringify({
+            nodes: [{ id: 'start', type: 'start', position: pos }, { id: 'act', label: 'Act', position: pos, ...node }, { id: 'end', type: 'end', position: pos }],
+            edges: [
+                { id: 'e1', source: 'start', target: 'act', kind: 'pass' },
+                { id: 'e2', source: 'act', target: 'end', kind: 'pass' },
+            ],
+        });
+    const go = async (node: Record<string, unknown>, reply: unknown) => {
+        await testDb.updateTable('workflows').set({ graph: graph(node) }).where('id', '=', workflowId).execute();
+        sock.reply = (start) => {
+            if (start.job_type !== 'step.exec') return answers()(start);
+            if (reply instanceof Error) throw reply;
+            return reply;
+        };
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const gates = await testDb.selectFrom('run_gate_results').select(['verdict', 'command', 'output_tail']).where('workflow_run_id', '=', id).execute();
+        const jobs = sock.of('job.start').filter((s) => s.job_type === 'step.exec');
+        return { id, run: await run(id), gates, jobs };
+    };
+
+    it('an HTTP step sends its spec, vars and resolved secrets to the runner and merges the answer, secrets masked', async () => {
+        const secret = 'api-' + 'k3y-s3cr3t-value';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'API_KEY', value: secret }]);
+        const http = { method: 'GET', url: 'https://ci.example/status', headers: { authorization: 'Bearer {{secret:API_KEY}}' } };
+        const { id, run: r, gates, jobs } = await go({ type: 'http', http }, { kind: 'pass', vars: { status: '200', body: `echo ${secret}` }, summary: `GET https://ci.example/status returned 200` });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ status: '200', 'Act.status': '200', body: 'echo ***' });
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0]?.payload).toMatchObject({ repo_id: '', action: { kind: 'http', spec: http, vars: {}, secrets: { API_KEY: secret } } });
+        expect(gates).toEqual([{ verdict: 'pass', command: 'GET https://ci.example/status', output_tail: 'GET https://ci.example/status returned 200' }]);
+        const stored = await testDb.selectFrom('runner_jobs').select('payload_redacted').where('workflow_run_id', '=', id).where('type', '=', 'step.exec').execute();
+        expect(stored).toHaveLength(1);
+        expect(JSON.stringify(stored)).not.toContain(secret);
+    });
+
+    it('an HTTP step parks check_unavailable when the runner could not make the request, masked', async () => {
+        const secret = 'api-' + 'k3y-s3cr3t-other';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'API_KEY', value: secret }]);
+        const { run: r } = await go({ type: 'http', http: { method: 'GET', url: 'https://x/{{secret:API_KEY}}' } }, { kind: 'unavailable', reason: `refused ${secret}` });
+        expect(r.status).toBe('waiting_for_owner');
+        expect(r.park_reason).toContain('could not run (refused ***)');
+        expect(r.park_reason).not.toContain(secret);
+    });
+
+    it('an Extract step reads on the runner, once per repo', async () => {
+        const extract = { file: 'package.json', mode: 'json', pattern: 'version', var: 'version' };
+        const { run: r, jobs } = await go({ type: 'extract', extract }, { kind: 'pass', vars: { version: '1.2.3' }, summary: 'version = 1.2.3 (from package.json)' });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ version: '1.2.3', 'Act.version': '1.2.3' });
+        expect(jobs.map((j) => j.payload)).toEqual([expect.objectContaining({ repo_id: 'p1', action: { kind: 'extract', spec: extract } })]);
+    });
+
+    it('a failed runner job parks the step, naming the error', async () => {
+        const { run: r } = await go({ type: 'extract', extract: { file: 'a.json', mode: 'json', pattern: 'v', var: 'v' } }, new Error('job crashed'));
+        expect(r.status).toBe('waiting_for_owner');
+        expect(r.park_reason).toContain('job crashed');
+    });
 });
 
 describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
