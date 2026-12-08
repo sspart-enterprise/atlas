@@ -233,6 +233,27 @@ describe('WorkflowRunDetail', () => {
         );
     });
 
+    it('titles a For-each child by its repo and links back to the For-each run', async () => {
+        mount(
+            makeRunDetail({
+                id: 'wfr-kid',
+                item_id: null,
+                item_title: null,
+                repo_id: 'r-api',
+                repo_name: 'api',
+                parent_workflow_run_id: 'wfr-1',
+                parent_node_id: 'fe',
+            })
+        );
+        expect(await screen.findByRole('heading', { name: 'api' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Project run' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'part of the For-each run' })).toHaveAttribute(
+            'href',
+            expect.stringMatching(/\/runs\/wfr-1$/)
+        );
+        expect(screen.queryByRole('link', { name: 'part of the Task run' })).not.toBeInTheDocument();
+    });
+
     describe('for-each panel and variables', () => {
         const kid = (o: Partial<IWorkflowRunDetail> & { repo_id: string }) =>
             ({

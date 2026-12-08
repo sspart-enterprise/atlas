@@ -482,6 +482,14 @@ describe('WorkflowBuilder', () => {
         expect(screen.getByRole('button', { name: /run now/i })).toBeDisabled();
     });
 
+    it('will not run a repo (loop) workflow on its own', async () => {
+        // A repo workflow runs only from a For-each step; the API refuses any
+        // other start, so Run now is not offered as if it could.
+        mount(makeWorkflow({ input_kind: 'repo', trigger: 'manual' }));
+        await screen.findByTestId('workflow-canvas');
+        expect(screen.getByRole('button', { name: /run now/i })).toBeDisabled();
+    });
+
     // ─── Delete ─────────────────────────────────────────────────────────────
 
     it('deletes the workflow after the confirmation and leaves the page', async () => {

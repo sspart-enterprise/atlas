@@ -593,6 +593,12 @@ describe('WorkflowInspector', () => {
         expect(onNodeData).toHaveBeenLastCalledWith({ expression: 'a == b' });
     });
 
+    it('says an unset variable parks the run, as the engine does, rather than reading as false', () => {
+        mount({ node: node('condition', { expression: 'build.status == 200' }) });
+        expect(screen.getByText(/no earlier step has set parks the run for you/)).toBeInTheDocument();
+        expect(screen.queryByText(/never set is false/)).toBeNull();
+    });
+
     it('lists the operators while the expression is valid or still empty', () => {
         mount({ node: node('condition', { expression: 'build.status == 200' }) });
         expect(screen.getByText(/Operators: == != contains > < >= <= exists/)).toBeInTheDocument();

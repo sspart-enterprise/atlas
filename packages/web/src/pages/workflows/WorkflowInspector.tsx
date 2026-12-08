@@ -460,7 +460,8 @@ function ConditionPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node
             <Explain>
                 A true condition takes the green <Box component="strong">true</Box> connection, a
                 false one the red <Box component="strong">false</Box> connection. A variable that
-                was never set is false (except with <Box component="code">exists</Box>).
+                no earlier step has set parks the run for you (except with{' '}
+                <Box component="code">exists</Box>, which is then false).
                 <Box component="code">&gt; &lt; &gt;= &lt;=</Box> compare numbers.
             </Explain>
         </Box>

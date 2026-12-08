@@ -464,14 +464,14 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                                     underline="hover"
                                     sx={{ fontSize: 13 }}
                                 >
-                                    part of the Task run
+                                    {run.repo_id ? 'part of the For-each run' : 'part of the Task run'}
                                 </Link>
                             )
                         }
                     />
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <Typography variant="h1" sx={PAGE_TITLE_SX}>
-                            {run.item_title ?? 'Project run'}
+                            {run.item_title ?? run.repo_name ?? 'Project run'}
                         </Typography>
                         <WorkflowRunStatusChip status={run.status} />
                     </Box>

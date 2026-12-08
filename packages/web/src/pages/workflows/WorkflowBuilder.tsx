@@ -383,11 +383,13 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const runDisabledReason =
         settings.input_kind === 'sub_task'
             ? 'Runs from a Task workflow’s Sub-tasks step'
-            : dirty
-              ? 'Save your changes before running'
-              : start.isPending
-                ? 'Starting…'
-                : null;
+            : settings.input_kind === 'repo'
+              ? 'Runs from a For-each step'
+              : dirty
+                ? 'Save your changes before running'
+                : start.isPending
+                  ? 'Starting…'
+                  : null;
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
