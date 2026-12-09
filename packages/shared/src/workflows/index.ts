@@ -10,7 +10,8 @@ import { OUTPUT_KEY_RE, secretRefs } from './template.js';
 // else takes the fail edge, where a fixer picks the failure up from that log.
 // Atlas decides nothing about the stack; the Owner says what "green" means.
 //
-// `foreach` runs a project workflow once per repo (a child run each); `condition`
+// `foreach` runs a loop workflow (`input_kind: 'repo'`) once per repo of the
+// project (a child run each); `condition`
 // routes on a run var (pass = true, fail = false); `http` sends a request and
 // `extract` reads a value out of a repo file, both writing vars.
 export const WORKFLOW_NODE_TYPES = ['start', 'agent', 'owner', 'subtasks', 'script', 'foreach', 'condition', 'http', 'extract', 'end'] as const;
@@ -731,7 +732,7 @@ export const WorkflowStepSchema = /* @__PURE__ */ z.union([
     z.object({ script: z.string().min(1).max(4000), label: z.string().trim().min(1).max(40).optional(), on_fail: OnFail }).strict(),
     z.object({ owner: z.literal(true) }).strict(),
     z.object({ subtasks: ID.describe('The sub-workflow each sub-task runs through'), label: z.string().trim().min(1).max(40).optional() }).strict(),
-    z.object({ foreach: ID.describe('The project workflow run once per repo'), repo_ids: z.array(ID).max(500).optional(), max_parallel: MaxParallel.optional() }).strict(),
+    z.object({ foreach: ID.describe('The loop workflow (input_kind repo) run once per repo'), repo_ids: z.array(ID).max(500).optional(), max_parallel: MaxParallel.optional() }).strict(),
     z.object({ condition: z.string().min(1).max(1000), else_step: FailTarget.describe("Index of the step the false branch goes to, or 'skip' to end on a skipped End") }).strict(),
     z.object({ http: HttpSchema, label: Label, on_fail: OnFail }).strict(),
     z.object({ extract: ExtractSchema, label: Label, on_fail: OnFail }).strict(),
