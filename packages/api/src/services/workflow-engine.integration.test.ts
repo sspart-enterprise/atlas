@@ -3059,6 +3059,30 @@ describe('condition step', () => {
         expect(ev?.reason).toContain('false');
     });
 
+    it('the run detail lists each evaluation, oldest first, with its result and what it read', async () => {
+        await insertWorkflow('wf-cond3', { graph: condGraph('status == 200') });
+        const runId = await startWorkflowRun('wf-cond3', 'ATL-2');
+        await setVars(runId, { status: '500' });
+        await finishStep('completed', 'done');
+        await setVars(runId, { status: '200' });
+        await finishStep('completed', 'done');
+
+        const detail = await workflowsService.getRun(runId);
+        expect(detail?.conditions.map(({ node_id, result, detail: read }) => ({ node_id, result, read }))).toEqual([
+            { node_id: 'cond', result: false, read: 'status == 200 | status = "500"' },
+            { node_id: 'cond', result: true, read: 'status == 200 | status = "200"' },
+        ]);
+        // A malformed event (no result segment, or no step) is left out rather than read as false.
+        await testDb
+            .insertInto('workflow_run_events')
+            .values([
+                { id: randomUUID(), workflow_run_id: runId, item_id: 'ATL-2', kind: 'condition', node_id: 'cond', reason: 'garbled' },
+                { id: randomUUID(), workflow_run_id: runId, item_id: 'ATL-2', kind: 'condition', node_id: null, reason: 'a == b | a = "b" | true' },
+            ] as never)
+            .execute();
+        expect((await workflowsService.getRun(runId))?.conditions).toHaveLength(2);
+    });
+
     it('a missing variable parks with missing_var and names it', async () => {
         await insertWorkflow('wf-cond3', { graph: condGraph('status == 200') });
         const runId = await startWorkflowRun('wf-cond3', 'ATL-2');

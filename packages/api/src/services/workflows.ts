@@ -15,6 +15,7 @@ import {
     type IWorkflow,
     type IFailureHint,
     type IWorkflowGraph,
+    type IWorkflowConditionResult,
     type IWorkflowRunDetail,
     type IWorkflowRunSummary,
     type IWorkflowTemplate,
@@ -233,6 +234,28 @@ async function runCost(runIds: string[]): Promise<number> {
         .where('workflow_run_id', 'in', runIds)
         .executeTakeFirst();
     return Number(row?.total ?? 0);
+}
+
+/**
+ * A run's Condition evaluations, oldest first. The engine records each as a
+ * `condition` run event whose reason ends in ` | true` or ` | false` after the
+ * expression and the value it read; the run page marks the step and lists them.
+ */
+async function conditionResults(runId: string): Promise<IWorkflowConditionResult[]> {
+    const rows = await db
+        .selectFrom('workflow_run_events')
+        .select(['node_id', 'reason', 'created_at'])
+        .where('workflow_run_id', '=', runId)
+        .where('kind', '=', 'condition')
+        .orderBy('created_at', 'asc')
+        .orderBy('id', 'asc')
+        .execute();
+    return rows.flatMap((r) => {
+        const reason = r.reason ?? '';
+        const cut = reason.lastIndexOf(' | ');
+        if (!r.node_id || cut < 0) return [];
+        return [{ node_id: r.node_id, result: reason.slice(cut + 3) === 'true', detail: reason.slice(0, cut), at: new Date(r.created_at).toISOString() }];
+    });
 }
 
 export const workflowsService = {
@@ -743,6 +766,7 @@ export const workflowsService = {
             children: children.map((c) => asRunSummary(c as never)),
             foreach: await foreachProgress(row),
             repo_children: repoChildren.map((c) => asRunSummary(c as never)),
+            conditions: await conditionResults(runId),
             total_cost_usd: await runCost([runId, ...kids.map((c) => c.id)]),
             steps: steps.map((s) => ({
                 id: s.id,

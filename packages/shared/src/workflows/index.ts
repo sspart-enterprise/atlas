@@ -313,6 +313,15 @@ export interface IWorkflowRunStep {
     completed_at: string | null;
 }
 
+/** One evaluation of a Condition step: which way it went and what it read. */
+export interface IWorkflowConditionResult {
+    node_id: string;
+    result: boolean;
+    /** The expression and the value it read, e.g. `repo_name != api | repo_name = "web"`. */
+    detail: string;
+    at: string;
+}
+
 export interface IWorkflowRunDetail extends IWorkflowRunSummary, IWorkflowRunWithVars {
     workflow_name: string;
     /** Who owns the run's Task (a sub-task run: its own owner, else its Task's); null = nobody. */
@@ -324,6 +333,8 @@ export interface IWorkflowRunDetail extends IWorkflowRunSummary, IWorkflowRunWit
     foreach: IForeachProgress[];
     /** The per-repo runs a For-each step started, oldest first; without vars (open the child run for its own). */
     repo_children: IWorkflowRunSummary[];
+    /** Every Condition evaluation of this run, oldest first. */
+    conditions: IWorkflowConditionResult[];
     /** What the run's own steps and its sub-task runs' steps cost together. */
     total_cost_usd: number;
 }

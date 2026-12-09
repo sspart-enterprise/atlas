@@ -190,7 +190,7 @@ export const WORKFLOW_TOOLS: ToolRegistration[] = [
         name: 'get_workflow_run',
         title: 'Get a workflow run',
         description:
-            'Run `run_id`: status, the step it is on, each step’s outcome and cost, sub-task runs, its own `vars`, and for For-each steps `foreach` (counts per step) and `repo_children` (one run per repo, without vars: get_workflow_run on a child for its own). `children_status` keeps only the repo runs in that state; `pending` instead lists the repos not started yet as `repo_pending`.',
+            'Run `run_id`: status, the step it is on, each step’s outcome and cost, sub-task runs, its own `vars`, `conditions` (each Condition evaluation: its step, true or false, and the value it read), and for For-each steps `foreach` (counts per step) and `repo_children` (one run per repo, without vars: get_workflow_run on a child for its own). `children_status` keeps only the repo runs in that state; `pending` instead lists the repos not started yet as `repo_pending`.',
         group_name: 'WORKFLOWS',
         sort_order: 90,
         audience: 'assistant',
