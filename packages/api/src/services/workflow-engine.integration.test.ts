@@ -3557,6 +3557,16 @@ describe('for-each step', () => {
         expect(await children(parentId)).toEqual([]);
     });
 
+    it('a For-each step in a workflow with no project has no repos to loop over, and parks', async () => {
+        await testDb.updateTable('workflows').set({ project_id: null }).where('id', '=', 'wf-loop').execute();
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
+        expect(await runOf(parentId)).toMatchObject({ project_id: null, status: 'waiting_for_owner', parked_node_id: 'loop', park_reason: 'No repos to run on' });
+        expect(await parkKind(parentId)).toBe('foreach_failed');
+        expect(await children(parentId)).toEqual([]);
+        // The run page shows the step with nothing in it rather than failing to load.
+        expect((await workflowsService.getRun(parentId))?.foreach).toEqual([expect.objectContaining({ node_id: 'loop', total: 0, targets: [] })]);
+    });
+
     it('loops over only the repos the step names', async () => {
         await testDb.updateTable('workflows').set({ graph: loopGraph({ repoIds: ['r3', 'gone', 'r1'] }) }).where('id', '=', 'wf-loop').execute();
         const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: 'owner-1' });
