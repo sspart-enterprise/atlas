@@ -107,7 +107,7 @@ export function NewWorkflowDialog({
     const roleOf = useProjectRoles(allProjects.map((p) => p.id));
     const projects = allProjects.filter((p) => roleOf(p.id).canAdmin);
     const { data: agents = [] } = useAgents();
-    const { data: templates = [] } = useWorkflowTemplates({ enabled: open });
+    const { data: templates = [] } = useWorkflowTemplates({ enabled: open && inputKind !== 'repo' });
     const createBlank = useCreateWorkflow();
     const createFromTemplate = useCreateWorkflowFromTemplate();
     const [projectId, setProjectId] = useState('');
@@ -118,6 +118,9 @@ export function NewWorkflowDialog({
     // applies to Blank.
     const [trigger, setTrigger] = useState<WorkflowTrigger>('item_ready');
 
+    // A loop workflow is always born Blank: no template has the repo input
+    // kind, and it only ever starts from a For-each step, so it has no trigger to pick.
+    const loopOnly = inputKind === 'repo';
     const agentsById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
     const pending = createBlank.isPending || createFromTemplate.isPending;
     const error = createBlank.error ?? createFromTemplate.error;
@@ -182,13 +185,17 @@ export function NewWorkflowDialog({
                     }}
                 >
                     <OptionCard
-                        title="Blank"
-                        description="A Start and an End node. Drag agents in and connect them yourself."
-                        meta="Per Task · Push + PR"
+                        title={loopOnly ? 'Blank loop workflow' : 'Blank'}
+                        description={
+                            loopOnly
+                                ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
+                                : 'A Start and an End node. Drag agents in and connect them yourself.'
+                        }
+                        meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
                         selected={choice === BLANK}
                         onClick={() => setChoice(BLANK)}
                     />
-                    {templates.map((t) => (
+                    {!loopOnly && templates.map((t) => (
                         <OptionCard
                             key={t.id}
                             title={t.name}
@@ -205,7 +212,7 @@ export function NewWorkflowDialog({
                     ))}
                 </Box>
 
-                {choice === BLANK && (
+                {choice === BLANK && !loopOnly && (
                     <TextField
                         select
                         label="Runs when"

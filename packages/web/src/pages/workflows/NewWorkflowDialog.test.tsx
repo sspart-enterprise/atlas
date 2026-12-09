@@ -49,6 +49,11 @@ describe('NewWorkflowDialog', () => {
         );
         mount(undefined, 'repo');
         await pickProject();
+        // Only Blank: no template is a loop workflow, and a loop has no trigger to pick.
+        const options = within(screen.getByRole('radiogroup', { name: 'Start from' })).getAllByRole('radio');
+        expect(options).toHaveLength(1);
+        expect(screen.getByRole('radio', { name: /Blank loop workflow/ })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.queryByRole('combobox', { name: 'Runs when' })).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
         expect(await screen.findByText('Builder page')).toBeInTheDocument();
         expect(body).toEqual({
