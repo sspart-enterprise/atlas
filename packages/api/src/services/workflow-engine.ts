@@ -315,6 +315,12 @@ type StartOpts = {
     runnerId?: string | null;
     /** Start a For-each child: the workflow must be a repo workflow (`input_kind: 'repo'`). */
     foreach?: ForeachChild;
+    /**
+     * Begin the run (worktree, first steps) after returning, not inside the
+     * call: a request that starts a run answers once the row exists, so a long
+     * leading Script step never holds it open. Progress reaches the page over SSE.
+     */
+    background?: boolean;
 };
 
 /** A run row written but not begun: `begin` prepares its worktree and goes to its first step. */
@@ -606,9 +612,10 @@ async function createWorkflowRun(
         run,
         firstNodeId,
         begin: async () => {
-            if (run.runner_id && !parent) {
-                // A remote checkout cannot be awaited inside the request
-                // that started the run; progress reaches the page over SSE.
+            if (!parent && (run.runner_id || opts.background)) {
+                // A remote checkout, or a request's leading Script steps, cannot
+                // be awaited inside the request that started the run; progress
+                // reaches the page over SSE.
                 trackBegin(
                     begin().catch((err: unknown) =>
                         parkFailed(run, firstNodeId, `Could not start the run: ${errorText(err)}`, failureKind(err)).catch(() => undefined),

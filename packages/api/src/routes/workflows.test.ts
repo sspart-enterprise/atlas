@@ -617,6 +617,7 @@ describe('workflow runs over HTTP', () => {
         const start = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
         expect(start.statusCode).toBe(202);
         const runId = start.json().run_id as string;
+        await beginsSettled();
 
         const detail = await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` });
         expect(detail.json()).toMatchObject({ status: 'running', workflow_name: 'Dev', item_title: 'Task', current_node_id: 'coder' });
@@ -682,6 +683,7 @@ describe('workflow runs over HTTP', () => {
     it('deleting a workflow step run cancels its workflow run', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id;
+        await beginsSettled();
         const step = await testDb.selectFrom('agent_runs').select('id').where('workflow_run_id', '=', runId).executeTakeFirstOrThrow();
 
         const del = await app.inject({ method: 'DELETE', url: `/api/run/${step.id}` });
@@ -695,6 +697,7 @@ describe('workflow runs over HTTP', () => {
     it('stopping a workflow step through /api/run stops its workflow run', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id;
+        await beginsSettled();
         const step = await testDb.selectFrom('agent_runs').select('id').where('workflow_run_id', '=', runId).executeTakeFirstOrThrow();
 
         await app.inject({ method: 'POST', url: `/api/run/${step.id}/stop` });
@@ -734,6 +737,7 @@ describe('queueing and run cost', () => {
     it('a run’s cost includes its sub-task runs', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id as string;
+        await beginsSettled();
         await insertItem({ id: 'ATL-9', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub' });
         await testDb
             .insertInto('workflow_runs')

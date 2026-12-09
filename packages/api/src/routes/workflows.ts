@@ -259,6 +259,7 @@ export async function workflowsRoutes(app: FastifyInstance) {
             const runId = await startWorkflowRun(id, item_id ?? null, undefined, {
                 fromSubtasks: from_subtasks ?? false,
                 startedByUserId: req.principal?.kind === 'user' ? req.principal.user.id : null,
+                background: true,
             });
             await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: id, item_id: item_id ?? null });
             return reply.status(202).send({ run_id: runId });

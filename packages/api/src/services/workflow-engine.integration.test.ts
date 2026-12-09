@@ -938,6 +938,33 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         expect(await linksOf()).toEqual(['https://github.com/o/core/pull/1', 'https://github.com/o/web/pull/2']);
     });
 
+    it('a run started in the background returns while its leading Script step is still running', async () => {
+        await testDb
+            .updateTable('workflows')
+            .set({
+                graph: JSON.stringify({
+                    nodes: [node('start', 'start'), { ...node('check', 'script'), command: 'make test', label: 'Tests' }, node('end', 'end')],
+                    edges: [edge('start', 'check'), edge('check', 'end')],
+                }),
+            })
+            .where('id', '=', 'wf-dev')
+            .execute();
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => (release = resolve));
+        gate.runNamedCommand.mockImplementationOnce((async () => {
+            await held;
+            return { kind: 'fail', output: 'red', exitCode: 1, log: 'red' };
+        }) as never);
+
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2', undefined, { background: true });
+        await vi.waitFor(() => expect(gate.runNamedCommand).toHaveBeenCalledTimes(1));
+        expect(await runOf(runId)).toMatchObject({ status: 'running', current_node_id: 'check' });
+
+        release();
+        await beginsSettled();
+        expect((await runOf(runId)).park_reason).toMatch(/^core: red/);
+    });
+
     it('a Script step runs in each repo, logs each under its repo name, and stops at the first red one', async () => {
         await testDb
             .updateTable('workflows')
