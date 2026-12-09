@@ -319,6 +319,8 @@ describe('useSSE', () => {
         const keys = spy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] } | undefined)?.queryKey);
         expect(keys).toContainEqual(['workflow-queue']);
         expect(keys).toContainEqual(['workflow-run', 'wfr-1']);
+        // A Script, HTTP or Extract result recorded with the move shows without a reload.
+        expect(keys).toContainEqual(['workflow-run-gate-results', 'wfr-1']);
     });
 
     it('a sub-task run update also refreshes its Task run and the item runs', async () => {
