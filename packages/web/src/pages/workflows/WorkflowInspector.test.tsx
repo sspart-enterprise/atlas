@@ -531,6 +531,16 @@ describe('WorkflowInspector', () => {
         expect(screen.getByText(/no longer a loop workflow in this project/)).toBeInTheDocument();
     });
 
+    it('offers no loop workflow and no repos to a For-each step in a workflow with no project', () => {
+        mount({
+            node: node('foreach'),
+            workflow: { project_id: null, input_kind: 'none' },
+            workflows: [makeWorkflow({ id: 'loop', name: 'Per repo', input_kind: 'repo', project_id: 'p1' })],
+        });
+        expect(screen.getByText(/Create a workflow with the "Once per repo" input first/)).toBeInTheDocument();
+        expect(screen.getByText('All repos')).toBeInTheDocument();
+    });
+
     it('guides the Owner to create a loop workflow first', () => {
         mount({ node: node('foreach'), workflows: [] });
         expect(screen.getByText(/Create a workflow with the "Once per repo" input first/)).toBeInTheDocument();
@@ -597,6 +607,15 @@ describe('WorkflowInspector', () => {
         mount({ node: node('condition', { expression: 'build.status == 200' }) });
         expect(screen.getByText(/no earlier step has set parks the run for you/)).toBeInTheDocument();
         expect(screen.queryByText(/never set is false/)).toBeNull();
+    });
+
+    it('shows an empty Expression field and the operators for a new Condition step', () => {
+        const { onNodeData } = mount({ node: node('condition') });
+        expect(screen.getByLabelText('Expression')).toHaveValue('');
+        expect(screen.getByText(/Operators: == != contains > < >= <= exists/)).toBeInTheDocument();
+        expect(screen.queryByText(/Write the condition as/)).toBeNull();
+        fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'tf exists' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ expression: 'tf exists' });
     });
 
     it('lists the operators while the expression is valid or still empty', () => {
@@ -713,6 +732,29 @@ describe('WorkflowInspector', () => {
         expect(screen.getByLabelText('Max parallel')).toBeValid();
     });
 
+    it('drops the HTTP body when its field is emptied, rather than saving an empty one', () => {
+        const { onNodeData } = mount({ node: node('http', { label: 'p', http: { method: 'POST', url: 'u', body: '{"a":1}' } }) });
+        expect(screen.getByLabelText('Body')).toHaveValue('{"a":1}');
+        fireEvent.change(screen.getByLabelText('Body'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'POST', url: 'u', body: undefined } });
+    });
+
+    it('edits one header value of several, leaving the other rows as they were', () => {
+        const { onNodeData } = mountLive(node('http', { label: 'p', http: { method: 'GET', url: 'u', headers: { A: '1', B: '2' } } }));
+        fireEvent.change(screen.getByLabelText('Header value 2'), { target: { value: '3' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ http: { method: 'GET', url: 'u', headers: { A: '1', B: '3' } } });
+        expect(screen.getByLabelText('Header value 1')).toHaveValue('1');
+    });
+
+    it('shows the saved headers when they change under the list (an undo), replacing the rows on screen', () => {
+        const a = { ...node('http', { label: 'p', http: { method: 'GET', url: 'u', headers: { A: '1' } } }), id: 'same' };
+        const { rerender } = mount({ node: a });
+        expect(screen.getByLabelText('Header 1')).toHaveValue('A');
+        rerender({ node: { ...a, data: { label: 'p', http: { method: 'GET', url: 'u', headers: { Z: '9', Y: '8' } } } } });
+        expect(screen.getByLabelText('Header 1')).toHaveValue('Z');
+        expect(screen.getByLabelText('Header value 2')).toHaveValue('8');
+    });
+
     it('starts an HTTP step with no request set from a GET', () => {
         mount({ node: node('http') });
         expect(screen.getByLabelText('URL')).toHaveValue('');
@@ -746,6 +788,12 @@ describe('WorkflowInspector', () => {
         expect(onNodeData).toHaveBeenLastCalledWith({
             extract: { file: 'pom.xml', mode: 'json', pattern: 'version', var: 'v' },
         });
+    });
+
+    it('clears an emptied Extract name to undefined rather than an empty string', () => {
+        const { onNodeData } = mount({ node: node('extract', { label: 'ver', extract: { file: 'a', mode: 'regex', pattern: 'x', var: 'v' } }) });
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } });
+        expect(onNodeData).toHaveBeenLastCalledWith({ label: undefined });
     });
 
     it('labels the Extract pattern "Pattern" outside xml mode, even before it is set up', () => {
