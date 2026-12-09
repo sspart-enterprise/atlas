@@ -3256,6 +3256,54 @@ describe('http and extract step edges', () => {
         ]);
     });
 
+    // start -> coder -> <step> -> ok ; <step> --fail--> bad. Saved graphs are validated, so
+    // a step lacking its settings can only reach a run through a snapshot written another way.
+    const afterCoder = (step: { id: string }) =>
+        JSON.stringify({
+            nodes: [node('start', 'start'), node('coder', 'agent', { agent_id: 'agent-coder' }), step, node('ok', 'owner'), node('bad', 'owner'), node('end', 'end')],
+            edges: [edge('start', 'coder'), edge('coder', step.id), edge(step.id, 'ok'), edge('ok', 'end'), edge('bad', 'end'), edge(step.id, 'bad', 'fail')],
+        });
+    const stripFromSnapshot = async (runId: string, nodeId: string, keys: string[]) => {
+        const snap = (await runOf(runId)).graph_snapshot as IWorkflowGraph;
+        const nodes = snap.nodes.map((n) => (n.id === nodeId ? Object.fromEntries(Object.entries(n).filter(([k]) => !keys.includes(k))) : n));
+        await testDb.updateTable('workflow_runs').set({ graph_snapshot: JSON.stringify({ ...snap, nodes }) as never }).where('id', '=', runId).execute();
+    };
+
+    it('an HTTP step with no settings in the run\'s snapshot parks as a wiring gap, named by its id when its label is blank', async () => {
+        await insertWorkflow('wf-http-bare', { graph: afterCoder({ ...node('call', 'http'), label: '   ', http: { method: 'GET', url: 'https://h/x' } }) });
+        const runId = await startWorkflowRun('wf-http-bare', 'ATL-2');
+        await stripFromSnapshot(runId, 'call', ['http']);
+        await finishStep('completed', 'done');
+        expect(await runOf(runId)).toMatchObject({
+            status: 'waiting_for_owner',
+            parked_node_id: 'call',
+            park_reason: 'The HTTP step "call" has no settings. Fill them in the workflow builder, then resume the run.',
+        });
+        expect(await parkKind(runId)).toBe('wiring_gap');
+        expect(actions.runHttpAction).not.toHaveBeenCalled();
+        expect(await gateRowsOf(runId)).toEqual([]);
+    });
+
+    it('an Extract step with no settings parks as a wiring gap under its label and reads no file', async () => {
+        await insertWorkflow('wf-x-bare', { graph: afterCoder({ ...node('read', 'extract'), label: 'Read TFM', extract: { file: 'a.txt', mode: 'regex', pattern: '(x)', var: 'v' } }) });
+        const runId = await startWorkflowRun('wf-x-bare', 'ATL-2');
+        await stripFromSnapshot(runId, 'read', ['extract']);
+        await finishStep('completed', 'done');
+        expect((await runOf(runId)).park_reason).toBe('The Extract step "Read TFM" has no settings. Fill them in the workflow builder, then resume the run.');
+        expect(await parkKind(runId)).toBe('wiring_gap');
+        expect(actions.runExtractAction).not.toHaveBeenCalled();
+    });
+
+    it('a Condition step with no expression parks as a wiring gap instead of routing', async () => {
+        await insertWorkflow('wf-cond-bare', { graph: afterCoder({ ...node('check', 'condition' as never), expression: 'status == 200' }) });
+        const runId = await startWorkflowRun('wf-cond-bare', 'ATL-2');
+        await stripFromSnapshot(runId, 'check', ['expression']);
+        await finishStep('completed', 'done');
+        const run = await runOf(runId);
+        expect(run).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'check', loop_count: 0 });
+        expect(run.park_reason).toMatch(/^The Condition step "check" has an invalid expression: Write the condition as/);
+        expect(await parkKind(runId)).toBe('wiring_gap');
+    });
 });
 
 describe('for-each step', () => {
