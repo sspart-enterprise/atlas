@@ -130,7 +130,10 @@ test('connect → add source → Sync now imports AB#101 → the run ends Done �
     await expect(page.getByText('Source added')).toBeVisible();
 
     calls = [];
+    // The response first: a failure then says what the sync did, not only that its toast never matched.
+    const synced = page.waitForResponse((r) => r.url().endsWith(`/projects/${project.id}/azdo-sync`) && r.request().method() === 'POST');
     await card.getByRole('button', { name: 'Sync now' }).click();
+    expect(await (await synced).json()).toEqual({ imported: 1, queued: 1, needs_workflow: 0, updated: 0, comments_posted: 1 });
     await expect(page.getByText('Imported 1 (1 queued, 0 need a workflow), refreshed 0, 1 comment(s) out.')).toBeVisible();
     const wiql = calls.find((c) => c.path.endsWith('/wiql'));
     expect(JSON.stringify(wiql?.body)).toContain("[System.AreaPath] UNDER 'Fabrikam\\\\Web'");
