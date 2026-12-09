@@ -188,6 +188,29 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
         expect(sock.of('job.start').map(op)).not.toContain('git.op:push');
     });
 
+    it('a git command the runner answers with no exit code or output counts as failed, so the merge parks', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        sock.reply = answers({ 'git.op:exec': {} });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        const parked = await run(id);
+        expect(parked).toMatchObject({ status: 'waiting_for_owner', park_reason: `Could not merge main into ${parked.branch}: unknown error. Resume the run to retry delivery.` });
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:push');
+    });
+
+    it('a multi-repo runner run reads a bare hasChanges answer as changed and a bare push answer as not pushed', async () => {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'p1-r2']) } as never).where('id', '=', itemId).execute();
+        sock.reply = answers({ 'git.op:hasChanges': {}, 'git.op:push': {} });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        // Neither repo was skipped as unchanged: both were pushed, and the first push that did not land parks the run.
+        const pushes = sock.of('job.start').filter((s) => op(s) === 'git.op:push').map((s) => (s.payload as Record<string, unknown>)['repo_id']);
+        expect(pushes).toEqual(['p1', 'p1-r2']);
+        expect(await run(id)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'repo: Push failed: unknown error. Resume the run to retry delivery.' });
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:openPr');
+    });
+
     it('at a repo limit of 1 a runner-pinned run does not merge', async () => {
         sock.reply = answers();
         const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
