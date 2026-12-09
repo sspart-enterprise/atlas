@@ -15,6 +15,7 @@ import type {
     WorkflowEdgeKind,
     WorkflowNodeType,
 } from '@atlas/shared';
+import type { GateResultRow } from '../../api/types.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 
 // Conversions between the persisted workflow graph (`@atlas/shared`) and the
@@ -275,8 +276,16 @@ const STEP_STATE: Record<RunStatus, NodeRunState> = {
     cancelled: 'cancelled',
 };
 
+const GATE_STATE: Record<GateResultRow['verdict'], NodeRunState> = {
+    pass: 'done',
+    skipped: 'done',
+    fail: 'failed',
+    needs_review: 'failed',
+    unavailable: 'failed',
+};
+
 /** Per-node highlight for the run view; steps arrive oldest first, so the latest visit wins. */
-export function nodeRunStates(run: IWorkflowRunDetail): Map<string, INodeRunInfo> {
+export function nodeRunStates(run: IWorkflowRunDetail, gates: readonly GateResultRow[] = []): Map<string, INodeRunInfo> {
     const out = new Map<string, INodeRunInfo>();
     for (const n of run.graph_snapshot.nodes) {
         if (n.type === 'start') out.set(n.id, { state: 'done', visits: 1 });
@@ -285,6 +294,22 @@ export function nodeRunStates(run: IWorkflowRunDetail): Map<string, INodeRunInfo
         if (!step.node_id) continue;
         const visits = (out.get(step.node_id)?.visits ?? 0) + 1;
         out.set(step.node_id, { state: STEP_STATE[step.status], visits });
+    }
+    // Script, HTTP and Extract steps call no agent, so no step row says they
+    // ran: their recorded results do. A step writes one row per repo per
+    // attempt (oldest first), and the latest row is the one it routed on.
+    const byNode = new Map<string, GateResultRow[]>();
+    for (const g of gates) {
+        if (g.node_id) byNode.set(g.node_id, [...(byNode.get(g.node_id) ?? []), g]);
+    }
+    for (const [nodeId, rows] of byNode) {
+        const last = rows[rows.length - 1] as GateResultRow;
+        const repos = new Set(rows.map((r) => r.repo_id)).size;
+        out.set(nodeId, { state: GATE_STATE[last.verdict], visits: Math.max(1, Math.round(rows.length / repos)) });
+    }
+    // A Condition writes neither: its evaluations do. Either answer is the step working.
+    for (const c of run.conditions) {
+        out.set(c.node_id, { state: 'done', visits: (out.get(c.node_id)?.visits ?? 0) + 1 });
     }
     for (const n of run.graph_snapshot.nodes) {
         if (n.type !== 'subtasks') continue;

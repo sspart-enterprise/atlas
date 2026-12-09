@@ -291,6 +291,40 @@ describe('WorkflowRunDetail', () => {
             });
         const ISO_OLD = '2026-01-01T00:00:00.000Z';
 
+        it('a For-each parent with no agent steps of its own does not say nothing has started', async () => {
+            mount(withForeach({ steps: [] }));
+            expect(await screen.findByTestId('foreach-row-r1')).toBeInTheDocument();
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+            expect(screen.queryByText(/^Steps ·/)).not.toBeInTheDocument();
+        });
+
+        it('lists each Condition evaluation with its answer and what it read', async () => {
+            mount(
+                makeRunDetail({
+                    id: 'wfr-cond',
+                    steps: [],
+                    conditions: [
+                        { node_id: 'auto', result: true, detail: 'repo_name != notify | repo_name = "api"', at: '2026-12-09T00:00:01.000Z' },
+                        { node_id: 'auto', result: false, detail: 'repo_name != notify | repo_name = "notify"', at: '2026-12-09T00:00:02.000Z' },
+                    ],
+                })
+            );
+            expect(await screen.findByText('Conditions · 2')).toBeInTheDocument();
+            const rows = screen.getAllByTestId('wf-condition-auto');
+            expect(rows[0]).toHaveTextContent('true — took the true (pass) connection');
+            expect(rows[0]).toHaveTextContent('repo_name != notify | repo_name = "api"');
+            expect(rows[1]).toHaveTextContent('false — took the false (fail) connection');
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+        });
+
+        it('a run of only Script steps lists its checks, not "No steps have started yet."', async () => {
+            mount(makeRunDetail({ id: 'wfr-scripts', steps: [] }), [
+                { id: 'g1', node_id: 'filter', repo_id: 'r1', repo_name: 'api', script_id: 'filter', verdict: 'fail', exit_code: 1, output_tail: null, created_at: '2026-12-09T00:00:01' },
+            ]);
+            expect(await screen.findByText('Checks · 1')).toBeInTheDocument();
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+        });
+
         it('renders one row per repo with state badges', async () => {
             mount(withForeach());
             expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('needs attention');

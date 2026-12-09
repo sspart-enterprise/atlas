@@ -10,6 +10,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import type {
     IWorkflowGraph,
     IWorkflowRunDetail,
+    IWorkflowConditionResult,
     IWorkflowRunStep,
     IWorkflowRunSummary,
 } from '@atlas/shared';
@@ -148,6 +149,40 @@ function GatesSection({ runId, graph }: { runId: string; graph: IWorkflowGraph }
             </Typography>
             {gates.map((g) => (
                 <GateRow key={g.id} gate={g} stepName={nameOf(g.node_id)} />
+            ))}
+        </>
+    );
+}
+
+/** Each Condition evaluation: which way it went and the value it read. */
+function ConditionsSection({ conditions }: { conditions: IWorkflowConditionResult[] }) {
+    if (conditions.length === 0) return null;
+    return (
+        <>
+            <Typography
+                variant="overline"
+                sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
+            >
+                Conditions · {conditions.length}
+            </Typography>
+            {conditions.map((c, i) => (
+                <Box
+                    key={`${c.node_id}-${c.at}-${i}`}
+                    data-testid={`wf-condition-${c.node_id}`}
+                    sx={{ px: 4, py: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }}
+                >
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        {c.result ? 'true' : 'false'}
+                        <Box component="span" sx={{ fontWeight: 400, color: ATLAS_PALETTE.slate60 }}>
+                            {' '}— took the {c.result ? 'true (pass)' : 'false (fail)'} connection
+                        </Box>
+                    </Typography>
+                    <Typography
+                        sx={{ fontSize: 12, fontFamily: 'monospace', color: ATLAS_PALETTE.slate60, overflowWrap: 'anywhere' }}
+                    >
+                        {c.detail}
+                    </Typography>
+                </Box>
             ))}
         </>
     );
@@ -408,17 +443,23 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     const { data: workflows = [] } = useWorkflows(run.project_id);
     const { data: tree } = useIssues({ projectId: run.project_id ?? undefined });
 
+    const { data: gates = [] } = useWorkflowRunGateResults(run.id);
+
     const flow = useMemo(() => toFlow(run.graph_snapshot), [run.graph_snapshot]);
     const context = useMemo(
         () => ({
             agentsById: new Map(agents.map((a) => [a.id, a])),
             workflowsById: new Map(workflows.map((w) => [w.id, w])),
             errorNodeIds: new Set<string>(),
-            runStates: nodeRunStates(run),
+            runStates: nodeRunStates(run, gates),
             delivery: workflows.find((w) => w.id === run.workflow_id) ?? null,
         }),
-        [agents, run, workflows]
+        [agents, run, workflows, gates]
     );
+    // Steps here are agent steps; a run of only Scripts, actions, Conditions or
+    // repo runs has other things to show, so it is not "nothing started".
+    const nothingElse =
+        run.children.length === 0 && run.repo_children.length === 0 && run.conditions.length === 0 && gates.length === 0;
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
     // (authz-routes ownTask): viewers only read; a member stops or
@@ -600,8 +641,8 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         maxHeight: { lg: 'calc(100vh - 280px)' },
                     }}
                 >
-                    {/* A Task run whose work so far is all in its sub-tasks has no steps of its own to list. */}
-                    {(run.steps.length > 0 || run.children.length === 0) && (
+                    {/* A run whose work so far is all elsewhere (sub-tasks, repo runs, checks) has no steps of its own to list. */}
+                    {(run.steps.length > 0 || nothingElse) && (
                         <Typography
                             variant="overline"
                             sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
@@ -610,7 +651,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         </Typography>
                     )}
                     {run.steps.length === 0
-                        ? run.children.length === 0 && (
+                        ? nothingElse && (
                               <Typography
                                   sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
                               >
@@ -627,6 +668,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     {/* A check's checker step appears above; this section shows
                         the command Atlas actually ran, its exit code, and skips. */}
                     <GatesSection runId={run.id} graph={run.graph_snapshot} />
+                    <ConditionsSection conditions={run.conditions} />
                     {run.children.length > 0 && (
                         <>
                             <Typography

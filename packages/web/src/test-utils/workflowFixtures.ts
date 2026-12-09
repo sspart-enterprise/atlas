@@ -104,6 +104,7 @@ export function makeRunDetail(overrides: Partial<IWorkflowRunDetail> = {}): IWor
         children: [],
         foreach: [],
         repo_children: [],
+        conditions: [],
         total_cost_usd: 0.42,
         steps: [makeRunStep()],
         ...overrides,

@@ -88,6 +88,49 @@ describe('workflow graph helpers', () => {
         expect(toGraph([{ id: 'c', type: 'condition', position: at, data: {} }], []).nodes[0]).toMatchObject({ expression: '' });
     });
 
+    it('marks Script, HTTP and Extract steps from their results and Conditions from their evaluations', () => {
+        const base = makeRunDetail({ status: 'completed', current_node_id: null, steps: [] });
+        const gate = (node_id: string | null, verdict: 'pass' | 'fail' | 'skipped' | 'unavailable' | 'needs_review', repo_id = 'r1') => ({
+            id: `${node_id}-${verdict}-${repo_id}`,
+            node_id,
+            repo_id,
+            repo_name: repo_id,
+            script_id: node_id ?? 'x',
+            command: 'make test',
+            verdict,
+            exit_code: null,
+            output_tail: null,
+            log_path: null,
+            created_at: '2026-12-09T00:00:00.000Z',
+        });
+        const run = {
+            ...base,
+            conditions: [
+                { node_id: 'cond', result: false, detail: 'a == 1 | a = "2"', at: '2026-12-09T00:00:01.000Z' },
+                { node_id: 'cond', result: true, detail: 'a == 1 | a = "1"', at: '2026-12-09T00:00:02.000Z' },
+            ],
+        };
+        const states = nodeRunStates(run, [
+            // A build that went red then green, in two repos each time: two attempts, the latest routed.
+            gate('build', 'fail', 'r1'),
+            gate('build', 'fail', 'r2'),
+            gate('build', 'pass', 'r1'),
+            gate('build', 'pass', 'r2'),
+            gate('fetch', 'needs_review'),
+            gate('read', 'skipped'),
+            gate('probe', 'unavailable'),
+            gate(null, 'pass'),
+        ]);
+        expect(states.get('build')).toEqual({ state: 'done', visits: 2 });
+        expect(states.get('fetch')).toEqual({ state: 'failed', visits: 1 });
+        expect(states.get('read')).toEqual({ state: 'done', visits: 1 });
+        expect(states.get('probe')).toEqual({ state: 'failed', visits: 1 });
+        // Either answer is the Condition working; it ran twice.
+        expect(states.get('cond')).toEqual({ state: 'done', visits: 2 });
+        // Without results nothing but Start is marked, as before.
+        expect([...nodeRunStates(base).keys()]).toEqual(['start']);
+    });
+
     it('shows a For-each step’s progress and state from the run’s per-step counts', () => {
         const base = makeRunDetail();
         const f = { node_id: 'loop', total: 4, pending: 0, running: 0, needs_attention: 0, completed: 2, skipped: 1, cancelled: 0, targets: [] };
