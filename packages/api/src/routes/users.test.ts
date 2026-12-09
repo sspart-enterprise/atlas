@@ -177,6 +177,35 @@ describe('Admin → Users', () => {
         expect(run.json().error).toBe('A run token cannot do org-admin work; sign in as an org admin');
     });
 
+    it('ten wrong current passwords lock the change out, even with the right one, like a sign-in', async () => {
+        await licensed(5);
+        await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'tony@x.io', display_name: 'Tony', password: 'admin-typed-pass-1' } });
+        const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'tony@x.io', password: 'admin-typed-pass-1' } });
+        const cookie = String(login.headers['set-cookie']).split(';')[0] ?? '';
+        const change = (current: string) =>
+            app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { current_password: current, new_password: 'my-own-pass-123' } });
+        for (let i = 0; i < 10; i++) expect((await change(`wrong-guess-${i}-x`)).statusCode).toBe(400);
+        const locked = await change('admin-typed-pass-1');
+        expect(locked.statusCode).toBe(429);
+        expect(locked.json().error).toBe('Too many failed attempts. Try again in 15 minutes.');
+        expect((await testDb.selectFrom('users').select('must_change_password').where('email', '=', 'tony@x.io').executeTakeFirstOrThrow()).must_change_password).toBe(true);
+    });
+
+    it('an SSO account has no password of its own to change', async () => {
+        await licensed(5);
+        const sso = await createTestUser();
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: { cookie: sso.cookie },
+            payload: { current_password: 'whatever-it-was-1', new_password: 'a-long-password-1' },
+        });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('You sign in with SSO; there is no password to change');
+        expect((await testDb.selectFrom('users').select('password_hash').where('id', '=', sso.user.id).executeTakeFirstOrThrow()).password_hash).toBeNull();
+        expect(await audits('auth.password_change')).toEqual([]);
+    });
+
     it("an admin's run token cannot add a person", async () => {
         await licensed(5);
         await insertAgent({ id: 'agent-x' });
