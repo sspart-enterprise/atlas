@@ -460,6 +460,9 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     // repo runs has other things to show, so it is not "nothing started".
     const nothingElse =
         run.children.length === 0 && run.repo_children.length === 0 && run.conditions.length === 0 && gates.length === 0;
+    // A For-each run with nothing else to list here would leave this panel blank.
+    const onlyRepoRuns =
+        run.repo_children.length > 0 && run.children.length === 0 && run.conditions.length === 0 && gates.length === 0;
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
     // (authz-routes ownTask): viewers only read; a member stops or
@@ -651,13 +654,21 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         </Typography>
                     )}
                     {run.steps.length === 0
-                        ? nothingElse && (
-                              <Typography
-                                  sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
-                              >
-                                  No steps have started yet.
-                              </Typography>
-                          )
+                        ? nothingElse
+                            ? (
+                                  <Typography
+                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+                                  >
+                                      No steps have started yet.
+                                  </Typography>
+                              )
+                            : onlyRepoRuns && (
+                                  <Typography
+                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+                                  >
+                                      This run's work is its repo runs, listed below. Open one for its steps.
+                                  </Typography>
+                              )
                         : run.steps.map((s) => (
                               <StepRow
                                   key={s.id}
@@ -706,6 +717,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     graph={run.graph_snapshot}
                     mayAct={mayAct}
                     atStep={live && run.current_node_id === p.node_id}
+                    ended={!live}
                 />
             ))}
             <VariablesSection vars={run.vars} />

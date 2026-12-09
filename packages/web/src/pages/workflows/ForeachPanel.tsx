@@ -40,7 +40,7 @@ const STATE_COLOR: Record<ChildState, string> = {
     cancelled: ATLAS_PALETTE.slate60,
 };
 
-type Filter = 'all' | 'needs_attention' | 'running' | 'skipped' | 'completed' | 'pending';
+type Filter = 'all' | ChildState;
 const FILTERS: Array<{ id: Filter; label: string }> = [
     { id: 'all', label: 'All' },
     { id: 'needs_attention', label: 'Needs attention' },
@@ -48,6 +48,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
     { id: 'skipped', label: 'Skipped' },
     { id: 'completed', label: 'Completed' },
     { id: 'pending', label: 'Pending' },
+    { id: 'cancelled', label: 'Cancelled' },
 ];
 
 interface Row {
@@ -64,6 +65,7 @@ export function ForeachPanel({
     graph,
     mayAct,
     atStep,
+    ended = false,
 }: {
     runId: string;
     progress: IForeachProgress;
@@ -72,6 +74,8 @@ export function ForeachPanel({
     mayAct: boolean;
     /** The run is live and still on this For-each step: only then do the bulk actions apply. */
     atStep: boolean;
+    /** The run has finished (stopped, completed or errored): a repo still pending will never start. */
+    ended?: boolean;
 }) {
     const toast = useToast();
     const cancelWaiting = useForeachCancelWaiting();
@@ -94,6 +98,14 @@ export function ForeachPanel({
     const waiting = rows.filter((r) => r.child?.status === 'waiting_for_owner').length;
     const failed = progress.needs_attention + progress.cancelled;
     const label = graph.nodes.find((n) => n.id === progress.node_id)?.label?.trim() || 'For each repo';
+    // Pending on a finished run means "never started", not "about to".
+    const neverStarted = ended && progress.pending > 0;
+    const pendingWord = neverStarted ? 'not started' : 'pending';
+    const stateLabel = (state: ChildState) => (state === 'pending' ? pendingWord : STATE_LABEL[state]);
+    // Cancelled repos get a count and a tab only when there are some, so the usual line stays short.
+    const filters = FILTERS.filter((f) => f.id !== 'cancelled' || progress.cancelled > 0).map((f) =>
+        f.id === 'pending' && neverStarted ? { ...f, label: 'Not started' } : f
+    );
 
     const run = (
         m: typeof cancelWaiting | typeof retryFailed,
@@ -132,7 +144,8 @@ export function ForeachPanel({
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                         {progress.completed} completed · {progress.skipped} skipped · {progress.running}{' '}
                         running · {progress.needs_attention}{' '}
-                        {progress.needs_attention === 1 ? 'needs' : 'need'} attention · {progress.pending} pending
+                        {progress.needs_attention === 1 ? 'needs' : 'need'} attention · {progress.pending} {pendingWord}
+                        {progress.cancelled > 0 ? ` · ${progress.cancelled} cancelled` : ''}
                     </Typography>
                     {progress.waiting_reason && (
                         <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber }}>
@@ -173,7 +186,7 @@ export function ForeachPanel({
                 scrollButtons={false}
                 sx={{ px: 2, minHeight: 36 }}
             >
-                {FILTERS.map((f) => (
+                {filters.map((f) => (
                     <Tab
                         key={f.id}
                         value={f.id}
@@ -202,7 +215,7 @@ export function ForeachPanel({
                             {r.repoName}
                         </Typography>
                         <Typography sx={{ fontSize: 12, fontWeight: 700, color: STATE_COLOR[r.state] }}>
-                            {STATE_LABEL[r.state]}
+                            {stateLabel(r.state)}
                         </Typography>
                         {pr && isSafeHref(pr) ? (
                             <Link href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>

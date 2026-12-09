@@ -333,14 +333,18 @@ export function nodeRunStates(run: IWorkflowRunDetail, gates: readonly GateResul
             subtasks: { done, started: kids.length },
         });
     }
+    // Repos still pending or running count as work going on only while the run is:
+    // a stopped batch's never-started repos leave its step cancelled, not current.
+    const live = run.status === 'running' || run.status === 'waiting_for_owner';
     for (const f of run.foreach) {
         const done = f.completed + f.skipped;
+        const unfinished = f.pending + f.running > 0;
         const state: NodeRunState =
             f.needs_attention > 0
                 ? 'failed'
-                : f.pending + f.running > 0
+                : unfinished && live
                   ? 'current'
-                  : f.cancelled > 0
+                  : f.cancelled > 0 || unfinished
                     ? 'cancelled'
                     : 'done';
         out.set(f.node_id, { state, visits: out.get(f.node_id)?.visits ?? 1, foreach: { done, total: f.total } });

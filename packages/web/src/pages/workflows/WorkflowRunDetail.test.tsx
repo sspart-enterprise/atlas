@@ -296,6 +296,8 @@ describe('WorkflowRunDetail', () => {
             expect(await screen.findByTestId('foreach-row-r1')).toBeInTheDocument();
             expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
             expect(screen.queryByText(/^Steps ·/)).not.toBeInTheDocument();
+            // The side panel says where the work is instead of standing empty.
+            expect(screen.getByText("This run's work is its repo runs, listed below. Open one for its steps.")).toBeInTheDocument();
         });
 
         it('lists each Condition evaluation with its answer and what it read', async () => {
@@ -333,6 +335,30 @@ describe('WorkflowRunDetail', () => {
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
             expect(screen.getByRole('link', { name: 'PR' })).toHaveAttribute('href', 'https://github.com/o/api/pull/1');
             expect(screen.getAllByRole('link', { name: 'Open run' })[0]).toHaveAttribute('href', '/workflows/wf-kid/runs/k-r1');
+        });
+
+        it('a stopped batch counts its cancelled repo and says the rest never started', async () => {
+            const user = userEvent.setup();
+            const stopped = withForeach({ status: 'cancelled' });
+            mount({
+                ...stopped,
+                foreach: [{ ...(stopped.foreach[0] as IWorkflowRunDetail['foreach'][number]), needs_attention: 0, skipped: 0, pending: 2, cancelled: 1 }],
+                repo_children: [kid({ repo_id: 'r1', repo_name: 'api', status: 'cancelled' })],
+            });
+            expect(await screen.findByText('0 completed · 0 skipped · 0 running · 0 need attention · 2 not started · 1 cancelled')).toBeInTheDocument();
+            expect(screen.getByTestId('foreach-row-r1')).toHaveTextContent('cancelled');
+            expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('not started');
+            await user.click(screen.getByRole('tab', { name: 'Cancelled · 1' }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
+            await user.click(screen.getByRole('tab', { name: 'Not started · 2' }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(2);
+        });
+
+        it('a live batch with nothing cancelled keeps the short line and no Cancelled tab', async () => {
+            mount(withForeach({ status: 'running' }));
+            expect(await screen.findByText('0 completed · 1 skipped · 0 running · 1 needs attention · 1 pending')).toBeInTheDocument();
+            expect(screen.queryByRole('tab', { name: /^Cancelled/ })).not.toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: 'Pending · 1' })).toBeInTheDocument();
         });
 
         it('filters by tab', async () => {

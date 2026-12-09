@@ -140,6 +140,12 @@ describe('workflow graph helpers', () => {
         expect(states({ running: 1, completed: 1 })).toMatchObject({ state: 'current', foreach: { done: 2, total: 4 } });
         expect(states({ needs_attention: 1, completed: 1 })?.state).toBe('failed');
         expect(states({ cancelled: 1, completed: 2 })?.state).toBe('cancelled');
+        // A stopped batch: its never-started repos are not work going on.
+        const stopped = (over: Partial<typeof f>) =>
+            nodeRunStates(makeRunDetail({ graph_snapshot: base.graph_snapshot, status: 'cancelled', steps: [], foreach: [{ ...f, ...over }] })).get('loop');
+        expect(stopped({ pending: 3, completed: 0, skipped: 0, cancelled: 1 })?.state).toBe('cancelled');
+        expect(stopped({ pending: 2, completed: 1, skipped: 0, cancelled: 0 })?.state).toBe('cancelled');
+        expect(stopped({ pending: 0, running: 0, completed: 3, skipped: 1 })?.state).toBe('done');
     });
 
     it('draws a connection back up the graph into the node’s side, and forward ones into its top', () => {
