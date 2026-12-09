@@ -118,6 +118,8 @@ export interface IRunOutcome {
     reason?: string;
     /** Per-required-checklist-row pass/fail report. Populated when the agent has required rows. */
     checklist?: IRunOutcomeChecklistItem[];
+    /** Run variables this step publishes (`outputs:` in the block); later steps read them as `{{name}}`. */
+    outputs?: Record<string, string>;
 }
 
 export type GitProviderId = 'github' | 'gitlab' | 'bitbucket' | 'bitbucket_dc' | 'generic';
@@ -954,6 +956,8 @@ export type AuditAction =
     | 'project.delete'
     | 'workflow.start'
     | 'workflow.stop'
+    | 'workflow.foreach_retry'
+    | 'workflow.foreach_cancel_waiting'
     | 'status.override'
     | 'license.update'
     | 'user.create'
@@ -2727,6 +2731,8 @@ export const WORKFLOW_PARK_KINDS = [
     'wiring_gap',
     'subtask_waiting',
     'runner_offline',
+    'foreach_failed',
+    'missing_var',
     'other',
 ] as const;
 export type WorkflowParkKind = (typeof WORKFLOW_PARK_KINDS)[number];

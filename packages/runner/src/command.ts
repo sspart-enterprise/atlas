@@ -1,11 +1,11 @@
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, unlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { ICommandRunPayload, ICommandRunResult } from '@atlas/shared';
+import { parseOutputLines, type ICommandRunPayload, type ICommandRunResult } from '@atlas/shared';
 import { maskEnvText, withJobEnv } from './env-file.js';
 import { checkoutLayout } from './layout.js';
 
@@ -66,15 +66,16 @@ export function redact(text: string, values: readonly string[]): string {
  * suite that dumps its environment on failure must not write the user's
  * tokens into a stored log (G-021).
  */
-function commandEnv(): NodeJS.ProcessEnv {
-    const env: NodeJS.ProcessEnv = {};
+function commandEnv(extra: Record<string, string>, outputPath: string): NodeJS.ProcessEnv {
+    // The run's variables sit below the allowlist: a variable named PATH or HOME changes nothing.
+    const env: NodeJS.ProcessEnv = { ...extra };
     // The env file goes on top of the allowlist: the user put it there on purpose, and its values are masked (ADR 0049).
     for (const [key, value] of Object.entries(process.env)) {
         if (value === undefined) continue;
         if (/^(PATH|Path|HOME|USERPROFILE|SHELL|LANG|LC_ALL|TMPDIR|TEMP|TMP|TERM|USER|LOGNAME|SystemRoot|ComSpec|PATHEXT)$/.test(key)) env[key] = value;
         else if (/^(NODE_|npm_config_prefix$|VOLTA_|NVM_|ASDF_|PNPM_HOME$|COREPACK_)/.test(key)) env[key] = value;
     }
-    return withJobEnv(env, { CI: '1' });
+    return withJobEnv(env, { CI: '1', ATLAS_OUTPUT: outputPath });
 }
 
 function tail(text: string): string {
@@ -93,9 +94,9 @@ type Ended =
     | { how: 'error'; message: string };
 
 /** execFile, except over-long output keeps its tail, and a timeout or cancel ends the whole tree. */
-function execCapped(bin: string, args: string[], cwd: string, timeoutMs: number, signal: AbortSignal, mask: (text: string) => string): Promise<Ended> {
+function execCapped(bin: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number, signal: AbortSignal, mask: (text: string) => string): Promise<Ended> {
     return new Promise((resolve) => {
-        const child = spawn(bin, args, { cwd, env: commandEnv(), windowsHide: true, detached: process.platform !== 'win32' });
+        const child = spawn(bin, args, { cwd, env, windowsHide: true, detached: process.platform !== 'win32' });
         const out = { stdout: '', stderr: '', dropped: 0 };
         const collect = (key: 'stdout' | 'stderr') => (chunk: string) => {
             let text = out[key] + chunk;
@@ -164,9 +165,16 @@ export async function runCommand(workspace: string, payload: ICommandRunPayload,
     const bin = isWin ? 'powershell.exe' : 'bash';
     const args = isWin ? ['-NoProfile', '-NonInteractive', '-File', scriptPath] : [scriptPath];
 
+    // `KEY=value` lines the command appends to `$ATLAS_OUTPUT` become run variables on the server.
+    const outputPath = join(tmpdir(), `atlas-out-${randomUUID()}.txt`);
+    await writeFile(outputPath, '', { encoding: 'utf8', mode: 0o600 });
+
     const mask = (text: string) => maskEnvText(redact(text, payload.redact));
-    const ended = await execCapped(bin, args, cwd, payload.timeout_ms, signal, mask);
+    const ended = await execCapped(bin, args, cwd, commandEnv(payload.env ?? {}, outputPath), payload.timeout_ms, signal, mask);
     await unlink(scriptPath).catch(() => undefined);
+    const outputs: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parseOutputLines(await readFile(outputPath, 'utf8').catch(() => '')))) outputs[k] = mask(v);
+    await unlink(outputPath).catch(() => undefined);
     if (ended.how === 'timeout') return { kind: 'unavailable', reason: `the check timed out after ${payload.timeout_ms}ms` };
     if (ended.how === 'cancel') return { kind: 'unavailable', reason: 'the check was cancelled' };
     if (ended.how === 'error') return { kind: 'unavailable', reason: `the check could not start: ${ended.message}` };
@@ -195,5 +203,6 @@ export async function runCommand(workspace: string, payload: ICommandRunPayload,
         output: tail(masked),
         ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
         log_path: rel ? join(attempt, rel) : null,
+        ...(Object.keys(outputs).length > 0 ? { outputs } : {}),
     };
 }

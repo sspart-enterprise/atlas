@@ -1,21 +1,29 @@
 import { z } from 'zod';
 import type { AgentCli, AgentEffort, IFailureHint, ITask, RunOutcomeKind, RunStatus, SchedulePreset } from '../types/index.js';
 import { RunnerLabelsSchema, SchedulePresetSchema } from '../schemas/index.js';
+import { parseConditionExpression } from './condition.js';
+import { OUTPUT_KEY_RE, secretRefs } from './template.js';
 
 // `script` runs a command the Owner typed on the step, in every repo the Task
 // touches, with no AI in the loop. Atlas runs it, saves the full output under
 // `.atlas/checks/`, and routes on the exit code: 0 takes the pass edge, anything
 // else takes the fail edge, where a fixer picks the failure up from that log.
 // Atlas decides nothing about the stack; the Owner says what "green" means.
-export const WORKFLOW_NODE_TYPES = ['start', 'agent', 'owner', 'subtasks', 'script', 'end'] as const;
+//
+// `foreach` runs a loop workflow (`input_kind: 'repo'`) once per repo of the
+// project (a child run each); `condition`
+// routes on a run var (pass = true, fail = false); `http` sends a request and
+// `extract` reads a value out of a repo file, both writing vars.
+export const WORKFLOW_NODE_TYPES = ['start', 'agent', 'owner', 'subtasks', 'script', 'foreach', 'condition', 'http', 'extract', 'end'] as const;
 export type WorkflowNodeType = (typeof WORKFLOW_NODE_TYPES)[number];
 
 export const WORKFLOW_EDGE_KINDS = ['pass', 'fail'] as const;
 export type WorkflowEdgeKind = (typeof WORKFLOW_EDGE_KINDS)[number];
 
 // `sub_task` marks a sub-workflow: it only runs inside a Task's workflow, on
-// one sub-task at a time, from a Sub-tasks step (ADR 0015).
-export const WORKFLOW_INPUT_KINDS = ['item', 'none', 'sub_task'] as const;
+// one sub-task at a time, from a Sub-tasks step (ADR 0015). `repo` marks a
+// workflow that runs once on one repo, from a For-each step.
+export const WORKFLOW_INPUT_KINDS = ['item', 'none', 'sub_task', 'repo'] as const;
 export type WorkflowInputKind = (typeof WORKFLOW_INPUT_KINDS)[number];
 
 export const WORKFLOW_TRIGGERS = ['manual', 'schedule', 'item_ready'] as const;
@@ -23,6 +31,31 @@ export type WorkflowTrigger = (typeof WORKFLOW_TRIGGERS)[number];
 
 export const WORKFLOW_RUN_STATUSES = ['running', 'waiting_for_owner', 'completed', 'cancelled', 'error'] as const;
 export type WorkflowRunStatus = (typeof WORKFLOW_RUN_STATUSES)[number];
+
+export const WORKFLOW_HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+export const WORKFLOW_EXTRACT_MODES = ['regex', 'json', 'xml'] as const;
+
+export interface IWorkflowHttp {
+    method: (typeof WORKFLOW_HTTP_METHODS)[number];
+    url: string;
+    headers?: Record<string, string> | undefined;
+    body?: string | undefined;
+    /** 1-300, default 30. */
+    timeout_s?: number | undefined;
+    /** Default true: 2xx takes pass, anything else fail. False always takes pass. */
+    route_on_status?: boolean | undefined;
+    /** Output key to a JSON path in the response body. */
+    pick?: Record<string, string> | undefined;
+}
+
+export interface IWorkflowExtract {
+    /** A path or glob inside the repo. */
+    file: string;
+    mode: (typeof WORKFLOW_EXTRACT_MODES)[number];
+    pattern: string;
+    /** The output key; the step sets `<label>.<var>`. */
+    var: string;
+}
 
 export interface IWorkflowNode {
     id: string;
@@ -38,6 +71,18 @@ export interface IWorkflowNode {
     label?: string | undefined;
     /** Script only: the command Atlas runs, verbatim, in each repo of the Task. */
     command?: string | undefined;
+    /** For-each only: the repos to loop over; unset means every repo of the project. */
+    repo_ids?: string[] | undefined;
+    /** For-each only: how many repo runs go at once (1-50, default 5). */
+    max_parallel?: number | undefined;
+    /** Condition only: `<var> <op> <value>` or `<var> exists`. */
+    expression?: string | undefined;
+    /** HTTP only: the request. Its `label` namespaces the vars it sets. */
+    http?: IWorkflowHttp | undefined;
+    /** Extract only: the file value to read. Its `label` namespaces the var it sets. */
+    extract?: IWorkflowExtract | undefined;
+    /** End only: `skipped` ends the run as skipped (a For-each child that does not apply). */
+    result?: 'skipped' | undefined;
     position: { x: number; y: number };
 }
 
@@ -136,9 +181,21 @@ export interface IWorkflowRun {
      * set. Empty when the run opened none.
      */
     pr_urls: string[];
+    /** Set on a For-each child run: the repo it runs on. */
+    repo_id: string | null;
+    /** `skipped` when it ended on a skipping End; null otherwise. */
+    result: 'skipped' | null;
+    /** A For-each child a retry replaced: kept for history, no longer counted. */
+    superseded_at: string | null;
     started_at: string;
     updated_at: string;
     finished_at: string | null;
+}
+
+/** A run with its vars: the single-run detail only, never a list (a For-each batch would repeat them per child). */
+export interface IWorkflowRunWithVars extends IWorkflowRun {
+    /** Vars the run's steps have set (`KEY=value` outputs, HTTP and Extract results). */
+    vars: Record<string, string>;
 }
 
 export interface IWorkflowGraphError {
@@ -146,9 +203,28 @@ export interface IWorkflowGraphError {
     message: string;
 }
 
-const ID = z.string().min(1).max(200);
+const ID = /* @__PURE__ */ z.string().min(1).max(200);
+const OutputKey = /* @__PURE__ */ z.string().regex(OUTPUT_KEY_RE);
+const Label = /* @__PURE__ */ z.string().trim().min(1).max(40);
 
-export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = z.object({
+const HttpSchema = /* @__PURE__ */ z.object({
+    method: z.enum(WORKFLOW_HTTP_METHODS),
+    url: z.string().min(1).max(2000),
+    headers: z.record(z.string().min(1).max(200), z.string().max(4000)).optional(),
+    body: z.string().max(100_000).optional(),
+    timeout_s: z.number().int().min(1).max(300).optional(),
+    route_on_status: z.boolean().optional(),
+    pick: z.record(OutputKey, z.string().min(1).max(500)).optional(),
+});
+const ExtractSchema = /* @__PURE__ */ z.object({
+    file: z.string().min(1).max(500),
+    mode: z.enum(WORKFLOW_EXTRACT_MODES),
+    pattern: z.string().min(1).max(1000),
+    var: OutputKey,
+});
+const MaxParallel = /* @__PURE__ */ z.number().int().min(1).max(50);
+
+export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = /* @__PURE__ */ z.object({
     nodes: z
         .array(
             z.object({
@@ -157,7 +233,13 @@ export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = z.object({
                 agent_id: ID.optional(),
                 command: z.string().max(4000).optional(),
                 sub_workflow_id: ID.optional(),
-                label: z.string().trim().min(1).max(40).optional(),
+                label: Label.optional(),
+                repo_ids: z.array(ID).max(500).optional(),
+                max_parallel: MaxParallel.optional(),
+                expression: z.string().max(1000).optional(),
+                http: HttpSchema.optional(),
+                extract: ExtractSchema.optional(),
+                result: z.literal('skipped').optional(),
                 position: z.object({ x: z.number(), y: z.number() }),
             }),
         )
@@ -170,6 +252,47 @@ export const WorkflowGraphSchema: z.ZodType<IWorkflowGraph> = z.object({
 /** A list row: the run plus the title of the item it worked on. */
 export interface IWorkflowRunSummary extends IWorkflowRun {
     item_title: string | null;
+    /** A For-each child run: the name of its repo. */
+    repo_name: string | null;
+}
+
+/** Where one repo of a For-each step stands, judged by its latest child run. */
+export const FOREACH_CHILD_STATES = ['pending', 'running', 'needs_attention', 'completed', 'skipped', 'cancelled'] as const;
+export type ForeachChildState = (typeof FOREACH_CHILD_STATES)[number];
+
+/**
+ * No child yet is pending. A parked or errored child needs the Owner and frees
+ * its slot; only reaching an End marked `skipped` counts as skipped. The API
+ * counts with it and the MCP `get_workflow_run` filter matches with it.
+ */
+export function foreachChildState(row: { status: WorkflowRunStatus; result: 'skipped' | null } | undefined): ForeachChildState {
+    if (!row) return 'pending';
+    switch (row.status) {
+        case 'running':
+            return 'running';
+        case 'waiting_for_owner':
+        case 'error':
+            return 'needs_attention';
+        case 'completed':
+            return row.result === 'skipped' ? 'skipped' : 'completed';
+        case 'cancelled':
+            return 'cancelled';
+    }
+}
+
+/** How one For-each step's per-repo runs are doing. */
+export interface IForeachProgress {
+    node_id: string;
+    total: number;
+    pending: number;
+    running: number;
+    needs_attention: number;
+    completed: number;
+    skipped: number;
+    cancelled: number;
+    targets: Array<{ repo_id: string; repo_name: string }>;
+    /** Why the step's last pass could not start a pending repo (no free runner, a missing CLI, a full repo); absent when nothing waits. */
+    waiting_reason?: string;
 }
 
 /** One agent step inside a workflow run — an `agent_runs` row projected for the run view. */
@@ -190,18 +313,33 @@ export interface IWorkflowRunStep {
     completed_at: string | null;
 }
 
-export interface IWorkflowRunDetail extends IWorkflowRunSummary {
+/** One evaluation of a Condition step: which way it went and what it read. */
+export interface IWorkflowConditionResult {
+    node_id: string;
+    result: boolean;
+    /** The expression and the value it read, e.g. `repo_name != api | repo_name = "web"`. */
+    detail: string;
+    at: string;
+}
+
+export interface IWorkflowRunDetail extends IWorkflowRunSummary, IWorkflowRunWithVars {
     workflow_name: string;
     /** Who owns the run's Task (a sub-task run: its own owner, else its Task's); null = nobody. */
     item_owner_user_id: string | null;
     steps: IWorkflowRunStep[];
     /** The sub-task runs a Task run's Sub-tasks steps started, oldest first. */
     children: IWorkflowRunSummary[];
+    /** Per For-each step progress. */
+    foreach: IForeachProgress[];
+    /** The per-repo runs a For-each step started, oldest first; without vars (open the child run for its own). */
+    repo_children: IWorkflowRunSummary[];
+    /** Every Condition evaluation of this run, oldest first. */
+    conditions: IWorkflowConditionResult[];
     /** What the run's own steps and its sub-task runs' steps cost together. */
     total_cost_usd: number;
 }
 
-const WorkflowFieldsSchema = z.object({
+const WorkflowFieldsSchema = /* @__PURE__ */ z.object({
     name: z.string().trim().min(1).max(200),
     description: z.string().max(4000).nullable(),
     project_id: ID.nullable(),
@@ -225,18 +363,18 @@ const WorkflowFieldsSchema = z.object({
     runner_labels: RunnerLabelsSchema,
 });
 
-export const CreateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
+export const CreateWorkflowSchema = /* @__PURE__ */ WorkflowFieldsSchema.partial().extend({
     name: WorkflowFieldsSchema.shape.name,
 });
 export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>;
 
-export const UpdateWorkflowSchema = WorkflowFieldsSchema.partial().extend({
+export const UpdateWorkflowSchema = /* @__PURE__ */ WorkflowFieldsSchema.partial().extend({
     /** The `updated_at` the editor loaded. If someone saved since, the save is refused (409). */
     base_updated_at: z.string().datetime().optional(),
 });
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>;
 
-export const StartWorkflowRunSchema = z.object({
+export const StartWorkflowRunSchema = /* @__PURE__ */ z.object({
     item_id: ID.optional(),
     /**
      * Continue a Task after review: start at the first Sub-tasks step instead
@@ -247,15 +385,15 @@ export const StartWorkflowRunSchema = z.object({
 });
 
 /** Queue an item for a workflow, or take it off every workflow with null. */
-export const SetItemWorkflowSchema = z.object({ workflow_id: ID.nullable() });
-export const BulkQueueSchema = z.object({ item_ids: z.array(ID).min(1).max(100) });
+export const SetItemWorkflowSchema = /* @__PURE__ */ z.object({ workflow_id: ID.nullable() });
+export const BulkQueueSchema = /* @__PURE__ */ z.object({ item_ids: z.array(ID).min(1).max(100) });
 
 export interface IBulkQueueResult {
     queued: string[];
     failed: Array<{ id: string; error: string }>;
 }
 
-export const CreateWorkflowFromTemplateSchema = z.object({
+export const CreateWorkflowFromTemplateSchema = /* @__PURE__ */ z.object({
     template_id: ID,
     project_id: ID,
 });
@@ -425,7 +563,7 @@ export interface IPublishedWorkflowDetail extends IPublishedWorkflow {
 }
 
 /** POST /api/marketplace/workflows/:id/use */
-export const UsePublishedWorkflowSchema = z.object({ project_id: ID });
+export const UsePublishedWorkflowSchema = /* @__PURE__ */ z.object({ project_id: ID });
 
 /**
  * Structural rules. Pass `inputKind` to also check the rules that depend on
@@ -461,13 +599,44 @@ export function validateWorkflowGraph(graph: IWorkflowGraph, inputKind?: Workflo
         if (n.type !== 'script' && n.command !== undefined) {
             errors.push({ node_id: n.id, message: 'Only Script steps take a command' });
         }
-        if (n.type !== 'subtasks' && n.sub_workflow_id) {
-            errors.push({ node_id: n.id, message: 'Only Sub-tasks steps take a sub-workflow' });
+        if (n.type !== 'subtasks' && n.type !== 'foreach' && n.sub_workflow_id) {
+            errors.push({ node_id: n.id, message: 'Only Sub-tasks and For-each steps take a sub-workflow' });
         }
         // A Sub-tasks label picks sub-tasks; on a Script step it is only the name
-        // its log file and the run page show.
-        if (n.type !== 'subtasks' && n.type !== 'script' && n.label) {
-            errors.push({ node_id: n.id, message: 'Only Sub-tasks and Script steps take a label' });
+        // its log file and the run page show; on HTTP and Extract it prefixes the
+        // vars the step sets.
+        if (!['subtasks', 'script', 'http', 'extract', 'foreach'].includes(n.type) && n.label) {
+            errors.push({ node_id: n.id, message: 'Only Sub-tasks, Script, HTTP, Extract and For-each steps take a label' });
+        }
+        if (n.type !== 'http' && n.http) errors.push({ node_id: n.id, message: 'Only HTTP steps take a request' });
+        if (n.type !== 'extract' && n.extract) errors.push({ node_id: n.id, message: 'Only Extract steps take extract settings' });
+        if (n.type !== 'condition' && n.expression !== undefined) {
+            errors.push({ node_id: n.id, message: 'Only Condition steps take an expression' });
+        }
+        if (n.type !== 'foreach' && (n.repo_ids !== undefined || n.max_parallel !== undefined)) {
+            errors.push({ node_id: n.id, message: 'Only For-each steps take repos or a parallel limit' });
+        }
+        if (n.type !== 'end' && n.result !== undefined) errors.push({ node_id: n.id, message: 'Only End steps take a result' });
+        if (n.type === 'end' && n.result === 'skipped' && inputKind !== undefined && inputKind !== 'repo') {
+            errors.push({ node_id: n.id, message: 'Only a repo workflow (run by a For-each step) can end as skipped' });
+        }
+        if (n.type === 'http' && n.http && secretRefs(n.http.url).length > 0) {
+            errors.push({ node_id: n.id, message: 'Secrets go in a header or the body, never the URL' });
+        }
+        if (n.type === 'http' || n.type === 'extract') {
+            if (!n.label) errors.push({ node_id: n.id, message: 'Name this step: its label prefixes the variables it sets' });
+            if (n.type === 'http' && !n.http) errors.push({ node_id: n.id, message: 'Fill in the HTTP request' });
+            if (n.type === 'extract' && !n.extract) errors.push({ node_id: n.id, message: 'Fill in the extract settings' });
+        }
+        if (n.type === 'condition') {
+            const parsed = parseConditionExpression(n.expression ?? '');
+            if ('error' in parsed) errors.push({ node_id: n.id, message: parsed.error });
+        }
+        if (n.type === 'foreach') {
+            if (!n.sub_workflow_id) errors.push({ node_id: n.id, message: 'Choose the loop workflow' });
+            if (inputKind !== undefined && inputKind !== 'none') {
+                errors.push({ node_id: n.id, message: 'Only project workflows can loop over repos' });
+            }
         }
         if (n.type === 'subtasks') {
             if (!n.sub_workflow_id) errors.push({ node_id: n.id, message: 'Choose the sub-workflow for these sub-tasks' });
@@ -487,9 +656,15 @@ export function validateWorkflowGraph(graph: IWorkflowGraph, inputKind?: Workflo
         // walks pass edges, so `script --fail--> fixer --pass--> script` is a legal
         // cycle and every traversal increments `loop_count`, which `max_loops`
         // still bounds.
-        const canFail = n.type === 'agent' || n.type === 'script';
-        if (!canFail && failCount > 0) {
-            errors.push({ node_id: n.id, message: 'Only agent and script steps can have a fail connection' });
+        // HTTP, Extract and For-each fail the same way; a Condition's fail edge is its
+        // "false" branch and is required.
+        const canFail = ['agent', 'script', 'http', 'extract', 'foreach'].includes(n.type);
+        if (!canFail && n.type !== 'condition' && failCount > 0) {
+            errors.push({ node_id: n.id, message: 'Only agent, script, HTTP, extract and for-each steps can have a fail connection' });
+        }
+        if (n.type === 'condition') {
+            if (failCount === 0) errors.push({ node_id: n.id, message: 'Needs a false (fail) connection' });
+            if (failCount > 1) errors.push({ node_id: n.id, message: 'At most one fail connection' });
         }
         if (passCount !== 1) errors.push({ node_id: n.id, message: 'Needs exactly one pass connection' });
         if (canFail && failCount > 1) errors.push({ node_id: n.id, message: 'At most one fail connection' });
@@ -551,22 +726,37 @@ function findPassLoop(graph: IWorkflowGraph): string | null {
 // Coder on fail, then review". `buildWorkflowGraph` turns it into a graph:
 // Start → steps in order → End on pass edges, a fail edge where a step names
 // `on_fail`, laid out top to bottom with the editor's row gap (Tidy up).
+// `'skip'` instead of an index ends there on a skipped End (a repo workflow's
+// "this repo does not apply"), added once and only when a step names it.
 
 const STEP_ROW_GAP = 140;
+const SKIP = 'skip';
+const SKIPPED_END_ID = 'end-skipped';
 
-const OnFail = z.number().int().min(0).optional().describe('Index of the step a failure goes to (an agent or script step only)');
+const FailTarget = /* @__PURE__ */ z.union([z.number().int().min(0), z.literal(SKIP)]);
+const OnFail = /* @__PURE__ */ FailTarget.optional().describe(
+    "Index of the step a failure goes to, or 'skip' to end on a skipped End (a repo workflow's repo that does not apply). Agent, script, HTTP and extract steps only",
+);
 
-export const WorkflowStepSchema = z.union([
+export const WorkflowStepSchema = /* @__PURE__ */ z.union([
     z.object({ agent_id: ID, on_fail: OnFail }).strict(),
     z.object({ script: z.string().min(1).max(4000), label: z.string().trim().min(1).max(40).optional(), on_fail: OnFail }).strict(),
     z.object({ owner: z.literal(true) }).strict(),
     z.object({ subtasks: ID.describe('The sub-workflow each sub-task runs through'), label: z.string().trim().min(1).max(40).optional() }).strict(),
+    z.object({ foreach: ID.describe('The loop workflow (input_kind repo) run once per repo'), repo_ids: z.array(ID).max(500).optional(), max_parallel: MaxParallel.optional() }).strict(),
+    z.object({ condition: z.string().min(1).max(1000), else_step: FailTarget.describe("Index of the step the false branch goes to, or 'skip' to end on a skipped End") }).strict(),
+    z.object({ http: HttpSchema, label: Label, on_fail: OnFail }).strict(),
+    z.object({ extract: ExtractSchema, label: Label, on_fail: OnFail }).strict(),
 ]);
 export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
 
 export class WorkflowStepsError extends Error {}
 
-export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
+/**
+ * `inputKind`, when known, refuses `'skip'` outside a repo workflow: only a
+ * For-each child can end as skipped (`validateWorkflowGraph` says the same).
+ */
+export function buildWorkflowGraph(steps: WorkflowStep[], inputKind?: WorkflowInputKind): IWorkflowGraph {
     const stepId = (i: number) => `step-${i + 1}`;
     const at = (row: number) => ({ x: 0, y: row * STEP_ROW_GAP });
     const nodes: IWorkflowNode[] = [{ id: 'start', type: 'start', position: at(0) }];
@@ -575,7 +765,14 @@ export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
         if ('agent_id' in s) node.agent_id = s.agent_id;
         else if ('script' in s) Object.assign(node, { type: 'script', command: s.script }, s.label ? { label: s.label } : {});
         else if ('owner' in s) node.type = 'owner';
-        else Object.assign(node, { type: 'subtasks', sub_workflow_id: s.subtasks }, s.label ? { label: s.label } : {});
+        else if ('subtasks' in s) Object.assign(node, { type: 'subtasks', sub_workflow_id: s.subtasks }, s.label ? { label: s.label } : {});
+        else if ('foreach' in s) {
+            Object.assign(node, { type: 'foreach', sub_workflow_id: s.foreach });
+            if (s.repo_ids) node.repo_ids = s.repo_ids;
+            if (s.max_parallel !== undefined) node.max_parallel = s.max_parallel;
+        } else if ('condition' in s) Object.assign(node, { type: 'condition', expression: s.condition });
+        else if ('http' in s) Object.assign(node, { type: 'http', http: s.http, label: s.label });
+        else Object.assign(node, { type: 'extract', extract: s.extract, label: s.label });
         nodes.push(node);
     });
     nodes.push({ id: 'end', type: 'end', position: at(steps.length + 1) });
@@ -585,10 +782,26 @@ export function buildWorkflowGraph(steps: WorkflowStep[]): IWorkflowGraph {
         const [from, to] = [nodes[i] as IWorkflowNode, nodes[i + 1] as IWorkflowNode];
         edges.push({ id: `pass-${from.id}`, source: from.id, target: to.id, kind: 'pass' });
     }
+    let skips = false;
     steps.forEach((s, i) => {
-        if (!('on_fail' in s) || s.on_fail === undefined) return;
-        if (s.on_fail === i || s.on_fail >= steps.length) throw new WorkflowStepsError(`Step ${i + 1}: on_fail must name another step (0–${steps.length - 1})`);
-        edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: stepId(s.on_fail), kind: 'fail' });
+        const failTo = 'condition' in s ? s.else_step : 'on_fail' in s ? s.on_fail : undefined;
+        if (failTo === undefined) return;
+        if (failTo === SKIP) {
+            if (inputKind !== undefined && inputKind !== 'repo') {
+                throw new WorkflowStepsError(`Step ${i + 1}: 'skip' ends on a skipped End, which only a repo workflow (input_kind 'repo') has`);
+            }
+            skips = true;
+            edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: SKIPPED_END_ID, kind: 'fail' });
+            return;
+        }
+        const field = 'condition' in s ? 'else_step' : 'on_fail';
+        if (failTo === i || failTo >= steps.length) throw new WorkflowStepsError(`Step ${i + 1}: ${field} must name another step (0–${steps.length - 1})`);
+        edges.push({ id: `fail-${stepId(i)}`, source: stepId(i), target: stepId(failTo), kind: 'fail' });
     });
+    if (skips) nodes.push({ id: SKIPPED_END_ID, type: 'end', result: 'skipped', position: { x: 320, y: (steps.length + 1) * STEP_ROW_GAP } });
     return { nodes, edges };
 }
+
+export * from './condition.js';
+export * from './template.js';
+export * from './actions.js';

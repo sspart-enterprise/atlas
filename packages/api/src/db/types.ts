@@ -1029,6 +1029,8 @@ export interface AgentRunsTable {
         'done' | 'rejected' | 'asked_question' | null | undefined
     >;
     outcome_summary: StrN;
+    /** Migration 059 — the `outputs` of the agent's atlas-outcome block. */
+    outcome_outputs: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
     outcome_reason: StrN;
     outcome_checklist: ColumnType<
         Array<{ id: number; passed: boolean; evidence?: string }> | null,
@@ -1325,6 +1327,21 @@ export interface WorkflowRunsTable {
     started_by_user_id: StrN;
     /** Migration 003 (P3) — the runner the run is pinned to; null = executed in-process. */
     runner_id: StrN;
+    /** Migration 059 — For-each variables: `{{vars.x}}` values set by Extract / HTTP steps. */
+    vars: ColumnType<Record<string, string>, string | undefined, string>;
+    /** Migration 059 — a For-each repo child's repo. */
+    repo_id: StrN;
+    /** Migration 059 — `skipped` when a Condition stopped the run on purpose. */
+    result: ColumnType<'skipped' | null, 'skipped' | null | undefined, 'skipped' | null>;
+    /** Migration 062 — a For-each retry replaced this repo child; kept for history, left out of the step's plan. */
+    superseded_at: TSn;
+    /** Migration 063 — per For-each step (node id → text): why its last pass could not start a pending repo. */
+    foreach_waiting: ColumnType<Record<string, string>, string | undefined, string>;
+    /** Migration 064 — a For-each repo child (its `repo_id` goes NULL if the repo is deleted; this stays). */
+    foreach_child: ColumnType<boolean, boolean | undefined, boolean>;
+    /** Migration 065: a stopped For-each child's background push. */
+    stopped_push: 'pending' | 'pushed' | 'failed' | null;
+    stopped_push_claimed_at: TSn;
 }
 
 // Migration 024 — every park and resume of a workflow run. `park_reason` holds
@@ -1333,7 +1350,7 @@ export interface WorkflowRunEventsTable {
     id: string;
     workflow_run_id: string;
     item_id: StrN;
-    kind: 'parked' | 'resumed';
+    kind: 'parked' | 'resumed' | 'vars_capped' | 'condition';
     node_id: StrN;
     reason: StrN;
     /** Migration 014 — why it parked; set on every park, null on a resume. */

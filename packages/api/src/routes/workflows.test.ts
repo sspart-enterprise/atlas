@@ -2,6 +2,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as WorktreeOrchestratorModule from '../services/worktree-orchestrator.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
@@ -42,10 +46,11 @@ import { addMember, buildTestApp, createTestUser, runAs } from '../../tests/_aut
 import { daysFrom, testLicense } from '../../tests/_license.js';
 import { installLicense, loadLicense } from '../services/license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
+import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
 import type { IWorkflow } from '@atlas/shared';
 import { recordGateResult } from '../services/run-gate-results.js';
+import { beginsSettled, stoppedPushesSettled } from '../services/workflow-engine.js';
 
 /** Delivery's full agent closure: its own graph's four plus Build's and Test's. */
 // Derived, not restated: every agent the Delivery template needs, its
@@ -230,7 +235,7 @@ describe('workflow CRUD', () => {
     it('lists the shipped templates with valid graphs', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/workflows/templates' });
         const ids = (res.json() as Array<{ id: string }>).map((t) => t.id).sort();
-        expect(ids).toEqual(['ai-readiness', 'build', 'delivery', 'docs', 'quick', 'test']);
+        expect(ids).toEqual(['ai-readiness', 'build', 'delivery', 'docs', 'migrate-all-repos', 'migrate-all-repos-loop', 'quick', 'test']);
     });
 
     // Quick change is the short path: no PO Writer, no spec, no Sub-tasks
@@ -265,6 +270,63 @@ describe('workflow CRUD', () => {
         // It creates no sub-workflows: nothing besides itself lands in the project.
         const all = (await app.inject({ method: 'GET', url: '/api/workflows?project_id=p1' })).json() as IWorkflow[];
         expect(all.map((w) => w.name)).toEqual(['Quick change']);
+    });
+
+    it('creates Migrate all repos with its For-each step pointing at this project’s loop workflow', async () => {
+        const agents = workflowsService.templateAgentIds('migrate-all-repos');
+        expect(agents).toEqual(['agent-coder']);
+
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/from-template', payload: { template_id: 'migrate-all-repos', project_id: 'p1' } });
+        expect(res.statusCode).toBe(201);
+        const parent = res.json() as IWorkflow;
+        expect(parent).toMatchObject({ name: 'Migrate all repos', input_kind: 'none', marketplace_source_id: 'migrate-all-repos' });
+        const all = (await app.inject({ method: 'GET', url: '/api/workflows?project_id=p1' })).json() as IWorkflow[];
+        const child = all.find((w) => w.name === 'Migrate one repo');
+        expect(child).toMatchObject({ input_kind: 'repo', marketplace_source_id: 'migrate-all-repos-loop' });
+        expect(parent.graph.nodes.filter((n) => n.type === 'foreach')).toEqual([
+            expect.objectContaining({ sub_workflow_id: child?.id }),
+        ]);
+        const nodes = (child as IWorkflow).graph.nodes;
+        // Two different Ends: skipped and PR.
+        const ends = nodes.filter((n) => n.type === 'end');
+        expect(ends).toHaveLength(2);
+        expect(ends.filter((n) => n.result === 'skipped')).toHaveLength(1);
+        expect(ends.filter((n) => n.result === undefined)).toHaveLength(1);
+        // The repo filter is one Script step over every csproj and props file
+        // (TargetFramework or TargetFrameworks, Directory.Build.props included):
+        // its fail edge is the skipped End. No Extract or Condition gates it.
+        expect(nodes.filter((n) => n.type === 'extract' || n.type === 'condition')).toEqual([]);
+        const filter = nodes.find((n) => n.type === 'script' && n.label === 'filter');
+        expect(filter).toMatchObject({ command: "grep -rqE '<TargetFrameworks?>[^<]*net8\\.0' --include=*.csproj --include=*.props ." });
+        const skipped = nodes.find((n) => n.type === 'end' && n.result === 'skipped');
+        const edges = (child as IWorkflow).graph.edges;
+        expect(edges).toContainEqual(expect.objectContaining({ source: filter?.id, target: skipped?.id, kind: 'fail' }));
+        expect(edges.find((e) => e.source === 'start')?.target).toBe(filter?.id);
+        expect(nodes.find((n) => n.type === 'script' && n.label === 'build')).toMatchObject({ command: 'dotnet build && dotnet test' });
+    });
+
+    it('Migrate one repo’s filter finds net8.0 wherever a .NET repo declares it (I4)', () => {
+        const loop = workflowsService.listTemplates().find((t) => t.id === 'migrate-all-repos-loop');
+        const command = loop?.graph.nodes.find((n) => n.type === 'script' && n.label === 'filter')?.command ?? '';
+        const matches = (files: Record<string, string>) => {
+            const dir = mkdtempSync(join(tmpdir(), 'atlas-filter-'));
+            try {
+                for (const [name, body] of Object.entries(files)) {
+                    mkdirSync(join(dir, dirname(name)), { recursive: true });
+                    writeFileSync(join(dir, name), body);
+                }
+                return spawnSync('sh', ['-c', command], { cwd: dir }).status === 0;
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        };
+        const proj = (tag: string, tf: string) => `<Project><PropertyGroup><${tag}>${tf}</${tag}></PropertyGroup></Project>`;
+        // A first csproj on netstandard does not hide a later net8.0 one.
+        expect(matches({ 'a/Lib.csproj': proj('TargetFramework', 'netstandard2.0'), 'b/App.csproj': proj('TargetFramework', 'net8.0') })).toBe(true);
+        expect(matches({ 'App.csproj': proj('TargetFrameworks', 'net6.0;net8.0') })).toBe(true);
+        expect(matches({ 'Directory.Build.props': proj('TargetFramework', 'net8.0'), 'src/App.csproj': '<Project Sdk="Microsoft.NET.Sdk" />' })).toBe(true);
+        expect(matches({ 'App.csproj': proj('TargetFramework', 'net9.0') })).toBe(false);
+        expect(matches({ 'README.md': 'net8.0' })).toBe(false);
     });
 
     it('creates Delivery with its Sub-tasks steps pointing at this project’s Build and Test sub-workflows', async () => {
@@ -396,6 +458,17 @@ describe('workflow CRUD', () => {
         expect(after.description).not.toBe('my own notes');
         // The name is the Owner's and is never overwritten by an upgrade.
         expect(after.name).toBe(made.name);
+    });
+
+    it('an upgrade never lowers a loop budget the Owner raised past the template', async () => {
+        for (const a of DELIVERY_AGENT_IDS.filter((x) => x !== 'agent-coder')) await insertAgent({ id: a, status: 'active' });
+        const made = (await app.inject({ method: 'POST', url: '/api/workflows/from-template', payload: { template_id: 'delivery', project_id: 'p1' } })).json() as IWorkflow;
+        await testDb.updateTable('workflows').set({ marketplace_pulled_version: 0, max_loops: 20 }).where('id', '=', made.id).execute();
+
+        const res = await app.inject({ method: 'POST', url: `/api/workflows/${made.id}/upgrade` });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ max_loops: 20, marketplace_pulled_version: templateVersion('delivery'), upgrade_available: false });
     });
 
     // Every early exit of the upgrade route, so a bad id fails loudly instead
@@ -555,6 +628,7 @@ describe('workflow runs over HTTP', () => {
         const start = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
         expect(start.statusCode).toBe(202);
         const runId = start.json().run_id as string;
+        await beginsSettled();
 
         const detail = await app.inject({ method: 'GET', url: `/api/workflow-runs/${runId}` });
         expect(detail.json()).toMatchObject({ status: 'running', workflow_name: 'Dev', item_title: 'Task', current_node_id: 'coder' });
@@ -620,6 +694,7 @@ describe('workflow runs over HTTP', () => {
     it('deleting a workflow step run cancels its workflow run', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id;
+        await beginsSettled();
         const step = await testDb.selectFrom('agent_runs').select('id').where('workflow_run_id', '=', runId).executeTakeFirstOrThrow();
 
         const del = await app.inject({ method: 'DELETE', url: `/api/run/${step.id}` });
@@ -633,6 +708,7 @@ describe('workflow runs over HTTP', () => {
     it('stopping a workflow step through /api/run stops its workflow run', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id;
+        await beginsSettled();
         const step = await testDb.selectFrom('agent_runs').select('id').where('workflow_run_id', '=', runId).executeTakeFirstOrThrow();
 
         await app.inject({ method: 'POST', url: `/api/run/${step.id}/stop` });
@@ -672,6 +748,7 @@ describe('queueing and run cost', () => {
     it('a run’s cost includes its sub-task runs', async () => {
         const wf = (await createWorkflow()).json();
         const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } })).json().run_id as string;
+        await beginsSettled();
         await insertItem({ id: 'ATL-9', type: 'sub_task', project_id: 'p1', parent_id: 'ATL-1', parent_type: 'task', title: 'Sub' });
         await testDb
             .insertInto('workflow_runs')
@@ -817,6 +894,38 @@ describe('workflow service — refusals and edges', () => {
         const res = await createWorkflow({ graph: subGraph(foreign.id) });
         expect(res.statusCode).toBe(400);
         expect(res.json().error).toBe('The sub-workflow belongs to a different project');
+    });
+
+    it('rejects a For-each step whose loop workflow is missing, not a repo workflow, or in another project (M9)', async () => {
+        const loopGraph = (subId: string) => ({
+            nodes: [
+                { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+                { id: 'loop', type: 'foreach', sub_workflow_id: subId, position: { x: 0, y: 0 } },
+                { id: 'end', type: 'end', position: { x: 0, y: 0 } },
+            ],
+            edges: [
+                { id: 'e1', source: 'start', target: 'loop', kind: 'pass' },
+                { id: 'e2', source: 'loop', target: 'end', kind: 'pass' },
+            ],
+        });
+        const project = { input_kind: 'none', use_worktree: false };
+        const missing = await createWorkflow({ ...project, graph: loopGraph('no-such-workflow') });
+        expect(missing.statusCode).toBe(400);
+        expect(missing.json().details.graph_errors).toContainEqual({ node_id: 'loop', message: 'Workflow no-such-workflow does not exist' });
+
+        const task = (await createWorkflow({ name: 'A Task workflow' })).json() as IWorkflow;
+        const notRepo = await createWorkflow({ ...project, graph: loopGraph(task.id) });
+        expect(notRepo.statusCode).toBe(400);
+        expect(notRepo.json().error).toBe('Pick a repo workflow for this For-each step');
+
+        await insertProject('p2', 'OTH', { git_path: '/tmp/repo2' });
+        const foreign = (await createWorkflow({ name: 'Foreign loop', project_id: 'p2', input_kind: 'repo' })).json() as IWorkflow;
+        const res = await createWorkflow({ ...project, graph: loopGraph(foreign.id) });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('The loop workflow belongs to a different project');
+
+        const mine = (await createWorkflow({ name: 'Mine', input_kind: 'repo' })).json() as IWorkflow;
+        expect((await createWorkflow({ ...project, name: 'Loop', graph: loopGraph(mine.id) })).statusCode).toBe(201);
     });
 
     it('a scheduled workflow needs a schedule; a daily one with no time runs at 09:00', async () => {
@@ -1000,6 +1109,13 @@ describe('bulk queue', () => {
         expect((await row('ATL-1')).workflow_id).toBeNull();
     });
 
+    it('f) an unknown workflow is 404 and queues nothing', async () => {
+        const res = await queue('no-such-workflow', ['ATL-1']);
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('Workflow not found');
+        expect((await row('ATL-1')).workflow_id).toBeNull();
+    });
+
     it('e) duplicate ids are queued once', async () => {
         const wf = (await createWorkflow()).json();
         expect((await queue(wf.id, ['ATL-1', 'ATL-1'])).json()).toEqual({ queued: ['ATL-1'], failed: [] });
@@ -1082,5 +1198,163 @@ describe('park hints per viewer on the run routes', () => {
         const res = await app.inject({ method: 'POST', url: '/api/workflow-runs/run-h/stop', headers: { cookie: ann.cookie } });
         expect(res.statusCode).toBe(200);
         expect(res.json().park_hint).toEqual({ ...credHint, link: null });
+    });
+});
+
+describe('For-each bulk actions over HTTP', () => {
+    async function startLoop(): Promise<{ parentId: string; kids: string[] }> {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'second', git_path: '/tmp/repo2' });
+        const step = (id: string, type: string, extra: Record<string, unknown> = {}) => ({ id, type, position: { x: 0, y: 0 }, ...extra });
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-child',
+                project_id: 'p1',
+                name: 'Per repo',
+                input_kind: 'repo',
+                graph: JSON.stringify({
+                    nodes: [step('start', 'start'), step('coder', 'agent', { agent_id: 'agent-coder' }), step('end', 'end')],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'coder', kind: 'pass' },
+                        { id: 'b', source: 'coder', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-loop',
+                project_id: 'p1',
+                name: 'All repos',
+                input_kind: 'none',
+                use_worktree: false,
+                graph: JSON.stringify({
+                    nodes: [step('start', 'start'), step('loop', 'foreach', { sub_workflow_id: 'wf-child', max_parallel: 5 }), step('end', 'end')],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'loop', kind: 'pass' },
+                        { id: 'b', source: 'loop', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        const res = await app.inject({ method: 'POST', url: '/api/workflows/wf-loop/runs' });
+        expect(res.statusCode).toBe(202);
+        // The children begin after the answer (M10).
+        await beginsSettled();
+        const parentId = res.json().run_id as string;
+        const kids = await testDb.selectFrom('workflow_runs').select('id').where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
+        expect(kids).toHaveLength(2);
+        return { parentId, kids: kids.map((k) => k.id) };
+    }
+
+    it('cancel-waiting cancels the waiting repo runs and answers the count', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ cancelled: 1 });
+        const statuses = await testDb.selectFrom('workflow_runs').select(['id', 'status']).where('parent_workflow_run_id', '=', parentId).execute();
+        expect(Object.fromEntries(statuses.map((s) => [s.id, s.status]))).toEqual({ [kids[0]!]: 'cancelled', [kids[1]!]: 'running' });
+    });
+
+    it('retry-failed starts a new run for the repo that needs attention', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ started: 1 });
+        const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${parentId}` })).json();
+        expect(detail.repo_children).toHaveLength(3);
+        expect(detail.children).toEqual([]);
+        expect(detail.foreach[0]).toMatchObject({ node_id: 'loop', total: 2, running: 2 });
+    });
+
+    it('retry-failed on a run that is not at a For-each step is 409, and an unknown run 404', async () => {
+        const wf = (await createWorkflow({ name: 'Plain', input_kind: 'none', use_worktree: false })).json() as IWorkflow;
+        const runId = (await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs` })).json().run_id as string;
+        expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${runId}/foreach/retry-failed` })).statusCode).toBe(409);
+        expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/retry-failed' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'POST', url: '/api/workflow-runs/nope/foreach/cancel-waiting' })).statusCode).toBe(404);
+    });
+
+    it('stopping the batch answers before the stopped children are pushed, and every push is still tried (fix I2)', async () => {
+        const { parentId, kids } = await startLoop();
+        const { pushWorktree } = await import('../services/worktree-orchestrator.js');
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let finished = 0;
+        vi.mocked(pushWorktree).mockClear();
+        vi.mocked(pushWorktree).mockImplementation(async () => {
+            await gate;
+            finished++;
+            return { pushed: true, alreadyUpToDate: false };
+        });
+        try {
+            const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/stop` });
+            expect(res.statusCode).toBe(200);
+            expect(finished).toBe(0);
+            const statuses = await testDb.selectFrom('workflow_runs').select('status').where('id', 'in', kids).execute();
+            expect(statuses.map((s) => s.status)).toEqual(['cancelled', 'cancelled']);
+        } finally {
+            release();
+        }
+        await stoppedPushesSettled();
+        expect(finished).toBe(2);
+        expect(vi.mocked(pushWorktree).mock.calls.map((c) => c[1]).sort()).toEqual(
+            (await testDb.selectFrom('workflow_runs').select('branch').where('id', 'in', kids).execute()).map((r) => r.branch).sort(),
+        );
+        vi.mocked(pushWorktree).mockImplementation(async () => ({ pushed: true, alreadyUpToDate: false }));
+    });
+
+    it('audits retry-failed and cancel-waiting under their own actions (I8)', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[0]!).execute();
+        await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` });
+        await testDb.updateTable('workflow_runs').set({ status: 'waiting_for_owner', park_reason: 'q' }).where('id', '=', kids[1]!).execute();
+        await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` });
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'target_id', 'detail']).where('target_id', '=', parentId).orderBy('id').execute();
+        expect(audit.map((a) => [a.action, a.detail])).toEqual([
+            ['workflow.start', { workflow_id: 'wf-loop', item_id: null }],
+            ['workflow.foreach_retry', { started: 1 }],
+            ['workflow.foreach_cancel_waiting', { cancelled: 1 }],
+        ]);
+    });
+
+    it('the bulk actions check the run exists without loading its whole detail (I9)', async () => {
+        const { parentId } = await startLoop();
+        const spy = vi.spyOn(workflowsService, 'getRun');
+        try {
+            expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/cancel-waiting` })).statusCode).toBe(200);
+            expect((await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/retry-failed` })).statusCode).toBe(200);
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('vars travel only in the run detail: not in run lists or repo_children (I5)', async () => {
+        const { parentId, kids } = await startLoop();
+        await testDb.updateTable('workflow_runs').set({ vars: JSON.stringify({ big: 'x'.repeat(100) }) } as never).where('id', 'in', [parentId, ...kids]).execute();
+        const detail = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${parentId}` })).json();
+        expect(detail.vars).toEqual({ big: 'x'.repeat(100) });
+        expect(detail.repo_children).toHaveLength(2);
+        for (const c of detail.repo_children) expect(c).not.toHaveProperty('vars');
+        const child = (await app.inject({ method: 'GET', url: `/api/workflow-runs/${kids[0]}` })).json();
+        expect(child.vars).toMatchObject({ big: 'x'.repeat(100) });
+        const list = (await app.inject({ method: 'GET', url: '/api/workflows/wf-loop/runs' })).json() as Array<Record<string, unknown>>;
+        expect(list).toHaveLength(1);
+        expect(list[0]).not.toHaveProperty('vars');
+    });
+
+    it('a project viewer gets 403 on retry-failed and cancel-waiting', async () => {
+        const { parentId } = await startLoop();
+        const { user, cookie } = await createTestUser({ org_role: 'member' });
+        await addMember('p1', user.id, 'viewer');
+        for (const action of ['retry-failed', 'cancel-waiting']) {
+            const res = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/foreach/${action}`, headers: { cookie } });
+            expect(res.statusCode).toBe(403);
+        }
+        expect(await testDb.selectFrom('workflow_runs').select('id').where('parent_workflow_run_id', '=', parentId).execute()).toHaveLength(2);
     });
 });

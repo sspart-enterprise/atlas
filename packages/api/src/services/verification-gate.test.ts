@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { environmentSecretsService } from './environment-secrets.js';
+import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { runNamedCommand } from './verification-gate.js';
 
 // ADR 0020/0024. These spawn a real shell (bash; PowerShell on Windows) against
@@ -272,6 +273,77 @@ describe.skipIf(!posix)('runNamedCommand under bash', () => {
         expect(res.log).toMatch(/characters cut/);
         expect(res.log.endsWith('END')).toBe(true);
         expect(res.log.length).toBeLessThan(1024 * 1024 + 100);
+    });
+
+    it('returns the KEY=value lines a command appends to $ATLAS_OUTPUT', async () => {
+        const res = await run('echo tf=net10.0 >> "$ATLAS_OUTPUT"');
+        expect(res).toMatchObject({ kind: 'pass', outputs: { tf: 'net10.0' } });
+    });
+
+    it('passes extraEnv to the command', async () => {
+        const res = await runNamedCommand({ repoPath, projectId: NO_SECRETS_PROJECT, command: 'echo "$ATLAS_VAR_X"', extraEnv: { ATLAS_VAR_X: 'hi' } });
+        expect(res).toMatchObject({ kind: 'pass', output: 'hi' });
+    });
+
+    it('redacts a secret value written to $ATLAS_OUTPUT', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockResolvedValueOnce(new Map([['GITHUB_TOKEN', 'ghp_realtokenvalue']]) as never);
+        try {
+            const res = await run('echo "tok=ghp_realtokenvalue" >> "$ATLAS_OUTPUT"');
+            expect(JSON.stringify(res)).not.toContain('ghp_realtokenvalue');
+            expect(res).toMatchObject({ kind: 'pass', outputs: { tok: expect.any(String) } });
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('drops $ATLAS_OUTPUT values when the secret set cannot be loaded', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValueOnce(new Error('workspace key unreadable'));
+        try {
+            const res = await run('echo "tok=ghp_realtokenvalue" >> "$ATLAS_OUTPUT"; echo more');
+            expect(res).not.toHaveProperty('outputs');
+            expect(JSON.stringify(res)).not.toContain('ghp_realtokenvalue');
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('masks project and repo secret values in $ATLAS_OUTPUT too', async () => {
+        const project = vi.spyOn(projectEnvFileService, 'dbList').mockResolvedValueOnce([{ key: 'DB_PASS', value: 'pr0ject-pass' }]);
+        const repo = vi.spyOn(repoEnvFileService, 'dbListForProject').mockResolvedValueOnce([{ key: 'NPM_TOKEN', value: 'npm-rep0-token' }]);
+        try {
+            const res = await run('echo "a=pr0ject-pass" >> "$ATLAS_OUTPUT"; echo "b=npm-rep0-token" >> "$ATLAS_OUTPUT"');
+            expect(JSON.stringify(res)).not.toMatch(/pr0ject-pass|npm-rep0-token/);
+            expect(res).toMatchObject({ kind: 'pass', outputs: { a: expect.any(String), b: expect.any(String) } });
+        } finally {
+            project.mockRestore();
+            repo.mockRestore();
+        }
+    });
+
+    it.skipIf(!posix)('a command that deletes its own $ATLAS_OUTPUT still has its result, with no outputs', async () => {
+        const res = await run('rm -f "$ATLAS_OUTPUT"; echo done');
+        expect(res).toMatchObject({ kind: 'pass' });
+        expect(res).not.toHaveProperty('outputs');
+    });
+
+    it('keeps outputs written before a failure', async () => {
+        const res = await run('echo a=1 >> "$ATLAS_OUTPUT"; exit 3');
+        expect(res).toMatchObject({ kind: 'fail', outputs: { a: '1' } });
+    });
+
+    it('keeps outputs on a needs_review result', async () => {
+        const res = await run('echo a=2 >> "$ATLAS_OUTPUT"; echo ATLAS_GATE_NEEDS_REVIEW; exit 3');
+        expect(res).toMatchObject({ kind: 'needs_review', outputs: { a: '2' } });
+    });
+
+    it('withholds a passing output, and its outputs, when the secret set cannot be loaded', async () => {
+        const spy = vi.spyOn(environmentSecretsService, 'decryptAll').mockRejectedValueOnce(new Error('workspace key unreadable'));
+        try {
+            const res = await run('echo a=3 >> "$ATLAS_OUTPUT"; echo printed');
+            expect(res).toEqual({ kind: 'pass', output: expect.stringContaining('withheld'), log: expect.stringContaining('withheld') });
+        } finally {
+            spy.mockRestore();
+        }
     });
 });
 

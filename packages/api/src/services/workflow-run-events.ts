@@ -17,10 +17,12 @@ import { db } from '../db/kysely-client.js';
 // reopened by its sub-task has already cleared `parked_node_id` in the same
 // statement, and `current_node_id` still names the Sub-tasks step it waited at.
 export function recordRunEvent(runId: string, kind: 'resumed'): Promise<void>;
+export function recordRunEvent(runId: string, kind: 'condition', reason: string): Promise<void>;
+export function recordRunEvent(runId: string, kind: 'vars_capped', reason: string): Promise<void>;
 export function recordRunEvent(runId: string, kind: 'parked', reason: string, parkKind: WorkflowParkKind): Promise<void>;
 export async function recordRunEvent(
     runId: string,
-    kind: 'parked' | 'resumed',
+    kind: 'parked' | 'resumed' | 'vars_capped' | 'condition',
     reason: string | null = null,
     parkKind: WorkflowParkKind | null = null,
 ): Promise<void> {
@@ -43,8 +45,9 @@ export async function listRunEvents(runId: string): Promise<
         .selectFrom('workflow_run_events')
         .select(['id', 'kind', 'item_id', 'node_id', 'reason', 'park_kind', 'created_at'])
         .where('workflow_run_id', '=', runId)
+        .where('kind', 'in', ['parked', 'resumed'])
         .orderBy('created_at', 'asc')
         .orderBy('id', 'asc')
         .execute();
-    return rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() }));
+    return rows.map((r) => ({ ...r, kind: r.kind as 'parked' | 'resumed', created_at: new Date(r.created_at).toISOString() }));
 }

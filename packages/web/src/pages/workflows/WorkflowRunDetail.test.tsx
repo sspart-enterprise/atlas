@@ -233,6 +233,268 @@ describe('WorkflowRunDetail', () => {
         );
     });
 
+    it('titles a For-each child by its repo and links back to the For-each run', async () => {
+        mount(
+            makeRunDetail({
+                id: 'wfr-kid',
+                item_id: null,
+                item_title: null,
+                repo_id: 'r-api',
+                repo_name: 'api',
+                parent_workflow_run_id: 'wfr-1',
+                parent_node_id: 'fe',
+            })
+        );
+        expect(await screen.findByRole('heading', { name: 'api' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Project run' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'part of the For-each run' })).toHaveAttribute(
+            'href',
+            expect.stringMatching(/\/runs\/wfr-1$/)
+        );
+        expect(screen.queryByRole('link', { name: 'part of the Task run' })).not.toBeInTheDocument();
+    });
+
+    describe('for-each panel and variables', () => {
+        const kid = (o: Partial<IWorkflowRunDetail> & { repo_id: string }) =>
+            ({
+                ...makeRunDetail({ id: `k-${o.repo_id}`, workflow_id: 'wf-kid' }),
+                parent_workflow_run_id: 'wfr-1',
+                ...o,
+            }) as IWorkflowRunDetail;
+        const withForeach = (extra: Partial<IWorkflowRunDetail> = {}) =>
+            makeRunDetail({
+                current_node_id: 'fe',
+                vars: { region: 'eu', ticket: 'ATL-9' },
+                foreach: [
+                    {
+                        node_id: 'fe',
+                        total: 3,
+                        pending: 1,
+                        running: 0,
+                        needs_attention: 1,
+                        completed: 0,
+                        skipped: 1,
+                        cancelled: 0,
+                        targets: [
+                            { repo_id: 'r1', repo_name: 'api' },
+                            { repo_id: 'r2', repo_name: 'web' },
+                            { repo_id: 'r3', repo_name: 'docs' },
+                        ],
+                    },
+                ],
+                repo_children: [
+                    kid({ repo_id: 'r1', repo_name: 'api', status: 'waiting_for_owner', pr_url: 'https://github.com/o/api/pull/1' }),
+                    kid({ repo_id: 'r2', repo_name: 'web', status: 'completed', result: 'skipped' }),
+                    kid({ repo_id: 'r2', repo_name: 'web', status: 'error', superseded_at: ISO_OLD, id: 'old' }),
+                ],
+                ...extra,
+            });
+        const ISO_OLD = '2026-01-01T00:00:00.000Z';
+
+        it('a For-each parent with no agent steps of its own does not say nothing has started', async () => {
+            mount(withForeach({ steps: [] }));
+            expect(await screen.findByTestId('foreach-row-r1')).toBeInTheDocument();
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+            expect(screen.queryByText(/^Steps ·/)).not.toBeInTheDocument();
+            // The side panel says where the work is instead of standing empty.
+            expect(screen.getByText("This run's work is its repo runs, listed below. Open one for its steps.")).toBeInTheDocument();
+        });
+
+        it('lists each Condition evaluation with its answer and what it read', async () => {
+            mount(
+                makeRunDetail({
+                    id: 'wfr-cond',
+                    steps: [],
+                    conditions: [
+                        { node_id: 'auto', result: true, detail: 'repo_name != notify | repo_name = "api"', at: '2026-12-09T00:00:01.000Z' },
+                        { node_id: 'auto', result: false, detail: 'repo_name != notify | repo_name = "notify"', at: '2026-12-09T00:00:02.000Z' },
+                    ],
+                })
+            );
+            expect(await screen.findByText('Conditions · 2')).toBeInTheDocument();
+            const rows = screen.getAllByTestId('wf-condition-auto');
+            expect(rows[0]).toHaveTextContent('true — took the true (pass) connection');
+            expect(rows[0]).toHaveTextContent('repo_name != notify | repo_name = "api"');
+            expect(rows[1]).toHaveTextContent('false — took the false (fail) connection');
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+        });
+
+        it('a run of only Script steps lists its checks, not "No steps have started yet."', async () => {
+            mount(makeRunDetail({ id: 'wfr-scripts', steps: [] }), [
+                { id: 'g1', node_id: 'filter', repo_id: 'r1', repo_name: 'api', script_id: 'filter', verdict: 'fail', exit_code: 1, output_tail: null, created_at: '2026-12-09T00:00:01' },
+            ]);
+            expect(await screen.findByText('Checks · 1')).toBeInTheDocument();
+            expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
+        });
+
+        it('renders one row per repo with state badges', async () => {
+            mount(withForeach());
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('needs attention');
+            expect(screen.getByTestId('foreach-row-r2')).toHaveTextContent('skipped');
+            expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('pending');
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
+            expect(screen.getByRole('link', { name: 'PR' })).toHaveAttribute('href', 'https://github.com/o/api/pull/1');
+            expect(screen.getAllByRole('link', { name: 'Open run' })[0]).toHaveAttribute('href', '/workflows/wf-kid/runs/k-r1');
+        });
+
+        it('a stopped batch counts its cancelled repo and says the rest never started', async () => {
+            const user = userEvent.setup();
+            const stopped = withForeach({ status: 'cancelled' });
+            mount({
+                ...stopped,
+                foreach: [{ ...(stopped.foreach[0] as IWorkflowRunDetail['foreach'][number]), needs_attention: 0, skipped: 0, pending: 2, cancelled: 1 }],
+                repo_children: [kid({ repo_id: 'r1', repo_name: 'api', status: 'cancelled' })],
+            });
+            expect(await screen.findByText('0 completed · 0 skipped · 0 running · 0 need attention · 2 not started · 1 cancelled')).toBeInTheDocument();
+            expect(screen.getByTestId('foreach-row-r1')).toHaveTextContent('cancelled');
+            expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('not started');
+            await user.click(screen.getByRole('tab', { name: 'Cancelled · 1' }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
+            await user.click(screen.getByRole('tab', { name: 'Not started · 2' }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(2);
+        });
+
+        it('a live batch with nothing cancelled keeps the short line and no Cancelled tab', async () => {
+            mount(withForeach({ status: 'running' }));
+            expect(await screen.findByText('0 completed · 1 skipped · 0 running · 1 needs attention · 1 pending')).toBeInTheDocument();
+            expect(screen.queryByRole('tab', { name: /^Cancelled/ })).not.toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: 'Pending · 1' })).toBeInTheDocument();
+        });
+
+        it('filters by tab', async () => {
+            const user = userEvent.setup();
+            mount(withForeach());
+            await screen.findByTestId('foreach-row-r1');
+            await user.click(screen.getByRole('tab', { name: /^Skipped/ }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
+            expect(screen.getByTestId('foreach-row-r2')).toBeInTheDocument();
+            await user.click(screen.getByRole('tab', { name: /^Pending/ }));
+            expect(screen.getByTestId('foreach-row-r3')).toBeInTheDocument();
+            await user.click(screen.getByRole('tab', { name: /^All/ }));
+            expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
+        });
+
+        it('Retry failed and Cancel all waiting call their routes', async () => {
+            const user = userEvent.setup();
+            const calls: string[] = [];
+            server.use(
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/retry-failed`, () => {
+                    calls.push('retry');
+                    return HttpResponse.json({ started: 1 });
+                }),
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/cancel-waiting`, () => {
+                    calls.push('cancel');
+                    return HttpResponse.json({ cancelled: 1 });
+                })
+            );
+            mount(withForeach());
+            await user.click(await screen.findByRole('button', { name: 'Retry failed (1)' }));
+            await waitFor(() => expect(calls).toEqual(['retry']));
+            await user.click(screen.getByRole('button', { name: 'Cancel all waiting (1)' }));
+            await waitFor(() => expect(calls).toEqual(['retry', 'cancel']));
+        });
+
+        it('shows an error toast when Retry failed fails', async () => {
+            const user = userEvent.setup();
+            server.use(
+                http.post(`${BASE}/workflow-runs/wfr-1/foreach/retry-failed`, () =>
+                    HttpResponse.json({ error: { code: 'x', message: 'nope' } }, { status: 500 })
+                )
+            );
+            mount(withForeach());
+            await user.click(await screen.findByRole('button', { name: 'Retry failed (1)' }));
+            expect(await screen.findByText('Could not retry failed')).toBeInTheDocument();
+        });
+
+        it('shows no buttons when nothing needs them, and lists variables', async () => {
+            const user = userEvent.setup();
+            const run = withForeach();
+            run.foreach[0]!.needs_attention = 0;
+            run.repo_children = [];
+            mount(run);
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+            await user.click(screen.getByRole('button', { name: /Variables/ }));
+            expect(screen.getByText('region')).toBeInTheDocument();
+            expect(screen.getByText('ATL-9')).toBeInTheDocument();
+        });
+
+        it('hides the bulk buttons once the run has left the For-each step or ended (M7)', async () => {
+            mount(withForeach({ current_node_id: 'review' }));
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+        });
+
+        it('hides the bulk buttons on a finished run still showing the For-each step (M7)', async () => {
+            mount(withForeach({ status: 'error', finished_at: ISO_OLD }));
+            await screen.findByTestId('foreach-row-r1');
+            expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
+        });
+
+        it('says why pending repos are waiting (I3)', async () => {
+            const run = withForeach();
+            run.foreach[0]!.waiting_reason = 'No runner can take this now: missing CLI codex.';
+            mount(run);
+            expect(await screen.findByText('Waiting: No runner can take this now: missing CLI codex.')).toBeInTheDocument();
+        });
+
+        it('hides Cancel all waiting when no child is waiting, keeping Retry failed', async () => {
+            const run = withForeach();
+            run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'error' })];
+            mount(run);
+            expect(await screen.findByRole('button', { name: 'Retry failed (1)' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+        });
+
+        it('shows no PR link for an unsafe PR address', async () => {
+            const run = withForeach();
+            run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'completed', pr_url: 'javascript:alert(1)' })];
+            mount(run);
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('completed');
+            expect(screen.queryByRole('link', { name: 'PR' })).not.toBeInTheDocument();
+            expect(screen.getByRole('link', { name: 'Open run' })).toBeInTheDocument();
+        });
+
+        it('takes the latest child of a repo by start time, then id, not by list order (26)', async () => {
+            const run = withForeach();
+            run.repo_children = [
+                kid({ repo_id: 'r1', repo_name: 'api', id: 'newer', status: 'running', started_at: '2026-03-02T00:00:00.000Z' }),
+                kid({ repo_id: 'r1', repo_name: 'api', id: 'older', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
+                kid({ repo_id: 'r2', repo_name: 'web', id: 'b', status: 'completed', started_at: '2026-03-01T00:00:00.000Z' }),
+                kid({ repo_id: 'r2', repo_name: 'web', id: 'a', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
+            ];
+            mount(run);
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('running');
+            expect(screen.getByTestId('foreach-row-r2')).toHaveTextContent('completed');
+        });
+
+        it('counts in the singular for one repo', async () => {
+            const run = withForeach();
+            run.foreach[0] = { ...run.foreach[0]!, total: 1, pending: 0, skipped: 0, needs_attention: 1, targets: [{ repo_id: 'r1', repo_name: 'api' }] };
+            mount(run);
+            expect(await screen.findByText(/· 1 repo$/)).toBeInTheDocument();
+            expect(screen.getByText(/1 needs attention/)).toBeInTheDocument();
+        });
+
+        it('badges a cancelled child', async () => {
+            mount(
+                withForeach({
+                    repo_children: [kid({ repo_id: 'r3', repo_name: 'docs', status: 'cancelled' })],
+                })
+            );
+            expect(await screen.findByTestId('foreach-row-r3')).toHaveTextContent('cancelled');
+        });
+
+        it('hides the panel and variables when empty', async () => {
+            mount(makeRunDetail());
+            await screen.findByText('Steps · 1');
+            expect(screen.queryByRole('button', { name: /Variables/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+        });
+    });
+
     // Gate nodes spawn no agent, so they have no `agent_runs` row and never
     // appeared on this page. The Owner therefore could not see why a gate
     // passed — or that it had not run at all.

@@ -1,15 +1,17 @@
 // A workflow run pinned to a runner — checkout, End's git
 // (commit leftovers, push, PR) and teardown all go to the runner as jobs;
 // here a fake socket answers them.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
-import { connectFake, FakeSocket, makeRunner, makeSharedRunner, until, type JobReply } from '../../tests/_fake-runner.js';
+import { connectFake, FakeSocket, makeRunner, makeSharedRunner, SIMULATED_CAPS, until, type JobReply } from '../../tests/_fake-runner.js';
+import { sql } from 'kysely';
 import { resetRunnerGateway } from './runner-rpc.js';
 import { workflowsService } from './workflows.js';
 import { projectEnvFileService } from './project-env-file.js';
-import { RUNNER_REMOVED_REASON, cancelWorkflowRun, continueResumedRun, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
+import { RUNNER_REMOVED_REASON, beginsSettled, cancelWorkflowRun, continueResumedRun, dispatchSettled, resumeWorkflowRun, startWorkflowRun, tickWorkflowDispatch } from './workflow-engine.js';
 
 let userId: string;
 let runnerId: string;
@@ -53,7 +55,23 @@ beforeEach(async () => {
     runnerId = r.id;
     sock = await connectFake(r);
 });
-afterEach(() => resetRunnerGateway());
+// A runner-pinned run begins in the background, and its park or finish keeps
+// writing (issue events, notes, the dispatch kick) after the status a test
+// waits for. Left running, those writes land after the next test's truncate has
+// restarted the id sequences and collide with its own rows
+// (`issue_events_pkey`), parking the next test's run. So every job a test left
+// unanswered is failed now and the runs waiting on it are drained before the
+// truncate. A begin waiting on a job the test dropped itself (it reset the
+// gateway or closed the socket mid-test) never wakes and never writes, so the
+// drain stops waiting for it after a few seconds.
+afterEach(async () => {
+    sock.reply = () => {
+        throw new Error('test over');
+    };
+    for (const j of sock.of('job.start')) sock.receive({ type: 'job.result', job_id: j.job_id, ok: false, error: 'test over' });
+    await Promise.race([Promise.all([beginsSettled(), dispatchSettled()]), new Promise((r) => setTimeout(r, 5_000))]);
+    resetRunnerGateway();
+});
 afterAll(async () => {
     await closeTestDb();
 });
@@ -115,7 +133,10 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
         ]);
         expect(git.map(op).indexOf('git.op:commitPending')).toBeGreaterThan(git.map(op).indexOf('git.op:exec'));
         expect(git.map(op).indexOf('git.op:push')).toBeGreaterThan(git.map(op).lastIndexOf('git.op:exec'));
-        await until(async () => JSON.stringify(await testDb.selectFrom('notifications').select('message').execute()).includes('merged main'), 'the finish note to name the merge', 10_000);
+        // The finish note is written after the status this test waited for, in the same background begin.
+        await beginsSettled();
+        const notes = await testDb.selectFrom('notifications').select('message').execute();
+        expect(notes.map((n) => n.message).join('\n')).toContain('merged main');
     });
 
     it('a runner with no git identity gets one for the merge commit only', async () => {
@@ -165,6 +186,29 @@ describe('a runner-pinned workflow run', { timeout: 60_000 }, () => {
         );
         expect(sock.of('job.start').map(op)).not.toContain('git.op:commitPending');
         expect(sock.of('job.start').map(op)).not.toContain('git.op:push');
+    });
+
+    it('a git command the runner answers with no exit code or output counts as failed, so the merge parks', async () => {
+        await testDb.updateTable('project_repos').set({ max_concurrent_tasks: 2 }).where('id', '=', 'p1').execute();
+        sock.reply = answers({ 'git.op:exec': {} });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        const parked = await run(id);
+        expect(parked).toMatchObject({ status: 'waiting_for_owner', park_reason: `Could not merge main into ${parked.branch}: unknown error. Resume the run to retry delivery.` });
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:push');
+    });
+
+    it('a multi-repo runner run reads a bare hasChanges answer as changed and a bare push answer as not pushed', async () => {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'p1-r2']) } as never).where('id', '=', itemId).execute();
+        sock.reply = answers({ 'git.op:hasChanges': {}, 'git.op:push': {} });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to park', 50_000);
+        // Neither repo was skipped as unchanged: both were pushed, and the first push that did not land parks the run.
+        const pushes = sock.of('job.start').filter((s) => op(s) === 'git.op:push').map((s) => (s.payload as Record<string, unknown>)['repo_id']);
+        expect(pushes).toEqual(['p1', 'p1-r2']);
+        expect(await run(id)).toMatchObject({ status: 'waiting_for_owner', park_reason: 'repo: Push failed: unknown error. Resume the run to retry delivery.' });
+        expect(sock.of('job.start').map(op)).not.toContain('git.op:openPr');
     });
 
     it('at a repo limit of 1 a runner-pinned run does not merge', async () => {
@@ -225,13 +269,17 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
         sock.reply = answers({ 'command.run:': reply });
         const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
         await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        // The run's status is set before its End's notes and the dispatch kick: left
+        // running, they land in the next test, against its truncate and its own run.
+        await beginsSettled();
+        await dispatchSettled();
         const gates = await testDb.selectFrom('run_gate_results').select(['verdict', 'exit_code', 'output_tail', 'log_path']).where('workflow_run_id', '=', id).execute();
         return { run: await run(id), gates };
     };
 
     it('records a pass with what it said and where the runner kept the log, and finishes', async () => {
         const { run: r, gates } = await settle({ kind: 'pass', output: 'ok', log_path: '/w/run/.atlas/checks/tests.log' });
-        expect(r.status).toBe('completed');
+        expect({ status: r.status, park: r.park_reason }).toEqual({ status: 'completed', park: null });
         expect(gates).toEqual([{ verdict: 'pass', exit_code: null, output_tail: 'ok', log_path: '/w/run/.atlas/checks/tests.log' }]);
     });
 
@@ -270,6 +318,154 @@ describe('a Script step on a runner (command.run)', { timeout: 60_000 }, () => {
         expect(r.status).toBe('waiting_for_owner');
         expect(r.park_reason).toBe('The check `pnpm test` could not run: job crashed');
         expect(gates).toEqual([]);
+    });
+
+    it('sends the run variables as env and merges the outputs the runner returns, masked', async () => {
+        const secret = 'out-' + 'printed-s3cr3t-value';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'DEPLOY_TOKEN', value: secret }]);
+        const { run: r } = await settle({ kind: 'pass', output: '', log_path: null, outputs: { x: 'y', leak: `t=${secret}` } });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ x: 'y', 'Tests.x': 'y', leak: 't=***', 'Tests.leak': 't=***' });
+        const payload = sock.of('job.start').find((s) => s.job_type === 'command.run')?.payload as Record<string, unknown>;
+        expect(payload['env']).toEqual({});
+    });
+
+    it('a second Script step sees the first one’s outputs as ATLAS_VAR_* env', async () => {
+        await testDb
+            .updateTable('workflows')
+            .set({
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'one', type: 'script', command: 'make a', label: 'Build', position: pos },
+                        { id: 'two', type: 'script', command: 'make b', label: 'Ship', position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'e1', source: 'start', target: 'one', kind: 'pass' },
+                        { id: 'e2', source: 'one', target: 'two', kind: 'pass' },
+                        { id: 'e3', source: 'two', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            })
+            .where('id', '=', workflowId)
+            .execute();
+        sock.reply = answers({ 'command.run:': { kind: 'pass', output: '', log_path: null, outputs: { status: 'green' } } });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const envs = sock.of('job.start').filter((s) => s.job_type === 'command.run').map((s) => (s.payload as Record<string, unknown>)['env']);
+        expect(envs).toEqual([{}, { ATLAS_VAR_BUILD_STATUS: 'green', ATLAS_VAR_STATUS: 'green' }]);
+    });
+});
+
+describe('runner steps a stopped run left behind', { timeout: 60_000 }, () => {
+    const pos = { x: 0, y: 0 };
+    const oneStep = (step: Record<string, unknown>) =>
+        JSON.stringify({
+            nodes: [{ id: 'start', type: 'start', position: pos }, { id: 'act', label: 'Act', position: pos, ...step }, { id: 'end', type: 'end', position: pos }],
+            edges: [
+                { id: 'e1', source: 'start', target: 'act', kind: 'pass' },
+                { id: 'e2', source: 'act', target: 'end', kind: 'pass' },
+            ],
+        });
+    /** Starts the run, holds `jobType` unanswered, stops the run, then fails that job: nothing must park. */
+    const stopThenFail = async (step: Record<string, unknown>, jobType: string) => {
+        await testDb.updateTable('workflows').set({ graph: oneStep(step) }).where('id', '=', workflowId).execute();
+        sock.reply = (start) => (start.job_type === jobType ? undefined : answers()(start));
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(() => sock.of('job.start').some((j) => j.job_type === jobType), `the ${jobType} job`, 20_000);
+        await cancelWorkflowRun(id);
+        const job = sock.of('job.start').find((j) => j.job_type === jobType)!;
+        sock.receive({ type: 'job.result', job_id: job.job_id, ok: false, error: 'socket closed under it' });
+        await beginsSettled();
+        const r = await run(id);
+        expect({ status: r.status, park_reason: r.park_reason }).toEqual({ status: 'cancelled', park_reason: null });
+        expect(await testDb.selectFrom('workflow_run_events').select('kind').where('workflow_run_id', '=', id).where('kind', '=', 'parked').execute()).toEqual([]);
+    };
+
+    it('a Script step whose runner job fails after the run was stopped parks nothing', async () => {
+        await stopThenFail({ type: 'script', command: 'pnpm test' }, 'command.run');
+    });
+
+    it('an HTTP step whose runner job fails after the run was stopped parks nothing', async () => {
+        await stopThenFail({ type: 'http', http: { method: 'GET', url: 'https://ci.example/slow' } }, 'step.exec');
+    });
+
+    it('a Script step on a multi-repo Task tells the runner which repo each log belongs to', async () => {
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        await testDb.updateTable('items').set({ repo_ids: JSON.stringify(['p1', 'p1-r2']) } as never).where('id', '=', itemId).execute();
+        await testDb.updateTable('workflows').set({ graph: oneStep({ type: 'script', command: 'pnpm test' }) }).where('id', '=', workflowId).execute();
+        sock.reply = answers({ 'command.run:': { kind: 'pass', output: 'ok', log_path: null } });
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const logs = sock.of('job.start').filter((s) => s.job_type === 'command.run').map((s) => (s.payload as Record<string, unknown>)['log']);
+        expect(logs).toEqual([
+            { step_id: 'act', step_label: 'Act', repo_name: expect.any(String) },
+            { step_id: 'act', step_label: 'Act', repo_name: 'repo2' },
+        ]);
+    });
+});
+
+describe('HTTP and Extract steps on a runner (step.exec)', { timeout: 60_000 }, () => {
+    const pos = { x: 0, y: 0 };
+    const graph = (node: Record<string, unknown>) =>
+        JSON.stringify({
+            nodes: [{ id: 'start', type: 'start', position: pos }, { id: 'act', label: 'Act', position: pos, ...node }, { id: 'end', type: 'end', position: pos }],
+            edges: [
+                { id: 'e1', source: 'start', target: 'act', kind: 'pass' },
+                { id: 'e2', source: 'act', target: 'end', kind: 'pass' },
+            ],
+        });
+    const go = async (node: Record<string, unknown>, reply: unknown) => {
+        await testDb.updateTable('workflows').set({ graph: graph(node) }).where('id', '=', workflowId).execute();
+        sock.reply = (start) => {
+            if (start.job_type !== 'step.exec') return answers()(start);
+            if (reply instanceof Error) throw reply;
+            return reply;
+        };
+        const id = await startWorkflowRun(workflowId, itemId, undefined, { runnerId, startedByUserId: userId });
+        await until(async () => (await run(id)).status !== 'running', 'run to settle', 50_000);
+        const gates = await testDb.selectFrom('run_gate_results').select(['verdict', 'command', 'output_tail']).where('workflow_run_id', '=', id).execute();
+        const jobs = sock.of('job.start').filter((s) => s.job_type === 'step.exec');
+        return { id, run: await run(id), gates, jobs };
+    };
+
+    it('an HTTP step sends its spec, vars and resolved secrets to the runner and merges the answer, secrets masked', async () => {
+        const secret = 'api-' + 'k3y-s3cr3t-value';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'API_KEY', value: secret }]);
+        const http = { method: 'GET', url: 'https://ci.example/status', headers: { authorization: 'Bearer {{secret:API_KEY}}' } };
+        const { id, run: r, gates, jobs } = await go({ type: 'http', http }, { kind: 'pass', vars: { status: '200', body: `echo ${secret}` }, summary: `GET https://ci.example/status returned 200` });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ status: '200', 'Act.status': '200', body: 'echo ***' });
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0]?.payload).toMatchObject({ repo_id: '', action: { kind: 'http', spec: http, vars: {}, secrets: { API_KEY: secret } } });
+        expect(gates).toEqual([{ verdict: 'pass', command: 'GET https://ci.example/status', output_tail: 'GET https://ci.example/status returned 200' }]);
+        const stored = await testDb.selectFrom('runner_jobs').select('payload_redacted').where('workflow_run_id', '=', id).where('type', '=', 'step.exec').execute();
+        expect(stored).toHaveLength(1);
+        expect(JSON.stringify(stored)).not.toContain(secret);
+    });
+
+    it('an HTTP step parks check_unavailable when the runner could not make the request, masked', async () => {
+        const secret = 'api-' + 'k3y-s3cr3t-other';
+        await projectEnvFileService.dbUpsert('p1', [{ key: 'API_KEY', value: secret }]);
+        const { run: r } = await go({ type: 'http', http: { method: 'GET', url: 'https://x/', headers: { 'x-key': '{{secret:API_KEY}}' } } }, { kind: 'unavailable', reason: `refused ${secret}` });
+        expect(r.status).toBe('waiting_for_owner');
+        expect(r.park_reason).toContain('could not run (refused ***)');
+        expect(r.park_reason).not.toContain(secret);
+    });
+
+    it('an Extract step reads on the runner, once per repo', async () => {
+        const extract = { file: 'package.json', mode: 'json', pattern: 'version', var: 'version' };
+        const { run: r, jobs } = await go({ type: 'extract', extract }, { kind: 'pass', vars: { version: '1.2.3' }, summary: 'version = 1.2.3 (from package.json)' });
+        expect(r.status).toBe('completed');
+        expect(r.vars).toMatchObject({ version: '1.2.3', 'Act.version': '1.2.3' });
+        expect(jobs.map((j) => j.payload)).toEqual([expect.objectContaining({ repo_id: 'p1', action: { kind: 'extract', spec: extract } })]);
+    });
+
+    it('a failed runner job parks the step, naming the error', async () => {
+        const { run: r } = await go({ type: 'extract', extract: { file: 'a.json', mode: 'json', pattern: 'v', var: 'v' } }, new Error('job crashed'));
+        expect(r.status).toBe('waiting_for_owner');
+        expect(r.park_reason).toContain('job crashed');
     });
 });
 
@@ -446,5 +642,202 @@ describe('runner mode: who a run goes to', { timeout: 60_000 }, () => {
         const comments = await testDb.selectFrom('comments').select('body').where('item_id', '=', itemId).execute();
         expect(comments.map((c) => c.body)).toContain('Runner **laptop** is back: continuing the workflow.');
         expect((await run(stays)).status).toBe('waiting_for_owner');
+    });
+});
+
+describe('runner mode: For-each children and runner slots (fix I3)', { timeout: 60_000 }, () => {
+    const prev = process.env['ATLAS_EXECUTION'];
+    const pos = { x: 0, y: 0 };
+    afterEach(() => {
+        process.env['ATLAS_EXECUTION'] = prev;
+    });
+    beforeEach(async () => {
+        process.env['ATLAS_EXECUTION'] = 'runner';
+        await insertProjectRepo('p1', { id: 'p1-r2', name: 'repo2', git_path: '/srv/r2', git_url: 'https://github.com/o/r2.git' });
+        // Each child: Start → Script (a runner job left unanswered, so it keeps running) → End.
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-child',
+                project_id: 'p1',
+                name: 'Per repo',
+                input_kind: 'repo',
+                push_code: false,
+                raises_pr: false,
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'check', type: 'script', command: 'pnpm test', label: 'Tests', position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'check', kind: 'pass' },
+                        { id: 'b', source: 'check', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+        await testDb
+            .insertInto('workflows')
+            .values({
+                id: 'wf-loop',
+                project_id: 'p1',
+                name: 'All repos',
+                input_kind: 'none',
+                use_worktree: false,
+                graph: JSON.stringify({
+                    nodes: [
+                        { id: 'start', type: 'start', position: pos },
+                        { id: 'loop', type: 'foreach', sub_workflow_id: 'wf-child', max_parallel: 5, position: pos },
+                        { id: 'end', type: 'end', position: pos },
+                    ],
+                    edges: [
+                        { id: 'a', source: 'start', target: 'loop', kind: 'pass' },
+                        { id: 'b', source: 'loop', target: 'end', kind: 'pass' },
+                    ],
+                }),
+            } as never)
+            .execute();
+    });
+    const kids = (parentId: string) =>
+        testDb.selectFrom('workflow_runs').select(['id', 'repo_id', 'runner_id', 'status']).where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
+    const scriptJobs = (s: FakeSocket) => s.of('job.start').filter((j) => j.job_type === 'command.run');
+
+    it('a one-slot runner takes one child; the other repo waits until it finishes', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runnerId).execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => scriptJobs(sock).length === 1, 'the first child to reach its Script step');
+        expect((await kids(parentId)).map((k) => [k.repo_id, k.runner_id])).toEqual([['p1', runnerId]]);
+        expect((await run(parentId)).status).toBe('running');
+
+        // The first child's Script passes: it finishes, and r2 starts in the freed slot.
+        const [job] = scriptJobs(sock);
+        sock.receive({ type: 'job.result', job_id: job!.job_id, ok: true, result: { kind: 'pass', output: '', log_path: null } });
+        await until(async () => (await kids(parentId)).length === 2, 'the second child to start');
+        expect((await kids(parentId)).map((k) => [k.repo_id, k.status])).toEqual([['p1', 'completed'], ['p1-r2', 'running']]);
+    });
+
+    it('a repo waiting for a busy runner shows why on the step, and the reason clears once it starts', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 1 }).where('id', '=', runnerId).execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => scriptJobs(sock).length === 1, 'the first child to reach its Script step');
+        const detail = await workflowsService.getRun(parentId);
+        expect(detail?.foreach[0]).toMatchObject({ pending: 1, waiting_reason: 'No runner can take this now: all runners busy (max_parallel_jobs).' });
+        expect((await run(parentId)).status).toBe('running');
+
+        const [job] = scriptJobs(sock);
+        sock.receive({ type: 'job.result', job_id: job!.job_id, ok: true, result: { kind: 'pass', output: '', log_path: null } });
+        await until(async () => (await kids(parentId)).length === 2, 'the second child to start');
+        expect((await workflowsService.getRun(parentId))?.foreach[0]?.waiting_reason).toBeUndefined();
+    });
+
+    it('parks the parent foreach_failed, naming the reason, when every pending repo is blocked by setup; a resume retries', async () => {
+        await testDb.updateTable('workflows').set({ runner_labels: ['gpu'] }).where('id', '=', 'wf-child').execute();
+        sock.reply = answers({ 'command.run:': undefined });
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+        const parked = await run(parentId);
+        expect(parked).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'loop' });
+        expect(parked.park_reason).toBe('2 repos cannot start: no runner labelled gpu');
+        // The park's event is written after the status flips.
+        const parkedEvent = () => testDb.selectFrom('workflow_run_events').select('park_kind').where('workflow_run_id', '=', parentId).where('kind', '=', 'parked').executeTakeFirst();
+        await until(async () => (await parkedEvent()) !== undefined, 'the parked event');
+        expect((await parkedEvent())?.park_kind).toBe('foreach_failed');
+        expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 2, waiting_reason: 'No runner can take this now: no runner labelled gpu.' });
+        expect(await kids(parentId)).toEqual([]);
+
+        // The Owner fixes the setup and resumes: the repos start.
+        await testDb.updateTable('workflows').set({ runner_labels: [] }).where('id', '=', 'wf-child').execute();
+        await resumeWorkflowRun(parentId);
+        await until(async () => (await kids(parentId)).length === 2, 'both children to start');
+        expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1', 'p1-r2']);
+        expect((await run(parentId)).status).toBe('running');
+    });
+
+    describe('per-repo setup reasons (I1)', () => {
+        const realCaps = { capabilities: { ...SIMULATED_CAPS, simulated: false, gh: true, glab: true } };
+        beforeEach(async () => {
+            // A PR-raising child needs the repo host's CLI logged in on the runner.
+            await testDb.updateTable('workflows').set({ push_code: true, raises_pr: true }).where('id', '=', 'wf-child').execute();
+            // The parent itself delivers nothing, so it needs no login.
+            await testDb.updateTable('workflows').set({ push_code: false, raises_pr: false }).where('id', '=', 'wf-loop').execute();
+            await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', runnerId).execute();
+        });
+
+        it('a repo blocked by a login does not hold up the repos after it', async () => {
+            // p1 is on GitHub (gh not logged in); r2 is on a push-only host that needs no CLI.
+            await testDb.updateTable('project_repos').set({ git_url: 'https://git.example.com/o/r2.git' }).where('id', '=', 'p1-r2').execute();
+            await testDb.updateTable('workflows').set({ graph: sql`jsonb_set(graph, '{nodes,1,max_parallel}', '1')` } as never).where('id', '=', 'wf-loop').execute();
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+            await until(async () => (await kids(parentId)).length === 1, 'the unblocked repo to start');
+            expect((await kids(parentId)).map((k) => k.repo_id)).toEqual(['p1-r2']);
+            expect((await run(parentId)).status).toBe('running');
+            // The pass writes its wait after it inserts the child it started.
+            await until(async () => Boolean((await workflowsService.getRun(parentId))?.foreach[0]?.waiting_reason), 'the wait to be recorded');
+            expect((await workflowsService.getRun(parentId))?.foreach[0]).toMatchObject({ pending: 1, running: 1, waiting_reason: 'No runner can take this now: GitHub CLI not logged in.' });
+        });
+
+        it('parks with the repos actually blocked, grouped by reason, when none can start', async () => {
+            await insertProjectRepo('p1', { id: 'p1-r3', name: 'repo3', git_path: '/srv/r3', git_url: 'https://github.com/o/r3.git' });
+            await insertProjectRepo('p1', { id: 'p1-r4', name: 'repo4', git_path: '/srv/r4', git_url: 'https://gitlab.com/o/r4.git' });
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+            await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+            expect(await run(parentId)).toMatchObject({
+                status: 'waiting_for_owner',
+                park_reason: '3 repos cannot start: GitHub CLI not logged in; 1: GitLab CLI not logged in',
+            });
+            expect(await kids(parentId)).toEqual([]);
+        });
+
+        it('runs the runner-fit queries once per kind of repo in a pass, not once per repo', async () => {
+            for (let i = 3; i <= 8; i++) {
+                await insertProjectRepo('p1', { id: `p1-r${i}`, name: `repo${i}`, git_path: `/srv/r${i}`, git_url: `https://github.com/o/r${i}.git` });
+            }
+            await insertProjectRepo('p1', { id: 'p1-gl', name: 'gl', git_path: '/srv/gl', git_url: 'https://gitlab.com/o/gl.git' });
+            resetRunnerGateway();
+            sock = await connectFake(runnerRow, realCaps);
+            sock.reply = answers({ 'command.run:': undefined });
+            // `runnerFit` is the one query that reads a runner's max_parallel_jobs.
+            const fits: string[] = [];
+            const query = pg.Client.prototype.query;
+            const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
+                const text = typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string } | undefined)?.text;
+                if (text?.includes('"r"."max_parallel_jobs"')) fits.push(text);
+                return (query as (...a: unknown[]) => unknown).apply(this, args);
+            } as never);
+            try {
+                const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+                await until(async () => (await run(parentId)).status !== 'running', 'the parent to park');
+                expect(await run(parentId)).toMatchObject({ park_reason: '8 repos cannot start: GitHub CLI not logged in; 1: GitLab CLI not logged in' });
+            } finally {
+                spy.mockRestore();
+            }
+            // One for the parent's own start, then one per login the 9 repos need (gh, glab).
+            expect(fits).toHaveLength(3);
+        });
+    });
+
+    it('children spread across the runners by live runs', async () => {
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', runnerId).execute();
+        const second = await makeRunner('desktop', userId);
+        await testDb.updateTable('runners').set({ max_parallel_jobs: 5 }).where('id', '=', second.id).execute();
+        const sock2 = new FakeSocket();
+        sock.reply = answers({ 'command.run:': undefined });
+        sock2.reply = answers({ 'command.run:': undefined });
+        await connectFake(second, {}, sock2);
+        const parentId = await startWorkflowRun('wf-loop', null, undefined, { startedByUserId: userId });
+        // A runner-pinned run begins in the background.
+        await until(async () => scriptJobs(sock).length + scriptJobs(sock2).length === 2, 'both children to reach their Script step');
+        const children = await kids(parentId);
+        expect(children.map((k) => k.repo_id)).toEqual(['p1', 'p1-r2']);
+        expect(new Set(children.map((k) => k.runner_id))).toEqual(new Set([runnerId, second.id]));
     });
 });

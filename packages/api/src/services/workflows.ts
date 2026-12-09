@@ -15,6 +15,7 @@ import {
     type IWorkflow,
     type IFailureHint,
     type IWorkflowGraph,
+    type IWorkflowConditionResult,
     type IWorkflowRunDetail,
     type IWorkflowRunSummary,
     type IWorkflowTemplate,
@@ -25,7 +26,7 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { materializeCron } from './cron-materializer.js';
-import { computeNextWorkflowFire, kickWorkflowDispatch } from './workflow-engine.js';
+import { computeNextWorkflowFire, foreachProgress, kickWorkflowDispatch } from './workflow-engine.js';
 import { marketplaceService } from './marketplace.js';
 import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -97,6 +98,11 @@ export function asRunSummary(row: Record<string, unknown>): IWorkflowRunSummary 
         setup_done: row['setup_done'] as boolean,
         pr_url: (row['pr_url'] as string | null) ?? null,
         pr_urls: (row['pr_urls'] as string[] | null) ?? [],
+        // repo_name is joined by the callers that need it (`getRun`: the run itself and its repo children).
+        repo_id: (row['repo_id'] as string | null) ?? null,
+        result: (row['result'] as 'skipped' | null) ?? null,
+        superseded_at: (row['superseded_at'] as string | null) ?? null,
+        repo_name: (row['repo_name'] as string | null) ?? null,
         started_at: row['started_at'] as string,
         updated_at: row['updated_at'] as string,
         finished_at: (row['finished_at'] as string | null) ?? null,
@@ -119,16 +125,24 @@ async function assertValidGraph(
             }
         }
     }
-    const subIds = [...new Set(graph.nodes.flatMap((n) => (n.type === 'subtasks' && n.sub_workflow_id ? [n.sub_workflow_id] : [])))];
+    // Sub-tasks steps run a sub-task workflow, For-each steps a repo workflow;
+    // either one must already exist in the same project (a template creates
+    // its child workflow first, so its `template:` ref is resolved by now).
+    const runsSub = (n: IWorkflowGraph['nodes'][number]) => (n.type === 'subtasks' || n.type === 'foreach') && !!n.sub_workflow_id;
+    const subIds = [...new Set(graph.nodes.flatMap((n) => (runsSub(n) ? [n.sub_workflow_id as string] : [])))];
     if (subIds.length > 0) {
         const subs = await db.selectFrom('workflows').select(['id', 'input_kind', 'project_id']).where('id', 'in', subIds).execute();
         const byId = new Map(subs.map((sw) => [sw.id, sw]));
         for (const node of graph.nodes) {
-            if (node.type !== 'subtasks' || !node.sub_workflow_id) continue;
-            const sub = byId.get(node.sub_workflow_id);
+            if (!runsSub(node)) continue;
+            const sub = byId.get(node.sub_workflow_id as string);
+            const loop = node.type === 'foreach';
             if (!sub) errors.push({ node_id: node.id, message: `Workflow ${node.sub_workflow_id} does not exist` });
-            else if (sub.input_kind !== 'sub_task') errors.push({ node_id: node.id, message: 'Pick a sub-task workflow for this step' });
-            else if (sub.project_id !== w.project_id) errors.push({ node_id: node.id, message: 'The sub-workflow belongs to a different project' });
+            else if (loop && sub.input_kind !== 'repo') errors.push({ node_id: node.id, message: 'Pick a repo workflow for this For-each step' });
+            else if (!loop && sub.input_kind !== 'sub_task') errors.push({ node_id: node.id, message: 'Pick a sub-task workflow for this step' });
+            else if (sub.project_id !== w.project_id) {
+                errors.push({ node_id: node.id, message: loop ? 'The loop workflow belongs to a different project' : 'The sub-workflow belongs to a different project' });
+            }
         }
     }
     const [first] = errors;
@@ -220,6 +234,28 @@ async function runCost(runIds: string[]): Promise<number> {
         .where('workflow_run_id', 'in', runIds)
         .executeTakeFirst();
     return Number(row?.total ?? 0);
+}
+
+/**
+ * A run's Condition evaluations, oldest first. The engine records each as a
+ * `condition` run event whose reason ends in ` | true` or ` | false` after the
+ * expression and the value it read; the run page marks the step and lists them.
+ */
+async function conditionResults(runId: string): Promise<IWorkflowConditionResult[]> {
+    const rows = await db
+        .selectFrom('workflow_run_events')
+        .select(['node_id', 'reason', 'created_at'])
+        .where('workflow_run_id', '=', runId)
+        .where('kind', '=', 'condition')
+        .orderBy('created_at', 'asc')
+        .orderBy('id', 'asc')
+        .execute();
+    return rows.flatMap((r) => {
+        const reason = r.reason ?? '';
+        const cut = reason.lastIndexOf(' | ');
+        if (!r.node_id || cut < 0) return [];
+        return [{ node_id: r.node_id, result: reason.slice(cut + 3) === 'true', detail: reason.slice(0, cut), at: new Date(r.created_at).toISOString() }];
+    });
 }
 
 export const workflowsService = {
@@ -644,6 +680,8 @@ export const workflowsService = {
             .selectAll('wr')
             .select('i.title as item_title')
             .where('wr.workflow_id', '=', workflowId)
+            // A For-each child is listed under its parent's run, not as a run of its own.
+            .where('wr.foreach_child', '=', false)
             .where(workWhere(work, ...workflowRunWorkCols('wr')))
             .orderBy('wr.started_at', 'desc')
             .limit(limit)
@@ -664,14 +702,21 @@ export const workflowsService = {
         return rows.map((r) => asRunSummary(r as never));
     },
 
+    /** Whether the run exists: a route that only needs its 404 (its authz rule already checked access) reads one key, not the detail. */
+    async runExists(runId: string): Promise<boolean> {
+        return (await db.selectFrom('workflow_runs').select('id').where('id', '=', runId).executeTakeFirst()) !== undefined;
+    },
+
     async getRun(runId: string): Promise<IWorkflowRunDetail | null> {
         const row = await db
             .selectFrom('workflow_runs as wr')
             .innerJoin('workflows as w', 'w.id', 'wr.workflow_id')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
             .leftJoin('items as pi', 'pi.id', 'i.parent_id')
+            // A For-each child is named by its repo (the run page's title).
+            .leftJoin('project_repos as pr', 'pr.id', 'wr.repo_id')
             .selectAll('wr')
-            .select(['i.title as item_title', 'w.name as workflow_name'])
+            .select(['i.title as item_title', 'w.name as workflow_name', 'pr.name as repo_name'])
             // authz-routes `ownerOf`: a sub-task's own owner, else its Task's.
             .select((eb) => eb.fn.coalesce('i.owner_user_id', 'pi.owner_user_id').as('item_owner_user_id'))
             .where('wr.id', '=', runId)
@@ -699,20 +744,30 @@ export const workflowsService = {
             .where('ar.workflow_run_id', '=', runId)
             .orderBy('ar.created_at', 'asc')
             .execute();
-        const children = await db
+        const kids = await db
             .selectFrom('workflow_runs as wr')
             .leftJoin('items as i', 'i.id', 'wr.item_id')
+            .leftJoin('project_repos as pr', 'pr.id', 'wr.repo_id')
             .selectAll('wr')
-            .select('i.title as item_title')
+            .select(['i.title as item_title', 'pr.name as repo_name'])
             .where('wr.parent_workflow_run_id', '=', runId)
             .orderBy('wr.started_at', 'asc')
+            .orderBy('wr.id', 'asc')
             .execute();
+        // Sub-task runs, and For-each children (every attempt per repo, a retry's included).
+        const children = kids.filter((c) => !c.foreach_child);
+        const repoChildren = kids.filter((c) => c.foreach_child);
         return {
             ...asRunSummary(row as never),
+            // Only the run itself carries its vars: up to 256 x 4 KB, they would repeat per list row and per child.
+            vars: (row.vars as Record<string, string> | null) ?? {},
             workflow_name: row.workflow_name,
             item_owner_user_id: row.item_owner_user_id ?? null,
             children: children.map((c) => asRunSummary(c as never)),
-            total_cost_usd: await runCost([runId, ...children.map((c) => c.id)]),
+            foreach: await foreachProgress(row),
+            repo_children: repoChildren.map((c) => asRunSummary(c as never)),
+            conditions: await conditionResults(runId),
+            total_cost_usd: await runCost([runId, ...kids.map((c) => c.id)]),
             steps: steps.map((s) => ({
                 id: s.id,
                 node_id: s.node_id ?? null,

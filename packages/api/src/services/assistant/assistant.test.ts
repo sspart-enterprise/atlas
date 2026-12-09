@@ -113,10 +113,16 @@ describe('a turn', () => {
 
     it('finds tools, asks before changing agents or workflows, then builds them once approved (ADR 0051)', async () => {
         const c = await conversationsService.create(ADMIN);
-        const approve = async () => {
+        // Approving runs the held call, then tells the model in a turn of its own, in the
+        // background. The next message waits for that turn to end: until then the
+        // conversation is busy and a new one gets the 409 "still answering".
+        const approve = async (reply: string) => {
             const pending = (await conversationsService.get(c.id))?.approvals.find((a) => a.status === 'pending');
             await conversationsService.decide(pending?.id ?? '', ADMIN, 'approve');
-            await vi.waitFor(async () => expect((await conversationsService.get(c.id))?.approvals.every((a) => a.status !== 'pending' && a.status !== 'approved')).toBe(true));
+            await vi.waitFor(async () => {
+                expect((await conversationsService.get(c.id))?.messages.at(-1)?.content).toBe(reply);
+                expect((await testDb.selectFrom('chat_conversations').select('busy_until').where('id', '=', c.id).executeTakeFirstOrThrow()).busy_until).toBeNull();
+            }, { timeout: 10_000 });
             return (await conversationsService.get(c.id))?.approvals.find((a) => a.id === pending?.id);
         };
 
@@ -133,7 +139,7 @@ describe('a turn', () => {
         expect(tools[1]).toMatch(/Waiting for the user to approve/);
         expect(tools[2]).toMatch(/unknown tool/);
         expect(await testDb.selectFrom('agents').select('id').where('id', '=', 'doc-writer').executeTakeFirst()).toBeUndefined();
-        expect(await approve()).toMatchObject({ tool_name: 'create_agent', status: 'done' });
+        expect(await approve('Doc Writer is ready.')).toMatchObject({ tool_name: 'create_agent', status: 'done' });
         expect(await testDb.selectFrom('agents').select('id').where('id', '=', 'doc-writer').executeTakeFirst()).toBeDefined();
 
         useScript(
@@ -142,7 +148,7 @@ describe('a turn', () => {
             new AIMessage('The Docs workflow exists.'),
         );
         await runTurn(c.id, ADMIN, { kind: 'user', text: 'now a docs workflow: writer, then lint, back on fail' });
-        expect(await approve()).toMatchObject({ tool_name: 'create_workflow', status: 'done' });
+        expect(await approve('The Docs workflow exists.')).toMatchObject({ tool_name: 'create_workflow', status: 'done' });
         const wf = await testDb.selectFrom('workflows').select(['id', 'graph']).where('name', '=', 'Docs').executeTakeFirstOrThrow();
         const graph = wf.graph as unknown as { nodes: Array<{ type: string; agent_id?: string }>; edges: Array<{ kind: string }> };
         expect(graph.nodes.map((n) => n.type)).toEqual(['start', 'agent', 'script', 'end']);

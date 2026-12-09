@@ -723,7 +723,8 @@ export function attachRunnerSocket(socket: ISocket, runner: RunnerRow): void {
 }
 
 /** Payload keys that never reach `runner_jobs.payload_redacted`. */
-const SECRET_KEYS = new Set(['run_token', 'session_token', 'setup', 'redact', 'bundle', 'home_files', 'body', 'prompt', 'body_sh', 'evidence', 'initial_prompt']);
+// `action`: a step.exec HTTP action carries resolved secrets; `env`: a command's run variables.
+const SECRET_KEYS = new Set(['run_token', 'session_token', 'setup', 'redact', 'bundle', 'home_files', 'body', 'prompt', 'body_sh', 'evidence', 'initial_prompt', 'action', 'env']);
 
 function redactPayload(payload: unknown): Record<string, unknown> {
     if (!payload || typeof payload !== 'object') return {};

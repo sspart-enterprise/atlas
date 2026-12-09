@@ -260,10 +260,26 @@ describe('writeCurrentTask', () => {
         ).rejects.toThrow(/not found/i);
     });
 
+    it('lists run variables in a Run variables section, and omits it when there are none', async () => {
+        const withVars = await writeCurrentTask({ worktreePath, userPrompt: 'hi', runVars: { tf: 'net10.0' } });
+        expect(readFileSync(withVars.currentTaskPath, 'utf8')).toContain('## Run variables\n');
+        expect(readFileSync(withVars.currentTaskPath, 'utf8')).toContain('- `tf`: "net10.0"');
+        const none = await writeCurrentTask({ worktreePath, userPrompt: 'hi', runVars: {} });
+        expect(readFileSync(none.currentTaskPath, 'utf8')).not.toContain('Run variables');
+    });
+
+    it('writes run variables alone when there is no item and no prompt (a For-each child)', async () => {
+        const out = await writeCurrentTask({ worktreePath, runVars: { repo_name: 'api' } });
+        const md = readFileSync(out.currentTaskPath, 'utf8');
+        expect(md).toContain('# Current Task');
+        expect(md).toContain('- `repo_name`: "api"');
+    });
+
     it('throws when neither issueType+issueId nor userPrompt is provided', async () => {
         await expect(
             writeCurrentTask({ worktreePath }),
         ).rejects.toThrow(/at least one of/i);
+        await expect(writeCurrentTask({ worktreePath, runVars: {} })).rejects.toThrow(/at least one of/i);
     });
 
     it('throws when userPrompt is whitespace-only (treated as no prompt)', async () => {

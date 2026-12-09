@@ -194,6 +194,8 @@ export const WORKFLOW_PARK_KIND_LABELS: Record<WorkflowParkKind, string> = {
     wiring_gap: 'Workflow wiring gap',
     subtask_waiting: 'Sub-task waiting for you',
     runner_offline: 'Runner went offline',
+    foreach_failed: 'A repo run needs you',
+    missing_var: 'Condition variable not set',
     other: 'Other',
 };
 

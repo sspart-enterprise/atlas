@@ -11,7 +11,7 @@ export const REPO_LIST_PAGES = 10;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /** An https URL without userinfo or a trailing slash; null for anything else. */
-export function httpsCloneUrl(href: unknown): string | null {
+function httpsCloneUrl(href: unknown): string | null {
     const s = str(href);
     if (!s) return null;
     try {

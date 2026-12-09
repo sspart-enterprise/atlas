@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -25,7 +25,7 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { WorkItemTable, type WorkItemTableRow } from './WorkItemTable.js';
-import { AddPrLinkDialog } from './AddPrLinkDialog.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 
@@ -33,6 +33,9 @@ import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
 import type { AgentSummary } from '../api/types.js';
 import { safeHref } from '../utils/safeHref.js';
+
+// Opens only from Add PR link: kept out of the detail pages' first-visit bundle.
+const AddPrLinkDialog = lazyNamed(() => import('./AddPrLinkDialog.js'), 'AddPrLinkDialog');
 
 interface Props {
     issueType: IssueType;
@@ -140,7 +143,8 @@ export function RelatedItemsCard({
     const deleteLink = useDeleteIssueLink(issueType, issueId);
     const deleteExtLink = useDeleteIssueExternalLink(issueType, issueId);
     const toast = useToast();
-    const [addPrOpen, setAddPrOpen] = useState(false);
+    // null until first opened (its chunk loads then); kept mounted afterwards so it can animate closed.
+    const [addPrOpen, setAddPrOpen] = useState<boolean | null>(null);
     const [unlinkingPr, setUnlinkingPr] = useState<IItemExternalLink | null>(null);
 
     const currentUser = useCurrentUser();
@@ -657,12 +661,11 @@ export function RelatedItemsCard({
                 />
             )}
 
-            <AddPrLinkDialog
-                open={addPrOpen}
-                onClose={() => setAddPrOpen(false)}
-                issueType={issueType}
-                issueId={issueId}
-            />
+            {addPrOpen !== null && (
+                <Suspense fallback={null}>
+                    <AddPrLinkDialog open={addPrOpen} onClose={() => setAddPrOpen(false)} issueType={issueType} issueId={issueId} />
+                </Suspense>
+            )}
             <ConfirmActionModal
                 open={unlinkingPr !== null}
                 title="Remove this PR link?"

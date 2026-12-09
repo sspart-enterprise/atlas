@@ -10,6 +10,8 @@ import {
     type IProjectRepo,
     type IRunnerCheckoutRef,
     type IRunnerRepo,
+    type IStepExecAction,
+    type IStepExecResult,
     type IWorkflowGraph,
 } from '@atlas/shared';
 import { sql } from 'kysely';
@@ -127,6 +129,7 @@ export async function runnerCommand(
     repo: IProjectRepo,
     command: string,
     log: { step_id: string; step_label: string; repo_name?: string },
+    env: Record<string, string> = {},
 ): Promise<ICommandRunResult> {
     const { ref } = await checkoutRef(run);
     let mask: string[];
@@ -143,12 +146,29 @@ export async function runnerCommand(
     const result = await callRunner<ICommandRunResult>(
         runnerOf(run),
         'command.run',
-        { ...ref, repo_id: repo.id, command, timeout_ms: timeout, redact, log },
+        { ...ref, repo_id: repo.id, command, timeout_ms: timeout, redact, log, env },
         { workflowRunId: run.id, timeoutMs: timeout + 60_000 },
     ).catch((err: unknown) => {
         throw maskRunnerError(err, mask);
     });
-    return 'output' in result ? { ...result, output: redactSecretValues(result.output, mask) } : { ...result, reason: redactSecretValues(result.reason, mask) };
+    if (!('output' in result)) return { ...result, reason: redactSecretValues(result.reason, mask) };
+    const { outputs, ...rest } = result;
+    return {
+        ...rest,
+        output: redactSecretValues(rest.output, mask),
+        ...(outputs ? { outputs: Object.fromEntries(Object.entries(outputs).map(([k, v]) => [k, redactSecretValues(String(v), mask)])) } : {}),
+    };
+}
+
+/**
+ * `step.exec`: an HTTP or Extract step on the runner's network and checkout.
+ * An HTTP action carries the secrets its spec names, already resolved; the
+ * caller masks the result with every secret the run can see.
+ */
+export async function runnerStepExec(run: IRunRef, repoId: string, action: IStepExecAction): Promise<IStepExecResult> {
+    const { ref } = await checkoutRef(run);
+    const timeoutMs = action.kind === 'http' ? ((action.spec.timeout_s ?? 30) + 60) * 1000 : 5 * 60_000;
+    return callRunner<IStepExecResult>(runnerOf(run), 'step.exec', { ...ref, repo_id: repoId, action }, { workflowRunId: run.id, timeoutMs });
 }
 
 export { RUNNER_WAIT };
@@ -177,8 +197,17 @@ async function prLogins(projectId: string | null, repoIds: string[] | null): Pro
     );
 }
 
-/** What `max_parallel_jobs` limits: top-level workflow runs running on the runner. */
-const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running' and w.parent_workflow_run_id is null)`;
+/**
+ * What `max_parallel_jobs` limits: the workflow runs running on the runner.
+ * Top-level runs and For-each children (`foreach_child`, each with its own runner and
+ * checkout) count; a sub-task's run shares its Task run's slot. A run sitting
+ * on a For-each step only waits for its children, so it holds no slot there:
+ * otherwise a parent on a one-slot runner would block every child of its own.
+ */
+const LIVE_RUNS = sql<string>`(select count(*) from workflow_runs w where w.runner_id = r.id and w.status = 'running'
+    and (w.parent_workflow_run_id is null or w.foreach_child)
+    and not exists (select 1 from jsonb_array_elements(w.graph_snapshot->'nodes') n
+                    where n->>'id' = w.current_node_id and n->>'type' = 'foreach'))`;
 
 export type FitWorkflow = { graph: IWorkflowGraph; raises_pr: boolean; push_code: boolean; runner_labels: string[] };
 

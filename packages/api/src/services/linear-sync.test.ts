@@ -335,6 +335,24 @@ describe('pull', () => {
         expect(rows.map((r) => r.linear_id).sort()).toEqual(issues.map((i) => i.id).sort());
     });
 
+    it('a start in Linear is stored only; completed while already Draft notifies without a transition', async () => {
+        await addSource();
+        issues = [lnIssue()];
+        await sync();
+        const task = await taskOf();
+        const before = (await notes()).length;
+        issues = [lnIssue({ state: { type: 'started' } })];
+        await sync();
+        expect(await lnRow()).toMatchObject({ state_type: 'started' });
+        expect((await taskOf()).status).toBe('ready');
+        expect(await notes()).toHaveLength(before);
+        await setStatus(task.id, 'draft');
+        issues = [lnIssue({ state: { type: 'completed' } })];
+        await sync();
+        expect((await taskOf()).status).toBe('draft');
+        expect((await notes()).slice(before).map((n) => n.message)).toEqual([`ENG-12 was completed in Linear: ${task.id} moved to Draft`]);
+    });
+
     it('M4: an issue completed during an outage is listed next pass and its Ready Task goes to Draft once', async () => {
         await addSource();
         issues = [lnIssue()];
@@ -751,6 +769,45 @@ describe('personal sources (migration 053)', () => {
         await setStatus((await taskOf()).id, 'in_progress');
         await sync();
         expect(calls.filter((c) => c.op === 'AtlasCommentCreate').map((c) => c.auth)).toEqual([KEY]);
+    });
+
+    it("a member's refused filter is recorded and skipped; a rate limit stops the pass; a Disconnect pauses the source", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M2, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M2, 'tok-m2');
+        issues = [lnIssue()];
+        fail.set('AtlasIssues', REFUSED);
+        await sync();
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: false, last_sync_message: expect.stringContaining('Argument invalid') });
+        expect((await source(id)).last_sync_message).toContain('2 member filters skipped');
+        fail.set('AtlasIssues', RATELIMITED);
+        await sync();
+        expect((await queryRow(M1)).last_sync_ok).toBe(false);
+        expect((await source(id)).last_sync_message).not.toContain('member filter skipped');
+        fail.clear();
+        await linearSync.clearKey();
+        calls = [];
+        await sync();
+        expect(issueCalls()).toHaveLength(0);
+    });
+
+    it("a member's refused token stops only their own push rows", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        issues = [lnIssue()];
+        fail.set('AtlasCommentCreate', BAD_KEY);
+        await sync();
+        expect((await source(id)).last_sync_message).toContain('Could not comment on ENG-12');
+        expect(posted).toEqual([]);
+    });
+
+    it('updates a personal source with a workflow; a non-numeric id is no source', async () => {
+        const id = await personalSetup();
+        expect(await linearSync.updateSource('p1', id, { workflow_id: 'wf2', personal: true })).toMatchObject({ workflow_id: 'wf2', personal: true });
+        await expect(linearSync.getMyQuery(M1, Number.NaN)).rejects.toMatchObject({ status: 404 });
     });
 
     it("my-query: validated on the member token, Linear's refusal and no connection are 400s, workflow kept when omitted", async () => {

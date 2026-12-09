@@ -83,15 +83,50 @@ function compressedImmutableAssets(): Plugin {
   };
 }
 
-// Audit 2026-06-09 — bundle visualizer behind `--mode analyze`.
-// `pnpm -F @atlas/web build --mode analyze` writes `dist/stats.html`
-// (gzip + brotli sizes per chunk) for inspecting bundle composition
-// without changing the standard build output. Default mode never
-// emits the report and never bundles the plugin.
+// React's runtime. use-sync-external-store is React's own shim, shared by
+// recharts (react-redux) and the workflow canvas (zustand); elsewhere it
+// folds into recharts and drags it into every canvas page.
+const REACT_VENDOR = /[\\/](?:react|react-dom|scheduler|react-is|use-sync-external-store)@/;
+
+function vendorChunk(id: string): string | null {
+  if (id.includes('node_modules')) {
+    // Split MUI into 4 buckets so each page only pays for the
+    // surface it actually uses. Check icons and form/feedback FIRST,
+    // then fall through to mui-core for everything else in @mui.
+    //
+    // NOTE: Vite resolves deep @mui/material/* imports via the
+    // package.json `exports` field to `./esm/<Component>/…` (ESM
+    // condition). The module IDs therefore contain `/esm/` between
+    // the package root and the component folder. Match using a regex
+    // that accepts both the direct path and the esm sub-path so the
+    // rules stay future-proof if MUI restructures its exports.
+    if (id.includes('@mui/icons-material')) return 'mui-icons';
+    if (
+      /\/@mui\/material(?:\/esm)?\/(?:TextField|Select|MenuItem|Autocomplete|Checkbox|Radio(?:Group)?|Switch|FormControl|InputLabel|FormHelperText|FormGroup|FormControlLabel|Slider)/.test(id)
+    ) return 'mui-form';
+    if (
+      /\/@mui\/material(?:\/esm)?\/(?:Dialog(?:Actions|Content|ContentText|Title)?|Modal|Drawer|Snackbar|Alert(?:Title)?|Tooltip|Popover|Popper|Backdrop|CircularProgress|LinearProgress|Skeleton)/.test(id)
+    ) return 'mui-feedback';
+    if (id.includes('@mui')) return 'mui-core';
+    if (id.includes('@tanstack/react-query')) return 'query';
+    // The d3 modules both the workflow canvas (@xyflow) and recharts use.
+    // Unnamed, they fold into the recharts chunk and every canvas page
+    // downloads all of recharts for them.
+    if (/[\\/]d3-(?:color|ease|interpolate|timer)@/.test(id)) return 'd3-shared';
+    if (id.includes('recharts')) return 'recharts';
+  }
+  return null;
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     compressedImmutableAssets(),
+    // Audit 2026-06-09 — bundle visualizer behind `--mode analyze`.
+    // `pnpm -F @atlas/web build --mode analyze` writes `dist/stats.html`
+    // (gzip + brotli sizes per chunk) for inspecting bundle composition
+    // without changing the standard build output. Default mode never
+    // emits the report and never bundles the plugin.
     ...(mode === 'analyze'
       ? [
           visualizer({
@@ -167,7 +202,8 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     // Don't ship sourcemaps to the production bundle — they leak source
     // paths and roughly double the artifact size. Pages are already
-    // code-split via `lazyNamed`, so manualChunks just pulls the largest
+    // code-split via `lazyNamed`, so the `codeSplitting.groups` below
+    // (`react-vendor`, then `vendorChunk`) just pull the largest
     // shared deps into stable chunks the browser can long-cache.
     sourcemap: false,
     rollupOptions: {
@@ -213,32 +249,18 @@ export default defineConfig(({ mode }) => ({
         // graph throws `Cannot set properties of undefined (setting
         // 'Activity')` at load time. Catching everything by id keeps
         // react-vendor dependency-free and resolves the cycle.
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (/[\\/](?:react|react-dom|scheduler|react-is)@/.test(id)) {
-              return 'react-vendor';
-            }
-            // Split MUI into 4 buckets so each page only pays for the
-            // surface it actually uses. Check icons and form/feedback FIRST,
-            // then fall through to mui-core for everything else in @mui.
-            //
-            // NOTE: Vite resolves deep @mui/material/* imports via the
-            // package.json `exports` field to `./esm/<Component>/…` (ESM
-            // condition). The module IDs therefore contain `/esm/` between
-            // the package root and the component folder. Match using a regex
-            // that accepts both the direct path and the esm sub-path so the
-            // rules stay future-proof if MUI restructures its exports.
-            if (id.includes('@mui/icons-material')) return 'mui-icons';
-            if (
-              /\/@mui\/material(?:\/esm)?\/(?:TextField|Select|MenuItem|Autocomplete|Checkbox|Radio(?:Group)?|Switch|FormControl|InputLabel|FormHelperText|FormGroup|FormControlLabel|Slider)/.test(id)
-            ) return 'mui-form';
-            if (
-              /\/@mui\/material(?:\/esm)?\/(?:Dialog(?:Actions|Content|ContentText|Title)?|Modal|Drawer|Snackbar|Alert(?:Title)?|Tooltip|Popover|Popper|Backdrop|CircularProgress|LinearProgress|Skeleton)/.test(id)
-            ) return 'mui-feedback';
-            if (id.includes('@mui')) return 'mui-core';
-            if (id.includes('@tanstack/react-query')) return 'query';
-            if (id.includes('recharts')) return 'recharts';
-          }
+        //
+        // Rolldown runs `manualChunks` as one group that also captures each
+        // matched module's dependencies, first come first served, so the
+        // MUI modules took React itself (react, react-dom, jsx-runtime,
+        // react-is) into mui-core and react-vendor imported back from it.
+        // React gets its own group at a higher priority so it is claimed
+        // before any library that depends on it.
+        codeSplitting: {
+          groups: [
+            { name: 'react-vendor', test: REACT_VENDOR, priority: 1 },
+            { name: vendorChunk },
+          ],
         },
       },
     },

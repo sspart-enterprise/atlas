@@ -207,6 +207,10 @@ describe('credentialsService — github_app kind', () => {
         await expect(
             credentialsService.create({ ...base, bot_info: { app_config: '{nope', pem: TEST_PEM } }),
         ).rejects.toThrow(/could not read app-config.json \(uploaded\)/);
+        // Valid JSON that is not an object (a bare null or array is a mistaken file, not a config).
+        await expect(
+            credentialsService.create({ ...base, bot_info: { app_config: 'null', pem: TEST_PEM } }),
+        ).rejects.toThrow('app-config.json (uploaded) is not a JSON object');
         await expect(
             credentialsService.create({ ...base, bot_info: { app_config: '{"slug":"x"}', pem: TEST_PEM } }),
         ).rejects.toThrow('app-config.json (uploaded) is missing a positive integer "id" field');
@@ -762,6 +766,9 @@ describe('credentialsService — bot folder, mint and update edges', () => {
         const pat = await credentialsService.create(patInput);
         await expect(credentialsService.update(pat.id, { app_installation_owner: 'x' })).rejects.toThrow(
             /Fields not valid for PAT credentials: app_installation_owner/,
+        );
+        await expect(credentialsService.update(pat.id, { bot_info: { app_config: '{"id":1}', pem: 'x' } })).rejects.toThrow(
+            /Fields not valid for PAT credentials: bot_info$/,
         );
     });
 

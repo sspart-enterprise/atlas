@@ -876,6 +876,9 @@ export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     'GET /api/workflow-runs/:id/diff/file': viewer(workflowRunParam, { scope: workflowRunT }),
     'POST /api/workflow-runs/:id/stop': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
     'POST /api/workflow-runs/:id/resume': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
+    // For-each bulk actions: the same rule as stop and resume.
+    'POST /api/workflow-runs/:id/foreach/cancel-waiting': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
+    'POST /api/workflow-runs/:id/foreach/retry-failed': member(workflowRunParam, { check: ownTask(runItem), scope: workflowRunT }),
     'GET /api/items/:id/workflow-runs': viewer(ITEM, OWN_ITEM),
     'PUT /api/items/:id/workflow': member(ITEM, OWN_ITEM),
     'POST /api/workflows/:id/queue': bulkItemsMember,

@@ -93,7 +93,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                             // Sub-tasks step, so it has no trigger of its own.
                             onClick={() =>
                                 onChange(
-                                    k === 'sub_task'
+                                    k === 'sub_task' || k === 'repo'
                                         ? { input_kind: k, trigger: 'manual' }
                                         : { input_kind: k }
                                 )

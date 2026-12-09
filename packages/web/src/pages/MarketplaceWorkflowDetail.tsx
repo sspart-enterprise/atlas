@@ -38,7 +38,6 @@ import { formatDate } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useCatalogAgentsById, useKnownAgentsById } from './marketplace/MarketplaceWorkflows.js';
 import { importDetail } from './workflows/ImportWorkflowDialog.js';
-import { NewWorkflowDialog } from './workflows/NewWorkflowDialog.js';
 import type { ICanvasContext } from './workflows/WorkflowNodes.js';
 import {
     INPUT_KIND_LABEL,
@@ -49,6 +48,8 @@ import {
     templateAgentIds,
 } from './workflows/labels.js';
 
+// It pulls the shared workflow schemas (zod): loaded when Use is pressed.
+const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
 const WorkflowGraphPreview = lazyNamed(
     () => import('./marketplace/WorkflowGraphPreview.js'),
     'WorkflowGraphPreview'
@@ -473,11 +474,9 @@ export function MarketplaceWorkflowDetail() {
                         onClose={() => setUseOpen(false)}
                     />
                 ) : (
-                    <NewWorkflowDialog
-                        open
-                        templateId={templateId}
-                        onClose={() => setUseOpen(false)}
-                    />
+                    <Suspense fallback={null}>
+                        <NewWorkflowDialog open templateId={templateId} onClose={() => setUseOpen(false)} />
+                    </Suspense>
                 ))}
             <ConfirmActionModal
                 open={unpublishOpen}

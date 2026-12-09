@@ -2,8 +2,9 @@
 //
 //   workflow.json          the workflow's portable fields (no id, no project)
 //                          and `format_version`
-//   workflows/<ref>.json   each sub-workflow its Sub-tasks steps run; those
-//                          steps' `sub_workflow_id` is the bundle-local <ref>
+//   workflows/<ref>.json   each sub-workflow its Sub-tasks steps run and each
+//                          loop workflow its For-each steps run; those steps'
+//                          `sub_workflow_id` is the bundle-local <ref>
 //   agents/<agent-id>/     every agent the graphs use, in the agent bundle
 //                          format (`agent-bundle.ts`)
 
@@ -69,8 +70,9 @@ const WORKFLOW_BUNDLE_FORMAT = 1;
 const bad = (message: string) => new ApiError('validation_error', `Workflow bundle: ${message}`, 400);
 const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
 
+/** The workflows the graph runs: a Sub-tasks step's sub-workflow, a For-each step's loop workflow. */
 function subRefs(graph: IWorkflowGraph): string[] {
-    return [...new Set(graph.nodes.flatMap((n) => (n.type === 'subtasks' && n.sub_workflow_id ? [n.sub_workflow_id] : [])))];
+    return [...new Set(graph.nodes.flatMap((n) => ((n.type === 'subtasks' || n.type === 'foreach') && n.sub_workflow_id ? [n.sub_workflow_id] : [])))];
 }
 
 function agentRefs(graphs: IWorkflowGraph[]): string[] {

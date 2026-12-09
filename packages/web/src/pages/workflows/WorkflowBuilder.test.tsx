@@ -482,6 +482,14 @@ describe('WorkflowBuilder', () => {
         expect(screen.getByRole('button', { name: /run now/i })).toBeDisabled();
     });
 
+    it('will not run a repo (loop) workflow on its own', async () => {
+        // A repo workflow runs only from a For-each step; the API refuses any
+        // other start, so Run now is not offered as if it could.
+        mount(makeWorkflow({ input_kind: 'repo', trigger: 'manual' }));
+        await screen.findByTestId('workflow-canvas');
+        expect(screen.getByRole('button', { name: /run now/i })).toBeDisabled();
+    });
+
     // ─── Delete ─────────────────────────────────────────────────────────────
 
     it('deletes the workflow after the confirmation and leaves the page', async () => {
@@ -551,6 +559,8 @@ describe('WorkflowBuilder', () => {
         await user.click(screen.getByRole('tab', { name: 'Runs' }));
 
         expect(await screen.findByText(/No runs yet/i)).toBeInTheDocument();
+        // The lazy tab has landed: its loading placeholder is gone.
+        expect(screen.queryByTestId('wf-tab-loading')).not.toBeInTheDocument();
         expect(screen.queryByTestId('workflow-canvas')).not.toBeInTheDocument();
         // The header stays — it belongs to the workflow, not to the tab.
         expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
@@ -573,6 +583,44 @@ describe('WorkflowBuilder', () => {
 
     // Dragging anything else (a file, selected text) over the canvas must not
     // conjure a node out of an unreadable payload.
+    it('adds a Condition node when its chip is dropped, and selects it', async () => {
+        mount(makeWorkflow());
+        const canvas = await screen.findByTestId('workflow-canvas');
+        fireEvent.drop(canvas, {
+            dataTransfer: dataTransfer(JSON.stringify({ type: 'condition' })),
+            clientX: 120,
+            clientY: 90,
+        });
+        await waitFor(() =>
+            expect(document.querySelectorAll('.react-flow__node[data-id^="condition"]')).toHaveLength(1)
+        );
+        expect(await screen.findByRole('heading', { name: 'Condition step' })).toBeInTheDocument();
+        // A fresh Condition has no expression: the client validator says so.
+        expect(await screen.findByTestId('graph-errors')).toBeInTheDocument();
+    });
+
+    it('adds HTTP and Extract nodes with the name and settings the validator wants', async () => {
+        const user = userEvent.setup();
+        mount(makeWorkflow());
+        await user.click(await screen.findByRole('button', { name: 'Add HTTP request' }));
+        expect(await screen.findByRole('heading', { name: 'HTTP step' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Name')).toHaveValue('http');
+        await user.click(screen.getByRole('button', { name: 'Add Extract' }));
+        expect(await screen.findByRole('heading', { name: 'Extract step' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Name')).toHaveValue('extract');
+    });
+
+    it('offers For each repo only on a project workflow', async () => {
+        mount(makeWorkflow({ input_kind: 'none' }));
+        expect(await screen.findByRole('button', { name: 'Add For each repo' })).toBeInTheDocument();
+    });
+
+    it('does not offer For each repo on a Task workflow', async () => {
+        mount(makeWorkflow({ input_kind: 'item' }));
+        await screen.findByRole('button', { name: 'Add Condition' });
+        expect(screen.queryByRole('button', { name: 'Add For each repo' })).toBeNull();
+    });
+
     it('ignores a drop that carries no palette payload', async () => {
         mount(makeWorkflow());
         const canvas = await screen.findByTestId('workflow-canvas');

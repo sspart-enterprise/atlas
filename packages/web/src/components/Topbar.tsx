@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
@@ -8,9 +8,12 @@ import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferen
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { useSSEStatus } from '../hooks/useSSE.js';
-import { NotificationStatusPopover } from './NotificationStatusPopover.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { SimulatedBadge } from './SimulatedBadge.js';
 import { HeaderMascot } from './HeaderMascot.js';
+
+// Opens on the bell: kept out of the startup bundle.
+const NotificationStatusPopover = lazyNamed(() => import('./NotificationStatusPopover.js'), 'NotificationStatusPopover');
 
 interface Props {
     onShortcutsOpen?: () => void;
@@ -24,6 +27,12 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
     const sseState = useSSEStatus();
     const notificationsConnected = isExternalChannelConnected(prefs);
     const [notificationsAnchor, setNotificationsAnchor] = useState<HTMLElement | null>(null);
+    // null until first opened (its chunk loads then); kept mounted afterwards so it can animate closed.
+    const [notificationsOpen, setNotificationsOpen] = useState<boolean | null>(null);
+    const openNotifications = (el: HTMLElement) => {
+        setNotificationsAnchor(el);
+        setNotificationsOpen(true);
+    };
 
     // Use semantic tokens (which Mercury preserves) rather than the brand-hue
     // aliases (which collapse to the accent). The Live pill is a status
@@ -145,12 +154,12 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 tabIndex={0}
                 role="button"
                 aria-haspopup="dialog"
-                aria-expanded={Boolean(notificationsAnchor)}
-                onClick={(e) => setNotificationsAnchor(e.currentTarget)}
+                aria-expanded={notificationsOpen === true}
+                onClick={(e) => openNotifications(e.currentTarget)}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setNotificationsAnchor(e.currentTarget);
+                        openNotifications(e.currentTarget);
                     }
                 }}
                 sx={{
@@ -205,11 +214,11 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     Notifications
                 </Typography>
             </Box>
-            <NotificationStatusPopover
-                anchorEl={notificationsAnchor}
-                open={Boolean(notificationsAnchor)}
-                onClose={() => setNotificationsAnchor(null)}
-            />
+            {notificationsOpen !== null && (
+                <Suspense fallback={null}>
+                    <NotificationStatusPopover anchorEl={notificationsAnchor} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+                </Suspense>
+            )}
 
             {/* Shortcuts pill — opens Keyboard Shortcuts dialog (Cmd+K spotlight removed) */}
             <Tooltip title="Ctrl + K" arrow>

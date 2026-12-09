@@ -127,6 +127,17 @@ describe('first-boot setup', () => {
         expect((await app.inject({ method: 'GET', url: '/api/setup/status' })).json()).toEqual({ needs_setup: false });
     });
 
+    it('keeps the groups scope and claim the admin gives for their identity provider', async () => {
+        const token = (await ensureSetupToken(silent)) as string;
+        const oidc = { issuer: 'https://login.example.com', client_id: 'atlas', client_secret: 'oidc-secret', allowed_domains: ['example.com'], admin_group: 'atlas-admins' };
+        const res = await post(body(token, { oidc: { ...oidc, groups_scope: 'groups', groups_claim: 'roles' } }));
+        expect(res.statusCode).toBe(201);
+        expect(await testDb.selectFrom('org_settings').select(['oidc_groups_scope', 'oidc_groups_claim']).executeTakeFirstOrThrow()).toEqual({
+            oidc_groups_scope: 'groups',
+            oidc_groups_claim: 'roles',
+        });
+    });
+
     it('is single use: a replay is 409', async () => {
         const token = (await ensureSetupToken(silent)) as string;
         expect((await post(body(token))).statusCode).toBe(201);

@@ -441,6 +441,61 @@ describe('api.search.query', () => {
     });
 });
 
+describe('api.search.transcripts', () => {
+    it('sends only the trimmed text when no filter is set', async () => {
+        const cap = captureGet('/search/transcripts', []);
+        await api.search.transcripts({ q: '  flamingo  ', kind: [], project_id: [], agent_id: [] });
+        expect(new URL(cap.url).search).toBe('?q=flamingo');
+    });
+
+    it('forwards kind, project, agent, updated and limit as CSV query params', async () => {
+        const cap = captureGet('/search/transcripts', []);
+        await api.search.transcripts({
+            q: 'flamingo',
+            kind: ['run', 'terminal'],
+            project_id: ['p1', 'p2'],
+            agent_id: ['agent-coder'],
+            updated: 'today',
+            limit: 10,
+        });
+        const sp = new URL(cap.url).searchParams;
+        expect(Object.fromEntries(sp)).toEqual({
+            q: 'flamingo',
+            kind: 'run,terminal',
+            project_id: 'p1,p2',
+            agent_id: 'agent-coder',
+            updated: 'today',
+            limit: '10',
+        });
+    });
+});
+
+describe('request shapes for optional arguments', () => {
+    it('asks for a terminal file patch without a context size unless one is given', async () => {
+        const cap = captureGet('/cli/sessions/s1/diff/file', {});
+        await api.cli.sessions.diffFile('s1', { scope: 'uncommitted', path: 'src/a.ts' });
+        expect(Object.fromEntries(new URL(cap.url).searchParams)).toEqual({ scope: 'uncommitted', path: 'src/a.ts' });
+        await api.cli.sessions.diffFile('s1', { scope: 'committed', path: 'src/a.ts', context: 0 });
+        expect(Object.fromEntries(new URL(cap.url).searchParams)).toEqual({ scope: 'committed', path: 'src/a.ts', context: '0' });
+    });
+
+    it('lists agent test batches with and without a limit', async () => {
+        const cap = captureGet('/agent-tests/t1/batches', []);
+        await api.agentTests.batches('t1');
+        expect(new URL(cap.url).search).toBe('');
+        await api.agentTests.batches('t1', 5);
+        expect(new URL(cap.url).search).toBe('?limit=5');
+    });
+
+    it("tests a Jira source's saved query with an empty body, and a draft one with its JQL", async () => {
+        const cap = captureMethod('post', '/jira/sources/3/my-query/test', { ok: true });
+        await api.jiraSources.testMyQuery(3);
+        expect(cap.body).toEqual({});
+        await api.jiraSources.testMyQuery(3, 'project = X');
+        expect(cap.body).toEqual({ jql: 'project = X' });
+    });
+});
+
 describe('api.run', () => {
     it('trigger/get/list', async () => {
         captureMethod('post', '/run', { runId: 'r1' });

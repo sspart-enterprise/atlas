@@ -39,6 +39,10 @@ const NODE_LABEL = {
     // A Script step runs a command, not an agent, so the queue shows that a
     // command is running rather than who is working.
     script: 'Running script',
+    foreach: 'Looping over repos',
+    condition: 'Checking a condition',
+    http: 'Sending a request',
+    extract: 'Reading a file',
     end: 'Delivering',
 } as const;
 

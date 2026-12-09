@@ -10,6 +10,7 @@ vi.mock('../routes/events.js', () => ({
 }));
 
 import { buildTestApp } from '../../tests/_auth.js';
+import { insertAgent } from '../../tests/_items.js';
 import { truncateAll, testDb, closeTestDb } from '../../tests/_pg-db.js';
 
 let app: FastifyInstance;
@@ -251,6 +252,20 @@ describe('DELETE /api/cli-models/:id', () => {
 // rows in `marketplace_agents` have no such FK, so removing a model only they
 // referenced succeeded silently and then made those entries uninstallable.
 describe('DELETE /api/cli-models/:id — in-use guard', () => {
+    it('refuses with 409, naming the agent, when an installed agent still runs on the model', async () => {
+        const created = await app.inject({ method: 'POST', url: '/api/cli-models', payload: { cli: 'claude', model_name: 'claude-test-in-use' } });
+        const { id } = JSON.parse(created.body) as { id: string };
+        await insertAgent({ id: 'agent-on-model', cli: 'claude', model: 'claude-test-in-use' });
+
+        const res = await app.inject({ method: 'DELETE', url: `/api/cli-models/${id}` });
+
+        expect(res.statusCode).toBe(409);
+        const body = JSON.parse(res.body);
+        expect(body.details).toMatchObject({ code: 'MODEL_IN_USE', agents: ['agent-on-model'], marketplace_agents: [] });
+        expect(body.error).toBe("model 'claude-test-in-use' is still used by 1 agent(s): agent-on-model — reassign or uninstall them first");
+        expect(await testDb.selectFrom('cli_models').select('id').where('id', '=', id).execute()).toHaveLength(1);
+    });
+
     it('refuses with 409 when a marketplace catalog entry still names the model', async () => {
         const created = await app.inject({
             method: 'POST',

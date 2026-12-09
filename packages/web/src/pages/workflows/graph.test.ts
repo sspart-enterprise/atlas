@@ -67,6 +67,87 @@ describe('workflow graph helpers', () => {
         expect(nodeRunStates(run).get('build')).toEqual({ state: 'current', visits: 1, subtasks: { done: 1, started: 2 } });
     });
 
+    it('round-trips For-each, Condition, HTTP, Extract and End fields, only on their own step type', () => {
+        const at = { x: 0, y: 0 };
+        const graph = {
+            nodes: [
+                { id: 'fe', type: 'foreach' as const, sub_workflow_id: 'wf-loop', repo_ids: ['r1'], max_parallel: 3, position: at },
+                { id: 'co', type: 'condition' as const, expression: 'a == b', position: at },
+                { id: 'ht', type: 'http' as const, label: 'ping', http: { method: 'GET' as const, url: 'https://x.io/a' }, position: at },
+                { id: 'ex', type: 'extract' as const, label: 'v', extract: { file: 'a.txt', mode: 'regex' as const, pattern: 'x', var: 'y' }, position: at },
+                { id: 'en', type: 'end' as const, result: 'skipped' as const, position: at },
+            ],
+            edges: [],
+        };
+        const flow = toFlow(graph);
+        expect(toGraph(flow.nodes, flow.edges)).toEqual(graph);
+        // An empty repo list is "all repos": it is not written back.
+        const all = toFlow({ nodes: [{ id: 'fe', type: 'foreach', sub_workflow_id: 'w', repo_ids: [], position: at }], edges: [] });
+        expect(toGraph(all.nodes, all.edges).nodes[0]).not.toHaveProperty('repo_ids');
+        // A new Condition keeps its empty expression so the validator can flag it.
+        expect(toGraph([{ id: 'c', type: 'condition', position: at, data: {} }], []).nodes[0]).toMatchObject({ expression: '' });
+    });
+
+    it('marks Script, HTTP and Extract steps from their results and Conditions from their evaluations', () => {
+        const base = makeRunDetail({ status: 'completed', current_node_id: null, steps: [] });
+        const gate = (node_id: string | null, verdict: 'pass' | 'fail' | 'skipped' | 'unavailable' | 'needs_review', repo_id = 'r1') => ({
+            id: `${node_id}-${verdict}-${repo_id}`,
+            node_id,
+            repo_id,
+            repo_name: repo_id,
+            script_id: node_id ?? 'x',
+            command: 'make test',
+            verdict,
+            exit_code: null,
+            output_tail: null,
+            log_path: null,
+            created_at: '2026-12-09T00:00:00.000Z',
+        });
+        const run = {
+            ...base,
+            conditions: [
+                { node_id: 'cond', result: false, detail: 'a == 1 | a = "2"', at: '2026-12-09T00:00:01.000Z' },
+                { node_id: 'cond', result: true, detail: 'a == 1 | a = "1"', at: '2026-12-09T00:00:02.000Z' },
+            ],
+        };
+        const states = nodeRunStates(run, [
+            // A build that went red then green, in two repos each time: two attempts, the latest routed.
+            gate('build', 'fail', 'r1'),
+            gate('build', 'fail', 'r2'),
+            gate('build', 'pass', 'r1'),
+            gate('build', 'pass', 'r2'),
+            gate('fetch', 'needs_review'),
+            gate('read', 'skipped'),
+            gate('probe', 'unavailable'),
+            gate(null, 'pass'),
+        ]);
+        expect(states.get('build')).toEqual({ state: 'done', visits: 2 });
+        expect(states.get('fetch')).toEqual({ state: 'failed', visits: 1 });
+        expect(states.get('read')).toEqual({ state: 'done', visits: 1 });
+        expect(states.get('probe')).toEqual({ state: 'failed', visits: 1 });
+        // Either answer is the Condition working; it ran twice.
+        expect(states.get('cond')).toEqual({ state: 'done', visits: 2 });
+        // Without results nothing but Start is marked, as before.
+        expect([...nodeRunStates(base).keys()]).toEqual(['start']);
+    });
+
+    it('shows a For-each step’s progress and state from the run’s per-step counts', () => {
+        const base = makeRunDetail();
+        const f = { node_id: 'loop', total: 4, pending: 0, running: 0, needs_attention: 0, completed: 2, skipped: 1, cancelled: 0, targets: [] };
+        const states = (over: Partial<typeof f>) =>
+            nodeRunStates(makeRunDetail({ graph_snapshot: base.graph_snapshot, steps: [], foreach: [{ ...f, ...over }] })).get('loop');
+        expect(states({ completed: 3, skipped: 1 })).toEqual({ state: 'done', visits: 1, foreach: { done: 4, total: 4 } });
+        expect(states({ running: 1, completed: 1 })).toMatchObject({ state: 'current', foreach: { done: 2, total: 4 } });
+        expect(states({ needs_attention: 1, completed: 1 })?.state).toBe('failed');
+        expect(states({ cancelled: 1, completed: 2 })?.state).toBe('cancelled');
+        // A stopped batch: its never-started repos are not work going on.
+        const stopped = (over: Partial<typeof f>) =>
+            nodeRunStates(makeRunDetail({ graph_snapshot: base.graph_snapshot, status: 'cancelled', steps: [], foreach: [{ ...f, ...over }] })).get('loop');
+        expect(stopped({ pending: 3, completed: 0, skipped: 0, cancelled: 1 })?.state).toBe('cancelled');
+        expect(stopped({ pending: 2, completed: 1, skipped: 0, cancelled: 0 })?.state).toBe('cancelled');
+        expect(stopped({ pending: 0, running: 0, completed: 3, skipped: 1 })?.state).toBe('done');
+    });
+
     it('draws a connection back up the graph into the node’s side, and forward ones into its top', () => {
         const { edges } = toFlow(makeWorkflow().graph);
         expect(edges.find((e) => e.id === 'e1')).toMatchObject({ targetHandle: 'in', type: 'smoothstep' });
@@ -123,6 +204,31 @@ describe('toGraph', () => {
         const blank = [flowNode({ id: 'q', type: 'subtasks', position: { x: 0, y: 0 }, data: { label: '   ' } })];
         expect(toGraph(nodes, []).nodes[0]?.label).toBe('qa');
         expect(toGraph(blank, []).nodes[0]).not.toHaveProperty('label');
+    });
+
+    // The API keeps HTTP and Extract settings as jsonb, which returns keys in its
+    // own order. The dirty check stringifies both sides, so the order must not
+    // count, or a step reads as edited right after Save.
+    it('writes HTTP and Extract settings with one key order, however they were built', () => {
+        const as = (http: object, extract: object) =>
+            JSON.stringify(
+                normalizeGraph({
+                    nodes: [
+                        { id: 'h', type: 'http', label: 'h', http, position: { x: 0, y: 0 } },
+                        { id: 'x', type: 'extract', label: 'x', extract, position: { x: 0, y: 1 } },
+                    ],
+                    edges: [],
+                } as never)
+            );
+        const edited = as(
+            { method: 'GET', url: 'https://h/{{v}}', timeout_s: 45, headers: { 'X-B': '2', 'X-A': '1' } },
+            { file: 'v.xml', mode: 'xml', pattern: 'Version', var: 'ver' }
+        );
+        const stored = as(
+            { url: 'https://h/{{v}}', method: 'GET', headers: { 'X-A': '1', 'X-B': '2' }, timeout_s: 45 },
+            { var: 'ver', file: 'v.xml', mode: 'xml', pattern: 'Version' }
+        );
+        expect(edited).toBe(stored);
     });
 
     // An edge that never went through `flowEdge` (one ReactFlow synthesised)

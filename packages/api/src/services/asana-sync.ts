@@ -279,7 +279,7 @@ function matches(source: IAsanaSource, t: AsTask): boolean {
 }
 
 /** A member's filter: every condition it sets holds. `meGid` is their Asana user gid ("me"). */
-export function matchesFilter(f: IAsanaUserFilter, t: AsTask, meGid: string | null): boolean {
+function matchesFilter(f: IAsanaUserFilter, t: AsTask, meGid: string | null): boolean {
     if (f.assignee === 'me' && (!meGid || t.assignee?.gid !== meGid)) return false;
     const has = new Set(t.tags.map((x) => x.name.toLowerCase()));
     if (!f.tags.every((tag) => has.has(tag.toLowerCase()))) return false;

@@ -351,6 +351,47 @@ describe('/api/projects/:projectId/jira-sources', () => {
         expect(res.statusCode).toBe(404);
     });
 
+    it("a member's own query on a personal source: none, saved, tested, deleted", async () => {
+        const made = await create({ jql: 'project = ATL', repo_ids: ['p1'], personal: true });
+        expect(made.statusCode).toBe(201);
+        const url = `/api/jira/sources/${JSON.parse(made.body).id as number}/my-query`;
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+        const none = await app.inject({ method: 'POST', url: `${url}/test`, payload: {} });
+        expect(none.statusCode).toBe(400);
+        expect(JSON.parse(none.body).error).toBe('Enter your query first');
+        const put = await app.inject({ method: 'PUT', url, payload: { jql: 'assignee = currentUser()' } });
+        expect(put.statusCode).toBe(200);
+        expect(JSON.parse(put.body)).toMatchObject({ jql: 'assignee = currentUser()', workflow_id: null });
+        expect(JSON.parse((await app.inject({ method: 'GET', url })).body)).toMatchObject({ jql: 'assignee = currentUser()' });
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (input: string | URL) =>
+                String(input).includes('approximate-count') ? Response.json({ count: 1 }) : Response.json({ issues: [{ key: 'ATL-1', fields: { summary: 'One' } }] })
+            )
+        );
+        const tested = await app.inject({ method: 'POST', url: `${url}/test`, payload: {} });
+        expect(tested.statusCode).toBe(200);
+        expect(JSON.parse(tested.body)).toMatchObject({ count: 1, issues: [{ key: 'ATL-1', summary: 'One', owned_by: null }] });
+
+        // An issue someone else already imported says whose it is; a count Jira leaves out is the page's.
+        await testDb.insertInto('users').values({ id: 'u-other', email: 'other@acme.test', display_name: 'Other', org_role: 'member' }).execute();
+        await testDb.insertInto('jira_issues').values({ jira_key: 'ATL-1', jira_id: '1', url: 'https://acme.atlassian.net/browse/ATL-1', raw: '{}', owner_user_id: 'u-other' }).execute();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (input: string | URL) => (String(input).includes('approximate-count') ? Response.json({}) : Response.json({ issues: [{ key: 'ATL-1' }] })))
+        );
+        const owned = await app.inject({ method: 'POST', url: `${url}/test`, payload: { jql: 'labels = x' } });
+        expect(JSON.parse(owned.body)).toMatchObject({ count: 1, issues: [{ key: 'ATL-1', summary: '', owned_by: 'Other' }] });
+        vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+        expect(JSON.parse((await app.inject({ method: 'POST', url: `${url}/test`, payload: {} })).body)).toMatchObject({ count: 0, issues: [] });
+
+        expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(204);
+        expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: '/api/jira/sources/abc/my-query' })).statusCode).toBe(404);
+        expect((await app.inject({ method: 'GET', url: '/api/jira/sources/999999/my-query' })).statusCode).toBe(404);
+    });
+
     it('404s on an unknown source', async () => {
         expect(
             (

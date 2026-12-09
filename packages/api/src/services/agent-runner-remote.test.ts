@@ -272,6 +272,14 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
             });
         });
 
+        it('lists the run variables in the shipped current-task.md', async () => {
+            await testDb.updateTable('workflow_runs').set({ vars: JSON.stringify({ tf: 'net8.0' }) } as never).where('id', '=', 'wr').execute();
+            sock.reply = () => ({ exit: 0, output: '' });
+            const runId = await spawnAgentRunOnRunner(step());
+            await settled(runId);
+            expect(payloads()[0]!.bundle['.atlas/current-task.md']).toContain('- `tf`: "net8.0"');
+        });
+
         it('a setup failure on a run cancelled meanwhile leaves it cancelled', async () => {
             sock.reply = () => undefined;
             const runId = await spawnAgentRunOnRunner(step());
@@ -282,5 +290,24 @@ describe('spawnAgentRunOnRunner', { timeout: 90_000 }, () => {
             await new Promise((r) => setTimeout(r, 500));
             expect(await status(runId)).toBe('cancelled');
         });
+    });
+});
+
+describe('a For-each child step (no item, no prompt)', { timeout: 90_000 }, () => {
+    it('ships current-task.md with the run variables', async () => {
+        await insertProject('p1');
+        await testDb.insertInto('workflows').values({ id: 'wf', project_id: 'p1', name: 'W', graph: '{}' } as never).execute();
+        await testDb
+            .insertInto('workflow_runs')
+            .values({ id: 'wr', workflow_id: 'wf', project_id: 'p1', item_id: null, repo_id: 'p1', status: 'running', runner_id: runnerId, branch: 'atlas/wf/x', graph_snapshot: '{}', vars: JSON.stringify({ repo_name: 'api', 'repo.id': 'p1' }) } as never)
+            .execute();
+        sock.reply = () => ({ exit: 0, output: '' });
+        const runId = await spawnAgentRunOnRunner(
+            input({ projectId: 'p1', effectiveProjectId: 'p1', workflowRun: { id: 'wr', nodeId: 'n1', branch: 'atlas/wf/x', skipSetup: false } }),
+        );
+        await settled(runId);
+        const md = payloads()[0]!.bundle['.atlas/current-task.md'];
+        expect(md).toContain('## Run variables');
+        expect(md).toContain('- `repo_name`: "api"');
     });
 });

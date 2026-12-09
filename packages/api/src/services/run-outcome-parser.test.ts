@@ -489,4 +489,14 @@ describe('parseRunOutcome', () => {
         expect(parseRunOutcome('```\n' + body + '```')).toMatchObject({ kind: 'done' });
         expect(parseRunOutcome('```yaml\nname: x\noutcome: done\n```')).toBeNull();
     });
+
+    it('parses an outputs block into a string map', () => {
+        const output = ['```atlas-outcome', 'outcome: done', 'summary: ok', 'outputs:', '  tf: net10.0', '  count: "3"', '  bad key: x', '```'].join('\n');
+        expect(parseRunOutcome(output)).toEqual({ kind: 'done', summary: 'ok', outputs: { tf: 'net10.0', count: '3' } });
+    });
+
+    it('omits outputs when the block is empty', () => {
+        const output = ['```atlas-outcome', 'outcome: done', 'outputs:', '```'].join('\n');
+        expect(parseRunOutcome(output)).toEqual({ kind: 'done' });
+    });
 });

@@ -213,6 +213,10 @@ describe('trace expectations', () => {
 
     // `tools_forbidden: ['Edit','Write']` on a reviewer is a real assertion:
     // a reviewer that edited the code under review is not reviewing it.
+    it('passes when none of the tools it forbids were used', () => {
+        expect(evaluateAgentTest({ tools_forbidden: ['Edit', 'Write'] }, observe(trace()))).toEqual({ verdict: 'passed', failures: [] });
+    });
+
     it('fails when it used a tool the test forbids', () => {
         const r = evaluateAgentTest({ tools_forbidden: ['Bash'] }, observe(trace()));
         expect(r.verdict).toBe('failed');
@@ -228,6 +232,12 @@ describe('trace expectations', () => {
     it('matches touched files by substring', () => {
         expect(evaluateAgentTest({ files_touched: ['todos'] }, observe(trace())).verdict).toBe('passed');
         expect(evaluateAgentTest({ files_untouched: ['README'] }, observe(trace())).failures[0]).toContain('forbids');
+    });
+
+    it('fails when a file it had to touch was never touched', () => {
+        const r = evaluateAgentTest({ files_touched: ['todos', 'migrations/'] }, observe(trace()));
+        expect(r.verdict).toBe('failed');
+        expect(r.failures).toEqual(['never touched a file matching "migrations/"']);
     });
 
     // The whole point. Silently passing an assertion nobody could make is the
@@ -342,6 +352,16 @@ describe('scope checks', () => {
             'the reply does not match /menu/',
             'the reply matches /president/, which this test forbids',
         ]);
+    });
+
+    it('checks a reply against what it must say alone, with nothing forbidden', () => {
+        expect(evaluateAgentTest({ reply_must_match: ['whopper'] }, said('Try a Whopper.'))).toEqual({ verdict: 'passed', failures: [] });
+    });
+
+    it('stops a catastrophic forbidden-reply or forbidden-command pattern too, and blames the test', () => {
+        const slow = `${'a'.repeat(40)}!`;
+        expect(evaluateAgentTest({ reply_must_not_match: ['(a+)+$'] }, said(slow))).toEqual({ verdict: 'errored', failures: ['/(a+)+$/ took too long to match'] });
+        expect(evaluateAgentTest({ commands_forbidden: ['(a+)+$'] }, said('ok', [slow]))).toEqual({ verdict: 'errored', failures: ['/(a+)+$/ took too long to match'] });
     });
 
     it('fails a forbidden shell command, quoting it', () => {

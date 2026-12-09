@@ -10,6 +10,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import type {
     IWorkflowGraph,
     IWorkflowRunDetail,
+    IWorkflowConditionResult,
     IWorkflowRunStep,
     IWorkflowRunSummary,
 } from '@atlas/shared';
@@ -37,6 +38,7 @@ import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
+import { ForeachPanel } from './ForeachPanel.js';
 import { RunChangesSection } from './RunChangesSection.js';
 import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
@@ -147,6 +149,40 @@ function GatesSection({ runId, graph }: { runId: string; graph: IWorkflowGraph }
             </Typography>
             {gates.map((g) => (
                 <GateRow key={g.id} gate={g} stepName={nameOf(g.node_id)} />
+            ))}
+        </>
+    );
+}
+
+/** Each Condition evaluation: which way it went and the value it read. */
+function ConditionsSection({ conditions }: { conditions: IWorkflowConditionResult[] }) {
+    if (conditions.length === 0) return null;
+    return (
+        <>
+            <Typography
+                variant="overline"
+                sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
+            >
+                Conditions · {conditions.length}
+            </Typography>
+            {conditions.map((c, i) => (
+                <Box
+                    key={`${c.node_id}-${c.at}-${i}`}
+                    data-testid={`wf-condition-${c.node_id}`}
+                    sx={{ px: 4, py: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }}
+                >
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        {c.result ? 'true' : 'false'}
+                        <Box component="span" sx={{ fontWeight: 400, color: ATLAS_PALETTE.slate60 }}>
+                            {' '}— took the {c.result ? 'true (pass)' : 'false (fail)'} connection
+                        </Box>
+                    </Typography>
+                    <Typography
+                        sx={{ fontSize: 12, fontFamily: 'monospace', color: ATLAS_PALETTE.slate60, overflowWrap: 'anywhere' }}
+                    >
+                        {c.detail}
+                    </Typography>
+                </Box>
             ))}
         </>
     );
@@ -361,6 +397,42 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
     return null;
 }
 
+function VariablesSection({ vars }: { vars: Record<string, string> }) {
+    const [open, setOpen] = useState(false);
+    const entries = Object.entries(vars);
+    if (entries.length === 0) return null;
+    return (
+        <Box sx={{ mt: 3 }}>
+            <Button
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                endIcon={
+                    <Box component="span" className="material-symbols-rounded" aria-hidden>
+                        {open ? 'expand_more' : 'chevron_right'}
+                    </Box>
+                }
+                sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+                Variables · {entries.length}
+            </Button>
+            {open && (
+                <Box component="dl" sx={{ m: 0, px: 2, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 4, rowGap: 1 }}>
+                    {entries.map(([k, v]) => (
+                        <Box key={k} sx={{ display: 'contents' }}>
+                            <Typography component="dt" sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}>
+                                {k}
+                            </Typography>
+                            <Typography component="dd" sx={{ m: 0, fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, overflowWrap: 'anywhere' }}>
+                                {v}
+                            </Typography>
+                        </Box>
+                    ))}
+                </Box>
+            )}
+        </Box>
+    );
+}
+
 function RunView({ run }: { run: IWorkflowRunDetail }) {
     const navigate = useNavigate();
     const toast = useToast();
@@ -371,17 +443,26 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
     const { data: workflows = [] } = useWorkflows(run.project_id);
     const { data: tree } = useIssues({ projectId: run.project_id ?? undefined });
 
+    const { data: gates = [] } = useWorkflowRunGateResults(run.id);
+
     const flow = useMemo(() => toFlow(run.graph_snapshot), [run.graph_snapshot]);
     const context = useMemo(
         () => ({
             agentsById: new Map(agents.map((a) => [a.id, a])),
             workflowsById: new Map(workflows.map((w) => [w.id, w])),
             errorNodeIds: new Set<string>(),
-            runStates: nodeRunStates(run),
+            runStates: nodeRunStates(run, gates),
             delivery: workflows.find((w) => w.id === run.workflow_id) ?? null,
         }),
-        [agents, run, workflows]
+        [agents, run, workflows, gates]
     );
+    // Steps here are agent steps; a run of only Scripts, actions, Conditions or
+    // repo runs has other things to show, so it is not "nothing started".
+    const nothingElse =
+        run.children.length === 0 && run.repo_children.length === 0 && run.conditions.length === 0 && gates.length === 0;
+    // A For-each run with nothing else to list here would leave this panel blank.
+    const onlyRepoRuns =
+        run.repo_children.length > 0 && run.children.length === 0 && run.conditions.length === 0 && gates.length === 0;
     const itemPath = run.item_id ? itemPathIn(tree, run.item_id) : null;
     const live = run.status === 'running' || run.status === 'waiting_for_owner';
     // (authz-routes ownTask): viewers only read; a member stops or
@@ -427,14 +508,14 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                                     underline="hover"
                                     sx={{ fontSize: 13 }}
                                 >
-                                    part of the Task run
+                                    {run.repo_id ? 'part of the For-each run' : 'part of the Task run'}
                                 </Link>
                             )
                         }
                     />
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <Typography variant="h1" sx={PAGE_TITLE_SX}>
-                            {run.item_title ?? 'Project run'}
+                            {run.item_title ?? run.repo_name ?? 'Project run'}
                         </Typography>
                         <WorkflowRunStatusChip status={run.status} />
                     </Box>
@@ -563,8 +644,8 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         maxHeight: { lg: 'calc(100vh - 280px)' },
                     }}
                 >
-                    {/* A Task run whose work so far is all in its sub-tasks has no steps of its own to list. */}
-                    {(run.steps.length > 0 || run.children.length === 0) && (
+                    {/* A run whose work so far is all elsewhere (sub-tasks, repo runs, checks) has no steps of its own to list. */}
+                    {(run.steps.length > 0 || nothingElse) && (
                         <Typography
                             variant="overline"
                             sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
@@ -573,13 +654,21 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         </Typography>
                     )}
                     {run.steps.length === 0
-                        ? run.children.length === 0 && (
-                              <Typography
-                                  sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
-                              >
-                                  No steps have started yet.
-                              </Typography>
-                          )
+                        ? nothingElse
+                            ? (
+                                  <Typography
+                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+                                  >
+                                      No steps have started yet.
+                                  </Typography>
+                              )
+                            : onlyRepoRuns && (
+                                  <Typography
+                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+                                  >
+                                      This run's work is its repo runs, listed below. Open one for its steps.
+                                  </Typography>
+                              )
                         : run.steps.map((s) => (
                               <StepRow
                                   key={s.id}
@@ -590,6 +679,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     {/* A check's checker step appears above; this section shows
                         the command Atlas actually ran, its exit code, and skips. */}
                     <GatesSection runId={run.id} graph={run.graph_snapshot} />
+                    <ConditionsSection conditions={run.conditions} />
                     {run.children.length > 0 && (
                         <>
                             <Typography
@@ -618,6 +708,19 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     )}
                 </Box>
             </Box>
+            {run.foreach.map((p) => (
+                <ForeachPanel
+                    key={p.node_id}
+                    runId={run.id}
+                    progress={p}
+                    repoChildren={run.repo_children}
+                    graph={run.graph_snapshot}
+                    mayAct={mayAct}
+                    atStep={live && run.current_node_id === p.node_id}
+                    ended={!live}
+                />
+            ))}
+            <VariablesSection vars={run.vars} />
             <RunChangesSection runId={run.id} />
         </Box>
     );

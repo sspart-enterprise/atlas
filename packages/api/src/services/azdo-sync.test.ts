@@ -270,6 +270,25 @@ describe('pull', () => {
         expect(await notes()).toHaveLength(after.length);
     });
 
+    it('a move to Active is stored only; closed while already Draft notifies without a transition; no type is no label', async () => {
+        await addSource();
+        items = [wi({ type: '' })];
+        await sync();
+        const task = await taskOf();
+        expect(task.labels).toEqual([]);
+        const before = (await notes()).length;
+        items = [wi({ type: '', state: 'Active' })];
+        await sync();
+        expect(await azRow()).toMatchObject({ state: 'Active' });
+        expect((await taskOf()).status).toBe('ready');
+        expect(await notes()).toHaveLength(before);
+        await setStatus(task.id, 'draft');
+        items = [wi({ type: '', state: 'Closed' })];
+        await sync();
+        expect((await taskOf()).status).toBe('draft');
+        expect((await notes()).slice(before).map((n) => n.message)).toEqual([`AB#12 was moved to Closed in Azure DevOps: ${task.id} moved to Draft`]);
+    });
+
     it("g2) the source's own done state counts as finished (case-insensitive)", async () => {
         await addSource({ done_state: 'Shipped' });
         items = [wi({ state: 'shipped' })];
@@ -705,6 +724,44 @@ describe('personal sources (migration 052)', () => {
         items = [wi()];
         await sync();
         expect(calls.filter((c) => c.op === 'comment').map((c) => c.auth)).toEqual(['Bearer tok-m1']);
+    });
+
+    it("a member's refused query is recorded and skipped; a rate limit stops the pass; a Disconnect pauses the source", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        await addQuery(id, M2, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        oauthTokens.set(M2, 'tok-m2');
+        items = [wi()];
+        fail.set('wiql', REFUSED);
+        await sync();
+        expect(await queryRow(M1)).toMatchObject({ last_sync_ok: false, last_sync_message: expect.stringContaining('VS403691: refused') });
+        expect((await source(id)).last_sync_message).toContain('2 member queries skipped');
+        fail.set('wiql', RATE_LIMITED);
+        await sync();
+        expect((await source(id)).last_sync_message).not.toContain('member queries skipped');
+        fail.clear();
+        await azdoSync.clearKey();
+        calls = [];
+        await sync();
+        expect(calls.filter((c) => c.op === 'wiql')).toHaveLength(0);
+    });
+
+    it("a member's refused token stops only their own push rows", async () => {
+        const id = await personalSetup();
+        await addQuery(id, M1, ME);
+        oauthTokens.set(M1, 'tok-m1');
+        items = [wi()];
+        fail.set('comment', BAD_KEY);
+        await sync();
+        expect((await source(id)).last_sync_message).toContain('Could not comment on AB#12');
+        expect(posted).toEqual([]);
+    });
+
+    it('updates a personal source with a workflow and area; a non-numeric id is no source', async () => {
+        const id = await personalSetup();
+        expect(await azdoSync.updateSource('p1', id, { workflow_id: 'wf2', personal: true, area_path: 'Fabrikam' })).toMatchObject({ workflow_id: 'wf2', personal: true });
+        await expect(azdoSync.getMyQuery(M1, Number.NaN)).rejects.toMatchObject({ status: 404 });
     });
 
     it('my-query: validated on the member token, Azure refusal and no connection are 400s, workflow kept when omitted', async () => {

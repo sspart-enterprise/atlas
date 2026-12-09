@@ -10,6 +10,8 @@ vi.mock('../credentials.js', () => ({
 
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
+import { bitbucket } from './bitbucket.js';
+import { bitbucketDc } from './bitbucket-dc.js';
 import { listCredentialRepos } from './index.js';
 
 let urls: string[];
@@ -38,6 +40,7 @@ const ghRepo = (full: string, extra: Record<string, unknown> = {}) => ({
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     creds.host = 'github';
     creds.kind = 'pat';
 });
@@ -102,6 +105,75 @@ describe('GitLab listRepos', () => {
         expect(urls[1]).toContain('&page=2');
         stubFetch({ body: { message: '401 Unauthorized' }, status: 401 });
         expect(await gitlab.listRepos!({ kind: 'pat' }, 'tok', '')).toBeNull();
+    });
+});
+
+describe('Bitbucket Cloud listRepos', () => {
+    const bbRepo = (full: string, extra: Record<string, unknown> = {}) => ({
+        slug: full.split('/')[1],
+        full_name: full,
+        workspace: { slug: full.split('/')[0] },
+        mainbranch: { name: 'main' },
+        is_private: true,
+        ...extra,
+    });
+
+    it('lists the repos the token is a member of, quoting the search and building the clone URL from the full name', async () => {
+        stubFetch(
+            { body: { values: [bbRepo('acme/web'), { slug: 'x' }], next: 'https://api.bitbucket.org/2.0/repositories?page=2' } },
+            { body: { values: [bbRepo('acme/web-ui', { mainbranch: null, is_private: false })], next: 'https://evil.example/2.0/steal' } },
+        );
+        const repos = await bitbucket.listRepos!({ kind: 'pat' }, 'tok', 'we"b\\');
+        expect(urls).toEqual([
+            `https://api.bitbucket.org/2.0/repositories?role=member&pagelen=100&sort=full_name&q=${encodeURIComponent('full_name ~ "web"')}`,
+            // A next link off the API base is never followed: the token would go with it.
+            'https://api.bitbucket.org/2.0/repositories?page=2',
+        ]);
+        expect(repos).toEqual([
+            { owner: 'acme', name: 'web', full_name: 'acme/web', clone_url: 'https://bitbucket.org/acme/web.git', default_branch: 'main', private: true },
+            { owner: 'acme', name: 'web-ui', full_name: 'acme/web-ui', clone_url: 'https://bitbucket.org/acme/web-ui.git', default_branch: null, private: false },
+        ]);
+    });
+
+    it('lists without a filter, and null on a refused page', async () => {
+        stubFetch({ body: { values: [] } });
+        expect(await bitbucket.listRepos!({ kind: 'pat' }, 'tok', '')).toEqual([]);
+        expect(urls).toEqual(['https://api.bitbucket.org/2.0/repositories?role=member&pagelen=100&sort=full_name']);
+        stubFetch({ body: {}, status: 401 });
+        expect(await bitbucket.listRepos!({ kind: 'pat' }, 'tok', '')).toBeNull();
+    });
+});
+
+describe('Bitbucket Data Center listRepos', () => {
+    const dcRepo = (key: string, slug: string, extra: Record<string, unknown> = {}) => ({
+        slug,
+        project: { key },
+        public: false,
+        links: { clone: [{ name: 'ssh', href: `ssh://git@bb.example.com/${key}/${slug}.git` }, { name: 'http', href: `https://bb.example.com/scm/${key}/${slug}.git` }] },
+        ...extra,
+    });
+
+    it('pages by nextPageStart, names repos KEY/slug and takes the http clone link', async () => {
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'bb.example.com');
+        stubFetch(
+            { body: { values: [dcRepo('ACME', 'web'), dcRepo('ACME', 'nolinks', { links: {} }), { slug: 1 }], isLastPage: false, nextPageStart: 100 } },
+            { body: { values: [dcRepo('OPS', 'web-ops', { public: true })], isLastPage: true } },
+        );
+        const repos = await bitbucketDc.listRepos!({ kind: 'pat' }, 'tok', 'web');
+        expect(urls).toEqual(['https://bb.example.com/rest/api/1.0/repos?limit=100&name=web', 'https://bb.example.com/rest/api/1.0/repos?limit=100&name=web&start=100']);
+        expect(repos).toEqual([
+            { owner: 'ACME', name: 'web', full_name: 'ACME/web', clone_url: 'https://bb.example.com/scm/ACME/web.git', default_branch: null, private: true },
+            { owner: 'OPS', name: 'web-ops', full_name: 'OPS/web-ops', clone_url: 'https://bb.example.com/scm/OPS/web-ops.git', default_branch: null, private: false },
+        ]);
+    });
+
+    it('lists without a filter, and null on a refused page', async () => {
+        vi.stubEnv('ATLAS_BITBUCKET_DC_HOST', 'bb.example.com');
+        stubFetch({ body: { values: [], isLastPage: true } });
+        expect(await bitbucketDc.listRepos!({ kind: 'pat' }, 'tok', '')).toEqual([]);
+        expect(urls).toEqual(['https://bb.example.com/rest/api/1.0/repos?limit=100']);
+        stubFetch({ body: {}, status: 403 });
+        expect(await bitbucketDc.listRepos!({ kind: 'pat' }, 'tok', '')).toBeNull();
     });
 });
 

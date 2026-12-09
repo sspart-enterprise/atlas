@@ -173,7 +173,7 @@ export function maskEnvValues<T>(value: T): T {
 // ponytail: the text keys of a job result (F9). Structural keys (a worktree path, base_sha, cwd,
 // branch, PR URL) are read back by the server, so masking them would break runs; a value equal
 // to one of those is sent as is there. A new result type adds its text keys here.
-const RESULT_TEXT_KEYS = new Set(['output', 'reason', 'transcript', 'stdout', 'stderr', 'diff', 'collect_error', 'message', 'text']);
+const RESULT_TEXT_KEYS = new Set(['output', 'reason', 'transcript', 'stdout', 'stderr', 'diff', 'collect_error', 'message', 'text', 'summary', 'vars', 'outputs']);
 
 /** A job result with env-file values masked in its text fields only, at any depth. */
 export function maskJobResult<T>(value: T): T {

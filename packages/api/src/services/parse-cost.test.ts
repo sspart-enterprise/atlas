@@ -281,3 +281,15 @@ describe('parseCostFromOutput (dispatcher)', () => {
         expect(cost?.credits).toBeNull();
     });
 });
+
+describe('parseCopilotCostFromOutput with numbers it cannot read', () => {
+    const result = '{"type":"result","usage":{"premiumRequests":1}}';
+    it('a credits figure that is not a number leaves the cost unknown', () => {
+        expect(parseCopilotCostFromOutput(`${result}\n[stderr] AI Credits 1.2.3`)).toMatchObject({ total_cost_usd: null });
+    });
+
+    it('an unreadable input count keeps the output count, and an unreadable output count keeps the input', () => {
+        expect(parseCopilotCostFromOutput(`${result}\n[stderr] Tokens ↑ 1.2.3k • ↓ 500`)).toMatchObject({ input_tokens: null, cache_read_tokens: null, output_tokens: 500 });
+        expect(parseCopilotCostFromOutput(`${result}\n[stderr] Tokens ↑ 2k • ↓ 1.2.3`)).toMatchObject({ input_tokens: 2000, output_tokens: null });
+    });
+});

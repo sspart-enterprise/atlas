@@ -12,6 +12,7 @@ import {
     type ILocalRpcPayload,
     type IPromptOneshotPayload,
     type IRepoOpPayload,
+    type IStepExecPayload,
     type IRunnerCapabilities,
     type ITerminalJobPayload,
     type RunnerJobType,
@@ -28,6 +29,7 @@ import { probeCapabilities } from './probe.js';
 import { localRpc, systemOpener, type Opener } from './local-rpc.js';
 import { promptOneshot } from './oneshot.js';
 import { repoOp } from './repo-op.js';
+import { runStepExec } from './step-exec.js';
 import { createTerminalHost } from './terminal.js';
 import pkg from '../package.json' with { type: 'json' };
 
@@ -191,6 +193,8 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
                 return localRpc(opts.workspace, payload as ILocalRpcPayload, opts.opener ?? systemOpener);
             case 'repo.op':
                 return repoOp(opts.workspace, payload as IRepoOpPayload, progress);
+            case 'step.exec':
+                return runStepExec(opts.workspace, payload as IStepExecPayload, signal);
             case 'agent.run': {
                 const p = payload as IAgentRunPayload;
                 proxy.allow(p.run_token);

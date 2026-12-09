@@ -34,6 +34,11 @@ vi.mock('./pages/AdminUsers.js', () => stub('AdminUsers'));
 vi.mock('./pages/AdminTeams.js', () => stub('AdminTeams'));
 vi.mock('./pages/AdminAudit.js', () => stub('AdminAudit'));
 vi.mock('./pages/AdminSettings.js', () => stub('AdminSettings'));
+vi.mock('./pages/AdminOAuthApps.js', () => stub('AdminOAuthApps'));
+vi.mock('./pages/AdminConfigRepo.js', () => stub('AdminConfigRepo'));
+vi.mock('./pages/AdminAssistant.js', () => stub('AdminAssistant'));
+vi.mock('./pages/AdminBudgets.js', () => stub('AdminBudgets'));
+vi.mock('./pages/RunnerDetail.js', () => stub('RunnerDetail'));
 vi.mock('./pages/About.js', () => stub('About'));
 vi.mock('./pages/Runners.js', () => stub('Runners'));
 vi.mock('./pages/RunnerConnect.js', () => stub('RunnerConnect'));
@@ -140,8 +145,13 @@ describe('App routes', () => {
         ['/admin/org', 'AdminOrg'],
         ['/admin/users', 'AdminUsers'],
         ['/admin/teams', 'AdminTeams'],
+        ['/admin/oauth-apps', 'AdminOAuthApps'],
+        ['/admin/config-repo', 'AdminConfigRepo'],
+        ['/admin/assistant', 'AdminAssistant'],
+        ['/admin/budgets', 'AdminBudgets'],
         ['/runners', 'Runners'],
         ['/runners/connect', 'RunnerConnect'],
+        ['/runners/r1', 'RunnerDetail'],
         ['/admin/runners', 'Runners:all'],
         ['/admin/audit', 'AdminAudit'],
         // The Admin hub opens on Org settings.
@@ -185,6 +195,10 @@ describe('App routes', () => {
             '/admin/models',
             '/admin/audit',
             '/admin/license',
+            '/admin/oauth-apps',
+            '/admin/config-repo',
+            '/admin/assistant',
+            '/admin/budgets',
         ]) {
             go(path);
             expect(await screen.findByText('page:NotFound'), path).toBeInTheDocument();

@@ -43,8 +43,9 @@ afterAll(async () => {
 });
 
 describe('subjects', () => {
-    it('a runner token or no principal is refused outright', async () => {
+    it('a runner token, a SCIM token or no principal is refused outright', async () => {
         await expect(requireProjectRole(rq({ kind: 'runner', runner: { id: 'x', user_id: 'u' } }), 'p1', 'viewer')).rejects.toMatchObject({ status: 403 });
+        await expect(requireProjectRole(rq({ kind: 'scim' }), 'p1', 'viewer')).rejects.toMatchObject({ status: 403, message: 'A SCIM token only opens /api/scim/v2' });
         await expect(requireProjectRole(rq(null), 'p1', 'viewer')).rejects.toMatchObject({ status: 401 });
     });
 

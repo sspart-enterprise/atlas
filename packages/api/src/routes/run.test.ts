@@ -474,6 +474,16 @@ describe('GET /api/run — list endpoint', () => {
         // Nothing valid asked for: no status filter at all.
         expect(await ids('/api/run?status=bogus')).toEqual(['run-done', 'run-ip', 'run-q']);
     });
+
+    it('reads a non-numeric limit as the default and clamps one below 1 up to a single row', async () => {
+        await seedRun({ id: 'run-a', item_id: 'ATL-100', status: 'completed' });
+        await seedRun({ id: 'run-b', item_id: 'ATL-2', status: 'completed' });
+        const garbage = await app.inject({ method: 'GET', url: '/api/run?limit=abc' });
+        expect(garbage.statusCode).toBe(200);
+        expect(garbage.json()).toHaveLength(2);
+        const zero = await app.inject({ method: 'GET', url: '/api/run?limit=0' });
+        expect(zero.json()).toHaveLength(1);
+    });
 });
 
 describe('GET /api/run/:id — single run endpoint', () => {

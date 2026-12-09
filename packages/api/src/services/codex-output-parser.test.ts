@@ -47,6 +47,13 @@ describe('codex-output-parser', () => {
         expect(tr.reply).toBe('done');
         expect(tr.tool_calls).toContainEqual({ name: 'mcp__atlas__get_item', input: { id: 'x' } });
     });
+    it('d0) the transcript keeps at most 500 calls and 500 commands', () => {
+        const many = S(...Array.from({ length: 510 }, (_, i) => ({ type: 'item.completed', item: { id: `i${i}`, type: 'command_execution', command: `echo ${i}`, exit_code: 0, status: 'completed' } })));
+        const tr = extractCodexTranscript(many);
+        expect(tr.tool_calls).toHaveLength(500);
+        expect(tr.commands).toHaveLength(500);
+        expect(tr.commands?.at(-1)).toBe('echo 499');
+    });
     it('d) a run cut short has no cost but keeps its trace', () => {
         const out = S({ type: 'thread.started', thread_id: 't' }, { type: 'item.completed', item: { id: 'i1', type: 'command_execution', command: 'ls', exit_code: 0, status: 'completed' } }) + '\n{"type":"item.comp';
         expect(parseCodexCost(out)).toBeNull();
@@ -162,5 +169,9 @@ describe('codex-output-parser', () => {
             { type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: { command: ['SECRETARG'] } } },
         );
         expect(codexSearchText(out)).toBe('shell');
+    });
+    it('n) rollout search text keeps the text blocks of a message and skips the others', () => {
+        const out = S({ type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Renamed it' }, { type: 'input_image', image_url: 'data:SECRETIMG' }] } });
+        expect(codexSearchText(out)).toBe('Renamed it');
     });
 });

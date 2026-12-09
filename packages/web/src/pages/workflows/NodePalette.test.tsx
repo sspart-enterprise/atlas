@@ -47,6 +47,25 @@ describe('NodePalette', () => {
         expect(screen.getByRole('button', { name: 'Add Sub-tasks' })).toBeInTheDocument();
     });
 
+    it('offers the For each repo, Condition, HTTP request and Extract chips', async () => {
+        const onAdd = mount();
+        for (const [label, type] of [
+            ['For each repo', 'foreach'],
+            ['Condition', 'condition'],
+            ['HTTP request', 'http'],
+            ['Extract', 'extract'],
+        ] as const) {
+            await userEvent.click(screen.getByRole('button', { name: `Add ${label}` }));
+            expect(onAdd).toHaveBeenLastCalledWith({ type });
+        }
+    });
+
+    it('hides For each repo where a workflow cannot loop over repos', () => {
+        renderWithProviders(<NodePalette agents={[]} showSubtasks={false} showForeach={false} onAdd={vi.fn()} />);
+        expect(screen.queryByRole('button', { name: 'Add For each repo' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Add Condition' })).toBeInTheDocument();
+    });
+
     // ─── Adding a node ──────────────────────────────────────────────────────
     //
     // Clicking is not a convenience duplicate of dragging: HTML5 drag-and-drop

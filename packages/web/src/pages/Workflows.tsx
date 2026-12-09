@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Suspense, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -13,10 +13,13 @@ import { EmptyState } from '../components/EmptyState.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
-import { NewWorkflowDialog } from './workflows/NewWorkflowDialog.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { ImportWorkflowDialog } from './workflows/ImportWorkflowDialog.js';
 import { INPUT_KIND_LABEL, graphAgentIds, triggerLabel } from './workflows/labels.js';
 import { PageHeader } from '../components/PageHeader.js';
+
+// It pulls the shared workflow schemas (zod): kept out of the list's first-visit bundle.
+const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
 
 const GRID_SX = {
     display: 'grid',
@@ -184,7 +187,11 @@ export function Workflows() {
     const navigate = useNavigate();
     const { data: workflows, isLoading, error } = useWorkflows();
     const { data: projects = [] } = useProjects();
-    const [newOpen, setNewOpen] = useState(false);
+    // `/workflows?new=repo` (the For-each inspector's "New loop workflow") opens the create flow
+    // with the repo input kind preset.
+    const [params] = useSearchParams();
+    const presetKind = params.get('new') === 'repo' ? ('repo' as const) : undefined;
+    const [newOpen, setNewOpen] = useState(presetKind !== undefined);
     const [importOpen, setImportOpen] = useState(false);
     // Creating or importing a workflow needs admin on some project.
     const roleOf = useProjectRoles(projects.map((p) => p.id));
@@ -337,7 +344,15 @@ export function Workflows() {
                 </Box>
             )}
 
-            {newOpen && <NewWorkflowDialog open onClose={() => setNewOpen(false)} />}
+            {newOpen && (
+                <Suspense fallback={null}>
+                    <NewWorkflowDialog
+                        open
+                        onClose={() => setNewOpen(false)}
+                        {...(presetKind ? { inputKind: presetKind } : {})}
+                    />
+                </Suspense>
+            )}
             {importOpen && <ImportWorkflowDialog open onClose={() => setImportOpen(false)} />}
             {canCreate && <PageFab onClick={() => setNewOpen(true)} label="New workflow" />}
         </Box>

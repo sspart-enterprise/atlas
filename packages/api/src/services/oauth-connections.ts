@@ -498,10 +498,6 @@ export async function connectedAccount(
     return row ? { account_id: row.account_id, account_name: row.account_name } : null;
 }
 
-export async function hasConnection(userId: string, provider: OAuthProvider): Promise<boolean> {
-    return !!(await connectionRow(userId, provider));
-}
-
 export async function listConnections(userId: string): Promise<IUserConnection[]> {
     const [rows, apps] = await Promise.all([
         db.selectFrom('user_connections').selectAll().where('user_id', '=', userId).execute(),

@@ -116,6 +116,13 @@ describe('final text, transcript, outcome and search', () => {
         expect(t.reply).toContain('It seems like the tool responded');
     });
 
+    it('g2) the transcript keeps at most 500 calls and 500 bash commands', () => {
+        const t = extractOpenCodeTranscript(lines(...Array.from({ length: 510 }, (_, i) => tool('bash', 'completed', { command: `echo ${i}` }))));
+        expect(t.tool_calls).toHaveLength(500);
+        expect(t.commands).toHaveLength(500);
+        expect(t.commands?.at(-1)).toBe('echo 499');
+    });
+
     it('h) search text has replies, tool names, commands, paths and error messages, never tool output; plain lines too', () => {
         const s = openCodeSearchText(RUN + '\n' + lines({ type: 'error', error: { data: { message: "model 'ghost:1b' not found" } } }) + '\n[stderr] a warning line');
         for (const want of ['mcp__atlas__getItem', 'write', 'bash', 'ls', '/work/repo/hello.txt', "model 'ghost:1b' not found", '[stderr] a warning line', 'It seems like']) {

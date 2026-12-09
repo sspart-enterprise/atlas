@@ -27,6 +27,8 @@ export const FAKE_LLM_PORT = 6089;
 /** The e2e API's ATLAS_ASANA_API_URL (global-setup.ts) is http://127.0.0.1:6088/api/1.0. */
 export const FAKE_ASANA_API_PORT = 6088;
 export const FAKE_LOG_SYSLOG_PORT = 6099;
+/** workflow-steps.spec.ts: the local server its HTTP workflow steps call (ADR 0059). */
+export const FAKE_WORKFLOW_HTTP_PORT = 6086;
 /** The e2e API's ATLAS_BITBUCKET_DC_HOST. */
 export const BITBUCKET_DC_HOST = 'bitbucket.e2e.test';
 // The e2e seed's only project (fixtures/run-seed.ts).

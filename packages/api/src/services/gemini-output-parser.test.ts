@@ -63,6 +63,16 @@ describe('parseGeminiCost', () => {
     });
 });
 
+describe('extractGeminiTranscript caps', () => {
+    it('keeps at most 500 calls and 500 shell commands', () => {
+        const many = lines(...Array.from({ length: 510 }, (_, i) => ({ type: 'tool_use', tool_name: 'run_shell_command', parameters: { command: `echo ${i}` } })));
+        const t = extractGeminiTranscript(many);
+        expect(t.tool_calls).toHaveLength(500);
+        expect(t.commands).toHaveLength(500);
+        expect(t.commands?.at(-1)).toBe('echo 499');
+    });
+});
+
 describe('parseGeminiTrace', () => {
     it('d) streamed deltas are one turn; f) failed tool_result, error severity error and result error count, a warning does not', () => {
         const t = parseGeminiTrace(
@@ -126,6 +136,11 @@ describe('final text, outcome and search', () => {
             expect(text).toContain(s);
         }
         expect(text).not.toContain('README.md\nhello.txt');
+    });
+
+    it('i2) search text joins streamed reply deltas and skips one with no text', () => {
+        const text = geminiSearchText(lines({ type: 'message', role: 'assistant', content: 'Hel' }, { type: 'message', role: 'assistant', content: { odd: true } }, { type: 'message', role: 'assistant', content: 'lo' }, { type: 'result', status: 'success' }));
+        expect(text).toBe('Hello');
     });
 });
 

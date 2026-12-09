@@ -52,6 +52,17 @@ describe('Admin → Users', () => {
         expect(JSON.stringify(row)).not.toContain('a-long-password-1');
     });
 
+    it('refuses a second user with the same email, whatever its case, and 404s an unknown user', async () => {
+        await licensed(5);
+        const payload = { email: 'twin@x.io', display_name: 'Twin', org_role: 'member', password: 'a-long-password-1' };
+        expect((await app.inject({ method: 'POST', url: '/api/admin/users', payload })).statusCode).toBe(201);
+        const again = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { ...payload, email: 'Twin@X.io' } });
+        expect(again.statusCode).toBe(409);
+        expect(again.json().error).toBe('A user with that email already exists');
+        const missing = await app.inject({ method: 'PATCH', url: '/api/admin/users/no-such-user', payload: { org_role: 'member' } });
+        expect(missing.statusCode).toBe(404);
+    });
+
     it('refuses a new user when every seat is taken (unlicensed = one seat)', async () => {
         await ensureTestSession('admin');
         const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'n@x.io', display_name: 'N' } });
@@ -166,6 +177,35 @@ describe('Admin → Users', () => {
         expect(run.json().error).toBe('A run token cannot do org-admin work; sign in as an org admin');
     });
 
+    it('ten wrong current passwords lock the change out, even with the right one, like a sign-in', async () => {
+        await licensed(5);
+        await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'tony@x.io', display_name: 'Tony', password: 'admin-typed-pass-1' } });
+        const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'tony@x.io', password: 'admin-typed-pass-1' } });
+        const cookie = String(login.headers['set-cookie']).split(';')[0] ?? '';
+        const change = (current: string) =>
+            app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { current_password: current, new_password: 'my-own-pass-123' } });
+        for (let i = 0; i < 10; i++) expect((await change(`wrong-guess-${i}-x`)).statusCode).toBe(400);
+        const locked = await change('admin-typed-pass-1');
+        expect(locked.statusCode).toBe(429);
+        expect(locked.json().error).toBe('Too many failed attempts. Try again in 15 minutes.');
+        expect((await testDb.selectFrom('users').select('must_change_password').where('email', '=', 'tony@x.io').executeTakeFirstOrThrow()).must_change_password).toBe(true);
+    });
+
+    it('an SSO account has no password of its own to change', async () => {
+        await licensed(5);
+        const sso = await createTestUser();
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: { cookie: sso.cookie },
+            payload: { current_password: 'whatever-it-was-1', new_password: 'a-long-password-1' },
+        });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('You sign in with SSO; there is no password to change');
+        expect((await testDb.selectFrom('users').select('password_hash').where('id', '=', sso.user.id).executeTakeFirstOrThrow()).password_hash).toBeNull();
+        expect(await audits('auth.password_change')).toEqual([]);
+    });
+
     it("an admin's run token cannot add a person", async () => {
         await licensed(5);
         await insertAgent({ id: 'agent-x' });
@@ -228,6 +268,22 @@ describe('Admin → Users', () => {
         const filtered = (await app.inject({ method: 'GET', url: '/api/admin/audit?action=member.add' })).json();
         expect(filtered.entries).toHaveLength(1);
         expect(filtered.entries[0].detail).toEqual({ role: 'viewer' });
+    });
+
+    it('filters by target type and by a date window', async () => {
+        await ensureTestSession('admin');
+        await testDb
+            .insertInto('audit_log')
+            .values([
+                { user_id: null, action: 'repo.add', target_type: 'project_repo', target_id: 'r1', detail: '{}', created_at: '2026-01-01T00:00:00Z' },
+                { user_id: null, action: 'runner.revoke', target_type: 'runner', target_id: 'x1', detail: '{}', created_at: '2026-01-05T00:00:00Z' },
+                { user_id: null, action: 'runner.revoke', target_type: 'runner', target_id: 'x2', detail: '{}', created_at: '2026-02-01T00:00:00Z' },
+            ] as never)
+            .execute();
+        const ids = async (query: string) =>
+            ((await app.inject({ method: 'GET', url: `/api/admin/audit?${query}` })).json().entries as Array<{ target_id: string }>).map((e) => e.target_id);
+        expect((await ids('target_type=runner')).sort()).toEqual(['x1', 'x2']);
+        expect(await ids('target_type=runner&from=2026-01-02T00:00:00Z&to=2026-01-10T00:00:00Z')).toEqual(['x1']);
     });
 
     it('pages through rows that share a timestamp without dropping or repeating any', async () => {
@@ -313,11 +369,15 @@ describe('Admin → Users', () => {
 
             const csv = await app.inject({ method: 'GET', url: '/api/admin/audit?format=csv&action=auth.login&from=2026-01-01T00:00:00Z' });
             expect(csv.statusCode).toBe(200);
+            // The query has no order and the two rows can share a timestamp: compare as a set.
             const rows = await audits('audit.export');
-            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toEqual([
-                [TEST_USER_ID.admin, 'audit_log', { format: 'json', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
-                [TEST_USER_ID.admin, 'audit_log', { format: 'csv', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
-            ]);
+            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toHaveLength(2);
+            expect(rows.map((r) => [r.user_id, r.target_type, r.detail])).toEqual(
+                expect.arrayContaining([
+                    [TEST_USER_ID.admin, 'audit_log', { format: 'json', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+                    [TEST_USER_ID.admin, 'audit_log', { format: 'csv', action: 'auth.login', from: '2026-01-01T00:00:00Z' }],
+                ]),
+            );
         });
 
         it('to before from, or a date without an offset, is 400', async () => {

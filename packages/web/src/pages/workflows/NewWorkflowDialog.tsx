@@ -10,7 +10,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
-import { WORKFLOW_TRIGGERS, type WorkflowTrigger } from '@atlas/shared';
+import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useAgents } from '../../hooks/useAgents.js';
@@ -92,11 +92,14 @@ export function NewWorkflowDialog({
     open,
     onClose,
     templateId = BLANK,
+    inputKind,
 }: {
     open: boolean;
     onClose: () => void;
     /** Pre-selects a template (the marketplace's "Use in a project"). */
     templateId?: string;
+    /** Blank workflows are born with this input kind (the For-each inspector's "New loop workflow"). */
+    inputKind?: WorkflowInputKind;
 }) {
     const navigate = useNavigate();
     const { data: allProjects = [] } = useProjects();
@@ -104,7 +107,7 @@ export function NewWorkflowDialog({
     const roleOf = useProjectRoles(allProjects.map((p) => p.id));
     const projects = allProjects.filter((p) => roleOf(p.id).canAdmin);
     const { data: agents = [] } = useAgents();
-    const { data: templates = [] } = useWorkflowTemplates({ enabled: open });
+    const { data: templates = [] } = useWorkflowTemplates({ enabled: open && inputKind !== 'repo' });
     const createBlank = useCreateWorkflow();
     const createFromTemplate = useCreateWorkflowFromTemplate();
     const [projectId, setProjectId] = useState('');
@@ -115,6 +118,9 @@ export function NewWorkflowDialog({
     // applies to Blank.
     const [trigger, setTrigger] = useState<WorkflowTrigger>('item_ready');
 
+    // A loop workflow is always born Blank: no template has the repo input
+    // kind, and it only ever starts from a For-each step, so it has no trigger to pick.
+    const loopOnly = inputKind === 'repo';
     const agentsById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
     const pending = createBlank.isPending || createFromTemplate.isPending;
     const error = createBlank.error ?? createFromTemplate.error;
@@ -133,7 +139,9 @@ export function NewWorkflowDialog({
                 ? await createBlank.mutateAsync({
                       name: 'Untitled workflow',
                       project_id: projectId,
-                      trigger,
+                      // A loop workflow only ever starts from a For-each step.
+                      trigger: inputKind === 'repo' ? 'manual' : trigger,
+                      ...(inputKind ? { input_kind: inputKind } : {}),
                       // Same seed the Start inspector uses: the API refuses a
                       // schedule trigger with no preset. The cadence is tuned
                       // afterwards from the header's schedule chip.
@@ -177,13 +185,17 @@ export function NewWorkflowDialog({
                     }}
                 >
                     <OptionCard
-                        title="Blank"
-                        description="A Start and an End node. Drag agents in and connect them yourself."
-                        meta="Per Task · Push + PR"
+                        title={loopOnly ? 'Blank loop workflow' : 'Blank'}
+                        description={
+                            loopOnly
+                                ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
+                                : 'A Start and an End node. Drag agents in and connect them yourself.'
+                        }
+                        meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
                         selected={choice === BLANK}
                         onClick={() => setChoice(BLANK)}
                     />
-                    {templates.map((t) => (
+                    {!loopOnly && templates.map((t) => (
                         <OptionCard
                             key={t.id}
                             title={t.name}
@@ -200,7 +212,7 @@ export function NewWorkflowDialog({
                     ))}
                 </Box>
 
-                {choice === BLANK && (
+                {choice === BLANK && !loopOnly && (
                     <TextField
                         select
                         label="Runs when"

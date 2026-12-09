@@ -222,6 +222,25 @@ describe('parseRunTrace — shapes that are not quite right', () => {
         const t = parseRunTrace(line({ type: 'tool.execution_start', data: {} }), 'copilot')!;
         expect(t.tool_calls).toBe(0);
     });
+
+    it('keeps absolute paths when the init event carries no working directory', () => {
+        const t = parseRunTrace(
+            [line({ type: 'system', subtype: 'init', cwd: 42 }), assistant([toolUse('Read', { file_path: `${CWD}/a.ts` })])].join('\n'),
+            'claude',
+        )!;
+        expect(t.files_touched).toEqual([`${CWD}/a.ts`]);
+    });
+
+    it('counts a copilot event with no data, and reports no first-token time for a clock that ran backwards', () => {
+        const t = parseRunTrace(
+            [line({ type: 'assistant.message', timestamp: '2026-09-25T10:00:00.000Z' }), line({ type: 'tool.execution_complete' })].join('\n'),
+            'copilot',
+            '2026-09-25T10:00:05.000Z',
+        )!;
+        expect(t.turns).toBe(1);
+        expect(t.errors).toBe(0);
+        expect(t.ttft_ms).toBeNull();
+    });
 });
 
 describe('extractRunTranscript', () => {
@@ -266,6 +285,19 @@ describe('extractRunTranscript', () => {
         expect(extractRunTranscript(lines({ type: 'tool.execution_start', data: {} }), 'copilot').reply).toBeNull();
     });
 
+    it('records a tool call with no input as an empty one, and keeps at most 500 calls', () => {
+        expect(extractRunTranscript(lines(assistant([{ type: 'tool_use', name: 'Glob' }])), 'claude').tool_calls).toEqual([{ name: 'Glob', input: {} }]);
+        const many = lines(...Array.from({ length: 510 }, (_, i) => assistant([{ type: 'tool_use', name: 'Bash', input: { command: `echo ${i}` } }])));
+        const t = extractRunTranscript(many, 'claude');
+        expect(t.tool_calls).toHaveLength(500);
+        expect(t.commands).toHaveLength(500);
+        expect(t.tool_calls?.at(-1)).toEqual({ name: 'Bash', input: { command: 'echo 499' } });
+    });
+
+    it('skips a copilot event with no data when looking for the reply', () => {
+        expect(extractRunTranscript(lines({ type: 'assistant.message', data: { content: 'hi' } }, { type: 'assistant.message' }), 'copilot').reply).toBe('hi');
+    });
+
     it('has nothing to say about an empty transcript', () => {
         expect(extractRunTranscript('', 'claude')).toEqual({ reply: null, commands: null, tool_calls: null });
         expect(extractRunTranscript(lines(assistant([{ type: 'tool_use', name: 'Edit', input: {} }])), 'claude').reply).toBeNull();
@@ -287,6 +319,11 @@ describe('extractSearchText', () => {
         const text = extractSearchText(raw, 'claude');
         for (const s of ['Renaming the login handler', 'Bash', 'pnpm test auth', 'Edit', '/w/src/login.ts', 'Done: handler renamed']) expect(text).toContain(s);
         expect(text).not.toContain('SECRETTHOUGHT');
+        expect(text).not.toContain('FILEBODY');
+    });
+    it('b2) a user turn given as blocks keeps its text and drops its tool results', () => {
+        const text = extractSearchText(line({ type: 'user', message: { content: [{ type: 'text', text: 'please also fix the docs' }, { type: 'tool_result', content: 'FILEBODY' }] } }), 'claude');
+        expect(text).toContain('please also fix the docs');
         expect(text).not.toContain('FILEBODY');
     });
     it('b) terminal JSONL: what the person typed is kept', () => {

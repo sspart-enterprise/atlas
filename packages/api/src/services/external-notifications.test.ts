@@ -745,8 +745,10 @@ describe('per-recipient rows: each person gated by their own prefs', () => {
 
     it("skips only the user who turned the event off", async () => {
         await updatePreferences(second, { notify_event_toggles: { 'ci.failed': false } });
-        const n = await createOne({ event_type: 'e', message: 'm' });
-        await sendExternalForNotification(n.id, 'm', 'ci.failed');
+        // Both admins get a row, in no set order: each row is sent under its own recipient's prefs.
+        const rows = await notificationsService.create({ event_type: 'e', message: 'm' });
+        expect(rows).toHaveLength(2);
+        await sendExternalForEach(rows, 'ci.failed');
         expect(sentTo()).toEqual(['-100']);
     });
 
@@ -811,11 +813,13 @@ describe('per-recipient rows: each person gated by their own prefs', () => {
 
     it('a stuck-send retry skips users who turned the event off', async () => {
         await updatePreferences(second, { notify_event_toggles: { 'ci.failed': false } });
-        const n = await createOne({ event_type: 'ci_failed', message: 'lost' });
+        // Both admins' rows, in no set order, stuck mid-send.
+        const rows = await notificationsService.create({ event_type: 'ci_failed', message: 'lost' });
+        expect(rows).toHaveLength(2);
         await testDb
             .updateTable('notifications')
             .set({ external_status: 'pending', external_deferred_at: null, external_claimed_at: '2026-10-17T08:00:00Z', external_event_key: 'ci.failed' })
-            .where('id', '=', n.id)
+            .where('id', 'in', rows.map((r) => r.id))
             .execute();
         await flushDeferredExternal(at('2026-10-17T08:11:00Z'));
         expect(sentTo()).toEqual(['-100']);

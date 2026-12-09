@@ -164,7 +164,15 @@ beforeAll(async () => {
     expect(created.statusCode).toBe(201);
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: TEST_ORIGIN }, payload: { email: 'bob@acme.test', password: 'another long password' } });
     expect(login.statusCode).toBe(200);
-    member = { id: (login.json() as { id: string }).id, cookie: cookieOf(login) };
+    // An admin-set password must be replaced before anything else opens (fb873252).
+    const own = await app.inject({
+        method: 'POST',
+        url: '/api/auth/password',
+        headers: { cookie: cookieOf(login), origin: TEST_ORIGIN },
+        payload: { current_password: 'another long password', new_password: 'bob’s own long password' },
+    });
+    expect(own.statusCode).toBe(204);
+    member = { id: (login.json() as { id: string }).id, cookie: cookieOf(own) };
     projectId = await ensureTestProject();
     await testDb.insertInto('project_members').values({ project_id: projectId, user_id: member.id, role: 'member' }).onConflict((oc) => oc.doNothing()).execute();
     workflowId = await deliveryWorkflow(projectId);

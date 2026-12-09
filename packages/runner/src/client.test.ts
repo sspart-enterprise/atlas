@@ -239,6 +239,9 @@ describe('runner client', () => {
             peer.send({ type: 'job.start', job_id: 'cmd', job_type: 'command.run', payload: { run_id: 'r', repos: [{ id: 'x', name: 'x', url: 'x', default_branch: 'main' }], branch: 'b', repo_id: 'x', command: 'echo hi', timeout_ms: 1000, redact: [], log: { step_id: 's', step_label: 'S' } } });
             expect(await resultOf(peer, 'cmd')).toMatchObject({ ok: true, result: { kind: 'unavailable' } });
 
+            peer.send({ type: 'job.start', job_id: 'step', job_type: 'step.exec', payload: { run_id: 'r', repos: [{ id: 'x', name: 'x', url: 'x', default_branch: 'main' }], branch: 'b', repo_id: 'x', action: { kind: 'extract', spec: { file: 'a.json', mode: 'json', pattern: 'v', var: 'v' } } } });
+            expect(await resultOf(peer, 'step')).toMatchObject({ ok: true, result: { kind: 'unavailable', reason: 'the checkout is not on this runner' } });
+
             peer.send({ type: 'job.start', job_id: 'git', job_type: 'git.op', payload: { run_id: 'r', repos: [], branch: 'b', repo_id: 'x', op: 'exec', args: ['status'] } });
             expect(await resultOf(peer, 'git')).toMatchObject({ ok: false, error: 'Repo x is not part of this run' });
 

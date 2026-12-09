@@ -18,7 +18,7 @@ import { createServer, Socket, type AddressInfo, type Server } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
+import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ActionResult, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
 import { TEST_ORIGIN } from '../_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../_pg-db.js';
@@ -204,7 +204,15 @@ beforeAll(async () => {
     expect(created.statusCode).toBe(201);
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: TEST_ORIGIN }, payload: { email: 'bob@acme.test', password: 'another long password' } });
     expect(login.statusCode).toBe(200);
-    member = { id: (login.json() as { id: string }).id, cookie: cookieOf(login) };
+    // An admin-set password must be replaced before anything else opens (fb873252).
+    const own = await app.inject({
+        method: 'POST',
+        url: '/api/auth/password',
+        headers: { cookie: cookieOf(login), origin: TEST_ORIGIN },
+        payload: { current_password: 'another long password', new_password: 'bob’s own long password' },
+    });
+    expect(own.statusCode).toBe(204);
+    member = { id: (login.json() as { id: string }).id, cookie: cookieOf(own) };
 
     projectId = await ensureTestProject();
     await testDb.insertInto('project_members').values({ project_id: projectId, user_id: member.id, role: 'member' }).onConflict((oc) => oc.doNothing()).execute();
@@ -747,6 +755,236 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(existsSync(mark)).toBe(false);
     });
 
+    // ── ADR 0059: protocol 7, step.exec, For-each children on the runner ──────
+
+    it('speaks runner protocol 7: the registered runner is online, and a protocol 6 runner is told to update', async () => {
+        expect(RUNNER_PROTOCOL_VERSION).toBe(7);
+        expect(isRunnerOnline(a.runnerId)).toBe(true);
+        const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/runners/connect`, { headers: { Authorization: `Bearer ${a.token}` } } as unknown as string[]);
+        const got: string[] = [];
+        const closed = new Promise<number>((resolve) => (ws.onclose = (ev) => resolve(ev.code)));
+        ws.onmessage = (ev) => got.push(String(ev.data));
+        ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', version: '0.6.0', protocol: 6, instance: 'old', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
+        expect(await closed).toBe(RUNNER_CLOSE.refused);
+        expect(JSON.parse(got[0] ?? '{}')).toMatchObject({ type: 'refused', reason: 'version' });
+        expect(got[0]).toContain('this server speaks runner protocol 7, yours speaks 6');
+        expect(isRunnerOnline(a.runnerId)).toBe(true);
+    });
+
+    it('runs HTTP and Extract on the runner (step.exec), directly and as workflow steps, and job.cancel aborts a slow request', async () => {
+        const hits: string[] = [];
+        let slowClosed = false;
+        const web = createHttpServer((req, res) => {
+            hits.push(req.url ?? '');
+            if (req.url?.startsWith('/slow')) {
+                req.on('close', () => (slowClosed = !res.writableEnded));
+                return;
+            }
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ data: { id: 'run-77', tag: String(req.headers['x-tag'] ?? '') } }));
+        });
+        await new Promise<void>((r) => web.listen(0, '127.0.0.1', () => r()));
+        const base = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+        try {
+            const repo = await testDb.selectFrom('project_repos').selectAll().where('project_id', '=', projectId).executeTakeFirstOrThrow();
+            const ref = { run_id: 'e2e-step-exec', repos: [{ id: repo.id, name: repo.name, url: repo.git_path, default_branch: repo.default_branch ?? 'main' }], branch: 'e2e/step-exec' };
+            const prepared = await callRunner<ICheckoutPrepareResult>(a.runnerId, 'checkout.prepare', { ...ref, push_upstream: false, commit_message: null });
+            writeFileSync(join(prepared.paths[repo.id] ?? prepared.cwd, 'version.txt'), 'version: 3.1.4\n');
+
+            const http = await callRunner<ActionResult>(a.runnerId, 'step.exec', {
+                ...ref,
+                repo_id: '',
+                action: { kind: 'http', spec: { method: 'GET', url: `${base}/ok/{{v}}`, headers: { 'X-Tag': '{{secret:TAG}}' }, pick: { id: 'data.id', tag: 'data.tag' } }, vars: { v: 'a b/c' }, secrets: { TAG: 'runner-tag-s3cr3t' } },
+            });
+            // The answer's status and body come back as vars beside the picked ones, the secret masked in each.
+            expect(http).toEqual({
+                kind: 'pass',
+                vars: { status: '200', body: '{"data":{"id":"run-77","tag":"***"}}', id: 'run-77', tag: '***' },
+                summary: `GET ${base}/ok/{{v}} returned 200`,
+            });
+            expect(hits).toContain('/ok/a%20b%2Fc');
+            const extract = await callRunner<ActionResult>(a.runnerId, 'step.exec', { ...ref, repo_id: repo.id, action: { kind: 'extract', spec: { file: '*.txt', mode: 'regex', pattern: 'version: (\\S+)', var: 'ver' } } });
+            expect(extract).toEqual({ kind: 'pass', vars: { ver: '3.1.4' }, summary: 'ver = 3.1.4 (from version.txt)' });
+            expect(await callRunner<ActionResult>(a.runnerId, 'step.exec', { ...ref, repo_id: repo.id, action: { kind: 'extract', spec: { file: '../*', mode: 'regex', pattern: 'x', var: 'x' } } })).toEqual({ kind: 'unavailable', reason: 'path leaves the repo' });
+            // A slow request the server stops waiting for: job.cancel aborts it on the runner.
+            await expect(
+                callRunner(a.runnerId, 'step.exec', { ...ref, repo_id: '', action: { kind: 'http', spec: { method: 'GET', url: `${base}/slow`, timeout_s: 60 }, vars: {}, secrets: {} } }, { timeoutMs: 800 }),
+            ).rejects.toThrow(/did not answer within 800 ms/);
+            await until('the runner to abort the slow request', () => slowClosed, 10_000);
+            // None of the action reaches the stored payload (secrets ride in it).
+            const stored = await testDb.selectFrom('runner_jobs').select('payload_redacted').where('type', '=', 'step.exec').execute();
+            expect(stored.length).toBeGreaterThanOrEqual(4);
+            expect(JSON.stringify(stored)).not.toContain('runner-tag-s3cr3t');
+
+            // The same two steps in a Task run pinned to the runner.
+            execFileSync('git', ['-C', repo.git_path, 'checkout', '-q', repo.default_branch ?? 'main']);
+            writeFileSync(join(repo.git_path, 'version.txt'), 'version: 2.7.1\n');
+            execFileSync('git', ['-C', repo.git_path, 'add', 'version.txt']);
+            execFileSync('git', ['-C', repo.git_path, '-c', 'user.name=e2e', '-c', 'user.email=e2e@runner.test', 'commit', '-qm', 'version file']);
+            const created = await app.inject({
+                method: 'POST',
+                url: '/api/workflows',
+                headers: { cookie: admin.cookie, origin: TEST_ORIGIN },
+                payload: {
+                    name: 'ADR 0059 steps',
+                    project_id: projectId,
+                    status: 'active',
+                    input_kind: 'item',
+                    trigger: 'item_ready',
+                    use_worktree: true,
+                    push_code: false,
+                    raises_pr: false,
+                    graph: {
+                        nodes: [
+                            { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+                            { id: 'call', type: 'http', label: 'api', http: { method: 'GET', url: `${base}/ok/x`, pick: { id: 'data.id' } }, position: { x: 0, y: 1 } },
+                            { id: 'read', type: 'extract', label: 'read', extract: { file: 'version.txt', mode: 'regex', pattern: 'version: (\\S+)', var: 'ver' }, position: { x: 0, y: 2 } },
+                            { id: 'use', type: 'script', label: 'use', command: 'node -e "process.exit(process.env.ATLAS_VAR_READ_VER === \'2.7.1\' && process.env.ATLAS_VAR_ID === \'run-77\' ? 0 : 1)"', position: { x: 0, y: 3 } },
+                            { id: 'end', type: 'end', position: { x: 0, y: 4 } },
+                        ],
+                        edges: [
+                            { id: 'e1', source: 'start', target: 'call', kind: 'pass' },
+                            { id: 'e2', source: 'call', target: 'read', kind: 'pass' },
+                            { id: 'e3', source: 'read', target: 'use', kind: 'pass' },
+                            { id: 'e4', source: 'use', target: 'end', kind: 'pass' },
+                        ],
+                    },
+                },
+            });
+            expect(created.statusCode, created.body).toBe(201);
+            const wfId = (created.json() as { id: string }).id;
+            try {
+                const itemId = await queueTask(projectId, wfId, admin.id, 'ADR 0059 steps on the runner');
+                await kickWorkflowDispatch('test');
+                const run = await finished(itemId);
+                expect({ status: run.status, park_reason: run.park_reason, runner_id: run.runner_id }).toEqual({ status: 'completed', park_reason: null, runner_id: a.runnerId });
+                expect(run.vars).toMatchObject({ 'api.id': 'run-77', id: 'run-77', 'read.ver': '2.7.1', ver: '2.7.1' });
+                const jobs = await testDb.selectFrom('runner_jobs').select('type').where('workflow_run_id', '=', run.id).execute();
+                expect(jobs.filter((j) => j.type === 'step.exec')).toHaveLength(2);
+            } finally {
+                await testDb.updateTable('workflows').set({ status: 'inactive' }).where('id', '=', wfId).execute();
+            }
+        } finally {
+            await new Promise<void>((r) => web.close(() => r()));
+            web.closeAllConnections();
+        }
+    });
+
+    describe('a For-each batch on the runner', () => {
+        const repo2 = join(scratch, 'foreach-repo-2');
+        const repo2Id = 'e2e-foreach-repo-2';
+        const loopGraph = (work: string) => ({
+            nodes: [
+                { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+                { id: 's1', type: 'script', label: 's1', command: 'node -e "require(\'fs\').appendFileSync(process.env.ATLAS_OUTPUT, \'sum=\' + process.env.ATLAS_VAR_REPO_NAME + \'-ok\\n\')"', position: { x: 0, y: 1 } },
+                { id: 'work', type: 'script', label: 'work', command: work, position: { x: 0, y: 2 } },
+                { id: 'end', type: 'end', position: { x: 0, y: 3 } },
+            ],
+            edges: [
+                { id: 'e1', source: 'start', target: 's1', kind: 'pass' },
+                { id: 'e2', source: 's1', target: 'work', kind: 'pass' },
+                { id: 'e3', source: 'work', target: 'end', kind: 'pass' },
+            ],
+        });
+        const make = async (name: string, input_kind: 'repo' | 'none', graph: unknown, delivery: { push_code: boolean; raises_pr: boolean }): Promise<string> => {
+            const res = await app.inject({
+                method: 'POST',
+                url: '/api/workflows',
+                headers: { cookie: admin.cookie, origin: TEST_ORIGIN },
+                payload: { name, project_id: projectId, status: 'active', input_kind, trigger: 'manual', use_worktree: input_kind === 'repo', ...delivery, graph },
+            });
+            expect(res.statusCode, res.body).toBe(201);
+            return (res.json() as { id: string }).id;
+        };
+        const parentGraph = (loopId: string) => ({
+            nodes: [
+                { id: 'start', type: 'start', position: { x: 0, y: 0 } },
+                { id: 'each', type: 'foreach', sub_workflow_id: loopId, max_parallel: 2, position: { x: 0, y: 1 } },
+                { id: 'end', type: 'end', position: { x: 0, y: 2 } },
+            ],
+            edges: [
+                { id: 'e1', source: 'start', target: 'each', kind: 'pass' },
+                { id: 'e2', source: 'each', target: 'end', kind: 'pass' },
+            ],
+        });
+        const start = async (wfId: string): Promise<string> => {
+            const res = await app.inject({ method: 'POST', url: `/api/workflows/${wfId}/runs`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: {} });
+            expect(res.statusCode, res.body).toBeLessThan(300);
+            return (res.json() as { run_id: string }).run_id;
+        };
+        const kids = (parentId: string) => testDb.selectFrom('workflow_runs').selectAll().where('parent_workflow_run_id', '=', parentId).orderBy('started_at').execute();
+
+        beforeAll(async () => {
+            rmSync(repo2, { recursive: true, force: true });
+            const git = (...args: string[]) => execFileSync('git', args, { cwd: repo2, stdio: 'pipe' });
+            execFileSync('git', ['init', '-q', '-b', 'main', repo2]);
+            writeFileSync(join(repo2, 'README.md'), '# second\n');
+            git('add', 'README.md');
+            git('-c', 'user.name=e2e', '-c', 'user.email=e2e@runner.test', 'commit', '-qm', 'init');
+            await testDb.insertInto('project_repos').values({ id: repo2Id, project_id: projectId, name: 'second', git_url: '', git_path: repo2, position: 5 }).execute();
+        });
+
+        afterAll(async () => {
+            await testDb.deleteFrom('project_repos').where('id', '=', repo2Id).execute();
+        });
+
+        it("runs one child per repo on the runner; each child's $ATLAS_OUTPUT comes back over command.run as its vars", async () => {
+            const loopId = await make('ADR 0059 loop', 'repo', loopGraph('node -e "process.exit(process.env.ATLAS_VAR_S1_SUM === process.env.ATLAS_VAR_REPO_NAME + \'-ok\' ? 0 : 1)"'), { push_code: false, raises_pr: false });
+            const parentWf = await make('ADR 0059 batch', 'none', parentGraph(loopId), { push_code: false, raises_pr: false });
+            const parentId = await start(parentWf);
+            const parent = await until('the batch to finish', async () => {
+                const r = await testDb.selectFrom('workflow_runs').selectAll().where('id', '=', parentId).executeTakeFirst();
+                return r && r.status !== 'running' ? r : null;
+            }, 150_000);
+            expect({ status: parent.status, park_reason: parent.park_reason }).toEqual({ status: 'completed', park_reason: null });
+            expect(parent.vars).toMatchObject({ 'foreach.each.completed': '2', 'foreach.each.failed': '0' });
+            const children = await kids(parentId);
+            expect(children).toHaveLength(2);
+            for (const c of children) {
+                expect(c).toMatchObject({ status: 'completed', runner_id: a.runnerId, foreach_child: true });
+                const name = (c.vars as Record<string, string>)['repo_name'];
+                expect(c.vars).toMatchObject({ 's1.sum': `${name}-ok`, sum: `${name}-ok` });
+            }
+            const scripts = await testDb.selectFrom('runner_jobs').select(['type', 'status']).where('workflow_run_id', 'in', children.map((c) => c.id)).where('type', '=', 'command.run').execute();
+            expect(scripts).toHaveLength(4);
+            expect(scripts.every((j) => j.status === 'done')).toBe(true);
+        });
+
+        it("stopping the batch cancels its children and pushes each one's committed work from the runner, with no PR", async () => {
+            const commitThenWait =
+                'node -e "const x=require(\'child_process\').execSync;require(\'fs\').writeFileSync(\'WIP.md\',\'wip\');x(\'git add WIP.md\');x(\'git -c user.name=e2e -c user.email=e2e@runner.test commit -qm wip\');setTimeout(()=>{},120000)"';
+            const loopId = await make('ADR 0059 stopped loop', 'repo', loopGraph(commitThenWait), { push_code: true, raises_pr: true });
+            const parentWf = await make('ADR 0059 stopped batch', 'none', parentGraph(loopId), { push_code: false, raises_pr: false });
+            const parentId = await start(parentWf);
+            const children = await until('both children committed', async () => {
+                const rows = await kids(parentId);
+                if (rows.length !== 2 || rows.some((r) => r.current_node_id !== 'work' || !r.worktree_path)) return null;
+                const committed = rows.every((r) => {
+                    try {
+                        return execFileSync('git', ['-C', r.worktree_path as string, 'log', '-1', '--format=%s'], { encoding: 'utf8' }).trim() === 'wip';
+                    } catch {
+                        return false;
+                    }
+                });
+                return committed ? rows : null;
+            }, 120_000);
+            const stop = await app.inject({ method: 'POST', url: `/api/workflow-runs/${parentId}/stop`, headers: { cookie: admin.cookie, origin: TEST_ORIGIN } });
+            expect(stop.statusCode).toBe(200);
+            await until('each child pushed', async () => {
+                const rows = await kids(parentId);
+                return rows.every((r) => r.status === 'cancelled' && r.stopped_push === 'pushed') ? rows : null;
+            }, 90_000);
+            const paths = await testDb.selectFrom('project_repos').select(['id', 'git_path']).where('project_id', '=', projectId).execute();
+            for (const c of children) {
+                const path = paths.find((p) => p.id === c.repo_id)?.git_path ?? '';
+                expect(execFileSync('git', ['-C', path, 'show', `${c.branch}:WIP.md`], { encoding: 'utf8' })).toBe('wip');
+            }
+            const ops = await testDb.selectFrom('runner_jobs').select('payload_redacted').where('workflow_run_id', 'in', children.map((c) => c.id)).where('type', '=', 'git.op').execute();
+            expect(JSON.stringify(ops)).toContain('"push"');
+            expect(JSON.stringify(ops)).not.toContain('openPr');
+        });
+    });
+
     it('relays a terminal from the runner process’s PTY: create, attach, type, stop with transcript', async () => {
         const created = await app.inject({ method: 'POST', url: '/api/cli/sessions', headers: { cookie: admin.cookie, origin: TEST_ORIGIN }, payload: { project_id: projectId, branch_name: 'e2e-term', cli: 'claude' } });
         expect(created.statusCode).toBe(201);
@@ -828,7 +1066,14 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
         expect(created.statusCode).toBe(201);
         const login = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: TEST_ORIGIN }, payload: { email: 'cara@acme.test', password: 'a third long password' } });
         expect(login.statusCode).toBe(200);
-        const cara = { id: (login.json() as { id: string }).id, cookie: cookieOf(login) };
+        const own = await app.inject({
+            method: 'POST',
+            url: '/api/auth/password',
+            headers: { cookie: cookieOf(login), origin: TEST_ORIGIN },
+            payload: { current_password: 'a third long password', new_password: 'cara’s own long password' },
+        });
+        expect(own.statusCode).toBe(204);
+        const cara = { id: (login.json() as { id: string }).id, cookie: cookieOf(own) };
         await testDb.insertInto('project_members').values({ project_id: projectId, user_id: cara.id, role: 'member' }).execute();
         const hers = await register(cara.cookie, 'cara-box', await machine('cara'));
         await hers.proc.kill();

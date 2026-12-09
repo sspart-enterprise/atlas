@@ -16,7 +16,7 @@
 //     for every agent in the catalog (commands-assembler)
 //
 // What this stages conditionally, by flag:
-//   - `.atlas/current-task.md` — when `item` and/or `userPrompt` is set.
+//   - `.atlas/current-task.md` — when `item`, `userPrompt` or non-empty `runVars` is set.
 //     The item snapshot uses the orchestrator's existing shape; an optional
 //     user prompt is appended as a `## User's initial prompt` section.
 //   - `~/.copilot/agents/atlas-<runId>.md` — when `activeRunCopilotAgent`
@@ -63,11 +63,13 @@ export interface StageCliWorktreeOpts {
     /** Agent runs only — writes `.atlas/outcome.md` (how to report the
      *  run's result) and `.atlas/self-memory.md` (past course-corrections). */
     includeOutcome?: { agentId: string };
+    /** Workflow run variables, listed in current-task.md when non-empty. */
+    runVars?: Record<string, string>;
 }
 
 export interface StageCliWorktreeResult {
-    /** Set when `current-task.md` was written. Null when neither `item` nor
-     *  `userPrompt` was provided — in which case the caller should not type
+    /** Set when `current-task.md` was written. Null when no `item`,
+     *  `userPrompt` or run variables were provided — in which case the caller should not type
      *  any "read current-task.md" auto-prompt. */
     currentTaskPath: string | null;
     /** Set when `activeRunCopilotAgent` was provided. Caller (agent-runner)
@@ -99,9 +101,12 @@ export async function stageCliWorktree(
     let currentTaskPath: string | null = null;
     const hasItem = !!(opts.item && opts.item.id);
     const hasPrompt = !!(opts.userPrompt && opts.userPrompt.trim().length > 0);
-    if (hasItem || hasPrompt) {
+    // A For-each child run has no item and no prompt; its vars (repo_name …) still reach the agent.
+    const hasVars = Object.keys(opts.runVars ?? {}).length > 0;
+    if (hasItem || hasPrompt || hasVars) {
         const out = await writeCurrentTask({
             worktreePath: opts.worktreePath,
+            ...(opts.runVars ? { runVars: opts.runVars } : {}),
             ...(hasItem
                 ? { issueType: opts.item!.type, issueId: opts.item!.id }
                 : {}),

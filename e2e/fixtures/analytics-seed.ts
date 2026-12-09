@@ -449,6 +449,9 @@ async function seed(): Promise<void> {
         dispatch_failed: 'Could not start Coder: no free slot',
         wiring_gap: 'No pass connection from this step',
         runner_offline: 'The runner went offline during this step. Start it again, then resume the run.',
+        // ADR 0059: a For-each step with repos that need the Owner, and a Condition on a var nothing set.
+        foreach_failed: '2 of 14 repos need you',
+        missing_var: 'The Condition step "Small diff?" reads `diff.lines`, which no earlier step has set.',
     };
     const RARE = Object.keys(KIND_REASON).filter((k) => k !== 'question');
     const COMMON = ['question', 'question', 'question', 'question', 'review_requested', 'checklist_failed', 'gate_failed', 'loop_limit', 'no_outcome', 'step_error'];

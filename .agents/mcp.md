@@ -136,7 +136,7 @@ git hosts), `prune_item_history`, `delete_item`.
 ### Agents and workflows (Atlas Assistant only)
 - **Agents:** `list_agents`, `get_agent`, `list_cli_models`, then `create_agent` / `update_agent` / `set_agent_checklists`.
 - **Marketplace:** `search_marketplace_agents` → `install_marketplace_agent`.
-- **Workflows:** `create_workflow { name, project_id, steps }`. `steps` is an ordered list (`{agent_id}`, `{script, label?}`, `{owner: true}`, `{subtasks, label?}`, each optionally `on_fail: <index>`) that `buildWorkflowGraph` (`@atlas/shared`) lays out as Start → steps → End.
+- **Workflows:** `create_workflow { name, project_id, steps }`. `steps` is an ordered list (`{agent_id}`, `{script, label?}`, `{owner: true}`, `{subtasks, label?}`, and since ADR 0059 `{foreach, repo_ids?, max_parallel?}`, `{condition, else_step}`, `{http, label}`, `{extract, label}`; agent, script, HTTP and extract steps optionally `on_fail: <index>`) that `buildWorkflowGraph` (`@atlas/shared`) lays out as Start → steps → End. `on_fail: 'skip'` / `else_step: 'skip'` instead of an index goes to a skipped End (`end-skipped`, `result: 'skipped'`, valid in a `repo` workflow only), added once and only when a step names it.
 - **Then:** `set_item_workflow` / `queue_items` / `start_workflow_run`, and `get_workflow_run` / `get_workflow_queue` / `stop_workflow_run`.
 - **What agents may do:** in runs they keep `list_agents`, `get_agent`, `get_agent_memory` and `update_agent_memory` (their own procedural memory). The constitution forbids them agent and workflow writes.
 

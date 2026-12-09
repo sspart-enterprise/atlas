@@ -8,7 +8,7 @@ import type { AgentSummary } from '../../api/types.js';
 export const PALETTE_MIME = 'application/x-atlas-workflow-node';
 
 export interface IPaletteItem {
-    type: 'agent' | 'owner' | 'subtasks' | 'script' | 'end';
+    type: 'agent' | 'owner' | 'subtasks' | 'script' | 'foreach' | 'condition' | 'http' | 'extract' | 'end';
     agent_id?: string;
 }
 
@@ -98,10 +98,12 @@ interface PaletteProps {
     agents: AgentSummary[];
     /** Sub-tasks steps belong to workflows that run on a Task. */
     showSubtasks: boolean;
+    /** For-each steps loop over a project's repos, so only project workflows get one. */
+    showForeach?: boolean;
     onAdd: (item: IPaletteItem) => void;
 }
 
-export function NodePalette({ agents, showSubtasks, onAdd }: PaletteProps) {
+export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }: PaletteProps) {
     const [q, setQ] = useState('');
     const needle = q.trim().toLowerCase();
     const shown = agents.filter((a) => !needle || a.name.toLowerCase().includes(needle));
@@ -143,6 +145,36 @@ export function NodePalette({ agents, showSubtasks, onAdd }: PaletteProps) {
                 item={{ type: 'script' }}
                 label="Script"
                 icon="terminal"
+                color={ATLAS_PALETTE.warnFg}
+                onAdd={onAdd}
+            />
+            {showForeach && (
+                <PaletteChip
+                    item={{ type: 'foreach' }}
+                    label="For each repo"
+                    icon="loop"
+                    color={ATLAS_PALETTE.brandBlue}
+                    onAdd={onAdd}
+                />
+            )}
+            <PaletteChip
+                item={{ type: 'condition' }}
+                label="Condition"
+                icon="fork_right"
+                color={ATLAS_PALETTE.warning}
+                onAdd={onAdd}
+            />
+            <PaletteChip
+                item={{ type: 'http' }}
+                label="HTTP request"
+                icon="http"
+                color={ATLAS_PALETTE.brandBlue}
+                onAdd={onAdd}
+            />
+            <PaletteChip
+                item={{ type: 'extract' }}
+                label="Extract"
+                icon="search"
                 color={ATLAS_PALETTE.warnFg}
                 onAdd={onAdd}
             />

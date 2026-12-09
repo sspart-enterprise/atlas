@@ -30,11 +30,12 @@ src/
 │                    Jira's state from `GET /api/runner/connections` (no tokens) is printed before the start prompt
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
 ├── env-file.ts    → the runner's env file (~/.atlas-runner/<name>/env): parse, 0600 check, withJobEnv for every
-│                    spawn, and the masks applied to everything the runner reports (ADR 0049)
+│                    spawn, and the masks applied to everything the runner reports (ADR 0049; `summary`, `vars` and `outputs` are masked text keys since protocol 7)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
 ├── layout.ts      → where a run's clones and checkouts live (deterministic from repos + branch)
 ├── git.ts         → checkout.prepare and git.op (per-repo lock); openPr through gh, or glab for `provider: 'gitlab'`
-├── command.ts     → command.run (Script steps), output redaction
+├── command.ts     → command.run (Script steps): payload `env` (ATLAS_VAR_*, below the runner's own env), a 0600 `$ATLAS_OUTPUT` temp file parsed into `outputs` (masked, protocol 7), output redaction
+├── step-exec.ts   → `step.exec` (protocol 7): a workflow HTTP step (no redirects, 30 s default timeout clamped to 1-300, body streamed and cut at 1 MiB, var values URL-encoded in the URL and no secrets there, secrets sent with the job, error text is the kind only) or Extract step (glob in the realpath'd checkout, 1 MiB per file, node_modules/.git skipped) on this machine; `job.cancel` aborts it through the job's AbortSignal; the pure parts (limits, result and summary text, URL building, the capped body read `readCappedBody`) come from `@atlas/shared` `workflows/actions.ts`; the result is masked with every secret it was sent plus env-file values. Mirrors api `services/workflow-actions.ts`: change both together
 ├── agent-run.ts   → agent.run: staging bundle, setup scripts, claude/copilot/ollama/codex/gemini/opencode spawn or simulation (OpenCode gets OPENCODE_CONFIG_CONTENT from the dialect's mcpEnv)
 ├── gemini-home.ts → ensureGeminiAtlasServer (upserts the env-expanded `atlas` entry into ~/.gemini/settings.json; refuses a file with comments) and geminiSessionResumable (Resume of an empty session starts fresh); twin in api services/gemini-home.ts
 ├── mcp-proxy.ts   → 127.0.0.1 MCP + /api proxy that accepts only live jobs' run tokens (and live terminal session tokens)
@@ -55,6 +56,7 @@ CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths ar
   login fails fast. Never add `http.extraheader` or a bot identity: the identity is the machine's configuration, never something the runner injects.
 - A job's secrets (`setup`, `redact`, `run_token`) are never written anywhere but the job's own temp
   files, which are deleted when the job ends.
+- Protocol 7 (ADR 0059): `command.run` returns `outputs` only from the `$ATLAS_OUTPUT` file the runner itself created (0600, deleted in `finally`); a payload `env` can never override PATH, CI, `ATLAS_OUTPUT` or the env file. `step.exec` never logs its payload (it carries secrets). A protocol change to HTTP/Extract safety rules must be made in `step-exec.ts` and api `services/workflow-actions.ts` together.
 - Every job handler must be idempotent on a resent `job.start` (`client.ts` already dedupes by id).
 - Agent steps run the real CLIs by default; only `ATLAS_AI_ENABLED=false` makes them simulated.
 - `glab` only ever talks to the GitLab host it is configured for (`glab config get host`: `GITLAB_HOST`, else its config, else its default). `assertGlabHost` refuses an MR or repo URL on any other host before glab runs, because a `GITLAB_TOKEN` in the env would go to whatever host glab is pointed at. `openPr` passes the server's repo URL as `--repo` (the host just checked), and `glab api` gets `--hostname=<host>` as one argv token. Never pass a token in argv. A self-managed GitLab needs `GITLAB_HOST` set on the runner.

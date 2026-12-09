@@ -224,6 +224,8 @@ export function useSSE() {
                 invalidate(['dashboard']);
                 if (event.workflowRunId) {
                     invalidate(['workflow-run', event.workflowRunId]);
+                    // Its Script, HTTP and Extract results land with the same move.
+                    invalidate(['workflow-run-gate-results', event.workflowRunId]);
                 }
                 // A sub-task's run moving also moves its Task run's view.
                 if (event.parentWorkflowRunId) {

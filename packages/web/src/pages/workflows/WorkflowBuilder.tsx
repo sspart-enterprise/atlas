@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -50,9 +50,6 @@ import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowHeader } from './WorkflowHeader.js';
 import { WorkflowInspector } from './WorkflowInspector.js';
 import { NodePalette, PALETTE_MIME, type IPaletteItem } from './NodePalette.js';
-import { RunWorkflowDialog } from './RunWorkflowDialog.js';
-import { WorkflowRunsTab } from './WorkflowRunsTab.js';
-import { WorkflowEvalsTab } from './WorkflowEvalsTab.js';
 import {
     connectEdges,
     newNodeId,
@@ -64,6 +61,21 @@ import {
     type WfNode,
 } from './graph.js';
 import { tidyGraph } from './layout.js';
+
+// Org admins only, behind a tab: keeps its code out of the builder's first load.
+const WorkflowRunsTab = lazy(() => import('./WorkflowRunsTab.js').then((m) => ({ default: m.WorkflowRunsTab })));
+const RunWorkflowDialog = lazy(() => import('./RunWorkflowDialog.js').then((m) => ({ default: m.RunWorkflowDialog })));
+const WorkflowEvalsTab = lazy(() => import('./WorkflowEvalsTab.js').then((m) => ({ default: m.WorkflowEvalsTab })));
+
+/** While a lazy tab loads: centered, holding the tab's height so the page does not jump when it lands. */
+const TAB_LOADING = (
+    <Box
+        data-testid="wf-tab-loading"
+        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320 }}
+    >
+        <CircularProgress size={24} aria-label="Loading" />
+    </Box>
+);
 
 const TAB_KEYS = ['builder', 'runs', 'evals'] as const;
 type TabKey = (typeof TAB_KEYS)[number];
@@ -93,6 +105,22 @@ function toUpdate(w: IWorkflow): UpdateWorkflowInput {
         cron_expr: scheduled ? w.cron_expr : null,
         runner_labels: w.runner_labels,
     };
+}
+
+/** What a fresh node starts with: the validator wants a name and a request or extract on HTTP and Extract steps. */
+function newNodeData(item: IPaletteItem): IWfNodeData {
+    switch (item.type) {
+        case 'agent':
+            return item.agent_id ? { agent_id: item.agent_id } : {};
+        case 'condition':
+            return { expression: '' };
+        case 'http':
+            return { label: 'http', http: { method: 'GET', url: '' } };
+        case 'extract':
+            return { label: 'extract', extract: { file: '', mode: 'regex', pattern: '', var: '' } };
+        default:
+            return {};
+    }
 }
 
 function graphErrorsOf(err: unknown): IWorkflowGraphError[] {
@@ -239,7 +267,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                     id,
                     type: item.type,
                     position,
-                    data: item.agent_id ? { agent_id: item.agent_id } : {},
+                    data: newNodeData(item),
                     selected: true,
                 };
                 return [...ns.map((n) => ({ ...n, selected: false })), node];
@@ -355,11 +383,13 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const runDisabledReason =
         settings.input_kind === 'sub_task'
             ? 'Runs from a Task workflow’s Sub-tasks step'
-            : dirty
-              ? 'Save your changes before running'
-              : start.isPending
-                ? 'Starting…'
-                : null;
+            : settings.input_kind === 'repo'
+              ? 'Runs from a For-each step'
+              : dirty
+                ? 'Save your changes before running'
+                : start.isPending
+                  ? 'Starting…'
+                  : null;
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
@@ -406,9 +436,13 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             </Box>
 
             {tab === 'runs' ? (
-                <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
+                <Suspense fallback={TAB_LOADING}>
+                    <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
+                </Suspense>
             ) : tab === 'evals' ? (
-                <WorkflowEvalsTab workflowId={baseline.id} />
+                <Suspense fallback={TAB_LOADING}>
+                    <WorkflowEvalsTab workflowId={baseline.id} />
+                </Suspense>
             ) : (
                 <>
                     <GraphErrors errors={errors} />
@@ -444,6 +478,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                                 <NodePalette
                                     agents={agents}
                                     showSubtasks={settings.input_kind === 'item'}
+                                    showForeach={settings.input_kind === 'none'}
                                     onAdd={(item) => addNode(item)}
                                 />
                             </Box>
@@ -504,7 +539,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 </>
             )}
 
-            {runOpen && <RunWorkflowDialog workflow={baseline} onClose={() => setRunOpen(false)} />}
+            {runOpen && (
+                <Suspense fallback={null}>
+                    <RunWorkflowDialog workflow={baseline} onClose={() => setRunOpen(false)} />
+                </Suspense>
+            )}
             <ConfirmActionModal
                 open={deleteOpen}
                 title="Delete workflow?"
