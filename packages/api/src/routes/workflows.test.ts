@@ -460,6 +460,17 @@ describe('workflow CRUD', () => {
         expect(after.name).toBe(made.name);
     });
 
+    it('an upgrade never lowers a loop budget the Owner raised past the template', async () => {
+        for (const a of DELIVERY_AGENT_IDS.filter((x) => x !== 'agent-coder')) await insertAgent({ id: a, status: 'active' });
+        const made = (await app.inject({ method: 'POST', url: '/api/workflows/from-template', payload: { template_id: 'delivery', project_id: 'p1' } })).json() as IWorkflow;
+        await testDb.updateTable('workflows').set({ marketplace_pulled_version: 0, max_loops: 20 }).where('id', '=', made.id).execute();
+
+        const res = await app.inject({ method: 'POST', url: `/api/workflows/${made.id}/upgrade` });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toMatchObject({ max_loops: 20, marketplace_pulled_version: templateVersion('delivery'), upgrade_available: false });
+    });
+
     // Every early exit of the upgrade route, so a bad id fails loudly instead
     // of writing a graph from the wrong source onto a workflow.
     it('reads the shipped templates once per process', () => {
