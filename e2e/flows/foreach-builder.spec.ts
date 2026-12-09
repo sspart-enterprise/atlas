@@ -234,7 +234,8 @@ test.describe('inspectors, Save and reload', () => {
     test('a loop workflow that stops being one shows as dangling in the For-each picker', async ({ page, request }) => {
         const res = await request.patch(`${API}/api/workflows/${loopId}`, { data: { input_kind: 'item' } });
         try {
-            if (res.status() >= 300) test.skip(true, `a used loop workflow cannot change kind: ${await res.text()}`);
+            // A loop workflow's own graph is all the API checks, so the kind change goes through.
+            expect(res.ok(), await res.text()).toBe(true);
             await goto(page, `/workflows/${wfId}`);
             await node(page, 'each').click();
             await expect(inspector(page).getByText('This step points at a workflow that is no longer a loop workflow in this project — pick one.')).toBeVisible();

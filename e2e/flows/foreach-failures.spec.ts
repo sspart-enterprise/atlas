@@ -102,6 +102,7 @@ test.describe('a repo that needs the Owner', () => {
 
         const parked = await waitRun(request, runId, (r) => r.status, 'waiting_for_owner');
         expect(parked.park_reason).toBe('1 of 3 repos needs you');
+        expect(one(`SELECT park_kind FROM workflow_run_events WHERE workflow_run_id = '${runId}' AND park_kind IS NOT NULL ORDER BY id DESC LIMIT 1`)).toBe('foreach_failed');
         expect(parked.foreach[0]).toMatchObject({ completed: 2, needs_attention: 1, pending: 0, running: 0 });
         const kids = liveChildren(parked);
         expect(kids['fef-a']).toMatchObject({ status: 'waiting_for_owner' });

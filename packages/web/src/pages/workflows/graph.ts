@@ -222,7 +222,6 @@ export function toGraph(nodes: WfNode[], edges: WfEdge[]): IWorkflowGraph {
     };
 }
 
-/** Same graph, stable key order — lets a draft be compared with the saved copy by JSON. */
 /**
  * The same settings object with its keys in one order, nested objects too. The
  * API stores HTTP and Extract settings as jsonb, which hands keys back in its
@@ -236,6 +235,7 @@ function sortedKeys<T>(value: T): T {
     return out as T;
 }
 
+/** Same graph, stable key order — lets a draft be compared with the saved copy by JSON. */
 export function normalizeGraph(graph: IWorkflowGraph): IWorkflowGraph {
     const flow = toFlow(graph);
     return toGraph(flow.nodes, flow.edges);
