@@ -137,6 +137,11 @@ describe('final text, outcome and search', () => {
         }
         expect(text).not.toContain('README.md\nhello.txt');
     });
+
+    it('i2) search text joins streamed reply deltas and skips one with no text', () => {
+        const text = geminiSearchText(lines({ type: 'message', role: 'assistant', content: 'Hel' }, { type: 'message', role: 'assistant', content: { odd: true } }, { type: 'message', role: 'assistant', content: 'lo' }, { type: 'result', status: 'success' }));
+        expect(text).toBe('Hello');
+    });
 });
 
 describe('geminiPrices', () => {

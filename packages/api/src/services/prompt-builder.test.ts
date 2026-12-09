@@ -183,6 +183,18 @@ describe('buildPrompt', () => {
         await closeTestDb();
     });
 
+    it('asks an item run to credit the person driving it, after the commit rules', async () => {
+        const out = await buildPrompt({ agent: agent(), issueType: 'sub_task', issueId: 'ATL-2', constitutionMd: '', humanName: 'Ada Lovelace', humanEmail: 'ada@x.io' });
+        expect(out).toContain('# Human co-authorship trailer (MANDATORY)');
+        expect(out).toContain('**Ada Lovelace** <ada@x.io>');
+        expect(out.indexOf('# Human co-authorship trailer')).toBeGreaterThan(out.indexOf('Commit Discipline'));
+    });
+
+    it('leaves the trailer section out when only the name is known', async () => {
+        const out = await buildPrompt({ agent: agent(), issueType: 'sub_task', issueId: 'ATL-2', constitutionMd: '', humanName: 'Ada Lovelace', humanEmail: null });
+        expect(out).not.toContain('Human co-authorship trailer');
+    });
+
     it('throws when the issue does not exist', async () => {
         await expect(buildPrompt({ agent: agent(), issueType: 'sub_task', issueId: 'nope', constitutionMd: '' })).rejects.toThrow(/not found/);
     });
@@ -624,6 +636,13 @@ describe('buildPrompt project-scope (Theme 09b)', () => {
         });
         expect(out).toContain('_(none yet)_');
         expect(out).toContain('_(no description set)_');
+    });
+
+    it('asks a project run to credit the person driving it too', async () => {
+        await insertProject('p3', 'PRJ');
+        const out = await buildPrompt({ agent: agent({ prompt_md: 'r' }), issueType: null, issueId: null, projectId: 'p3', constitutionMd: '', humanName: 'Ada Lovelace', humanEmail: 'ada@x.io' });
+        expect(out).toContain('# Project Context');
+        expect(out).toContain('**Ada Lovelace** <ada@x.io>');
     });
 
     it('throws when the project does not exist', async () => {

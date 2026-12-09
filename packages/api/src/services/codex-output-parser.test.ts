@@ -170,4 +170,8 @@ describe('codex-output-parser', () => {
         );
         expect(codexSearchText(out)).toBe('shell');
     });
+    it('n) rollout search text keeps the text blocks of a message and skips the others', () => {
+        const out = S({ type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Renamed it' }, { type: 'input_image', image_url: 'data:SECRETIMG' }] } });
+        expect(codexSearchText(out)).toBe('Renamed it');
+    });
 });
