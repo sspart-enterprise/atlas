@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
-import { adoptStarterTests } from './agent-starter-tests.js';
+import { adoptStarterTests, bodyHashForTest, isOwnerEdited } from './agent-starter-tests.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 
@@ -104,5 +104,20 @@ describe('adoptStarterTests', () => {
             upgraded: 0,
             skipped_edited: 0,
         });
+    });
+});
+
+describe('isOwnerEdited', () => {
+    const body = { name: 'Writes a story', item_template: { title: 'x', issue_type: 'task' }, expectations: { outcome: 'done', max_turns: 5 } };
+
+    it('is never true for a test the Owner wrote, which was not adopted from anything', () => {
+        expect(isOwnerEdited({ ...body, source_test_id: null, source_hash: null })).toBe(false);
+        expect(isOwnerEdited({ ...body, source_test_id: 'starter-1', source_hash: null })).toBe(false);
+    });
+
+    it('reads key order as no edit, and a changed body as one', () => {
+        const hash = bodyHashForTest(body);
+        expect(isOwnerEdited({ ...body, expectations: { max_turns: 5, outcome: 'done' }, item_template: { issue_type: 'task', title: 'x' }, source_test_id: 's', source_hash: hash })).toBe(false);
+        expect(isOwnerEdited({ ...body, name: 'Renamed', source_test_id: 's', source_hash: hash })).toBe(true);
     });
 });
