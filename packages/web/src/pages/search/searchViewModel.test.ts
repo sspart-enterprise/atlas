@@ -636,6 +636,10 @@ describe('autocompleteSuggestions — additional branches', () => {
         expect(out.some((s) => s.text.includes('task'))).toBe(true);
     });
 
+    it('suggests nothing after "=" on a field that has no value list', () => {
+        expect(autocompleteSuggestions('labels = ', ctx)).toEqual([]);
+    });
+
     it('returns empty array when lastEq present but no fieldMatch', () => {
         // Typing "= something" without a preceding field name
         const out = autocompleteSuggestions('= foo', ctx);
@@ -1188,6 +1192,11 @@ describe('transcript search bridge', () => {
         expect(
             filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', types: ['terminal', 'task'] })?.kind
         ).toEqual(['terminal']);
+    });
+    it('c2) the Project, Agent and Updated filters narrow transcript search too', () => {
+        expect(
+            filtersToTranscriptArgs({ ...EMPTY_FILTERS, text: 'flamingo', projectIds: ['p1'], agentIds: ['agent-coder'], updated: 'last_7_days' })
+        ).toEqual({ q: 'flamingo', kind: ['run', 'terminal'], project_id: ['p1'], agent_id: ['agent-coder'], updated: 'last_7_days' });
     });
     it('d) item search never receives run or terminal as a type', () => {
         expect(
