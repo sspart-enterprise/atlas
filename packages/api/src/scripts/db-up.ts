@@ -13,7 +13,8 @@
 // Requires `docker` on PATH. The compose file lives at the repo root.
 
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,15 @@ function inspectContainer(name: string): ContainerState {
     return String(result.stdout ?? '').trim() === 'true' ? 'running' : 'stopped';
 }
 
+// Compose reads only `.env` on its own, so a prod container created without
+// `.env.prod` gets the default password `atlas` while DATABASE_URL carries the
+// real one, and the first connection fails with 28P01. Naming the files makes
+// `.env.prod` override `.env` for the prod service. Absent files are skipped.
+function composeEnvFileArgs(root = REPO_ROOT, prod = isProd): string[] {
+    const files = prod ? ['.env', '.env.prod'] : ['.env'];
+    return files.filter((f) => existsSync(join(root, f))).flatMap((f) => ['--env-file', f]);
+}
+
 async function main(): Promise<void> {
     console.log(`[db-up] target=${isProd ? 'prod' : 'dev'} service=${service} container=${container} db=${dbName}`);
 
@@ -74,7 +84,7 @@ async function main(): Promise<void> {
         }
     } else {
         console.log('[db-up] no existing container; creating via docker compose up...');
-        const upCode = run('docker', ['compose', 'up', '-d', service], { cwd: REPO_ROOT });
+        const upCode = run('docker', ['compose', ...composeEnvFileArgs(), 'up', '-d', service], { cwd: REPO_ROOT });
         if (upCode !== 0) {
             console.error(`[db-up] docker compose up failed with exit code ${upCode}`);
             process.exit(upCode);

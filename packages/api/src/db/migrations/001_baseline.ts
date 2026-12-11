@@ -3,11 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { Knex } from 'knex';
 
-// Baseline schema for Atlas Enterprise, squashed on 2026-10-27 (ADR 0032): the
-// 2026-09-28 baseline plus migrations 002-019, plus the P0 multi-user tables
-// (users, sessions, project_members, org_settings, audit_log) and user columns.
-// `settings` and `team_config` are gone. Enterprise is a fresh install with
-// no data migration, so an older database is rebuilt, never upgraded. The DDL
+// Baseline schema for Atlas, fourth squash on 2026-12-10 (ADR 0060): the
+// 2026-10-27 baseline (ADR 0032) plus migrations 002-065, applied to a clean
+// database and dumped. A database that ran any of those deltas is rebuilt,
+// never upgraded (there were no customer installs). The DDL
 // lives in the sibling `001_baseline.sql` so future schema diffs are readable
 // SQL rather than a JS template literal.
 //
@@ -36,8 +35,9 @@ import type { Knex } from 'knex';
 //
 // Pass 2 is not optional. `--schema-only` emits no rows, and a baseline
 // without them installs with no CLI models, no roles, no guard-rail rules and
-// no org_settings singleton. The 2026-10-27 regeneration carried 47 rows
-// (22 cli_models, 14 guardrail_rules, 10 roles, 1 org_settings).
+// no org_settings singleton. The 2026-12-10 regeneration carried 52 rows
+// (27 cli_models, 14 guardrail_rules, 10 roles, 1 org_settings); a fresh DB
+// with every migration applied had no other non-empty table.
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

@@ -3,8 +3,8 @@
 --
 
 
--- Dumped from database version 16.15 (Debian 16.15-1.pgdg12+2)
--- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg12+2)
+-- Dumped from database version 16.16 (Debian 16.16-1.pgdg12+1)
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg12+1)
 
 
 --
@@ -33,6 +33,21 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
 --
 
 COMMENT ON EXTENSION pgcrypto IS 'cryptographic functions';
+
+
+--
+-- Name: agent_runs_stamp_agent_name(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.agent_runs_stamp_agent_name() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            IF NEW.agent_name IS NULL AND NEW.agent_id IS NOT NULL THEN
+                SELECT name INTO NEW.agent_name FROM agents WHERE id = NEW.agent_id;
+            END IF;
+            RETURN NEW;
+        END $$;
 
 
 --
@@ -95,6 +110,19 @@ CREATE FUNCTION public.items_check_parent() RETURNS trigger
                 RETURN NEW;
             END;
             $$;
+
+
+--
+-- Name: log_sink_enqueue(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.log_sink_enqueue() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+        BEGIN
+            INSERT INTO log_sink_outbox (sink_id, audit_id) SELECT id, NEW.id FROM log_sinks WHERE enabled;
+            RETURN NULL;
+        END $$;
 
 
 
@@ -187,7 +215,7 @@ ALTER SEQUENCE public.agent_prompt_versions_id_seq OWNED BY public.agent_prompt_
 
 CREATE TABLE public.agent_runs (
     id text NOT NULL,
-    agent_id text NOT NULL,
+    agent_id text,
     item_id text,
     status text DEFAULT 'queued'::text NOT NULL,
     prompt_snapshot text,
@@ -216,6 +244,11 @@ CREATE TABLE public.agent_runs (
     prompt_version integer,
     trace_summary jsonb,
     triggered_by_user_id text,
+    runner_id text,
+    agent_name text,
+    replica_id text,
+    retry_at timestamp with time zone,
+    outcome_outputs jsonb,
     CONSTRAINT agent_runs_outcome_kind_check CHECK (((outcome_kind IS NULL) OR ((outcome_kind)::text = ANY (ARRAY[('done'::character varying)::text, ('rejected'::character varying)::text, ('asked_question'::character varying)::text])))),
     CONSTRAINT agent_runs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'in_progress'::text, 'completed'::text, 'error'::text, 'cancelled'::text, 'setup_failed'::text])))
 );
@@ -259,6 +292,8 @@ CREATE TABLE public.agent_test_runs (
     workflow_run_id text,
     worktree_path text,
     evidence jsonb,
+    runner_id text,
+    judging_at timestamp with time zone,
     CONSTRAINT agent_test_runs_judge_verdict_check CHECK (((judge_verdict IS NULL) OR (judge_verdict = ANY (ARRAY['pass'::text, 'fail'::text, 'abstained'::text])))),
     CONSTRAINT agent_test_runs_verdict_check CHECK ((verdict = ANY (ARRAY['running'::text, 'passed'::text, 'failed'::text, 'errored'::text])))
 );
@@ -316,11 +351,149 @@ CREATE TABLE public.agents (
     effort character varying(255) DEFAULT 'medium'::character varying NOT NULL,
     marketplace_upgradable_hash text,
     CONSTRAINT agents_category_check CHECK ((category = ANY (ARRAY['software-dev'::text, 'marketing'::text, 'content'::text, 'design'::text]))),
-    CONSTRAINT agents_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text]))),
+    CONSTRAINT agents_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text, 'codex'::text, 'gemini'::text, 'opencode'::text]))),
     CONSTRAINT agents_effort_check CHECK (((effort)::text = ANY (ARRAY[('none'::character varying)::text, ('low'::character varying)::text, ('medium'::character varying)::text, ('high'::character varying)::text, ('xhigh'::character varying)::text, ('max'::character varying)::text]))),
     CONSTRAINT agents_memory_cadence_check CHECK (((memory_cadence >= 1) AND (memory_cadence <= 100))),
     CONSTRAINT agents_status_check CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))
 );
+
+
+--
+-- Name: api_replicas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.api_replicas (
+    id text NOT NULL,
+    hostname text NOT NULL,
+    execution text NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    heartbeat_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_by text,
+    claimed_at timestamp with time zone
+);
+
+
+--
+-- Name: asana_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.asana_sources (
+    id integer NOT NULL,
+    project_id text NOT NULL,
+    asana_project_gid text NOT NULL,
+    asana_project_name text NOT NULL,
+    section_gid text,
+    section_name text,
+    tags jsonb NOT NULL,
+    workflow_id text,
+    repo_ids jsonb NOT NULL,
+    owner_user_id text,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    watermark timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    personal boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: asana_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.asana_sources_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: asana_sources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.asana_sources_id_seq OWNED BY public.asana_sources.id;
+
+
+--
+-- Name: asana_tasks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.asana_tasks (
+    id integer NOT NULL,
+    task_gid text NOT NULL,
+    item_id text,
+    source_id integer,
+    url text NOT NULL,
+    completed boolean NOT NULL,
+    synced_title text NOT NULL,
+    synced_description text NOT NULL,
+    pushed_status text,
+    done_synced_at timestamp with time zone,
+    push_failures integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    owner_user_id text
+);
+
+
+--
+-- Name: asana_tasks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.asana_tasks_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: asana_tasks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.asana_tasks_id_seq OWNED BY public.asana_tasks.id;
+
+
+--
+-- Name: asana_user_queries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.asana_user_queries (
+    id integer NOT NULL,
+    source_id integer NOT NULL,
+    user_id text NOT NULL,
+    filter text NOT NULL,
+    workflow_id text,
+    watermark timestamp with time zone,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: asana_user_queries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.asana_user_queries_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: asana_user_queries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.asana_user_queries_id_seq OWNED BY public.asana_user_queries.id;
 
 
 --
@@ -360,6 +533,252 @@ ALTER SEQUENCE public.audit_log_id_seq OWNED BY public.audit_log.id;
 
 
 --
+-- Name: azdo_issues; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.azdo_issues (
+    id integer NOT NULL,
+    work_item_id integer NOT NULL,
+    team_project text NOT NULL,
+    item_id text,
+    source_id integer,
+    url text NOT NULL,
+    state text NOT NULL,
+    synced_title text NOT NULL,
+    synced_description text NOT NULL,
+    pushed_status text,
+    done_synced_at timestamp with time zone,
+    push_failures integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    owner_user_id text
+);
+
+
+--
+-- Name: azdo_issues_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.azdo_issues_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: azdo_issues_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.azdo_issues_id_seq OWNED BY public.azdo_issues.id;
+
+
+--
+-- Name: azdo_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.azdo_sources (
+    id integer NOT NULL,
+    project_id text NOT NULL,
+    azdo_project_id text NOT NULL,
+    azdo_project_name text NOT NULL,
+    area_path text NOT NULL,
+    work_item_types jsonb NOT NULL,
+    done_state text NOT NULL,
+    workflow_id text,
+    repo_ids jsonb NOT NULL,
+    owner_user_id text,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    watermark timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    personal boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: azdo_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.azdo_sources_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: azdo_sources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.azdo_sources_id_seq OWNED BY public.azdo_sources.id;
+
+
+--
+-- Name: azdo_user_queries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.azdo_user_queries (
+    id integer NOT NULL,
+    source_id integer NOT NULL,
+    user_id text NOT NULL,
+    wiql text NOT NULL,
+    workflow_id text,
+    watermark timestamp with time zone,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: azdo_user_queries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.azdo_user_queries_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: azdo_user_queries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.azdo_user_queries_id_seq OWNED BY public.azdo_user_queries.id;
+
+
+--
+-- Name: budgets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.budgets (
+    id integer NOT NULL,
+    scope text NOT NULL,
+    project_id text,
+    user_id text,
+    monthly_usd double precision NOT NULL,
+    alerted_month timestamp with time zone,
+    alerted_pct integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT budgets_monthly_usd_check CHECK ((monthly_usd > (0)::double precision)),
+    CONSTRAINT budgets_scope_check CHECK ((scope = ANY (ARRAY['org'::text, 'project'::text, 'user'::text]))),
+    CONSTRAINT budgets_target_check CHECK ((((scope = 'org'::text) AND (project_id IS NULL) AND (user_id IS NULL)) OR ((scope = 'project'::text) AND (project_id IS NOT NULL) AND (user_id IS NULL)) OR ((scope = 'user'::text) AND (user_id IS NOT NULL) AND (project_id IS NULL))))
+);
+
+
+--
+-- Name: budgets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.budgets ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.budgets_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: chat_approvals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chat_approvals (
+    id text DEFAULT (gen_random_uuid())::text NOT NULL,
+    conversation_id text NOT NULL,
+    tool_name text NOT NULL,
+    args jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    result text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_at timestamp with time zone,
+    CONSTRAINT chat_approvals_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'done'::text, 'failed'::text])))
+);
+
+
+--
+-- Name: chat_attachments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chat_attachments (
+    id text DEFAULT (gen_random_uuid())::text NOT NULL,
+    conversation_id text NOT NULL,
+    message_id integer,
+    filename text NOT NULL,
+    mime_type text NOT NULL,
+    size integer NOT NULL,
+    path text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: chat_conversations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chat_conversations (
+    id text DEFAULT (gen_random_uuid())::text NOT NULL,
+    user_id text NOT NULL,
+    title text DEFAULT 'New chat'::text NOT NULL,
+    source text DEFAULT 'web'::text NOT NULL,
+    busy_until timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chat_conversations_source_check CHECK ((source = ANY (ARRAY['web'::text, 'telegram'::text, 'slack'::text, 'teams'::text])))
+);
+
+
+--
+-- Name: chat_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chat_messages (
+    id integer NOT NULL,
+    conversation_id text NOT NULL,
+    role text NOT NULL,
+    content text NOT NULL,
+    tool_calls jsonb,
+    tool_call_id text,
+    tool_name text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    input_tokens integer,
+    output_tokens integer,
+    model text,
+    CONSTRAINT chat_messages_role_check CHECK ((role = ANY (ARRAY['user'::text, 'assistant'::text, 'tool'::text])))
+);
+
+
+--
+-- Name: chat_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.chat_messages_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: chat_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.chat_messages_id_seq OWNED BY public.chat_messages.id;
+
+
+--
 -- Name: cli_models; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -370,7 +789,7 @@ CREATE TABLE public.cli_models (
     note text,
     sort_order integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT cli_models_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text])))
+    CONSTRAINT cli_models_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text, 'codex'::text, 'gemini'::text, 'opencode'::text])))
 );
 
 
@@ -430,8 +849,19 @@ CREATE TABLE public.cli_sessions (
     credential_id text,
     repo_id text,
     user_id text,
-    CONSTRAINT cli_sessions_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text]))),
+    runner_id text,
+    CONSTRAINT cli_sessions_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text, 'codex'::text, 'gemini'::text, 'opencode'::text]))),
     CONSTRAINT cli_sessions_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'closed'::text, 'errored'::text])))
+);
+
+
+--
+-- Name: cluster_ticks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cluster_ticks (
+    name text NOT NULL,
+    last_run_at timestamp with time zone NOT NULL
 );
 
 
@@ -533,7 +963,8 @@ CREATE TABLE public.credentials (
     human_name text,
     human_email text,
     human_gh_login text,
-    CONSTRAINT credentials_host_check CHECK ((host = 'github'::text)),
+    CONSTRAINT credentials_app_host_check CHECK (((kind <> 'github_app'::text) OR (host = 'github'::text))),
+    CONSTRAINT credentials_host_check CHECK ((host = ANY (ARRAY['github'::text, 'gitlab'::text, 'bitbucket'::text, 'bitbucket_dc'::text, 'generic'::text]))),
     CONSTRAINT credentials_kind_check CHECK ((kind = ANY (ARRAY['pat'::text, 'github_app'::text]))),
     CONSTRAINT credentials_kind_fields_check CHECK ((((kind = 'pat'::text) AND (token_encrypted IS NOT NULL) AND (token_fingerprint IS NOT NULL)) OR ((kind = 'github_app'::text) AND (app_id IS NOT NULL) AND (app_private_key_encrypted IS NOT NULL) AND (app_installation_owner IS NOT NULL))))
 );
@@ -549,6 +980,188 @@ CREATE TABLE public.environment_secrets (
     value_encrypted text NOT NULL,
     updated_at timestamp with time zone NOT NULL
 );
+
+
+--
+-- Name: eval_scorecards; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.eval_scorecards (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    label text DEFAULT ''::text NOT NULL,
+    generated_at timestamp with time zone NOT NULL,
+    atlas_version text,
+    source text NOT NULL,
+    scope jsonb NOT NULL,
+    totals jsonb NOT NULL,
+    agents jsonb NOT NULL,
+    runs jsonb NOT NULL,
+    versions jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT eval_scorecards_source_check CHECK ((source = ANY (ARRAY['score'::text, 'import'::text])))
+);
+
+
+--
+-- Name: github_issue_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.github_issue_sources (
+    id integer NOT NULL,
+    project_id text NOT NULL,
+    repo_id text NOT NULL,
+    labels jsonb NOT NULL,
+    workflow_id text,
+    owner_user_id text,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: github_issue_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.github_issue_sources_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: github_issue_sources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.github_issue_sources_id_seq OWNED BY public.github_issue_sources.id;
+
+
+--
+-- Name: github_issues; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.github_issues (
+    id integer NOT NULL,
+    github_repo text NOT NULL,
+    number integer NOT NULL,
+    item_id text,
+    repo_id text,
+    url text NOT NULL,
+    state text NOT NULL,
+    author_trusted boolean NOT NULL,
+    synced_title text NOT NULL,
+    synced_description text NOT NULL,
+    posted_comment_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    pushed_status text,
+    done_synced_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT github_issues_state_check CHECK ((state = ANY (ARRAY['open'::text, 'closed'::text])))
+);
+
+
+--
+-- Name: github_issues_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.github_issues_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: github_issues_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.github_issues_id_seq OWNED BY public.github_issues.id;
+
+
+--
+-- Name: gitlab_issue_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gitlab_issue_sources (
+    id integer NOT NULL,
+    project_id text NOT NULL,
+    repo_id text NOT NULL,
+    labels jsonb NOT NULL,
+    workflow_id text,
+    owner_user_id text,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: gitlab_issue_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gitlab_issue_sources_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gitlab_issue_sources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gitlab_issue_sources_id_seq OWNED BY public.gitlab_issue_sources.id;
+
+
+--
+-- Name: gitlab_issues; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.gitlab_issues (
+    id integer NOT NULL,
+    gitlab_project text NOT NULL,
+    iid integer NOT NULL,
+    item_id text,
+    repo_id text,
+    url text NOT NULL,
+    state text NOT NULL,
+    author_trusted boolean NOT NULL,
+    synced_title text NOT NULL,
+    synced_description text NOT NULL,
+    posted_comment_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    pushed_status text,
+    done_synced_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT gitlab_issues_state_check CHECK ((state = ANY (ARRAY['open'::text, 'closed'::text])))
+);
+
+
+--
+-- Name: gitlab_issues_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.gitlab_issues_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: gitlab_issues_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.gitlab_issues_id_seq OWNED BY public.gitlab_issues.id;
 
 
 --
@@ -645,7 +1258,7 @@ CREATE TABLE public.item_external_links (
     ci_handled_sha text,
     ci_fix_attempts integer DEFAULT 0 NOT NULL,
     CONSTRAINT item_external_links_ci_state_check CHECK ((ci_state = ANY (ARRAY['pending'::text, 'success'::text, 'failure'::text]))),
-    CONSTRAINT item_external_links_link_kind_check CHECK ((link_kind = ANY (ARRAY['pull_request'::text, 'jira_issue'::text]))),
+    CONSTRAINT item_external_links_link_kind_check CHECK ((link_kind = ANY (ARRAY['pull_request'::text, 'jira_issue'::text, 'github_issue'::text, 'branch'::text, 'gitlab_issue'::text, 'linear_issue'::text, 'asana_task'::text, 'azdo_work_item'::text]))),
     CONSTRAINT item_external_links_pr_state_check CHECK ((pr_state = ANY (ARRAY['open'::text, 'merged'::text, 'closed'::text])))
 );
 
@@ -796,27 +1409,6 @@ CREATE TABLE public.jira_attachments (
 
 
 --
--- Name: jira_config; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.jira_config (
-    id integer DEFAULT 1 NOT NULL,
-    enabled boolean DEFAULT false NOT NULL,
-    site_url text,
-    email text,
-    api_token_encrypted text,
-    poll_interval_minutes integer DEFAULT 60 NOT NULL,
-    extra_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
-    last_sync_at timestamp with time zone,
-    last_sync_ok boolean,
-    last_sync_message text,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT jira_config_id_check CHECK ((id = 1)),
-    CONSTRAINT jira_config_poll_interval_minutes_check CHECK ((poll_interval_minutes >= 5))
-);
-
-
---
 -- Name: jira_issues; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -835,7 +1427,8 @@ CREATE TABLE public.jira_issues (
     done_synced_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     synced_title text,
-    synced_description text
+    synced_description text,
+    owner_user_id text
 );
 
 
@@ -850,7 +1443,8 @@ CREATE TABLE public.jira_sources (
     workflow_id text,
     repo_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    owner_user_id text
+    owner_user_id text,
+    personal boolean DEFAULT false NOT NULL
 );
 
 
@@ -872,6 +1466,215 @@ CREATE SEQUENCE public.jira_sources_id_seq
 --
 
 ALTER SEQUENCE public.jira_sources_id_seq OWNED BY public.jira_sources.id;
+
+
+--
+-- Name: jira_user_queries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.jira_user_queries (
+    id integer NOT NULL,
+    source_id integer NOT NULL,
+    user_id text NOT NULL,
+    jql text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    workflow_id text
+);
+
+
+--
+-- Name: jira_user_queries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.jira_user_queries_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: jira_user_queries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.jira_user_queries_id_seq OWNED BY public.jira_user_queries.id;
+
+
+--
+-- Name: linear_issues; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.linear_issues (
+    id integer NOT NULL,
+    linear_id text NOT NULL,
+    identifier text NOT NULL,
+    item_id text,
+    source_id integer,
+    url text NOT NULL,
+    state_type text NOT NULL,
+    author_trusted boolean NOT NULL,
+    synced_title text NOT NULL,
+    synced_description text NOT NULL,
+    posted_comment_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    pushed_status text,
+    done_synced_at timestamp with time zone,
+    push_failures integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    owner_user_id text
+);
+
+
+--
+-- Name: linear_issues_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.linear_issues_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: linear_issues_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.linear_issues_id_seq OWNED BY public.linear_issues.id;
+
+
+--
+-- Name: linear_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.linear_sources (
+    id integer NOT NULL,
+    project_id text NOT NULL,
+    team_id text NOT NULL,
+    team_key text NOT NULL,
+    team_name text NOT NULL,
+    labels jsonb NOT NULL,
+    workflow_id text,
+    repo_ids jsonb NOT NULL,
+    owner_user_id text,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    watermark timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    personal boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: linear_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.linear_sources_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: linear_sources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.linear_sources_id_seq OWNED BY public.linear_sources.id;
+
+
+--
+-- Name: linear_user_queries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.linear_user_queries (
+    id integer NOT NULL,
+    source_id integer NOT NULL,
+    user_id text NOT NULL,
+    filter text NOT NULL,
+    workflow_id text,
+    watermark timestamp with time zone,
+    last_sync_at timestamp with time zone,
+    last_sync_ok boolean,
+    last_sync_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: linear_user_queries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.linear_user_queries_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: linear_user_queries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.linear_user_queries_id_seq OWNED BY public.linear_user_queries.id;
+
+
+--
+-- Name: log_sink_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.log_sink_outbox (
+    sink_id text NOT NULL,
+    audit_id bigint NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    rejections integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_error text,
+    dead_at timestamp with time zone
+);
+
+
+--
+-- Name: log_sinks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.log_sinks (
+    id text NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    url text,
+    host text,
+    port integer,
+    ca_pem text,
+    secret_enc text,
+    enabled boolean DEFAULT true NOT NULL,
+    last_delivered_at timestamp with time zone,
+    last_error text,
+    last_error_at timestamp with time zone,
+    created_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT log_sinks_kind_check CHECK ((kind = ANY (ARRAY['webhook'::text, 'syslog'::text]))),
+    CONSTRAINT log_sinks_target_check CHECK ((((kind = 'webhook'::text) AND (url IS NOT NULL) AND (secret_enc IS NOT NULL) AND (host IS NULL)) OR ((kind = 'syslog'::text) AND (host IS NOT NULL) AND (port IS NOT NULL) AND (url IS NULL) AND (secret_enc IS NULL))))
+);
+
+
+--
+-- Name: login_failures; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.login_failures (
+    key text NOT NULL,
+    failed_at timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -936,7 +1739,7 @@ CREATE TABLE public.marketplace_agents (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     effort character varying(255) DEFAULT 'medium'::character varying NOT NULL,
     CONSTRAINT marketplace_agents_category_check CHECK ((category = ANY (ARRAY['software-dev'::text, 'marketing'::text, 'content'::text, 'design'::text]))),
-    CONSTRAINT marketplace_agents_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text]))),
+    CONSTRAINT marketplace_agents_cli_check CHECK ((cli = ANY (ARRAY['claude'::text, 'copilot'::text, 'ollama'::text, 'codex'::text, 'gemini'::text, 'opencode'::text]))),
     CONSTRAINT marketplace_agents_effort_check CHECK (((effort)::text = ANY (ARRAY[('none'::character varying)::text, ('low'::character varying)::text, ('medium'::character varying)::text, ('high'::character varying)::text, ('xhigh'::character varying)::text, ('max'::character varying)::text]))),
     CONSTRAINT marketplace_agents_status_check CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))
 );
@@ -959,6 +1762,7 @@ CREATE TABLE public.memory_regenerations (
     chars_removed integer NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     boundary_flags jsonb DEFAULT '[]'::jsonb NOT NULL,
+    cost_usd double precision,
     CONSTRAINT memory_regenerations_trigger_check CHECK ((trigger = ANY (ARRAY['manual'::text, 'cadence'::text, 'high_signal'::text, 'mcp_update'::text])))
 );
 
@@ -1009,7 +1813,7 @@ CREATE TABLE public.notifications (
     external_reclaimed boolean DEFAULT false NOT NULL,
     in_app boolean DEFAULT true NOT NULL,
     push_deferred_at timestamp with time zone,
-    user_id text,
+    user_id text NOT NULL,
     CONSTRAINT notifications_external_status_check CHECK ((external_status = ANY (ARRAY['none'::text, 'pending'::text, 'sent'::text, 'failed'::text]))),
     CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['needs_you'::text, 'update'::text, 'system'::text]))),
     CONSTRAINT notifications_push_status_check CHECK ((push_status = ANY (ARRAY['none'::text, 'pending'::text, 'sent'::text, 'failed'::text])))
@@ -1056,11 +1860,147 @@ CREATE TABLE public.org_settings (
     vapid_public_key text,
     vapid_private_key_enc text,
     guardrails_published_at timestamp with time zone,
-    workspace_path text DEFAULT ''::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT org_settings_id_check CHECK ((id = 1))
+    oidc_groups_scope text DEFAULT 'groups'::text NOT NULL,
+    oidc_groups_claim text DEFAULT 'groups'::text NOT NULL,
+    smtp_host text,
+    smtp_port integer DEFAULT 587 NOT NULL,
+    smtp_security text DEFAULT 'starttls'::text NOT NULL,
+    smtp_username text,
+    smtp_password_enc text,
+    smtp_from text,
+    sso_protocol text DEFAULT 'oidc'::text NOT NULL,
+    saml_idp_entity_id text,
+    saml_idp_sso_url text,
+    saml_idp_certs text[] DEFAULT '{}'::text[] NOT NULL,
+    saml_email_attribute text,
+    saml_name_attribute text,
+    saml_groups_attribute text,
+    saml_idp_initiated boolean DEFAULT false NOT NULL,
+    linear_api_key_enc text,
+    linear_workspace text,
+    linear_key_owner text,
+    assistant_provider text DEFAULT 'anthropic'::text NOT NULL,
+    assistant_model text,
+    assistant_api_key_enc text,
+    assistant_daily_token_limit integer,
+    slack_bot_token_enc text,
+    slack_app_token_enc text,
+    slack_team_name text,
+    asana_token_enc text,
+    asana_workspace_gid text,
+    asana_workspace_name text,
+    asana_key_owner text,
+    azdo_token_enc text,
+    azdo_org_url text,
+    azdo_key_owner text,
+    teams_app_id text,
+    teams_app_password_enc text,
+    teams_tenant_id text,
+    config_repo_url text,
+    config_repo_credential_id text,
+    config_repo_branch text DEFAULT 'main'::text NOT NULL,
+    config_repo_interval_minutes integer DEFAULT 60 NOT NULL,
+    config_repo_last_sync_at timestamp with time zone,
+    config_repo_last_ok boolean,
+    config_repo_last_message text,
+    config_repo_last_commit text,
+    config_repo_last_hash text,
+    oauth_atlassian_client_id text,
+    oauth_atlassian_secret_enc text,
+    oauth_github_client_id text,
+    oauth_github_secret_enc text,
+    oauth_azure_devops_client_id text,
+    oauth_azure_devops_secret_enc text,
+    oauth_azure_devops_tenant text,
+    oauth_linear_client_id text,
+    oauth_linear_secret_enc text,
+    oauth_asana_client_id text,
+    oauth_asana_secret_enc text,
+    slack_team_id text,
+    CONSTRAINT org_settings_assistant_daily_token_limit_check CHECK ((assistant_daily_token_limit > 0)),
+    CONSTRAINT org_settings_assistant_provider_check CHECK ((assistant_provider = ANY (ARRAY['anthropic'::text, 'openai'::text, 'ollama'::text]))),
+    CONSTRAINT org_settings_config_repo_interval_minutes_check CHECK ((config_repo_interval_minutes >= 5)),
+    CONSTRAINT org_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT org_settings_smtp_security_check CHECK ((smtp_security = ANY (ARRAY['starttls'::text, 'tls'::text, 'none'::text]))),
+    CONSTRAINT org_settings_sso_protocol_check CHECK ((sso_protocol = ANY (ARRAY['oidc'::text, 'saml'::text])))
 );
+
+
+--
+-- Name: project_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.project_members (
+    project_id text NOT NULL,
+    user_id text NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT project_members_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'member'::text, 'viewer'::text])))
+);
+
+
+--
+-- Name: projects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.projects (
+    id text NOT NULL,
+    name text NOT NULL,
+    issue_key_prefix text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    guardrails_md text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    default_workflow_id text,
+    is_test_sandbox boolean DEFAULT false NOT NULL,
+    jira_status_map jsonb,
+    team_id text,
+    branch_prefix text DEFAULT 'atlas'::text NOT NULL,
+    shared_runners boolean DEFAULT false NOT NULL,
+    required_tools text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT projects_branch_prefix_shape CHECK ((branch_prefix ~ '^[a-z0-9][a-z0-9._-]{0,39}$'::text)),
+    CONSTRAINT projects_issue_key_prefix_check CHECK ((issue_key_prefix ~ '^[A-Z]{3}$'::text))
+);
+
+
+--
+-- Name: team_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.team_members (
+    team_id text NOT NULL,
+    user_id text NOT NULL,
+    role text NOT NULL,
+    CONSTRAINT team_members_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'member'::text, 'viewer'::text])))
+);
+
+
+--
+-- Name: project_access; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.project_access AS
+ SELECT project_id,
+    user_id,
+    (ARRAY['viewer'::text, 'member'::text, 'admin'::text])[max(
+        CASE role
+            WHEN 'admin'::text THEN 3
+            WHEN 'member'::text THEN 2
+            ELSE 1
+        END)] AS role
+   FROM ( SELECT project_members.project_id,
+            project_members.user_id,
+            project_members.role
+           FROM public.project_members
+        UNION ALL
+         SELECT p.id,
+            tm.user_id,
+            tm.role
+           FROM (public.team_members tm
+             JOIN public.projects p ON ((p.team_id = tm.team_id)))) grants
+  GROUP BY project_id, user_id;
 
 
 --
@@ -1122,18 +2062,6 @@ CREATE TABLE public.project_issue_counters (
 
 
 --
--- Name: project_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.project_members (
-    project_id text NOT NULL,
-    user_id text NOT NULL,
-    role text NOT NULL,
-    CONSTRAINT project_members_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'member'::text, 'viewer'::text])))
-);
-
-
---
 -- Name: project_repos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1150,56 +2078,13 @@ CREATE TABLE public.project_repos (
     setup_ps1_body text DEFAULT ''::text NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    max_concurrent_tasks integer DEFAULT 1 NOT NULL,
+    branch_url_template text,
+    test_command text,
+    setup_by_org_admin boolean DEFAULT false NOT NULL,
     CONSTRAINT project_repos_clone_status_check CHECK ((clone_status = ANY (ARRAY['pending'::text, 'cloning'::text, 'ready'::text, 'error'::text]))),
+    CONSTRAINT project_repos_max_concurrent_tasks_check CHECK (((max_concurrent_tasks >= 1) AND (max_concurrent_tasks <= 10))),
     CONSTRAINT project_repos_name_check CHECK ((name ~ '^[a-z0-9][a-z0-9-]{0,39}$'::text))
-);
-
-
---
--- Name: project_schedules; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.project_schedules (
-    project_id text NOT NULL,
-    enabled integer DEFAULT 0 NOT NULL,
-    preset text DEFAULT 'daily'::text NOT NULL,
-    cron_expression text NOT NULL,
-    time_of_day text DEFAULT '06:00'::text NOT NULL,
-    weekday integer,
-    skip_if_dirty integer DEFAULT 1 NOT NULL,
-    pause_while_agents_active integer DEFAULT 0 NOT NULL,
-    conflict_policy text DEFAULT 'skip'::text NOT NULL,
-    last_run_at timestamp with time zone,
-    last_run_status text,
-    last_run_detail text,
-    next_run_at timestamp with time zone,
-    auth_failure_count integer DEFAULT 0 NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    repo_id text NOT NULL,
-    CONSTRAINT project_schedules_conflict_policy_check CHECK ((conflict_policy = ANY (ARRAY['skip'::text, 'stash'::text, 'abort'::text]))),
-    CONSTRAINT project_schedules_last_run_status_check CHECK (((last_run_status IS NULL) OR (last_run_status = ANY (ARRAY['success'::text, 'skipped'::text, 'failure'::text, 'conflict'::text])))),
-    CONSTRAINT project_schedules_weekday_check CHECK (((weekday IS NULL) OR ((weekday >= 0) AND (weekday <= 6))))
-);
-
-
---
--- Name: projects; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.projects (
-    id text NOT NULL,
-    name text NOT NULL,
-    issue_key_prefix text NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    status text DEFAULT 'active'::text NOT NULL,
-    guardrails_md text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    default_workflow_id text,
-    is_test_sandbox boolean DEFAULT false NOT NULL,
-    jira_status_map jsonb,
-    CONSTRAINT projects_issue_key_prefix_check CHECK ((issue_key_prefix ~ '^[A-Z]{3}$'::text))
 );
 
 
@@ -1253,9 +2138,13 @@ CREATE TABLE public.reminders (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     user_id text NOT NULL,
+    action text DEFAULT 'notify'::text NOT NULL,
+    system_kind text,
+    CONSTRAINT reminders_action_check CHECK ((action = ANY (ARRAY['notify'::text, 'assistant'::text]))),
     CONSTRAINT reminders_channel_check CHECK ((channel = ANY (ARRAY['external'::text, 'notification'::text, 'both'::text]))),
     CONSTRAINT reminders_kind_check CHECK ((schedule_kind = ANY (ARRAY['once'::text, 'daily'::text, 'weekly'::text, 'cron'::text]))),
-    CONSTRAINT reminders_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'cancelled'::text, 'completed'::text])))
+    CONSTRAINT reminders_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'cancelled'::text, 'completed'::text]))),
+    CONSTRAINT reminders_system_kind_check CHECK ((system_kind = 'digest'::text))
 );
 
 
@@ -1276,6 +2165,19 @@ CREATE SEQUENCE public.reminders_id_seq
 --
 
 ALTER SEQUENCE public.reminders_id_seq OWNED BY public.reminders.id;
+
+
+--
+-- Name: repo_env_vars; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.repo_env_vars (
+    id text NOT NULL,
+    repo_id text NOT NULL,
+    key text NOT NULL,
+    value_encrypted text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
 
 
 --
@@ -1316,6 +2218,118 @@ CREATE TABLE public.run_gate_results (
 
 
 --
+-- Name: runner_checkouts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runner_checkouts (
+    runner_id text NOT NULL,
+    repo_id text NOT NULL,
+    path text NOT NULL,
+    clone_status text DEFAULT 'ready'::text NOT NULL,
+    last_fetch_at timestamp with time zone,
+    CONSTRAINT runner_checkouts_clone_status_check CHECK ((clone_status = ANY (ARRAY['cloning'::text, 'ready'::text, 'failed'::text])))
+);
+
+
+--
+-- Name: runner_device_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runner_device_codes (
+    device_code_hash text NOT NULL,
+    user_code text NOT NULL,
+    pending_enc text NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: runner_jobs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runner_jobs (
+    id text NOT NULL,
+    runner_id text NOT NULL,
+    type text NOT NULL,
+    status text DEFAULT 'queued'::text NOT NULL,
+    payload_redacted jsonb DEFAULT '{}'::jsonb NOT NULL,
+    result jsonb,
+    workflow_run_id text,
+    agent_run_id text,
+    cli_session_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    replica_id text,
+    CONSTRAINT runner_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'sent'::text, 'running'::text, 'done'::text, 'failed'::text, 'lost'::text, 'cancelled'::text]))),
+    CONSTRAINT runner_jobs_type_check CHECK ((type = ANY (ARRAY['checkout.prepare'::text, 'agent.run'::text, 'command.run'::text, 'git.op'::text, 'terminal'::text, 'prompt.oneshot'::text, 'local.rpc'::text, 'repo.op'::text, 'step.exec'::text])))
+);
+
+
+--
+-- Name: runners; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.runners (
+    id text NOT NULL,
+    user_id text,
+    name text NOT NULL,
+    hostname text,
+    os text,
+    version text,
+    capabilities jsonb,
+    workspace_path text,
+    token_hash text NOT NULL,
+    max_parallel_jobs integer DEFAULT 2 NOT NULL,
+    status text DEFAULT 'offline'::text NOT NULL,
+    last_seen_at timestamp with time zone,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    labels text[] DEFAULT '{}'::text[] NOT NULL,
+    connected_replica text,
+    connected_instance text,
+    CONSTRAINT runners_max_parallel_jobs_check CHECK (((max_parallel_jobs >= 1) AND (max_parallel_jobs <= 32))),
+    CONSTRAINT runners_status_check CHECK ((status = ANY (ARRAY['online'::text, 'offline'::text])))
+);
+
+
+--
+-- Name: saml_assertion_ids; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saml_assertion_ids (
+    key text NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: saml_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saml_requests (
+    id text NOT NULL,
+    value text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: scim_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.scim_tokens (
+    id text NOT NULL,
+    label text NOT NULL,
+    token_hash text NOT NULL,
+    created_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone,
+    revoked_at timestamp with time zone
+);
+
+
+--
 -- Name: scratch_pad; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1345,6 +2359,18 @@ CREATE TABLE public.sessions (
 
 
 --
+-- Name: teams; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.teams (
+    id text NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    idp_group text
+);
+
+
+--
 -- Name: tool_catalog; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1353,6 +2379,71 @@ CREATE TABLE public.tool_catalog (
     group_name text NOT NULL,
     description text NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: transcript_search; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transcript_search (
+    id bigint NOT NULL,
+    run_id text,
+    cli_session_id text,
+    body text NOT NULL,
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english'::regconfig, body)) STORED,
+    indexed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT transcript_search_one_source CHECK (((run_id IS NULL) <> (cli_session_id IS NULL)))
+);
+
+
+--
+-- Name: transcript_search_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.transcript_search_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: transcript_search_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.transcript_search_id_seq OWNED BY public.transcript_search.id;
+
+
+--
+-- Name: user_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_connections (
+    user_id text NOT NULL,
+    provider text NOT NULL,
+    access_token_enc text NOT NULL,
+    refresh_token_enc text,
+    expires_at timestamp with time zone,
+    account_id text,
+    account_name text,
+    scopes text,
+    meta jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT user_connections_provider_check CHECK ((provider = ANY (ARRAY['atlassian'::text, 'github'::text, 'azure_devops'::text, 'linear'::text, 'asana'::text])))
+);
+
+
+--
+-- Name: user_memory; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_memory (
+    user_id text NOT NULL,
+    body_md text DEFAULT ''::text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT user_memory_body_md_check CHECK ((length(body_md) <= 4000))
 );
 
 
@@ -1383,8 +2474,29 @@ CREATE TABLE public.users (
     quiet_hours_enabled integer DEFAULT 0 NOT NULL,
     timezone text,
     terminal_idle_notify_seconds integer DEFAULT 300 NOT NULL,
+    manager_id text,
+    jira_site_url text,
+    jira_email text,
+    jira_api_token_enc text,
+    jira_enabled boolean DEFAULT true NOT NULL,
+    jira_poll_interval_minutes integer DEFAULT 15 NOT NULL,
+    jira_extra_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    jira_last_sync_at timestamp with time zone,
+    jira_last_sync_ok boolean,
+    jira_last_sync_message text,
+    saml_subject text,
+    scim_user_name text,
+    scim_external_id text,
+    telegram_update_offset bigint,
+    slack_user_id text,
+    teams_user_id text,
+    teams_conversation_id text,
+    teams_service_url text,
+    must_change_password boolean DEFAULT false NOT NULL,
     CONSTRAINT users_email_check CHECK ((email = lower(email))),
-    CONSTRAINT users_notify_provider_check CHECK ((notify_provider = ANY (ARRAY['telegram'::text, 'teams'::text]))),
+    CONSTRAINT users_jira_poll_interval_minutes_check CHECK ((jira_poll_interval_minutes >= 5)),
+    CONSTRAINT users_manager_not_self CHECK (((manager_id IS NULL) OR (manager_id <> id))),
+    CONSTRAINT users_notify_provider_check CHECK ((notify_provider = ANY (ARRAY['telegram'::text, 'teams'::text, 'slack'::text, 'email'::text]))),
     CONSTRAINT users_org_role_check CHECK ((org_role = ANY (ARRAY['admin'::text, 'member'::text]))),
     CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'deactivated'::text])))
 );
@@ -1403,8 +2515,8 @@ CREATE TABLE public.workflow_run_events (
     reason text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     park_kind text,
-    CONSTRAINT workflow_run_events_kind_check CHECK ((kind = ANY (ARRAY['parked'::text, 'resumed'::text]))),
-    CONSTRAINT workflow_run_events_park_kind_check CHECK ((((kind = 'parked'::text) = (park_kind IS NOT NULL)) AND ((park_kind IS NULL) OR (park_kind = ANY (ARRAY['question'::text, 'no_outcome'::text, 'review_requested'::text, 'rejected'::text, 'checklist_failed'::text, 'gate_failed'::text, 'check_unavailable'::text, 'loop_limit'::text, 'step_error'::text, 'setup_failed'::text, 'delivery_failed'::text, 'lost_step'::text, 'missing_agent'::text, 'dispatch_failed'::text, 'wiring_gap'::text, 'subtask_waiting'::text, 'other'::text])))))
+    CONSTRAINT workflow_run_events_kind_check CHECK ((kind = ANY (ARRAY['parked'::text, 'resumed'::text, 'vars_capped'::text, 'condition'::text]))),
+    CONSTRAINT workflow_run_events_park_kind_check CHECK ((((kind = 'parked'::text) = (park_kind IS NOT NULL)) AND ((park_kind IS NULL) OR (park_kind = ANY (ARRAY['question'::text, 'no_outcome'::text, 'review_requested'::text, 'rejected'::text, 'checklist_failed'::text, 'gate_failed'::text, 'check_unavailable'::text, 'loop_limit'::text, 'step_error'::text, 'setup_failed'::text, 'delivery_failed'::text, 'lost_step'::text, 'missing_agent'::text, 'dispatch_failed'::text, 'wiring_gap'::text, 'subtask_waiting'::text, 'runner_offline'::text, 'foreach_failed'::text, 'missing_var'::text, 'other'::text])))))
 );
 
 
@@ -1436,7 +2548,19 @@ CREATE TABLE public.workflow_runs (
     pr_urls jsonb DEFAULT '[]'::jsonb NOT NULL,
     repo_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
     started_by_user_id text,
-    CONSTRAINT workflow_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'waiting_for_owner'::text, 'completed'::text, 'cancelled'::text, 'error'::text])))
+    runner_id text,
+    park_hint jsonb,
+    vars jsonb DEFAULT '{}'::jsonb NOT NULL,
+    repo_id text,
+    result text,
+    superseded_at timestamp with time zone,
+    foreach_waiting jsonb DEFAULT '{}'::jsonb NOT NULL,
+    foreach_child boolean DEFAULT false NOT NULL,
+    stopped_push text,
+    stopped_push_claimed_at timestamp with time zone,
+    CONSTRAINT workflow_runs_result_check CHECK ((result = 'skipped'::text)),
+    CONSTRAINT workflow_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'waiting_for_owner'::text, 'completed'::text, 'cancelled'::text, 'error'::text]))),
+    CONSTRAINT workflow_runs_stopped_push_check CHECK ((stopped_push = ANY (ARRAY['pending'::text, 'pushed'::text, 'failed'::text])))
 );
 
 
@@ -1471,7 +2595,8 @@ CREATE TABLE public.workflows (
     marketplace_pulled_version integer,
     marketplace_pulled_at timestamp with time zone,
     run_as_user_id text,
-    CONSTRAINT workflows_input_kind_check CHECK ((input_kind = ANY (ARRAY['item'::text, 'none'::text, 'sub_task'::text]))),
+    runner_labels text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT workflows_input_kind_check CHECK ((input_kind = ANY (ARRAY['item'::text, 'none'::text, 'sub_task'::text, 'repo'::text]))),
     CONSTRAINT workflows_max_loops_check CHECK (((max_loops >= 1) AND (max_loops <= 20))),
     CONSTRAINT workflows_max_parallel_runs_check CHECK (((max_parallel_runs >= 1) AND (max_parallel_runs <= 10))),
     CONSTRAINT workflows_project_required_check CHECK (((project_id IS NOT NULL) OR ((input_kind = 'none'::text) AND (NOT use_worktree)))),
@@ -1496,10 +2621,59 @@ ALTER TABLE ONLY public.agent_prompt_versions ALTER COLUMN id SET DEFAULT nextva
 
 
 --
+-- Name: asana_sources id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_sources ALTER COLUMN id SET DEFAULT nextval('public.asana_sources_id_seq'::regclass);
+
+
+--
+-- Name: asana_tasks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks ALTER COLUMN id SET DEFAULT nextval('public.asana_tasks_id_seq'::regclass);
+
+
+--
+-- Name: asana_user_queries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries ALTER COLUMN id SET DEFAULT nextval('public.asana_user_queries_id_seq'::regclass);
+
+
+--
 -- Name: audit_log id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_log ALTER COLUMN id SET DEFAULT nextval('public.audit_log_id_seq'::regclass);
+
+
+--
+-- Name: azdo_issues id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues ALTER COLUMN id SET DEFAULT nextval('public.azdo_issues_id_seq'::regclass);
+
+
+--
+-- Name: azdo_sources id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_sources ALTER COLUMN id SET DEFAULT nextval('public.azdo_sources_id_seq'::regclass);
+
+
+--
+-- Name: azdo_user_queries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries ALTER COLUMN id SET DEFAULT nextval('public.azdo_user_queries_id_seq'::regclass);
+
+
+--
+-- Name: chat_messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages ALTER COLUMN id SET DEFAULT nextval('public.chat_messages_id_seq'::regclass);
 
 
 --
@@ -1514,6 +2688,34 @@ ALTER TABLE ONLY public.comments ALTER COLUMN id SET DEFAULT nextval('public.com
 --
 
 ALTER TABLE ONLY public.commit_verifications ALTER COLUMN id SET DEFAULT nextval('public.commit_verifications_id_seq'::regclass);
+
+
+--
+-- Name: github_issue_sources id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources ALTER COLUMN id SET DEFAULT nextval('public.github_issue_sources_id_seq'::regclass);
+
+
+--
+-- Name: github_issues id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues ALTER COLUMN id SET DEFAULT nextval('public.github_issues_id_seq'::regclass);
+
+
+--
+-- Name: gitlab_issue_sources id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources ALTER COLUMN id SET DEFAULT nextval('public.gitlab_issue_sources_id_seq'::regclass);
+
+
+--
+-- Name: gitlab_issues id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues ALTER COLUMN id SET DEFAULT nextval('public.gitlab_issues_id_seq'::regclass);
 
 
 --
@@ -1545,6 +2747,34 @@ ALTER TABLE ONLY public.jira_sources ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: jira_user_queries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries ALTER COLUMN id SET DEFAULT nextval('public.jira_user_queries_id_seq'::regclass);
+
+
+--
+-- Name: linear_issues id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues ALTER COLUMN id SET DEFAULT nextval('public.linear_issues_id_seq'::regclass);
+
+
+--
+-- Name: linear_sources id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_sources ALTER COLUMN id SET DEFAULT nextval('public.linear_sources_id_seq'::regclass);
+
+
+--
+-- Name: linear_user_queries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries ALTER COLUMN id SET DEFAULT nextval('public.linear_user_queries_id_seq'::regclass);
+
+
+--
 -- Name: marketplace_agent_checklists id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1570,6 +2800,13 @@ ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('publi
 --
 
 ALTER TABLE ONLY public.reminders ALTER COLUMN id SET DEFAULT nextval('public.reminders_id_seq'::regclass);
+
+
+--
+-- Name: transcript_search id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search ALTER COLUMN id SET DEFAULT nextval('public.transcript_search_id_seq'::regclass);
 
 
 --
@@ -1645,11 +2882,155 @@ ALTER TABLE ONLY public.agents
 
 
 --
+-- Name: api_replicas api_replicas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_replicas
+    ADD CONSTRAINT api_replicas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: asana_sources asana_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_sources
+    ADD CONSTRAINT asana_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: asana_tasks asana_tasks_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_item_id_key UNIQUE (item_id);
+
+
+--
+-- Name: asana_tasks asana_tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: asana_tasks asana_tasks_task_gid_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_task_gid_key UNIQUE (task_gid);
+
+
+--
+-- Name: asana_user_queries asana_user_queries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries
+    ADD CONSTRAINT asana_user_queries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: asana_user_queries asana_user_queries_source_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries
+    ADD CONSTRAINT asana_user_queries_source_id_user_id_key UNIQUE (source_id, user_id);
+
+
+--
 -- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_log
     ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: azdo_issues azdo_issues_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_item_id_key UNIQUE (item_id);
+
+
+--
+-- Name: azdo_issues azdo_issues_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: azdo_issues azdo_issues_work_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_work_item_id_key UNIQUE (work_item_id);
+
+
+--
+-- Name: azdo_sources azdo_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_sources
+    ADD CONSTRAINT azdo_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: azdo_user_queries azdo_user_queries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries
+    ADD CONSTRAINT azdo_user_queries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: azdo_user_queries azdo_user_queries_source_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries
+    ADD CONSTRAINT azdo_user_queries_source_id_user_id_key UNIQUE (source_id, user_id);
+
+
+--
+-- Name: budgets budgets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.budgets
+    ADD CONSTRAINT budgets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: chat_approvals chat_approvals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_approvals
+    ADD CONSTRAINT chat_approvals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: chat_attachments chat_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_attachments
+    ADD CONSTRAINT chat_attachments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: chat_conversations chat_conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_conversations
+    ADD CONSTRAINT chat_conversations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: chat_messages chat_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages
+    ADD CONSTRAINT chat_messages_pkey PRIMARY KEY (id);
 
 
 --
@@ -1693,6 +3074,14 @@ ALTER TABLE ONLY public.cli_sessions
 
 
 --
+-- Name: cluster_ticks cluster_ticks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cluster_ticks
+    ADD CONSTRAINT cluster_ticks_pkey PRIMARY KEY (name);
+
+
+--
 -- Name: comments comments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1722,6 +3111,86 @@ ALTER TABLE ONLY public.credentials
 
 ALTER TABLE ONLY public.environment_secrets
     ADD CONSTRAINT environment_secrets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: eval_scorecards eval_scorecards_once; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eval_scorecards
+    ADD CONSTRAINT eval_scorecards_once UNIQUE (generated_at, label);
+
+
+--
+-- Name: eval_scorecards eval_scorecards_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eval_scorecards
+    ADD CONSTRAINT eval_scorecards_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: github_issue_sources github_issue_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources
+    ADD CONSTRAINT github_issue_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: github_issues github_issues_github_repo_number_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues
+    ADD CONSTRAINT github_issues_github_repo_number_key UNIQUE (github_repo, number);
+
+
+--
+-- Name: github_issues github_issues_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues
+    ADD CONSTRAINT github_issues_item_id_key UNIQUE (item_id);
+
+
+--
+-- Name: github_issues github_issues_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues
+    ADD CONSTRAINT github_issues_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gitlab_issue_sources gitlab_issue_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources
+    ADD CONSTRAINT gitlab_issue_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: gitlab_issues gitlab_issues_gitlab_project_iid_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues
+    ADD CONSTRAINT gitlab_issues_gitlab_project_iid_key UNIQUE (gitlab_project, iid);
+
+
+--
+-- Name: gitlab_issues gitlab_issues_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues
+    ADD CONSTRAINT gitlab_issues_item_id_key UNIQUE (item_id);
+
+
+--
+-- Name: gitlab_issues gitlab_issues_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues
+    ADD CONSTRAINT gitlab_issues_pkey PRIMARY KEY (id);
 
 
 --
@@ -1797,14 +3266,6 @@ ALTER TABLE ONLY public.jira_attachments
 
 
 --
--- Name: jira_config jira_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.jira_config
-    ADD CONSTRAINT jira_config_pkey PRIMARY KEY (id);
-
-
---
 -- Name: jira_issues jira_issues_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1826,6 +3287,86 @@ ALTER TABLE ONLY public.jira_issues
 
 ALTER TABLE ONLY public.jira_sources
     ADD CONSTRAINT jira_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: jira_user_queries jira_user_queries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries
+    ADD CONSTRAINT jira_user_queries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: jira_user_queries jira_user_queries_source_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries
+    ADD CONSTRAINT jira_user_queries_source_id_user_id_key UNIQUE (source_id, user_id);
+
+
+--
+-- Name: linear_issues linear_issues_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_item_id_key UNIQUE (item_id);
+
+
+--
+-- Name: linear_issues linear_issues_linear_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_linear_id_key UNIQUE (linear_id);
+
+
+--
+-- Name: linear_issues linear_issues_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: linear_sources linear_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_sources
+    ADD CONSTRAINT linear_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: linear_user_queries linear_user_queries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries
+    ADD CONSTRAINT linear_user_queries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: linear_user_queries linear_user_queries_source_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries
+    ADD CONSTRAINT linear_user_queries_source_id_user_id_key UNIQUE (source_id, user_id);
+
+
+--
+-- Name: log_sink_outbox log_sink_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.log_sink_outbox
+    ADD CONSTRAINT log_sink_outbox_pkey PRIMARY KEY (sink_id, audit_id);
+
+
+--
+-- Name: log_sinks log_sinks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.log_sinks
+    ADD CONSTRAINT log_sinks_pkey PRIMARY KEY (id);
 
 
 --
@@ -1933,14 +3474,6 @@ ALTER TABLE ONLY public.project_repos
 
 
 --
--- Name: project_schedules project_schedules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.project_schedules
-    ADD CONSTRAINT project_schedules_pkey PRIMARY KEY (repo_id);
-
-
---
 -- Name: projects projects_issue_key_prefix_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1989,6 +3522,22 @@ ALTER TABLE ONLY public.reminders
 
 
 --
+-- Name: repo_env_vars repo_env_vars_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.repo_env_vars
+    ADD CONSTRAINT repo_env_vars_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: repo_env_vars repo_env_vars_repo_id_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.repo_env_vars
+    ADD CONSTRAINT repo_env_vars_repo_id_key_key UNIQUE (repo_id, key);
+
+
+--
 -- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2002,6 +3551,94 @@ ALTER TABLE ONLY public.roles
 
 ALTER TABLE ONLY public.run_gate_results
     ADD CONSTRAINT run_gate_results_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runner_checkouts runner_checkouts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_checkouts
+    ADD CONSTRAINT runner_checkouts_pkey PRIMARY KEY (runner_id, repo_id);
+
+
+--
+-- Name: runner_device_codes runner_device_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_device_codes
+    ADD CONSTRAINT runner_device_codes_pkey PRIMARY KEY (device_code_hash);
+
+
+--
+-- Name: runner_device_codes runner_device_codes_user_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_device_codes
+    ADD CONSTRAINT runner_device_codes_user_code_key UNIQUE (user_code);
+
+
+--
+-- Name: runner_jobs runner_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_jobs
+    ADD CONSTRAINT runner_jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runners runners_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runners
+    ADD CONSTRAINT runners_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: runners runners_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runners
+    ADD CONSTRAINT runners_token_hash_key UNIQUE (token_hash);
+
+
+--
+-- Name: runners runners_user_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runners
+    ADD CONSTRAINT runners_user_name_unique UNIQUE (user_id, name);
+
+
+--
+-- Name: saml_assertion_ids saml_assertion_ids_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saml_assertion_ids
+    ADD CONSTRAINT saml_assertion_ids_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: saml_requests saml_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saml_requests
+    ADD CONSTRAINT saml_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: scim_tokens scim_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.scim_tokens
+    ADD CONSTRAINT scim_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: scim_tokens scim_tokens_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.scim_tokens
+    ADD CONSTRAINT scim_tokens_token_hash_key UNIQUE (token_hash);
 
 
 --
@@ -2021,11 +3658,83 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: team_members team_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_pkey PRIMARY KEY (team_id, user_id);
+
+
+--
+-- Name: teams teams_idp_group_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.teams
+    ADD CONSTRAINT teams_idp_group_key UNIQUE (idp_group);
+
+
+--
+-- Name: teams teams_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.teams
+    ADD CONSTRAINT teams_name_key UNIQUE (name);
+
+
+--
+-- Name: teams teams_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.teams
+    ADD CONSTRAINT teams_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: tool_catalog tool_catalog_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tool_catalog
     ADD CONSTRAINT tool_catalog_pkey PRIMARY KEY (tool_name);
+
+
+--
+-- Name: transcript_search transcript_search_cli_session_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search
+    ADD CONSTRAINT transcript_search_cli_session_id_key UNIQUE (cli_session_id);
+
+
+--
+-- Name: transcript_search transcript_search_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search
+    ADD CONSTRAINT transcript_search_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: transcript_search transcript_search_run_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search
+    ADD CONSTRAINT transcript_search_run_id_key UNIQUE (run_id);
+
+
+--
+-- Name: user_connections user_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_connections
+    ADD CONSTRAINT user_connections_pkey PRIMARY KEY (user_id, provider);
+
+
+--
+-- Name: user_memory user_memory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_memory
+    ADD CONSTRAINT user_memory_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -2053,6 +3762,30 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: users users_saml_subject_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_saml_subject_key UNIQUE (saml_subject);
+
+
+--
+-- Name: users users_slack_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_slack_user_id_key UNIQUE (slack_user_id);
+
+
+--
+-- Name: users users_teams_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_teams_user_id_key UNIQUE (teams_user_id);
+
+
+--
 -- Name: workflow_run_events workflow_run_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2077,10 +3810,31 @@ ALTER TABLE ONLY public.workflows
 
 
 --
+-- Name: agent_runs_live_replica_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX agent_runs_live_replica_idx ON public.agent_runs USING btree (replica_id) WHERE (status = ANY (ARRAY['queued'::text, 'in_progress'::text]));
+
+
+--
 -- Name: agent_runs_one_live_per_item; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX agent_runs_one_live_per_item ON public.agent_runs USING btree (item_id) WHERE ((status = ANY (ARRAY['queued'::text, 'in_progress'::text])) AND (item_id IS NOT NULL));
+
+
+--
+-- Name: agent_runs_retry_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX agent_runs_retry_at_idx ON public.agent_runs USING btree (retry_at) WHERE (retry_at IS NOT NULL);
+
+
+--
+-- Name: agent_runs_runner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX agent_runs_runner_id_idx ON public.agent_runs USING btree (runner_id);
 
 
 --
@@ -2102,6 +3856,13 @@ CREATE INDEX agent_test_runs_agent_run_idx ON public.agent_test_runs USING btree
 --
 
 CREATE INDEX agent_test_runs_batch_idx ON public.agent_test_runs USING btree (batch_id, sample_index);
+
+
+--
+-- Name: agent_test_runs_runner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX agent_test_runs_runner_id_idx ON public.agent_test_runs USING btree (runner_id);
 
 
 --
@@ -2147,6 +3908,188 @@ CREATE INDEX agent_tests_workflow_idx ON public.agent_tests USING btree (workflo
 
 
 --
+-- Name: asana_sources_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_sources_owner_user_id_idx ON public.asana_sources USING btree (owner_user_id);
+
+
+--
+-- Name: asana_sources_project_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_sources_project_id_idx ON public.asana_sources USING btree (project_id);
+
+
+--
+-- Name: asana_sources_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_sources_workflow_id_idx ON public.asana_sources USING btree (workflow_id);
+
+
+--
+-- Name: asana_tasks_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_tasks_owner_user_id_idx ON public.asana_tasks USING btree (owner_user_id);
+
+
+--
+-- Name: asana_tasks_source_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_tasks_source_id_idx ON public.asana_tasks USING btree (source_id);
+
+
+--
+-- Name: asana_user_queries_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_user_queries_user_idx ON public.asana_user_queries USING btree (user_id);
+
+
+--
+-- Name: asana_user_queries_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX asana_user_queries_workflow_id_idx ON public.asana_user_queries USING btree (workflow_id);
+
+
+--
+-- Name: azdo_issues_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_issues_owner_user_id_idx ON public.azdo_issues USING btree (owner_user_id);
+
+
+--
+-- Name: azdo_issues_source_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_issues_source_id_idx ON public.azdo_issues USING btree (source_id);
+
+
+--
+-- Name: azdo_sources_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_sources_owner_user_id_idx ON public.azdo_sources USING btree (owner_user_id);
+
+
+--
+-- Name: azdo_sources_project_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_sources_project_id_idx ON public.azdo_sources USING btree (project_id);
+
+
+--
+-- Name: azdo_sources_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_sources_workflow_id_idx ON public.azdo_sources USING btree (workflow_id);
+
+
+--
+-- Name: azdo_user_queries_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_user_queries_user_idx ON public.azdo_user_queries USING btree (user_id);
+
+
+--
+-- Name: azdo_user_queries_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX azdo_user_queries_workflow_id_idx ON public.azdo_user_queries USING btree (workflow_id);
+
+
+--
+-- Name: budgets_org_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX budgets_org_key ON public.budgets USING btree (scope) WHERE (scope = 'org'::text);
+
+
+--
+-- Name: budgets_project_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX budgets_project_key ON public.budgets USING btree (project_id) WHERE (project_id IS NOT NULL);
+
+
+--
+-- Name: budgets_user_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX budgets_user_key ON public.budgets USING btree (user_id) WHERE (user_id IS NOT NULL);
+
+
+--
+-- Name: chat_approvals_conversation_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_approvals_conversation_id_idx ON public.chat_approvals USING btree (conversation_id);
+
+
+--
+-- Name: chat_attachments_conversation_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_attachments_conversation_id_idx ON public.chat_attachments USING btree (conversation_id);
+
+
+--
+-- Name: chat_attachments_message_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_attachments_message_id_idx ON public.chat_attachments USING btree (message_id);
+
+
+--
+-- Name: chat_conversations_slack_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX chat_conversations_slack_idx ON public.chat_conversations USING btree (user_id) WHERE (source = 'slack'::text);
+
+
+--
+-- Name: chat_conversations_teams_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX chat_conversations_teams_idx ON public.chat_conversations USING btree (user_id) WHERE (source = 'teams'::text);
+
+
+--
+-- Name: chat_conversations_telegram_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX chat_conversations_telegram_idx ON public.chat_conversations USING btree (user_id) WHERE (source = 'telegram'::text);
+
+
+--
+-- Name: chat_conversations_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_conversations_user_id_idx ON public.chat_conversations USING btree (user_id, updated_at DESC);
+
+
+--
+-- Name: chat_messages_conversation_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_messages_conversation_id_idx ON public.chat_messages USING btree (conversation_id, id);
+
+
+--
+-- Name: chat_messages_usage_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX chat_messages_usage_idx ON public.chat_messages USING btree (created_at) WHERE (output_tokens IS NOT NULL);
+
+
+--
 -- Name: cli_sessions_one_active_per_repo_branch; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2154,10 +4097,87 @@ CREATE UNIQUE INDEX cli_sessions_one_active_per_repo_branch ON public.cli_sessio
 
 
 --
+-- Name: cli_sessions_runner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX cli_sessions_runner_id_idx ON public.cli_sessions USING btree (runner_id);
+
+
+--
 -- Name: environment_secrets_key_unique; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX environment_secrets_key_unique ON public.environment_secrets USING btree (key);
+
+
+--
+-- Name: github_issue_sources_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX github_issue_sources_owner_user_id_idx ON public.github_issue_sources USING btree (owner_user_id);
+
+
+--
+-- Name: github_issue_sources_project_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX github_issue_sources_project_id_idx ON public.github_issue_sources USING btree (project_id);
+
+
+--
+-- Name: github_issue_sources_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX github_issue_sources_repo_id_idx ON public.github_issue_sources USING btree (repo_id);
+
+
+--
+-- Name: github_issue_sources_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX github_issue_sources_workflow_id_idx ON public.github_issue_sources USING btree (workflow_id);
+
+
+--
+-- Name: github_issues_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX github_issues_repo_id_idx ON public.github_issues USING btree (repo_id);
+
+
+--
+-- Name: gitlab_issue_sources_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX gitlab_issue_sources_owner_user_id_idx ON public.gitlab_issue_sources USING btree (owner_user_id);
+
+
+--
+-- Name: gitlab_issue_sources_project_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX gitlab_issue_sources_project_id_idx ON public.gitlab_issue_sources USING btree (project_id);
+
+
+--
+-- Name: gitlab_issue_sources_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX gitlab_issue_sources_repo_id_idx ON public.gitlab_issue_sources USING btree (repo_id);
+
+
+--
+-- Name: gitlab_issue_sources_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX gitlab_issue_sources_workflow_id_idx ON public.gitlab_issue_sources USING btree (workflow_id);
+
+
+--
+-- Name: gitlab_issues_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX gitlab_issues_repo_id_idx ON public.gitlab_issues USING btree (repo_id);
 
 
 --
@@ -2199,7 +4219,7 @@ CREATE INDEX idx_agent_runs_agent_status ON public.agent_runs USING btree (agent
 -- Name: idx_agent_runs_completed_cover; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_agent_runs_completed_cover ON public.agent_runs USING btree (completed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, agent_id, project_id, item_id, cli, model) WHERE ((status = 'completed'::text) AND (completed_at IS NOT NULL));
+CREATE INDEX idx_agent_runs_completed_cover ON public.agent_runs USING btree (completed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, agent_id, project_id, item_id, cli, model) WHERE ((status = ANY (ARRAY['completed'::text, 'error'::text, 'cancelled'::text, 'setup_failed'::text])) AND (completed_at IS NOT NULL));
 
 
 --
@@ -2220,7 +4240,7 @@ CREATE INDEX idx_agent_runs_item ON public.agent_runs USING btree (item_id, crea
 -- Name: idx_agent_runs_item_completed_cover; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_agent_runs_item_completed_cover ON public.agent_runs USING btree (item_id) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, completed_at) WHERE (status = 'completed'::text);
+CREATE INDEX idx_agent_runs_item_completed_cover ON public.agent_runs USING btree (item_id) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, completed_at) WHERE (status = ANY (ARRAY['completed'::text, 'error'::text, 'cancelled'::text, 'setup_failed'::text]));
 
 
 --
@@ -2255,7 +4275,7 @@ CREATE INDEX idx_agent_runs_status_started_at ON public.agent_runs USING btree (
 -- Name: idx_agent_runs_total_cost; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_agent_runs_total_cost ON public.agent_runs USING btree (total_cost_usd DESC) WHERE ((status = 'completed'::text) AND (total_cost_usd IS NOT NULL));
+CREATE INDEX idx_agent_runs_total_cost ON public.agent_runs USING btree (total_cost_usd DESC) WHERE ((status = ANY (ARRAY['completed'::text, 'error'::text, 'cancelled'::text, 'setup_failed'::text])) AND (total_cost_usd IS NOT NULL));
 
 
 --
@@ -2329,6 +4349,13 @@ CREATE INDEX idx_agents_status ON public.agents USING btree (status);
 
 
 --
+-- Name: idx_audit_log_action_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_audit_log_action_created ON public.audit_log USING btree (action, created_at DESC, id DESC);
+
+
+--
 -- Name: idx_audit_log_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2336,10 +4363,10 @@ CREATE INDEX idx_audit_log_created ON public.audit_log USING btree (created_at D
 
 
 --
--- Name: idx_audit_log_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_log_user_created; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_audit_log_user ON public.audit_log USING btree (user_id);
+CREATE INDEX idx_audit_log_user_created ON public.audit_log USING btree (user_id, created_at DESC, id DESC);
 
 
 --
@@ -2353,7 +4380,7 @@ CREATE INDEX idx_cli_models_cli ON public.cli_models USING btree (cli, sort_orde
 -- Name: idx_cli_sessions_closed_cover; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_cli_sessions_closed_cover ON public.cli_sessions USING btree (closed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cli, model, project_id) WHERE ((status = 'closed'::text) AND (closed_at IS NOT NULL));
+CREATE INDEX idx_cli_sessions_closed_cover ON public.cli_sessions USING btree (closed_at) INCLUDE (total_cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cli, model, project_id) WHERE ((status = ANY (ARRAY['closed'::text, 'errored'::text])) AND (closed_at IS NOT NULL));
 
 
 --
@@ -2616,6 +4643,13 @@ CREATE INDEX idx_jira_attachments_key_created ON public.jira_attachments USING b
 
 
 --
+-- Name: idx_jira_issues_owner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_jira_issues_owner_user_id ON public.jira_issues USING btree (owner_user_id) WHERE (owner_user_id IS NOT NULL);
+
+
+--
 -- Name: idx_jira_sources_owner_user; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2634,6 +4668,34 @@ CREATE INDEX idx_jira_sources_project_id ON public.jira_sources USING btree (pro
 --
 
 CREATE INDEX idx_jira_sources_workflow_id ON public.jira_sources USING btree (workflow_id);
+
+
+--
+-- Name: idx_log_sink_outbox_audit_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_log_sink_outbox_audit_id ON public.log_sink_outbox USING btree (audit_id);
+
+
+--
+-- Name: idx_log_sink_outbox_dead; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_log_sink_outbox_dead ON public.log_sink_outbox USING btree (sink_id) WHERE (dead_at IS NOT NULL);
+
+
+--
+-- Name: idx_log_sink_outbox_live; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_log_sink_outbox_live ON public.log_sink_outbox USING btree (sink_id, audit_id) WHERE (dead_at IS NULL);
+
+
+--
+-- Name: idx_log_sinks_created_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_log_sinks_created_by ON public.log_sinks USING btree (created_by) WHERE (created_by IS NOT NULL);
 
 
 --
@@ -2714,10 +4776,17 @@ CREATE INDEX idx_notifications_unread ON public.notifications USING btree (creat
 
 
 --
--- Name: idx_notifications_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notifications_user_created; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_notifications_user ON public.notifications USING btree (user_id);
+CREATE INDEX idx_notifications_user_created ON public.notifications USING btree (user_id, created_at DESC, id DESC);
+
+
+--
+-- Name: idx_notifications_user_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_user_unread ON public.notifications USING btree (user_id) WHERE (read_at IS NULL);
 
 
 --
@@ -2742,20 +4811,6 @@ CREATE INDEX idx_project_repos_credential_id ON public.project_repos USING btree
 
 
 --
--- Name: idx_project_schedules_enabled; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_project_schedules_enabled ON public.project_schedules USING btree (enabled);
-
-
---
--- Name: idx_project_schedules_project_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_project_schedules_project_id ON public.project_schedules USING btree (project_id);
-
-
---
 -- Name: idx_projects_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2767,6 +4822,13 @@ CREATE INDEX idx_projects_created_at ON public.projects USING btree (created_at 
 --
 
 CREATE INDEX idx_projects_default_workflow_id ON public.projects USING btree (default_workflow_id);
+
+
+--
+-- Name: idx_projects_team_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_projects_team_id ON public.projects USING btree (team_id);
 
 
 --
@@ -2826,6 +4888,20 @@ CREATE INDEX idx_run_gate_results_script ON public.run_gate_results USING btree 
 
 
 --
+-- Name: idx_saml_assertion_ids_expires; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_saml_assertion_ids_expires ON public.saml_assertion_ids USING btree (expires_at);
+
+
+--
+-- Name: idx_scim_tokens_created_by; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_scim_tokens_created_by ON public.scim_tokens USING btree (created_by) WHERE (created_by IS NOT NULL);
+
+
+--
 -- Name: idx_scratch_pad_updated_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2847,10 +4923,31 @@ CREATE INDEX idx_sessions_user ON public.sessions USING btree (user_id);
 
 
 --
+-- Name: idx_team_members_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_team_members_user ON public.team_members USING btree (user_id);
+
+
+--
 -- Name: idx_tool_catalog_group; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_tool_catalog_group ON public.tool_catalog USING btree (group_name, sort_order);
+
+
+--
+-- Name: idx_transcript_search_tsv; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transcript_search_tsv ON public.transcript_search USING gin (tsv);
+
+
+--
+-- Name: idx_users_manager_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_users_manager_id ON public.users USING btree (manager_id);
 
 
 --
@@ -2931,6 +5028,83 @@ CREATE INDEX jira_attachments_item_idx ON public.jira_attachments USING btree (i
 
 
 --
+-- Name: jira_user_queries_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX jira_user_queries_user_idx ON public.jira_user_queries USING btree (user_id);
+
+
+--
+-- Name: jira_user_queries_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX jira_user_queries_workflow_id_idx ON public.jira_user_queries USING btree (workflow_id);
+
+
+--
+-- Name: linear_issues_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_issues_owner_user_id_idx ON public.linear_issues USING btree (owner_user_id);
+
+
+--
+-- Name: linear_issues_source_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_issues_source_id_idx ON public.linear_issues USING btree (source_id);
+
+
+--
+-- Name: linear_sources_owner_user_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_sources_owner_user_id_idx ON public.linear_sources USING btree (owner_user_id);
+
+
+--
+-- Name: linear_sources_project_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_sources_project_id_idx ON public.linear_sources USING btree (project_id);
+
+
+--
+-- Name: linear_sources_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_sources_workflow_id_idx ON public.linear_sources USING btree (workflow_id);
+
+
+--
+-- Name: linear_user_queries_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_user_queries_user_idx ON public.linear_user_queries USING btree (user_id);
+
+
+--
+-- Name: linear_user_queries_workflow_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX linear_user_queries_workflow_id_idx ON public.linear_user_queries USING btree (workflow_id);
+
+
+--
+-- Name: login_failures_failed_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX login_failures_failed_at_idx ON public.login_failures USING btree (failed_at);
+
+
+--
+-- Name: login_failures_key_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX login_failures_key_idx ON public.login_failures USING btree (key, failed_at);
+
+
+--
 -- Name: notifications_external_claimed_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2966,10 +5140,80 @@ CREATE UNIQUE INDEX projects_one_test_sandbox ON public.projects USING btree (is
 
 
 --
+-- Name: reminders_digest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX reminders_digest_idx ON public.reminders USING btree (user_id) WHERE ((system_kind = 'digest'::text) AND (status = ANY (ARRAY['active'::text, 'paused'::text])));
+
+
+--
 -- Name: reminders_status_next_fire_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX reminders_status_next_fire_idx ON public.reminders USING btree (status, next_fire_at);
+
+
+--
+-- Name: runner_checkouts_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_checkouts_repo_id_idx ON public.runner_checkouts USING btree (repo_id);
+
+
+--
+-- Name: runner_device_codes_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_device_codes_expires_at_idx ON public.runner_device_codes USING btree (expires_at);
+
+
+--
+-- Name: runner_jobs_agent_run_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_jobs_agent_run_id_idx ON public.runner_jobs USING btree (agent_run_id);
+
+
+--
+-- Name: runner_jobs_cli_session_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_jobs_cli_session_id_idx ON public.runner_jobs USING btree (cli_session_id);
+
+
+--
+-- Name: runner_jobs_live_replica_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_jobs_live_replica_idx ON public.runner_jobs USING btree (replica_id) WHERE (status = ANY (ARRAY['queued'::text, 'sent'::text, 'running'::text]));
+
+
+--
+-- Name: runner_jobs_runner_id_status_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_jobs_runner_id_status_idx ON public.runner_jobs USING btree (runner_id, status);
+
+
+--
+-- Name: runner_jobs_workflow_run_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX runner_jobs_workflow_run_id_idx ON public.runner_jobs USING btree (workflow_run_id);
+
+
+--
+-- Name: runners_shared_name_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX runners_shared_name_unique ON public.runners USING btree (name) WHERE (user_id IS NULL);
+
+
+--
+-- Name: users_scim_user_name_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX users_scim_user_name_key ON public.users USING btree (lower(scim_user_name));
 
 
 --
@@ -2994,6 +5238,34 @@ CREATE INDEX workflow_runs_parent_idx ON public.workflow_runs USING btree (paren
 
 
 --
+-- Name: workflow_runs_parent_node_repo_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workflow_runs_parent_node_repo_idx ON public.workflow_runs USING btree (parent_workflow_run_id, parent_node_id, repo_id);
+
+
+--
+-- Name: workflow_runs_repo_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workflow_runs_repo_id_idx ON public.workflow_runs USING btree (repo_id);
+
+
+--
+-- Name: workflow_runs_runner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workflow_runs_runner_id_idx ON public.workflow_runs USING btree (runner_id);
+
+
+--
+-- Name: workflow_runs_stopped_push_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workflow_runs_stopped_push_pending_idx ON public.workflow_runs USING btree (id) WHERE (stopped_push = 'pending'::text);
+
+
+--
 -- Name: workflow_runs_workflow_started_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3008,6 +5280,13 @@ CREATE TRIGGER agent_memory_set_updated_at BEFORE UPDATE ON public.agent_memory 
 
 
 --
+-- Name: agent_runs agent_runs_stamp_agent_name; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER agent_runs_stamp_agent_name BEFORE INSERT ON public.agent_runs FOR EACH ROW EXECUTE FUNCTION public.agent_runs_stamp_agent_name();
+
+
+--
 -- Name: agents agents_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3019,6 +5298,13 @@ CREATE TRIGGER agents_set_updated_at BEFORE UPDATE ON public.agents FOR EACH ROW
 --
 
 CREATE TRIGGER audit_log_append_only BEFORE DELETE OR UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.audit_log_append_only();
+
+
+--
+-- Name: audit_log audit_log_to_sinks; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_to_sinks AFTER INSERT ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.log_sink_enqueue();
 
 
 --
@@ -3054,13 +5340,6 @@ CREATE TRIGGER items_set_updated_at BEFORE UPDATE ON public.items FOR EACH ROW E
 --
 
 CREATE TRIGGER project_guardrails_set_updated_at BEFORE UPDATE ON public.project_guardrails FOR EACH ROW EXECUTE FUNCTION public.atlas_set_updated_at();
-
-
---
--- Name: project_schedules project_schedules_set_updated_at; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER project_schedules_set_updated_at BEFORE UPDATE ON public.project_schedules FOR EACH ROW EXECUTE FUNCTION public.atlas_set_updated_at();
 
 
 --
@@ -3129,7 +5408,7 @@ ALTER TABLE ONLY public.agent_prompt_versions
 --
 
 ALTER TABLE ONLY public.agent_runs
-    ADD CONSTRAINT agent_runs_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES public.agents(id) ON DELETE CASCADE;
+    ADD CONSTRAINT agent_runs_agent_id_fkey FOREIGN KEY (agent_id) REFERENCES public.agents(id) ON DELETE SET NULL;
 
 
 --
@@ -3146,6 +5425,14 @@ ALTER TABLE ONLY public.agent_runs
 
 ALTER TABLE ONLY public.agent_runs
     ADD CONSTRAINT agent_runs_parent_run_id_fkey FOREIGN KEY (parent_run_id) REFERENCES public.agent_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: agent_runs agent_runs_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_runs
+    ADD CONSTRAINT agent_runs_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE SET NULL;
 
 
 --
@@ -3186,6 +5473,14 @@ ALTER TABLE ONLY public.agent_test_runs
 
 ALTER TABLE ONLY public.agent_test_runs
     ADD CONSTRAINT agent_test_runs_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: agent_test_runs agent_test_runs_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_test_runs
+    ADD CONSTRAINT agent_test_runs_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE SET NULL;
 
 
 --
@@ -3245,11 +5540,211 @@ ALTER TABLE ONLY public.agents
 
 
 --
+-- Name: asana_sources asana_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_sources
+    ADD CONSTRAINT asana_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: asana_sources asana_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_sources
+    ADD CONSTRAINT asana_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: asana_sources asana_sources_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_sources
+    ADD CONSTRAINT asana_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: asana_tasks asana_tasks_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: asana_tasks asana_tasks_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: asana_tasks asana_tasks_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_tasks
+    ADD CONSTRAINT asana_tasks_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.asana_sources(id) ON DELETE SET NULL;
+
+
+--
+-- Name: asana_user_queries asana_user_queries_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries
+    ADD CONSTRAINT asana_user_queries_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.asana_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: asana_user_queries asana_user_queries_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries
+    ADD CONSTRAINT asana_user_queries_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: asana_user_queries asana_user_queries_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.asana_user_queries
+    ADD CONSTRAINT asana_user_queries_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
 -- Name: audit_log audit_log_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.audit_log
     ADD CONSTRAINT audit_log_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: azdo_issues azdo_issues_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: azdo_issues azdo_issues_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: azdo_issues azdo_issues_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_issues
+    ADD CONSTRAINT azdo_issues_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.azdo_sources(id) ON DELETE SET NULL;
+
+
+--
+-- Name: azdo_sources azdo_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_sources
+    ADD CONSTRAINT azdo_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: azdo_sources azdo_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_sources
+    ADD CONSTRAINT azdo_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: azdo_sources azdo_sources_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_sources
+    ADD CONSTRAINT azdo_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: azdo_user_queries azdo_user_queries_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries
+    ADD CONSTRAINT azdo_user_queries_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.azdo_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: azdo_user_queries azdo_user_queries_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries
+    ADD CONSTRAINT azdo_user_queries_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: azdo_user_queries azdo_user_queries_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.azdo_user_queries
+    ADD CONSTRAINT azdo_user_queries_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: budgets budgets_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.budgets
+    ADD CONSTRAINT budgets_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: budgets budgets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.budgets
+    ADD CONSTRAINT budgets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_approvals chat_approvals_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_approvals
+    ADD CONSTRAINT chat_approvals_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.chat_conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_attachments chat_attachments_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_attachments
+    ADD CONSTRAINT chat_attachments_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.chat_conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_attachments chat_attachments_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_attachments
+    ADD CONSTRAINT chat_attachments_message_id_fkey FOREIGN KEY (message_id) REFERENCES public.chat_messages(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_conversations chat_conversations_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_conversations
+    ADD CONSTRAINT chat_conversations_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: chat_messages chat_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chat_messages
+    ADD CONSTRAINT chat_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.chat_conversations(id) ON DELETE CASCADE;
 
 
 --
@@ -3293,6 +5788,14 @@ ALTER TABLE ONLY public.cli_sessions
 
 
 --
+-- Name: cli_sessions cli_sessions_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cli_sessions
+    ADD CONSTRAINT cli_sessions_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE SET NULL;
+
+
+--
 -- Name: cli_sessions cli_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3322,6 +5825,102 @@ ALTER TABLE ONLY public.comments
 
 ALTER TABLE ONLY public.comments
     ADD CONSTRAINT comments_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE CASCADE;
+
+
+--
+-- Name: github_issue_sources github_issue_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources
+    ADD CONSTRAINT github_issue_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: github_issue_sources github_issue_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources
+    ADD CONSTRAINT github_issue_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: github_issue_sources github_issue_sources_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources
+    ADD CONSTRAINT github_issue_sources_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE CASCADE;
+
+
+--
+-- Name: github_issue_sources github_issue_sources_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issue_sources
+    ADD CONSTRAINT github_issue_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: github_issues github_issues_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues
+    ADD CONSTRAINT github_issues_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: github_issues github_issues_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.github_issues
+    ADD CONSTRAINT github_issues_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gitlab_issue_sources gitlab_issue_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources
+    ADD CONSTRAINT gitlab_issue_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gitlab_issue_sources gitlab_issue_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources
+    ADD CONSTRAINT gitlab_issue_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gitlab_issue_sources gitlab_issue_sources_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources
+    ADD CONSTRAINT gitlab_issue_sources_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gitlab_issue_sources gitlab_issue_sources_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issue_sources
+    ADD CONSTRAINT gitlab_issue_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gitlab_issues gitlab_issues_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues
+    ADD CONSTRAINT gitlab_issues_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: gitlab_issues gitlab_issues_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.gitlab_issues
+    ADD CONSTRAINT gitlab_issues_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE SET NULL;
 
 
 --
@@ -3453,6 +6052,14 @@ ALTER TABLE ONLY public.jira_issues
 
 
 --
+-- Name: jira_issues jira_issues_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_issues
+    ADD CONSTRAINT jira_issues_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: jira_sources jira_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3474,6 +6081,126 @@ ALTER TABLE ONLY public.jira_sources
 
 ALTER TABLE ONLY public.jira_sources
     ADD CONSTRAINT jira_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: jira_user_queries jira_user_queries_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries
+    ADD CONSTRAINT jira_user_queries_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.jira_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: jira_user_queries jira_user_queries_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries
+    ADD CONSTRAINT jira_user_queries_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: jira_user_queries jira_user_queries_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.jira_user_queries
+    ADD CONSTRAINT jira_user_queries_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_issues linear_issues_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_issues linear_issues_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_issues linear_issues_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_issues
+    ADD CONSTRAINT linear_issues_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.linear_sources(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_sources linear_sources_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_sources
+    ADD CONSTRAINT linear_sources_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_sources linear_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_sources
+    ADD CONSTRAINT linear_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: linear_sources linear_sources_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_sources
+    ADD CONSTRAINT linear_sources_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: linear_user_queries linear_user_queries_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries
+    ADD CONSTRAINT linear_user_queries_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.linear_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: linear_user_queries linear_user_queries_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries
+    ADD CONSTRAINT linear_user_queries_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: linear_user_queries linear_user_queries_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.linear_user_queries
+    ADD CONSTRAINT linear_user_queries_workflow_id_fkey FOREIGN KEY (workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: log_sink_outbox log_sink_outbox_audit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.log_sink_outbox
+    ADD CONSTRAINT log_sink_outbox_audit_id_fkey FOREIGN KEY (audit_id) REFERENCES public.audit_log(id);
+
+
+--
+-- Name: log_sink_outbox log_sink_outbox_sink_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.log_sink_outbox
+    ADD CONSTRAINT log_sink_outbox_sink_id_fkey FOREIGN KEY (sink_id) REFERENCES public.log_sinks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: log_sinks log_sinks_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.log_sinks
+    ADD CONSTRAINT log_sinks_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -3589,27 +6316,19 @@ ALTER TABLE ONLY public.project_repos
 
 
 --
--- Name: project_schedules project_schedules_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.project_schedules
-    ADD CONSTRAINT project_schedules_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
-
-
---
--- Name: project_schedules project_schedules_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.project_schedules
-    ADD CONSTRAINT project_schedules_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE CASCADE;
-
-
---
 -- Name: projects projects_default_workflow_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.projects
     ADD CONSTRAINT projects_default_workflow_id_fkey FOREIGN KEY (default_workflow_id) REFERENCES public.workflows(id) ON DELETE SET NULL;
+
+
+--
+-- Name: projects projects_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.projects
+    ADD CONSTRAINT projects_team_id_fkey FOREIGN KEY (team_id) REFERENCES public.teams(id) ON DELETE SET NULL;
 
 
 --
@@ -3645,11 +6364,83 @@ ALTER TABLE ONLY public.reminders
 
 
 --
+-- Name: repo_env_vars repo_env_vars_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.repo_env_vars
+    ADD CONSTRAINT repo_env_vars_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE CASCADE;
+
+
+--
 -- Name: run_gate_results run_gate_results_workflow_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.run_gate_results
     ADD CONSTRAINT run_gate_results_workflow_run_id_fkey FOREIGN KEY (workflow_run_id) REFERENCES public.workflow_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: runner_checkouts runner_checkouts_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_checkouts
+    ADD CONSTRAINT runner_checkouts_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE CASCADE;
+
+
+--
+-- Name: runner_checkouts runner_checkouts_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_checkouts
+    ADD CONSTRAINT runner_checkouts_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE CASCADE;
+
+
+--
+-- Name: runner_jobs runner_jobs_agent_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_jobs
+    ADD CONSTRAINT runner_jobs_agent_run_id_fkey FOREIGN KEY (agent_run_id) REFERENCES public.agent_runs(id) ON DELETE SET NULL;
+
+
+--
+-- Name: runner_jobs runner_jobs_cli_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_jobs
+    ADD CONSTRAINT runner_jobs_cli_session_id_fkey FOREIGN KEY (cli_session_id) REFERENCES public.cli_sessions(id) ON DELETE SET NULL;
+
+
+--
+-- Name: runner_jobs runner_jobs_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_jobs
+    ADD CONSTRAINT runner_jobs_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE CASCADE;
+
+
+--
+-- Name: runner_jobs runner_jobs_workflow_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runner_jobs
+    ADD CONSTRAINT runner_jobs_workflow_run_id_fkey FOREIGN KEY (workflow_run_id) REFERENCES public.workflow_runs(id) ON DELETE SET NULL;
+
+
+--
+-- Name: runners runners_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.runners
+    ADD CONSTRAINT runners_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: scim_tokens scim_tokens_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.scim_tokens
+    ADD CONSTRAINT scim_tokens_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -3666,6 +6457,62 @@ ALTER TABLE ONLY public.scratch_pad
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: team_members team_members_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_team_id_fkey FOREIGN KEY (team_id) REFERENCES public.teams(id) ON DELETE CASCADE;
+
+
+--
+-- Name: team_members team_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.team_members
+    ADD CONSTRAINT team_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: transcript_search transcript_search_cli_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search
+    ADD CONSTRAINT transcript_search_cli_session_id_fkey FOREIGN KEY (cli_session_id) REFERENCES public.cli_sessions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: transcript_search transcript_search_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transcript_search
+    ADD CONSTRAINT transcript_search_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.agent_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_connections user_connections_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_connections
+    ADD CONSTRAINT user_connections_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_memory user_memory_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_memory
+    ADD CONSTRAINT user_memory_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: users users_manager_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_manager_id_fkey FOREIGN KEY (manager_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -3690,6 +6537,22 @@ ALTER TABLE ONLY public.workflow_runs
 
 ALTER TABLE ONLY public.workflow_runs
     ADD CONSTRAINT workflow_runs_parent_workflow_run_id_fkey FOREIGN KEY (parent_workflow_run_id) REFERENCES public.workflow_runs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: workflow_runs workflow_runs_repo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workflow_runs
+    ADD CONSTRAINT workflow_runs_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES public.project_repos(id) ON DELETE SET NULL;
+
+
+--
+-- Name: workflow_runs workflow_runs_runner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workflow_runs
+    ADD CONSTRAINT workflow_runs_runner_id_fkey FOREIGN KEY (runner_id) REFERENCES public.runners(id) ON DELETE SET NULL;
 
 
 --
@@ -3725,6 +6588,14 @@ ALTER TABLE ONLY public.workflows
 
 
 --
+--
+
+
+-- Dumped from database version 16.16 (Debian 16.16-1.pgdg12+1)
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg12+1)
+
+
+--
 -- Data for Name: cli_models; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -3750,6 +6621,11 @@ INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5', 'claude', 'claude-opus-5', 'Strongest general model. Best default for plans, designs and complex refactors.', 6, '2026-09-27 19:51:27.112667+00');
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-opus-5[1m]', 'claude', 'claude-opus-5[1m]', 'Opus 5 with 1M context. Pick for very large repos or long histories.', 7, '2026-09-27 19:51:27.112667+00');
 INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-claude-sonnet-5', 'claude', 'claude-sonnet-5', 'Faster and cheaper than Opus 5. Good for routine sub-tasks and reviewers.', 8, '2026-09-27 19:51:27.112667+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-codex-gpt-5-3-codex', 'codex', 'gpt-5.3-codex', 'Code-tuned. The default for Codex agents.', 1, '2026-12-10 17:43:55.95254+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-codex-gpt-5-4', 'codex', 'gpt-5.4', 'General reasoning.', 2, '2026-12-10 17:43:55.95254+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-gemini-pro', 'gemini', 'gemini-2.5-pro', 'The default for Gemini agents.', 1, '2026-12-10 17:43:55.95254+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-gemini-flash', 'gemini', 'gemini-3.5-flash', 'Faster and cheaper.', 2, '2026-12-10 17:43:55.95254+00');
+INSERT INTO public.cli_models (id, cli, model_name, note, sort_order, created_at) VALUES ('seed-opencode-ollama-qwen', 'opencode', 'ollama/qwen2.5:7b', 'The default for OpenCode agents: a local Ollama model. Add your own provider/model ids.', 1, '2026-12-10 17:43:55.95254+00');
 
 
 --
@@ -3776,7 +6652,7 @@ INSERT INTO public.guardrail_rules (id, category, rule_text, detail, severity, s
 -- Data for Name: org_settings; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.org_settings (id, org_name, public_url, scheduling_timezone, license, license_status, install_id, oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_allowed_domains, oidc_admin_group, local_login_enabled, vapid_public_key, vapid_private_key_enc, guardrails_published_at, workspace_path, created_at, updated_at) VALUES (1, '', NULL, 'UTC', NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, true, NULL, NULL, NULL, '', '2026-10-26 19:42:43.338098+00', '2026-10-26 19:42:43.338098+00');
+INSERT INTO public.org_settings (id, org_name, public_url, scheduling_timezone, license, license_status, install_id, oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_allowed_domains, oidc_admin_group, local_login_enabled, vapid_public_key, vapid_private_key_enc, guardrails_published_at, created_at, updated_at, oidc_groups_scope, oidc_groups_claim, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password_enc, smtp_from, sso_protocol, saml_idp_entity_id, saml_idp_sso_url, saml_idp_certs, saml_email_attribute, saml_name_attribute, saml_groups_attribute, saml_idp_initiated, linear_api_key_enc, linear_workspace, linear_key_owner, assistant_provider, assistant_model, assistant_api_key_enc, assistant_daily_token_limit, slack_bot_token_enc, slack_app_token_enc, slack_team_name, asana_token_enc, asana_workspace_gid, asana_workspace_name, asana_key_owner, azdo_token_enc, azdo_org_url, azdo_key_owner, teams_app_id, teams_app_password_enc, teams_tenant_id, config_repo_url, config_repo_credential_id, config_repo_branch, config_repo_interval_minutes, config_repo_last_sync_at, config_repo_last_ok, config_repo_last_message, config_repo_last_commit, config_repo_last_hash, oauth_atlassian_client_id, oauth_atlassian_secret_enc, oauth_github_client_id, oauth_github_secret_enc, oauth_azure_devops_client_id, oauth_azure_devops_secret_enc, oauth_azure_devops_tenant, oauth_linear_client_id, oauth_linear_secret_enc, oauth_asana_client_id, oauth_asana_secret_enc, slack_team_id) VALUES (1, '', NULL, 'UTC', NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, true, NULL, NULL, NULL, '2026-10-26 19:42:43.338098+00', '2026-10-26 19:42:43.338098+00', 'groups', 'groups', NULL, 587, 'starttls', NULL, NULL, NULL, 'oidc', NULL, NULL, '{}', NULL, NULL, NULL, false, NULL, NULL, NULL, 'anthropic', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'main', 60, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
 
 --
@@ -4288,6 +7164,10 @@ INSERT INTO public.roles (id, label, description, default_prompt_md, default_sta
 
 
 --
+
+--
+
+
 -- PostgreSQL database dump complete
 --
 

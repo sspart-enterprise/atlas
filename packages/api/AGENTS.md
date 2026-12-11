@@ -54,7 +54,7 @@ export async function agentsRoutes(app: FastifyInstance) {
 
 - `db` is an async Kysely instance over a `pg` Pool — every query is awaited. (It was synchronous better-sqlite3 before the Postgres migration; any code or doc implying sync DB access is stale.)
 - All DB operations go through `services/` — never directly in route handlers
-- Migrations are append-only numbered Knex files — never edit `001_baseline.sql` / `001_baseline.ts` (the consolidated pre-publish baseline). Future schema changes go in NEW numbered files (`002`, `003`, …).
+- Migrations are append-only numbered Knex files — never edit `001_baseline.sql` / `001_baseline.ts` (the consolidated baseline, last squashed 2026-12-10, ADR 0060). Future schema changes go in NEW numbered files (`002`, `003`, …).
 - Use transactions (`await db.transaction().execute(async (trx) => …)`) for multi-table writes
 - Column names are snake_case matching `@atlas/shared` interface field names
 - `agents` carries a composite FK `(cli, model) → cli_models(cli, model_name)` with `ON DELETE RESTRICT`. Any new writer into `agents` must call `assertModelInRegistry` first, or a pruned registry row surfaces as an opaque FK 500 (this is exactly how marketplace install broke — see `.agents/api-surface.md`).
