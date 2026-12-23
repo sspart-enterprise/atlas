@@ -1,5 +1,6 @@
 import type { IChatApproval, IChatMessage } from '@atlas/shared';
 import { AIMessage, HumanMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
+import { GraphRecursionError } from '@langchain/langgraph';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import type { Selectable } from 'kysely';
 import { db } from '../../db/kysely-client.js';
@@ -260,11 +261,15 @@ async function turn(conversationId: string, userId: string, input: ITurnInput): 
     } catch (err) {
         // Our own errors (daily limit, not configured) are written for people; a
         // provider's raw error text is not, and stays in the server log.
-        if (!(err instanceof ApiError)) appLog().error({ err, conversationId }, 'assistant turn failed');
+        // A step-limit stop is the turn's own doing, not the provider's: saying "provider error" sends an admin to the wrong page.
+        const outOfSteps = err instanceof GraphRecursionError;
+        if (!(err instanceof ApiError) && !outOfSteps) appLog().error({ err, conversationId }, 'assistant turn failed');
         reply =
             err instanceof ApiError
                 ? `Sorry, I couldn't finish that: ${err.message}`
-                : "Sorry, I couldn't finish that: the AI provider returned an error. An admin can check Admin → Assistant.";
+                : outOfSteps
+                  ? "Sorry, I ran out of steps before finishing that. What I did so far is above; ask me to carry on, or break the request into smaller parts."
+                  : "Sorry, I couldn't finish that: the AI provider returned an error. An admin can check Admin → Assistant.";
         await insertMessage(conversationId, { role: 'assistant', content: reply });
     }
     if (telegram && reply) await sendTelegramText(telegram, reply).catch(sendFailed('telegram', conversationId));

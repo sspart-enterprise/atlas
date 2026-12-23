@@ -56,6 +56,20 @@ describe('judgeAgentTestRun', () => {
         expect(spawn).not.toHaveBeenCalled();
     });
 
+    it("never hands the server's own secrets to the judge it spawns", async () => {
+        process.env['ATLAS_MASTER_KEY'] = 'mk-judge-test';
+        try {
+            spawn.mockReturnValue(fakeChild(block('done', 'ok')));
+            await judgeAgentTestRun(['is it clear?'], evidence);
+            const env = (spawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv } | undefined)?.env;
+            expect(env).toBeDefined();
+            expect(env?.['ATLAS_MASTER_KEY']).toBeUndefined();
+            expect(env?.['DATABASE_URL']).toBeUndefined();
+        } finally {
+            delete process.env['ATLAS_MASTER_KEY'];
+        }
+    });
+
     it('reads a pass out of the block the product already speaks', async () => {
         spawn.mockReturnValue(fakeChild(block('done', 'every criterion held')));
         expect(await judgeAgentTestRun(['is it clear?'], evidence)).toMatchObject({

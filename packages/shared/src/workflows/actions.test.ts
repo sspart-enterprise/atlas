@@ -87,6 +87,37 @@ describe('buildHttpRequest', () => {
         expect(r.url).toBe('https://h/%7B%7Bsecret%3ATOK%7D%7D');
         expect(r.body).toBe('{{secret:TOK}}');
     });
+    it('JSON-escapes a value that fills a string in a JSON body, so it can never close the string', () => {
+        const r = buildHttpRequest(
+            { method: 'POST', url: 'https://h', body: '{"title":"{{t}}","auth":"{{secret:TOK}}"}' },
+            { t: 'a "quoted"\\ line\nnext', },
+            { TOK: 'p"w' },
+        );
+        expect(JSON.parse(r.body as string)).toEqual({ title: 'a "quoted"\\ line\nnext', auth: 'p"w' });
+    });
+    it('keeps a value outside a JSON string raw, so a number or an object can still be spliced in', () => {
+        const r = buildHttpRequest({ method: 'POST', url: 'https://h', body: '{"n":{{n}},"o":{{o}},"s":"x{{n}}"}' }, { n: '5', o: '{"a":"b"}' }, {});
+        expect(JSON.parse(r.body as string)).toEqual({ n: 5, o: { a: 'b' }, s: 'x5' });
+    });
+    it('tracks escaped quotes in the template when deciding what is inside a string', () => {
+        const r = buildHttpRequest({ method: 'POST', url: 'https://h', body: '{"a":"say \\"{{q}}\\"","b":{{n}}}' }, { q: 'hi"', n: '1' }, {});
+        expect(JSON.parse(r.body as string)).toEqual({ a: 'say "hi""', b: 1 });
+    });
+    it('treats a body as JSON by its Content-Type header, and leaves a non-JSON body raw', () => {
+        const json = buildHttpRequest(
+            { method: 'POST', url: 'https://h', headers: { 'content-type': 'application/vnd.api+json' }, body: ' ["{{q}}"]' },
+            { q: 'a"b' },
+            {},
+        );
+        expect(JSON.parse(json.body as string)).toEqual(['a"b']);
+        const form = buildHttpRequest(
+            { method: 'POST', url: 'https://h', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '{"q":"{{q}}"}' },
+            { q: 'a"b' },
+            {},
+        );
+        expect(form.body).toBe('{"q":"a"b"}');
+        expect(buildHttpRequest({ method: 'POST', url: 'https://h', body: 'say "{{q}}"' }, { q: 'a"b' }, {}).body).toBe('say "a"b"');
+    });
 });
 
 describe('interpretHttpResponse', () => {
