@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ contains(vars.SSPART_RUNS_ON, 'self-hosted') && fromJSON(vars.SSPART_RUNS_ON) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
