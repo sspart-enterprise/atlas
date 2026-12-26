@@ -453,7 +453,12 @@ gets 401.
 
 **Prerequisite:** the API must be running (`pnpm dev` or `pnpm prod`). If you
 hit `ATLAS_HOST_MCP=false` in your env, the listener is disabled on that
-stack — useful for headless / CI runs, but then no client can connect.
+stack — useful for headless / CI runs, but then no client can connect
+unless MCP runs on its own.
+
+**MCP as its own process.** To restart MCP apart from the API, set `ATLAS_HOST_MCP=false` on the API and run
+`pnpm -F @atlas/mcp start:http` with `ATLAS_API_BASE` (that API's address) and `ATLAS_MCP_PORT`. Give the API the
+same `ATLAS_MCP_PORT`: it passes that address to agent runs.
 
 ### Claude Code CLI (`claude mcp`)
 

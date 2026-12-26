@@ -16,6 +16,7 @@ This package does **not** access Postgres and does **not** spawn agents. It is a
 ```
 src/
 ├── index.ts / server.ts / http-handler.ts → stdio entry, server factory, per-request HTTP handler.
+├── http-listener.ts / http.ts → HTTP listener shared with the API, and the entry that runs it as its own process.
 ├── config.ts             → ATLAS_API_BASE, ATLAS_MCP_TIMEOUT_MS, ATLAS_RUN_TOKEN.
 ├── api-client.ts         → Typed fetch wrapper (+ `call(method, path, body)`). The ONLY file that builds requests.
 ├── registrations.ts      → ToolRegistration type + ALL_TOOL_REGISTRATIONS.
