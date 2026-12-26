@@ -11,13 +11,15 @@
     "./registrations": "./src/registrations.ts",
     "./api-client": "./src/api-client.ts",
     "./meta": "./src/tools/meta.ts",
-    "./http-handler": "./src/http-handler.ts"
+    "./http-handler": "./src/http-handler.ts",
+    "./http-listener": "./src/http-listener.ts"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node --import tsx src/index.ts",
+    "start:http": "node --import tsx src/http.ts",
     "lint": "eslint src/",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
