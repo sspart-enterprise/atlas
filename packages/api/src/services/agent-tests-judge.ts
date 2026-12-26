@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import type { IRunTraceSummary } from '@atlas/shared';
 
 import { resolveSpawn } from './cli-model-naming.js';
+import { hostEnv } from './git-env.js';
 // `parseClaudeCostFromOutput` directly, not `cli-dialects.ts`'s dispatcher:
 // the judge always spawns `claude`, so the dispatcher would only pick this branch.
 import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
@@ -122,6 +123,8 @@ function spawnJudge(prompt: string): Promise<string> {
             const resolved = resolveSpawn('claude', args);
             child = nodeSpawn(resolved.command, resolved.args, {
                 cwd: tmpdir(),
+                // The judge reads text a model wrote: like every other spawn, it never sees the server's own secrets.
+                env: hostEnv(),
                 shell: resolved.useShell,
                 windowsHide: true,
                 stdio: ['pipe', 'pipe', 'pipe'],

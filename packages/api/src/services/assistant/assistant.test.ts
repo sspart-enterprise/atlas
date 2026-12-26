@@ -202,6 +202,16 @@ describe('a turn', () => {
         expect(detail?.approvals[0]).toMatchObject({ tool_name: 'delete_workflow', status: 'pending', args: { id: 'w-1' } });
     });
 
+    it('says it ran out of steps, not that the provider failed, when a turn hits the step limit', async () => {
+        useScript(...Array.from({ length: 40 }, (_, i) => call('list_projects', {}, `call-${i}`)));
+        const c = await conversationsService.create(ADMIN);
+
+        const reply = await runTurn(c.id, ADMIN, { kind: 'user', text: 'loop forever' });
+
+        expect(reply).toMatch(/ran out of steps/);
+        expect(reply).not.toMatch(/provider/);
+    });
+
     it('lets one turn run at a time per conversation', async () => {
         const c = await conversationsService.create(ADMIN);
         await testDb.updateTable('chat_conversations').set({ busy_until: new Date(Date.now() + 60_000).toISOString() }).where('id', '=', c.id).execute();

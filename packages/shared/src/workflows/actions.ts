@@ -66,14 +66,74 @@ function fill(src: string, vars: Record<string, string>, secrets: Record<string,
         .join('');
 }
 
-/** The request a step sends: vars URL-encoded into the URL; headers and body take vars and secrets raw. */
+/** A Content-Type naming JSON (`application/json`, `…+json`) or, with none, a body that opens like JSON. */
+function isJsonBody(headers: Record<string, string>, body: string): boolean {
+    const type = Object.entries(headers).find(([k]) => k.toLowerCase() === 'content-type')?.[1];
+    if (type !== undefined) return /json/i.test(type);
+    return /^\s*[[{]/.test(body);
+}
+
+/** Where the Owner's template sits inside a JSON string literal, after scanning `text` from state `s`. */
+function scanJson(text: string, s: { inString: boolean; escaped: boolean }): void {
+    for (const ch of text) {
+        if (s.escaped) s.escaped = false;
+        else if (s.inString && ch === '\\') s.escaped = true;
+        else if (ch === '"') s.inString = !s.inString;
+    }
+}
+
+const JSON_SLOT_RE = /\{\{secret:([A-Za-z_][A-Za-z0-9_]*)\}\}|\{\{\s*([A-Za-z_][A-Za-z0-9_.]{0,127})\s*\}\}/g;
+
+/**
+ * `fill` for a JSON body: a value that lands inside a string literal of the
+ * Owner's template is JSON-escaped, so a `"` in an agent's output or a secret
+ * can't close the string and add keys; a value outside one stays raw, so
+ * `{"n": {{count}}}` still splices a number or an object in.
+ */
+function fillJson(src: string, vars: Record<string, string>, secrets: Record<string, string>, missing: string[]): string {
+    const note = (name: string): void => {
+        if (!missing.includes(name)) missing.push(name);
+    };
+    const state = { inString: false, escaped: false };
+    let out = '';
+    let last = 0;
+    for (const m of src.matchAll(JSON_SLOT_RE)) {
+        const literal = src.slice(last, m.index);
+        scanJson(literal, state);
+        out += literal;
+        last = m.index + m[0].length;
+        let value: string;
+        if (m[1] !== undefined) {
+            if (!Object.prototype.hasOwnProperty.call(secrets, m[1])) {
+                note(`secret:${m[1]}`);
+                continue;
+            }
+            value = secrets[m[1]] as string;
+        } else {
+            const name = m[2] as string;
+            if (!Object.prototype.hasOwnProperty.call(vars, name)) {
+                note(name);
+                continue;
+            }
+            value = vars[name] as string;
+        }
+        out += state.inString ? JSON.stringify(value).slice(1, -1) : value;
+        // A backslash just before the slot escaped nothing the Owner wrote.
+        state.escaped = false;
+    }
+    return out + src.slice(last);
+}
+
+/** The request a step sends: vars URL-encoded into the URL; headers raw; a JSON body escapes values inside its strings, any other body is raw. */
 export function buildHttpRequest(spec: IWorkflowHttp, vars: Record<string, string>, secrets: Record<string, string>): HttpRequestParts {
     const missing: string[] = [];
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(spec.headers ?? {})) headers[k] = fill(v, vars, secrets, missing);
     const url = fill(spec.url, vars, secrets, missing, true);
     const out: HttpRequestParts = { url, method: spec.method, headers, missing };
-    if (spec.body !== undefined) out.body = fill(spec.body, vars, secrets, missing);
+    if (spec.body !== undefined) {
+        out.body = isJsonBody(spec.headers ?? {}, spec.body) ? fillJson(spec.body, vars, secrets, missing) : fill(spec.body, vars, secrets, missing);
+    }
     return out;
 }
 
