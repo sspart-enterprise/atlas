@@ -27,7 +27,7 @@ test.describe('sign in', () => {
         await page.getByLabel(/password/i).fill(E2E_ADMIN.password);
         await page.getByRole('button', { name: /^sign in$/i }).click();
         await expect(page).not.toHaveURL(/\/login/);
-        await page.getByText(E2E_ADMIN.display_name).first().click();
+        await page.getByRole('button', { name: `Account: ${E2E_ADMIN.display_name}` }).click();
         await page.getByRole('menuitem', { name: /sign out/i }).click();
         await expect(page).toHaveURL(/\/login/);
         await page.goto('/tasks', { waitUntil: 'load' });

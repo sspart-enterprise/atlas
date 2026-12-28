@@ -85,7 +85,7 @@ export function Queue() {
     // SSE refreshes the queue as well; this keeps the page right without it.
     const mutateOpts = (failure: string) => ({
         onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['workflow-queue'] }),
-        onError: (err: Error) => toast.show({ message: failure, detail: err.message }),
+        onError: (err: Error) => toast.show({ tone: 'error', message: failure, detail: err.message }),
     });
 
     return (

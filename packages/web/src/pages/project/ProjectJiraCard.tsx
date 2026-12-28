@@ -89,7 +89,7 @@ export function ProjectJiraCard({ project }: Props) {
                 message: `Jira sync for ${project.name}: ${r.imported} imported, ${r.comments_posted} comment(s) posted`,
             });
         } catch (e) {
-            toast.show({ message: e instanceof Error ? e.message : 'Sync failed' });
+            toast.show({ tone: 'error', message: e instanceof Error ? e.message : 'Sync failed' });
         }
     }
 

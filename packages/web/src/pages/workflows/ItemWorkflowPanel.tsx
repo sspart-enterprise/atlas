@@ -76,7 +76,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         openSubtasks > 0 &&
         Boolean(assigned?.graph.nodes.some((n) => n.type === 'subtasks'));
     const onError = (message: string) => (err: Error) =>
-        toast.show({ message, detail: err.message });
+        toast.show({ tone: 'error', message, detail: err.message });
 
     // "Start now" is a RESTART, not a resume: the engine re-enters at the node
     // after Start and re-provisions the worktree, which resets the branch hard.

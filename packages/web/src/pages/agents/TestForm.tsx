@@ -92,7 +92,7 @@ export function TestForm({
                 toast.show({ message });
                 onDone();
             },
-            onError: (e: unknown) => toast.show({ message: (e as Error).message }),
+            onError: (e: unknown) => toast.show({ tone: 'error', message: (e as Error).message }),
         });
         if (editing) {
             // Merge, never replace: the form shows only part of what a test can

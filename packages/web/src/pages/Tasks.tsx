@@ -219,7 +219,7 @@ export function Tasks() {
                 setSelectedIds(new Set(res.failed.map((f) => f.id)));
             }
         } catch (err) {
-            toast.show({ message: err instanceof Error ? err.message : 'Could not queue Tasks' });
+            toast.show({ tone: 'error', message: err instanceof Error ? err.message : 'Could not queue Tasks' });
         }
     }
 

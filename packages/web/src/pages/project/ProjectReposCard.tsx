@@ -71,7 +71,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: `Removed ${removing.name}` });
         } catch (e) {
-            toast.show({ message: e instanceof Error ? e.message : 'Could not remove the repo' });
+            toast.show({ tone: 'error', message: e instanceof Error ? e.message : 'Could not remove the repo' });
         }
         setRemoving(null);
     }

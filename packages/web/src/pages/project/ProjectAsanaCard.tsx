@@ -81,7 +81,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: 'Source deleted' });
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not delete the source') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not delete the source') });
         }
         setRemoving(null);
     }
@@ -90,7 +90,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
         try {
             await clearToken.mutateAsync();
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not disconnect Asana') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not disconnect Asana') });
         }
         setDisconnecting(false);
     }
@@ -102,7 +102,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 message: `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}, ${r.comments_posted} comment(s) out.`,
             });
         } catch (e) {
-            toast.show({ message: errText(e, 'Sync failed') });
+            toast.show({ tone: 'error', message: errText(e, 'Sync failed') });
         }
     }
 
