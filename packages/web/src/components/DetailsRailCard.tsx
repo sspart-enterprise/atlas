@@ -138,15 +138,13 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
         }
     };
     return (
-        <SspartTooltip title={copied ? 'Copied' : 'Copy'} placement="top">
-            <SspartIconButton
+        <SspartIconButton
                 icon={copied ? 'check' : 'copy'}
                 label={copied ? 'Copied' : `Copy ${label}`}
                 tooltip={false}
                 tone='brand'
                 size="small"
                 onClick={handleClick} />
-        </SspartTooltip>
     );
 }
 

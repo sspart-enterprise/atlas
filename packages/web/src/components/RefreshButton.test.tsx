@@ -15,7 +15,7 @@ describe('RefreshButton', () => {
         const onRefresh = vi.fn();
         renderWithProviders(<RefreshButton onRefresh={onRefresh} isFetching={true} />);
         const btn = screen.getByRole('button');
-        expect(btn).toBeDisabled();
+        expect(btn).toHaveAttribute('aria-disabled', 'true');
         fireEvent.click(btn);
         expect(onRefresh).not.toHaveBeenCalled();
     });

@@ -9,7 +9,6 @@ import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
 import { SspartIconButton } from '@sspart/ui/button';
 
-import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
@@ -186,17 +185,13 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                         variant="standard"
                         fullWidth
                     />
-                    <SspartTooltip title="Delete tile">
-                        <span>
-                            <SspartIconButton
+                    <SspartIconButton
                                 icon='trash'
                                 label="Delete tile"
                                 tone='error'
                                 size="small"
                                 onClick={() => setShowDeleteModal(true)}
                                 disabled={!tile} />
-                        </span>
-                    </SspartTooltip>
                 </Box>
                 }
                 actions={

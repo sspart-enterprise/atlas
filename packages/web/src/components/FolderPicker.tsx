@@ -295,9 +295,7 @@ export function FolderPicker(props: Props) {
                             bgcolor: COLOR.neutral.bg,
                         }}
                     >
-                        <SspartTooltip title="Up">
-                            <span>
-                                <SspartIconButton
+                        <SspartIconButton
                                     icon='arrow-up'
                                     label="Up one folder"
                                     size="small"
@@ -308,8 +306,6 @@ export function FolderPicker(props: Props) {
                                         (listing.parent === null &&
                                             !listing.path.match(/^[A-Za-z]:\\?$/))
                                     } />
-                            </span>
-                        </SspartTooltip>
                         <SspartIconButton icon='home' label="Home" size="small" onClick={() => void goHome()} />
                         <Typography
                             sx={{

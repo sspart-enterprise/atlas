@@ -502,8 +502,7 @@ export function Chat() {
                                     slotProps={{ primary: { noWrap: true } }}
                                 />
                                 {c.source === 'web' && (
-                                    <SspartTooltip title="Delete chat">
-                                        <SspartIconButton
+                                    <SspartIconButton
                                             icon='trash'
                                             label={`Delete ${c.title}`}
                                             tooltip={false}
@@ -512,7 +511,6 @@ export function Chat() {
                                                 e.stopPropagation();
                                                 setDeleting({ id: c.id, title: c.title });
                                             }} />
-                                    </SspartTooltip>
                                 )}
                             </ListItemButton>
                         ))}

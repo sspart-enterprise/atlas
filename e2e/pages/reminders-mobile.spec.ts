@@ -131,7 +131,7 @@ async function layoutChecks(page: Page): Promise<void> {
 
     // The expand chevron and the ⋮ button never touch.
     const hist = row(page, OLD);
-    const chevron = await hist.locator('svg').last().boundingBox();
+    const chevron = await hist.getByRole('button', { name: /fire log$/ }).locator('svg').last().boundingBox();
     const kebab = await hist.getByRole('button', { name: `Actions for ${OLD}` }).boundingBox();
     expect(chevron && kebab).toBeTruthy();
     expect(intersects(chevron!, kebab!), `chevron ${JSON.stringify(chevron)} kebab ${JSON.stringify(kebab)}`).toBe(false);
@@ -204,7 +204,7 @@ test.describe('/reminders layout @mobile', () => {
         const opacity = await row(page, OLD).evaluate((el) => getComputedStyle(el).opacity);
         expect(opacity).toBe('1');
         // The ⋮ button never sits on top of the time line text.
-        const time = await row(page, OLD).getByText(/^Cancelled/).boundingBox();
+        const time = await row(page, OLD).getByText(/^Cancelled \w/).boundingBox();
         const kebab = await row(page, OLD).getByRole('button', { name: `Actions for ${OLD}` }).boundingBox();
         expect(time!.x + time!.width).toBeLessThanOrEqual(kebab!.x);
     });

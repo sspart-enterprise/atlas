@@ -14,6 +14,7 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartButton } from '@sspart/ui/button';
 
@@ -414,21 +415,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 >
                                     Delete project and content
                                 </Typography>
-                                <Box
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 9,
-                                        fontWeight: 700,
-                                        px: 0.5,
-                                        py: 0.125,
-                                        bgcolor: 'rgba(220,38,38,.12)',
-                                        color: COLOR.error.fg,
-                                        borderRadius: '4px',
-                                        letterSpacing: '0.05em',
-                                    }}
-                                >
-                                    DESTRUCTIVE
-                                </Box>
+                                <SspartBadge tone="error">Destructive</SspartBadge>
                             </Box>
                             <Typography
                                 sx={{

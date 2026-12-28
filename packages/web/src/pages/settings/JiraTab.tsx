@@ -26,7 +26,7 @@ import { SettingsSection } from './SettingsSection.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
@@ -164,7 +164,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     {atlassian?.connected
                         ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
                         : 'Connect Atlassian with one click instead of pasting an API token. '}
-                    <Link component={RouterLink} to="/settings?tab=connections">
+                    <Link component={RouterLink} to="/settings?tab=connections" underline="always">
                         Open Connections
                     </Link>
                 </SspartAlert>
@@ -223,14 +223,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                 input: {
                                     endAdornment: (
                                         <InputAdornment position="end">
-                                            <SspartTooltip
-                                                title={
-                                                    revealed !== null
-                                                        ? 'Hide token'
-                                                        : 'Reveal the stored token'
-                                                }>
-                                                <span>
-                                                    <SspartIconButton
+                                            <SspartIconButton
                                                         icon={revealed !== null ? 'eyeoff' : 'eye'}
                                                         label={
                                                             revealed !== null
@@ -242,8 +235,6 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                                             reveal.isPending || !cfg.api_token_set
                                                         }
                                                         onClick={toggleReveal} />
-                                                </span>
-                                            </SspartTooltip>
                                         </InputAdornment>
                                     ),
                                 },

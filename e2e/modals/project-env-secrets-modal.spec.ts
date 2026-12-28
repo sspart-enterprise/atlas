@@ -17,8 +17,7 @@ test.describe('ProjectEnvSecretsModal', () => {
         await page.getByRole('menuitem', { name: /Manage Secrets/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
-        // Heading is a Typography <p> (not heading role).
-        await expect(dialog.getByText('Project Secrets', { exact: true })).toBeVisible();
+        await expect(dialog.getByRole('heading', { name: /^Project Secrets/ })).toBeVisible();
     });
 
     test('form controls — search field, Import, Export, Reveal all, Add variable visible', async ({ page }) => {

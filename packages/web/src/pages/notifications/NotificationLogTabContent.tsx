@@ -19,7 +19,6 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartTooltip } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -324,16 +323,12 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                   : null;
     if (!spec) return null;
     return (
-        <SspartTooltip title={spec.label}>
-            <span>
-                <SspartIconButton
+        <SspartIconButton
                     icon={spec.icon}
                     label={spec.label}
                     size={size}
                     onClick={spec.onClick}
                     disabled={spec.busy} />
-            </span>
-        </SspartTooltip>
     );
 }
 

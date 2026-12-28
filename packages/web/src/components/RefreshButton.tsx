@@ -2,7 +2,6 @@ import Box from '@mui/material/Box';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
 
-import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     onRefresh: () => void;
@@ -18,9 +17,7 @@ export function RefreshButton({
     size = 'small',
 }: Props) {
     return (
-        <SspartTooltip title={isFetching ? 'Refreshing…' : tooltipLabel}>
-            <span>
-                <SspartIconButton
+        <SspartIconButton
                     icon={<Box
                         component="span"
                         aria-hidden="true"
@@ -37,9 +34,10 @@ export function RefreshButton({
                     </Box>}
                     label={tooltipLabel}
                     size={size}
-                    onClick={onRefresh}
-                    disabled={isFetching} />
-            </span>
-        </SspartTooltip>
+                    // Not `disabled`: that would drop the keyboard focus on every refresh.
+                    aria-disabled={isFetching}
+                    onClick={() => {
+                        if (!isFetching) onRefresh();
+                    }} />
     );
 }

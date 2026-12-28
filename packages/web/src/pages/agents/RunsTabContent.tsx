@@ -19,7 +19,6 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartTooltip } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
@@ -258,8 +257,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                 );
 
                 const deleteButton = (
-                    <SspartTooltip title="Delete run">
-                        <SspartIconButton
+                    <SspartIconButton
                             icon='trash'
                             label={`Delete run ${run.id.slice(0, 8)}`}
                             tooltip={false}
@@ -273,7 +271,6 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 setPendingDelete(run);
                             }}
                             onKeyDown={(e) => e.stopPropagation()} />
-                    </SspartTooltip>
                 );
 
                 const chevron = (

@@ -62,7 +62,7 @@ test.describe('/tasks table', () => {
         await expect(rows(page)).toHaveCount(all.length);
         // The pick shows a check in the menu, and Any clears it.
         await chip.click();
-        await expect(page.getByRole('menuitem', { name: NAME })).toContainText('check');
+        await expect(page.getByRole('menuitem', { name: NAME }).locator('svg')).toBeVisible();
         await page.getByRole('menuitem', { name: 'Any' }).click();
         await expect(page).not.toHaveURL(/project=/);
     });
