@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { BRAND_SECONDARY_ACCENTS } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // Sourced from @atlas/shared so the picker can't drift from brand guidelines.
 // brandBlue and green are reserved for primary UI / success and intentionally
@@ -18,8 +18,8 @@ export function AccentColorPicker({ value, onChange }: Props) {
     const selected = SWATCHES.find((s) => s.hex.toUpperCase() === normalized) ?? null;
 
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
-            <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
                 {SWATCHES.map((s) => {
                     const isSelected = s.hex.toUpperCase() === normalized;
                     return (
@@ -55,7 +55,7 @@ export function AccentColorPicker({ value, onChange }: Props) {
                                     background: s.hex,
                                     boxShadow: isSelected
                                         ? 'inset 0 0 0 2px #fff'
-                                        : `inset 0 0 0 1px ${ATLAS_PALETTE.slate10}`,
+                                        : `inset 0 0 0 1px ${COLOR.border.base}`,
                                 }}
                             />
                         </Box>
@@ -66,7 +66,7 @@ export function AccentColorPicker({ value, onChange }: Props) {
                 sx={{
                     fontFamily: '"JetBrains Mono", monospace',
                     fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                 }}
             >
                 {selected ? `${selected.hex} · ${selected.name}` : normalized}

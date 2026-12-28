@@ -11,7 +11,8 @@ import Typography from '@mui/material/Typography';
 
 import type { EvalAgentScore, EvalScorecard, EvalScorecardSummary, EvalTotals } from '../../api/types.js';
 import { useEvalScorecard, useEvalScorecards } from '../../hooks/useEvalScorecards.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatDate, formatSpan } from '../../utils/time.js';
 
@@ -22,14 +23,12 @@ import { formatDate, formatSpan } from '../../utils/time.js';
 // and cost.
 
 const DASH = '—';
-const MONO = { fontFamily: TYPOGRAPHY.fontFamilyMono };
+const MONO = { fontFamily: font.mono };
 const HEAD_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    textTransform: 'uppercase' as const,
-    letterSpacing: '.04em',
-    whiteSpace: 'nowrap' as const,
+    color: COLOR.text.secondary,
+    whiteSpace: 'nowrap' as const
 };
 
 const fixturesMet = (t: EvalTotals) =>
@@ -56,7 +55,7 @@ function Head({ children, tip, right }: { children: string; tip?: string; right?
 function Detail({ card }: { card: EvalScorecard }) {
     const agents = [...card.agents].sort((a, b) => a.agent_id.localeCompare(b.agent_id));
     return (
-        <Box sx={{ display: 'grid', gap: 3, py: 2 }}>
+        <Box sx={{ display: 'grid', gap: 1.5, py: 1 }}>
             <Table size="small" aria-label="Fixtures">
                 <TableHead>
                     <TableRow>
@@ -143,12 +142,12 @@ function Row({ s, open, onToggle }: { s: EvalScorecardSummary; open: boolean; on
                             e.stopPropagation();
                             onToggle();
                         }}
-                        sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                        sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                     >
                         {s.label || DASH}
                     </ButtonBase>
                     {s.source === 'import' && (
-                        <Typography component="span" sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, ml: 1 }}>
+                        <Typography component="span" sx={{ fontSize: 11, color: COLOR.text.secondary, ml: 0.5 }}>
                             imported
                         </Typography>
                     )}
@@ -179,17 +178,17 @@ export function GoldenSetSection() {
     // Derived from the stored scorecards (ruling D20); the largest, so a newer slice does not shrink the set.
     const fixtures = Math.max(0, ...data.map((s) => s.totals.fixtures_checked ?? 0));
     return (
-        <Box component="section" sx={{ mt: 6 }}>
-            <Typography variant="h4" sx={{ mb: 0.5 }}>
+        <Box component="section" sx={{ mt: 3 }}>
+            <Typography variant='subtitle2' sx={{ mb: 0.25 }} component='h4'>
                 Golden set
             </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                 {`Atlas's own golden set: ${fixtures ? `${fixtures} fixture Tasks` : 'fixture Tasks'} run through the delivery workflow on sandbox repos. The numbers are comparable across Atlas versions and models. They are not a public benchmark.`}
             </Typography>
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
                     overflowX: 'auto',
                 }}

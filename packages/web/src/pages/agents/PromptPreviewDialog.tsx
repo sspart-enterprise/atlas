@@ -6,7 +6,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 interface PreviewData {
     prompt: string;
@@ -61,29 +62,29 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                 sx={{
                     fontSize: 18,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    pb: 1,
+                    color: COLOR.text.primary,
+                    pb: 0.5,
                 }}
             >
                 Prompt preview
             </DialogTitle>
-            <DialogContent sx={{ pt: 1 }}>
+            <DialogContent sx={{ pt: 0.5 }}>
                 {data === null ? (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                         Compiling…
                     </Typography>
                 ) : (
                     <>
-                        <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                        <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1 }}>
                             This is the exact markdown that would be piped to the {data.agent.cli}{' '}
                             CLI on <strong>Run now</strong>. Nothing was queued or written. The CLI
                             would be invoked with{' '}
                             <Box
                                 component="span"
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 11.5,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 --model {data.agent.model}
@@ -94,15 +95,15 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                         <Box
                             sx={{
                                 display: 'flex',
-                                gap: 2,
+                                gap: 1,
                                 flexWrap: 'wrap',
-                                p: 1.5,
-                                mb: 2,
+                                p: 0.75,
+                                mb: 1,
                                 borderRadius: '8px',
-                                background: ATLAS_PALETTE.slate08,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                background: COLOR.neutral.bg,
+                                fontFamily: font.mono,
                                 fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate70,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             <span>
@@ -123,34 +124,32 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                         </Box>
 
                         {data.sections.length > 0 ? (
-                            <Box sx={{ mb: 1.5 }}>
+                            <Box sx={{ mb: 0.75 }}>
                                 <Typography
                                     sx={{
                                         fontSize: 10.5,
                                         fontWeight: 700,
-                                        letterSpacing: '0.08em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                        mb: 0.75,
+                                        color: COLOR.text.secondary,
+                                        mb: 0.375
                                     }}
                                 >
                                     Sections
                                 </Typography>
-                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                     {data.sections.map((s, i) => (
                                         <Box
                                             key={i}
                                             sx={{
                                                 display: 'inline-flex',
                                                 alignItems: 'center',
-                                                gap: 0.5,
-                                                px: 1.25,
-                                                py: 0.25,
+                                                gap: 0.25,
+                                                px: 0.625,
+                                                py: 0.125,
                                                 borderRadius: '9999px',
-                                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                                border: `1px solid ${COLOR.border.base}`,
                                                 bgcolor: '#fff',
                                                 fontSize: 11.5,
-                                                color: ATLAS_PALETTE.slate70,
+                                                color: COLOR.text.secondary,
                                             }}
                                         >
                                             {i + 1}. {s}
@@ -164,13 +163,13 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                             component="pre"
                             sx={{
                                 m: 0,
-                                p: 2,
+                                p: 1,
                                 maxHeight: 480,
                                 overflow: 'auto',
                                 borderRadius: '8px',
                                 background: '#0F1117',
                                 color: '#D8DCE3',
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                fontFamily: font.mono,
                                 fontSize: 12,
                                 lineHeight: 1.6,
                                 whiteSpace: 'pre-wrap',
@@ -182,10 +181,10 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                     </>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
                 <Button
                     onClick={onClose}
-                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                 >
                     Close
                 </Button>
@@ -224,9 +223,9 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.brandBlue,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fill, boxShadow: 'none' },
                     }}
                 >
                     Download .md

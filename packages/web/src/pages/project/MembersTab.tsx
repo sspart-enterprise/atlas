@@ -28,7 +28,7 @@ import {
 } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProject } from '../../hooks/useProjects.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
@@ -58,8 +58,8 @@ export function MembersTab({ projectId }: { projectId: string }) {
     const teamId = project?.team_id ?? '';
 
     return (
-        <Stack spacing={3}>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+        <Stack spacing={1.5}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                 Org admins can open every project, so they are not listed here. Viewers and members see their own
                 Tasks and runs; members also create and work Tasks; admins see everyone's work and also change project
                 settings and members. People on the project's team hold
@@ -112,7 +112,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 project?.shared_runners && <Typography sx={{ fontSize: 13 }}>Shared runners may run this project’s Tasks.</Typography>
             )}
             {canAdmin && (
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     <TextField
                         select
                         size="small"
@@ -189,13 +189,13 @@ export function MembersTab({ projectId }: { projectId: string }) {
                                         {m.display_name}
                                         {m.status === 'deactivated' ? ' (deactivated)' : ''}
                                     </Typography>
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{m.email}</Typography>
+                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
                                 </TableCell>
                                 <TableCell>
                                     {m.team_id ? (
                                         <Typography sx={{ fontSize: 13 }}>
                                             {ROLE_LABEL[m.role]}
-                                            <Box component="span" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                            <Box component="span" sx={{ color: COLOR.text.secondary }}>
                                                 {' '}
                                                 · via team {project?.team_name ?? ''}
                                             </Box>

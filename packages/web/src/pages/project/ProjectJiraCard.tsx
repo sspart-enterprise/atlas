@@ -37,7 +37,7 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
@@ -107,22 +107,22 @@ export function ProjectJiraCard({ project }: Props) {
         <Box
             data-testid="project-jira-card"
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
+                p: 2,
             }}
         >
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5, flexWrap: 'wrap' }}
             >
                 {/* A 240px basis wraps the buttons below on a phone instead of
                     crushing this text into a one-word column. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
                         Jira sources
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         Each source is one JQL, the workflow that works what it finds, and the repos
                         those Tasks touch. Every poll runs each one and turns new issues into Tasks.
                         A source with no workflow leaves its Tasks as drafts and notifies you. An
@@ -132,7 +132,7 @@ export function ProjectJiraCard({ project }: Props) {
                     </Typography>
                 </Box>
                 {canAdmin && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
                         {/* The span carries the hover: a disabled button gets no pointer events. */}
                         <Tooltip title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
                             <Box component="span" sx={{ display: 'inline-flex' }}>
@@ -173,7 +173,7 @@ export function ProjectJiraCard({ project }: Props) {
             </Box>
 
             {cfg && !connected && (
-                <Alert severity="info" sx={{ mb: 3 }}>
+                <Alert severity="info" sx={{ mb: 1.5 }}>
                     Connect Atlassian in{' '}
                     <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}
                     to add sources or your own queries. Each source syncs as the person who added
@@ -182,7 +182,7 @@ export function ProjectJiraCard({ project }: Props) {
             )}
 
             {cfg && connected && !cfg.enabled && (
-                <Alert severity="warning" sx={{ mb: 3 }}>
+                <Alert severity="warning" sx={{ mb: 1.5 }}>
                     Your Jira import is switched off, so the sources you own are not polled and no
                     progress reaches Jira from your account. Turn it on in{' '}
                     <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
@@ -199,11 +199,11 @@ export function ProjectJiraCard({ project }: Props) {
             )}
 
             {shown?.length === 0 && (
-                <Box sx={{ py: 5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ py: 2.5, textAlign: 'center' }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                         No Jira sources yet
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         {canAdmin
                             ? 'Add a query and the workflow that should work what it finds.'
                             : 'A project admin adds a personal source, then you add your own query to it.'}
@@ -218,9 +218,9 @@ export function ProjectJiraCard({ project }: Props) {
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
@@ -229,7 +229,7 @@ export function ProjectJiraCard({ project }: Props) {
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 13,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 whiteSpace: 'pre-wrap',
                                 overflowWrap: 'anywhere',
                             }}
@@ -240,15 +240,15 @@ export function ProjectJiraCard({ project }: Props) {
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                mt: 1,
+                                gap: 0.5,
+                                mt: 0.5,
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {workflowName(s.workflow_id) ?? 'No workflow — you pick one'}
                             </Typography>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {s.personal
                                     ? '· Personal: each member adds their own query'
                                     : `· Syncs as ${s.owner_name ?? 'nobody'}`}
@@ -398,7 +398,7 @@ function JiraSourceDialog({
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
                 {source ? 'Edit source' : 'Add source'}
             </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <TextField
                     label="JQL"
                     value={jql}
@@ -462,7 +462,7 @@ function JiraSourceDialog({
                 </TextField>
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={busy}>
                     Cancel
                 </Button>

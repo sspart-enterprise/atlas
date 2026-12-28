@@ -6,7 +6,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Tooltip from '@mui/material/Tooltip';
 import AddRounded from '@mui/icons-material/AddRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 export interface AddRelatedMenuOption {
     label: string;
@@ -50,14 +50,14 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
                     sx={{
                         width: 28,
                         height: 28,
-                        color: ATLAS_PALETTE.slate60,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        color: COLOR.text.secondary,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '8px',
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                         '&:hover': {
-                            color: ATLAS_PALETTE.brandBlue,
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            background: ATLAS_PALETTE.cloud,
+                            color: COLOR.brand.fg,
+                            borderColor: COLOR.brand.mark,
+                            background: COLOR.neutral.bg,
                         },
                     }}
                 >
@@ -73,10 +73,10 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
                 slotProps={{
                     paper: {
                         sx: {
-                            mt: 0.5,
+                            mt: 0.25,
                             minWidth: 200,
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
                         },
                     },
@@ -90,7 +90,7 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
                             handleClose();
                             opt.onClick();
                         }}
-                        sx={{ fontSize: 13, py: 1.25 }}
+                        sx={{ fontSize: 13, py: 0.625 }}
                     >
                         {opt.icon !== undefined && (
                             <ListItemIcon sx={{ minWidth: '28px !important' }}>
@@ -100,7 +100,7 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
                         <ListItemText
                             slotProps={{
                                 primary: {
-                                    sx: { fontSize: 13, color: ATLAS_PALETTE.slate },
+                                    sx: { fontSize: 13, color: COLOR.text.primary },
                                 },
                             }}
                         >

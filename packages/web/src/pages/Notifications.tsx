@@ -28,7 +28,7 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { NotificationLogTab } from './notifications/NotificationLogTab.js';
 import { InAppFeedTab } from './notifications/InAppFeedTab.js';
 import { relativeShort } from './notifications/timeFormat.js';
@@ -59,8 +59,8 @@ function HeaderIconButton({
                     onClick={onClick}
                     disabled={disabled}
                     sx={{
-                        color: ATLAS_PALETTE.slate60,
-                        '&:hover': { color: ATLAS_PALETTE.slate, bgcolor: ATLAS_PALETTE.slate08 },
+                        color: COLOR.text.secondary,
+                        '&:hover': { color: COLOR.text.primary, bgcolor: COLOR.neutral.bg },
                     }}
                 >
                     {icon}
@@ -128,7 +128,7 @@ export function Notifications() {
     const endpointLabel = prefs?.notify_endpoint_label ?? null;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             {/* Header */}
             <PageHeader
                 icon="notifications"
@@ -143,7 +143,7 @@ export function Notifications() {
                                         {' · connected to '}
                                         <Box
                                             component="span"
-                                            sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}
+                                            sx={{ fontFamily: MONO, color: COLOR.text.primary }}
                                         >
                                             {endpointLabel}
                                         </Box>
@@ -155,7 +155,7 @@ export function Notifications() {
                                 {' · last delivery '}
                                 <Box
                                     component="span"
-                                    sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}
+                                    sx={{ color: COLOR.text.primary, fontWeight: 600 }}
                                 >
                                     {lastDeliveryLabel}
                                 </Box>
@@ -165,7 +165,7 @@ export function Notifications() {
                                 {' · '}
                                 <Box
                                     component="span"
-                                    sx={{ color: ATLAS_PALETTE.error, fontWeight: 700 }}
+                                    sx={{ color: COLOR.error.fg, fontWeight: 700 }}
                                 >
                                     not connected
                                 </Box>
@@ -174,7 +174,7 @@ export function Notifications() {
                                     component={RouterLink}
                                     to="/settings?tab=notifications"
                                     sx={{
-                                        color: ATLAS_PALETTE.brandBlue,
+                                        color: COLOR.brand.fg,
                                         cursor: 'pointer',
                                         fontWeight: 600,
                                         textDecoration: 'none',
@@ -194,7 +194,7 @@ export function Notifications() {
                             display: 'flex',
                             alignItems: 'center',
                             flexWrap: 'nowrap',
-                            gap: isMobile ? 1 : 2,
+                            gap: isMobile ? 0.5 : 1,
                         }}
                     >
                         <RefreshButton
@@ -251,7 +251,7 @@ export function Notifications() {
             />
 
             {/* Tab bar */}
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
                 <Tabs
                     value={tab}
                     onChange={(_, v: TabKey) => setTab(v)}
@@ -260,7 +260,7 @@ export function Notifications() {
                     sx={{
                         minHeight: 44,
                         '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.slate,
+                            backgroundColor: COLOR.text.primary,
                             height: 2,
                         },
                         '& .MuiTab-root': {
@@ -268,11 +268,11 @@ export function Notifications() {
                             fontSize: 13,
                             textTransform: 'none',
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate60,
-                            gap: 1.5,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
+                            color: COLOR.text.secondary,
+                            gap: 0.75,
+                            '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
                         },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
+                        '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
                     }}
                 >
                     <Tab
@@ -296,7 +296,7 @@ export function Notifications() {
                 <Box
                     aria-busy="true"
                     aria-label="Loading notifications"
-                    sx={{ display: 'grid', gap: 2 }}
+                    sx={{ display: 'grid', gap: 1 }}
                 >
                     {[0, 1, 2].map((i) => (
                         <Skeleton key={i} variant="rounded" height={72} />
@@ -309,7 +309,7 @@ export function Notifications() {
                 </>
             )}
             {feed.hasNextPage && (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
                     <Button
                         variant="outlined"
                         onClick={() => void feed.fetchNextPage()}

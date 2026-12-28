@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
 import { useSettings } from '../hooks/useSettings.js';
@@ -40,10 +40,10 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
     // initialising, red when known-disconnected.
     const sseDotColor =
         sseState === 'open'
-            ? ATLAS_PALETTE.success
+            ? COLOR.success.fill
             : sseState === 'reconnecting'
-              ? ATLAS_PALETTE.warning
-              : ATLAS_PALETTE.slate30;
+              ? COLOR.warning.fill
+              : COLOR.border.control;
     const sseLabel =
         sseState === 'open' ? 'Live' : sseState === 'reconnecting' ? 'Reconnecting' : 'Connecting';
     const sseTooltip =
@@ -61,10 +61,10 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
-                px: { xs: 3, md: 6 },
-                gap: { xs: 2, md: 3 },
-                background: ATLAS_PALETTE.white,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                px: { xs: 1.5, md: 3 },
+                gap: { xs: 1, md: 1.5 },
+                background: COLOR.bg.elevated,
+                borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
             {/* Hamburger — opens drawer on mobile, hidden on desktop */}
@@ -74,8 +74,8 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 aria-label="Open navigation"
                 sx={{
                     display: { xs: 'inline-flex', md: 'none' },
-                    color: ATLAS_PALETTE.slate,
-                    ml: -1,
+                    color: COLOR.text.primary,
+                    ml: -0.5,
                 }}
             >
                 <Box
@@ -118,13 +118,13 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     aria-label={`Live updates: ${sseLabel.toLowerCase()}`}
                     sx={{
                         height: 28,
-                        px: 3,
+                        px: 1.5,
                         borderRadius: '9999px',
-                        border: `1px solid ${ATLAS_PALETTE.slate08}`,
-                        background: ATLAS_PALETTE.white,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                         display: { xs: 'none', sm: 'flex' },
                         alignItems: 'center',
-                        gap: 2,
+                        gap: 1,
                     }}
                 >
                     <Box
@@ -140,7 +140,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             fontFamily: '"Inter", system-ui, sans-serif',
                         }}
                     >
@@ -164,22 +164,22 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                 }}
                 sx={{
                     height: 28,
-                    px: 3,
+                    px: 1.5,
                     borderRadius: '9999px',
-                    border: `1px solid ${ATLAS_PALETTE.slate08}`,
-                    background: ATLAS_PALETTE.white,
+                    border: `1px solid ${COLOR.border.base}`,
+                    background: COLOR.bg.elevated,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 2,
+                    gap: 1,
                     cursor: 'pointer',
                     transition: 'all 150ms ease',
                     outline: 'none',
                     '&:hover': {
-                        borderColor: ATLAS_PALETTE.slate12,
-                        background: ATLAS_PALETTE.slate06,
+                        borderColor: COLOR.border.base,
+                        background: COLOR.neutral.bg,
                     },
                     '&:focus-visible': {
-                        borderColor: ATLAS_PALETTE.brandBlue,
+                        borderColor: COLOR.brand.mark,
                         boxShadow: '0 0 0 3px rgba(0,122,201,.25)',
                     },
                 }}
@@ -188,7 +188,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
                 >
                     send
                 </Box>
@@ -198,8 +198,8 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         height: 6,
                         borderRadius: '9999px',
                         background: notificationsConnected
-                            ? ATLAS_PALETTE.success
-                            : ATLAS_PALETTE.error,
+                            ? COLOR.success.fill
+                            : COLOR.error.fill,
                         flexShrink: 0,
                     }}
                 />
@@ -207,7 +207,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     sx={{
                         fontSize: 12,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         fontFamily: '"Inter", system-ui, sans-serif',
                     }}
                 >
@@ -235,22 +235,22 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     }}
                     sx={{
                         height: 28,
-                        px: 3,
+                        px: 1.5,
                         borderRadius: '9999px',
-                        border: `1px solid ${ATLAS_PALETTE.slate08}`,
-                        background: ATLAS_PALETTE.white,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                         display: { xs: 'none', md: 'flex' },
                         alignItems: 'center',
-                        gap: 1.5,
+                        gap: 0.75,
                         cursor: 'pointer',
                         transition: 'all 150ms ease',
                         outline: 'none',
                         '&:hover': {
-                            borderColor: ATLAS_PALETTE.slate12,
-                            background: ATLAS_PALETTE.slate06,
+                            borderColor: COLOR.border.base,
+                            background: COLOR.neutral.bg,
                         },
                         '&:focus-visible': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
+                            borderColor: COLOR.brand.mark,
                             boxShadow: '0 0 0 3px rgba(0,122,201,.25)',
                         },
                     }}
@@ -258,7 +258,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     <Typography
                         sx={{
                             fontSize: 12,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             fontFamily: '"Inter", system-ui, sans-serif',
                         }}
                     >

@@ -2,9 +2,10 @@ import { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { LABEL_COLORS, ATLAS_PALETTE, type LabelColorKey } from '../../theme/tokens.js';
+import { LABEL_COLORS, type LabelColorKey } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { useThemeModeContext } from '../../hooks/useThemeModeContext.js';
+import { useSspartMode } from '@sspart/ui/theme';
 import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
 
 interface AgentRow {
@@ -34,7 +35,7 @@ const CHART_RAMP_KEYS = [
 ] as const;
 
 export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const AGENT_RING = useMemo(
         () =>
             (CHART_RAMP_KEYS as readonly LabelColorKey[]).map(
@@ -69,7 +70,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                     display: 'flex',
                     flexDirection: { xs: 'column', sm: 'row' },
                     alignItems: { xs: 'stretch', sm: 'center' },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 <Box
@@ -101,7 +102,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                         key={i}
                                         fill={
                                             AGENT_RING[i % AGENT_RING.length] ??
-                                            ATLAS_PALETTE.brandBlue
+                                            COLOR.brand.fg
                                         }
                                     />
                                 ))}
@@ -111,7 +112,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                 contentStyle={{
                                     fontSize: 12,
                                     borderRadius: '10px',
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     fontFamily: MONO,
                                 }}
                             />
@@ -132,10 +133,8 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 9.5,
-                                letterSpacing: '0.18em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate40,
-                                fontWeight: 600,
+                                color: COLOR.text.secondary,
+                                fontWeight: 600
                             }}
                         >
                             Total
@@ -144,10 +143,10 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                             sx={{
                                 fontSize: 22,
                                 fontWeight: 700,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 fontVariantNumeric: 'tabular-nums',
                                 lineHeight: 1.1,
-                                mt: 0.25,
+                                mt: 0.125,
                             }}
                         >
                             {formatCostUsd(totalAgentCost)}
@@ -156,8 +155,8 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 10.5,
-                                color: ATLAS_PALETTE.slate60,
-                                mt: 0.25,
+                                color: COLOR.text.secondary,
+                                mt: 0.125,
                             }}
                         >
                             {byAgent.length} agent{byAgent.length === 1 ? '' : 's'}
@@ -174,8 +173,8 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 1.5,
-                                    py: 0.75,
+                                    gap: 0.75,
+                                    py: 0.375,
                                     borderBottom:
                                         i < Math.min(5, byAgent.length - 1)
                                             ? `1px solid ${CHART_COLORS.grid}`
@@ -195,7 +194,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                     sx={{
                                         flex: 1,
                                         fontSize: 12.5,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         whiteSpace: 'nowrap',
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
@@ -209,7 +208,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         minWidth: 36,
                                         textAlign: 'right',
                                     }}

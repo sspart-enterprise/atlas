@@ -20,7 +20,7 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { StartSessionDialog } from '../components/StartSessionDialog.js';
 import {
     TerminalFilters,
@@ -130,7 +130,7 @@ export function Terminal() {
     }, [sessions]);
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             {/* Header — Projects-style h1 + monospace subtitle. */}
             <PageHeader
                 icon="terminal"
@@ -146,9 +146,9 @@ export function Terminal() {
                             <IconButton
                                 onClick={() => navigate('/terminal/layout')}
                                 sx={{
-                                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '8px',
-                                    p: 1,
+                                    p: 0.5,
                                 }}
                             >
                                 <DashboardCustomizeRounded sx={{ fontSize: 20 }} />
@@ -161,8 +161,8 @@ export function Terminal() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 600,
-                                background: ATLAS_PALETTE.green,
-                                '&:hover': { background: ATLAS_PALETTE.greenDark },
+                                background: COLOR.brand.fill,
+                                '&:hover': { background: COLOR.brand.fillHover },
                             }}
                         >
                             Start Session
@@ -172,7 +172,7 @@ export function Terminal() {
             />
 
             {/* Filter row */}
-            <Box sx={{ mt: 5 }}>
+            <Box sx={{ mt: 2.5 }}>
                 <TerminalFilters
                     status={filters.status}
                     cli={filters.cli}
@@ -188,9 +188,9 @@ export function Terminal() {
             </Box>
 
             {/* Card grid */}
-            <Box sx={{ mt: 6 }}>
+            <Box sx={{ mt: 3 }}>
                 {isLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                         <CircularProgress />
                     </Box>
                 ) : sessions.length === 0 ? (
@@ -198,9 +198,9 @@ export function Terminal() {
                 ) : filtered.length === 0 ? (
                     <Box
                         sx={{
-                            py: 16,
+                            py: 8,
                             textAlign: 'center',
-                            color: ATLAS_PALETTE.slate40,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         No sessions match these filters.
@@ -214,7 +214,7 @@ export function Terminal() {
                                 sm: '1fr 1fr',
                                 lg: 'repeat(3, 1fr)',
                             },
-                            gap: 6,
+                            gap: 3,
                         }}
                     >
                         {filtered.map((s) => (
@@ -290,13 +290,13 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                         height: '100%',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 1.5,
+                        gap: 0.75,
                     }}
                 >
                     {/* Row 1 — CLI icon + title */}
                     <Stack
                         direction="row"
-                        spacing={1.5}
+                        spacing={0.75}
                         sx={{
                             alignItems: 'center',
                             minWidth: 0,
@@ -307,8 +307,8 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                                 width: 28,
                                 height: 28,
                                 borderRadius: '6px',
-                                background: `${ATLAS_PALETTE.green}1A`,
-                                color: ATLAS_PALETTE.green,
+                                background: COLOR.brand.bg,
+                                color: COLOR.brand.fg,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -317,7 +317,7 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                         >
                             <CliIcon sx={{ fontSize: 18 }} />
                         </Box>
-                        <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }} component='h6'>
                             {session.title}
                         </Typography>
                     </Stack>
@@ -325,7 +325,7 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                     {/* Row 2 — status + cli + item chips */}
                     <Stack
                         direction="row"
-                        spacing={1}
+                        spacing={0.5}
                         sx={{
                             alignItems: 'center',
                             flexWrap: 'wrap',
@@ -356,36 +356,36 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                     {/* Row 3 — project + branch */}
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
                         <Typography
-                            variant="body2"
+                            variant='caption'
                             noWrap
                             sx={{
                                 color: 'text.secondary',
                                 fontFamily: MONO_FONT,
                                 fontSize: 12,
                             }}
-                        >
+                            component='p'>
                             {projectName}
                         </Typography>
                         <Typography
-                            variant="body2"
+                            variant='caption'
                             noWrap
                             sx={{
                                 color: 'text.secondary',
                                 fontSize: 12,
-                                mt: 0.5,
+                                mt: 0.25,
                             }}
-                        >
+                            component='p'>
                             {session.worktree_branch ?? 'no branch'} · {session.model}
                         </Typography>
                         <Typography
-                            variant="body2"
+                            variant='caption'
                             noWrap
                             sx={{
                                 fontSize: 11,
-                                mt: 0.5,
-                                color: ATLAS_PALETTE.slate40,
+                                mt: 0.25,
+                                color: COLOR.text.secondary,
                             }}
-                        >
+                            component='p'>
                             last active {relativeAgo(session.last_active_at)}
                         </Typography>
                     </Box>

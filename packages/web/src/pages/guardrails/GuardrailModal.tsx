@@ -23,7 +23,7 @@ import {
     type GuardrailSeverity,
     type IGuardrailRule,
 } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
@@ -120,43 +120,43 @@ export function GuardrailModal({
                 paper: {
                     sx: {
                         borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                         boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: 2,
+                        m: 1,
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
                 <Box
                     sx={{
                         width: 36,
                         height: 36,
                         borderRadius: '10px',
-                        bgcolor: ATLAS_PALETTE.cloud,
+                        bgcolor: COLOR.neutral.bg,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                     }}
                 >
-                    <LockOutlined sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }} />
+                    <LockOutlined sx={{ fontSize: 18, color: COLOR.brand.fg }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box id="guardrail-modal-title">
                         <FormHeading>{editing ? 'Edit rule' : 'Add rule'}</FormHeading>
                     </Box>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         Merged into every agent prompt on the next run.
                     </Typography>
                 </Box>
                 <IconButton onClick={onClose} size="small" disabled={submitting} aria-label="Close">
-                    <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
+                    <CloseRounded sx={{ color: COLOR.text.secondary }} />
                 </IconButton>
             </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
+            <Box sx={{ p: 2.5, pt: 2 }}>
                 <SectionLabel>Category</SectionLabel>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 4 }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
                     {GUARDRAIL_CATEGORIES.map((cat) => {
                         const meta = GUARDRAIL_CATEGORY_META[cat];
                         const selected = cat === category;
@@ -168,19 +168,19 @@ export function GuardrailModal({
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 1.5,
-                                    px: 2,
-                                    py: 1.25,
+                                    gap: 0.75,
+                                    px: 1,
+                                    py: 0.625,
                                     borderRadius: '8px',
-                                    border: `1px solid ${selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate10}`,
-                                    bgcolor: selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.white,
-                                    color: selected ? ATLAS_PALETTE.white : ATLAS_PALETTE.slate,
+                                    border: `1px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
+                                    bgcolor: selected ? COLOR.text.primary : COLOR.bg.elevated,
+                                    color: selected ? COLOR.text.inverse : COLOR.text.primary,
                                     cursor: 'pointer',
                                     transition: 'all 120ms ease',
                                     '&:hover': {
                                         borderColor: selected
-                                            ? ATLAS_PALETTE.slate
-                                            : ATLAS_PALETTE.slate30,
+                                            ? COLOR.text.primary
+                                            : COLOR.border.control,
                                     },
                                 }}
                             >
@@ -211,7 +211,7 @@ export function GuardrailModal({
                     onChange={(e) => setRuleText(e.target.value)}
                     placeholder="Never run database migrations on production branches."
                     helperText="Wrap commands or env names in backticks for monospace."
-                    sx={{ mb: 4 }}
+                    sx={{ mb: 2 }}
                 />
 
                 <TextField
@@ -225,7 +225,7 @@ export function GuardrailModal({
                     onChange={(e) => setDetail(e.target.value)}
                     placeholder="One-line context, exception, or where the check fires."
                     helperText="Optional"
-                    sx={{ mb: 4 }}
+                    sx={{ mb: 2 }}
                 />
 
                 <SectionLabel>Severity</SectionLabel>
@@ -233,8 +233,8 @@ export function GuardrailModal({
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                        gap: 2,
-                        mb: 2,
+                        gap: 1,
+                        mb: 1,
                     }}
                 >
                     {GUARDRAIL_SEVERITIES.map((sev) => {
@@ -247,11 +247,11 @@ export function GuardrailModal({
                                 sx={{
                                     display: 'block',
                                     textAlign: 'left',
-                                    border: `2px solid ${selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate10}`,
+                                    border: `2px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
                                     borderRadius: '10px',
-                                    p: 2.5,
+                                    p: 1.25,
                                     cursor: 'pointer',
-                                    bgcolor: selected ? ATLAS_PALETTE.cloud : ATLAS_PALETTE.white,
+                                    bgcolor: selected ? COLOR.neutral.bg : COLOR.bg.elevated,
                                     transition: 'all 120ms ease',
                                 }}
                             >
@@ -259,8 +259,8 @@ export function GuardrailModal({
                                 <Typography
                                     sx={{
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 1,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.5,
                                         lineHeight: 1.4,
                                     }}
                                 >
@@ -274,7 +274,7 @@ export function GuardrailModal({
                 {error && (
                     <Alert
                         severity="error"
-                        sx={{ mt: 2, fontSize: 12, '& .MuiAlert-message': { fontSize: 12 } }}
+                        sx={{ mt: 1, fontSize: 12, '& .MuiAlert-message': { fontSize: 12 } }}
                     >
                         {error}
                     </Alert>
@@ -286,11 +286,11 @@ export function GuardrailModal({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    px: 5,
-                    py: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                    bgcolor: ATLAS_PALETTE.white,
+                    gap: 1,
+                    px: 2.5,
+                    py: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
+                    bgcolor: COLOR.bg.elevated,
                 }}
             >
                 {editing && onDelete ? (
@@ -298,18 +298,18 @@ export function GuardrailModal({
                         onClick={() => setConfirmDeleteOpen(true)}
                         disabled={submitting}
                         aria-label="Delete rule"
-                        sx={{ color: ATLAS_PALETTE.error }}
+                        sx={{ color: COLOR.error.fg }}
                     >
                         <DeleteOutline sx={{ fontSize: 18 }} />
                     </IconButton>
                 ) : (
                     <Box />
                 )}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Button
                         onClick={onClose}
                         disabled={submitting}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                     >
                         Cancel
                     </Button>
@@ -332,13 +332,13 @@ export function GuardrailModal({
                 maxWidth="xs"
                 fullWidth
                 slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: 2 } },
+                    paper: { sx: { borderRadius: '12px', m: 1 } },
                 }}
             >
                 <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete this rule?</DialogTitle>
                 <DialogContent>
                     <Typography
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, lineHeight: 1.6 }}
+                        sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
                     >
                         Removes this rule from{' '}
                         <Box component="span" sx={{ fontWeight: 600 }}>
@@ -347,10 +347,10 @@ export function GuardrailModal({
                         . Agents won&apos;t see it on their next run. You can re-add it later.
                     </Typography>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2.5 }}>
+                <DialogActions sx={{ px: 1.5, py: 1.25 }}>
                     <Button
                         onClick={() => setConfirmDeleteOpen(false)}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                     >
                         Cancel
                     </Button>
@@ -375,10 +375,8 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
             sx={{
                 fontSize: 11,
                 fontWeight: 600,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                color: ATLAS_PALETTE.slate60,
-                mb: 1.5,
+                color: COLOR.text.secondary,
+                mb: 0.75
             }}
         >
             {children}

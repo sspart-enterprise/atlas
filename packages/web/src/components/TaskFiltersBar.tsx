@@ -7,7 +7,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useState } from 'react';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { FilterPill } from './filterPrimitives.js';
 import type { IProject } from '@atlas/shared';
 
@@ -68,7 +68,7 @@ function DropdownChip({
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                     padding: '4px 10px 4px 12px',
                     borderRadius: '9999px',
                     cursor: 'pointer',
@@ -76,18 +76,18 @@ function DropdownChip({
                     transition: 'all 150ms ease',
                     fontSize: 13,
                     fontWeight: 500,
-                    bgcolor: ATLAS_PALETTE.white,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    '&:hover, &.Mui-focusVisible': { bgcolor: ATLAS_PALETTE.cloud },
+                    bgcolor: COLOR.bg.elevated,
+                    color: COLOR.text.primary,
+                    border: `1px solid ${COLOR.border.base}`,
+                    '&:hover, &.Mui-focusVisible': { bgcolor: COLOR.neutral.bg },
                 }}
             >
-                <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     {label}:
                 </Typography>
                 <Typography
                     component="span"
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
+                    sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
                 >
                     {current?.label ?? 'Any'}
                 </Typography>
@@ -95,7 +95,7 @@ function DropdownChip({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
                 >
                     arrow_drop_down
                 </Box>
@@ -108,7 +108,7 @@ function DropdownChip({
                     paper: {
                         sx: {
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             minWidth: 180,
                         },
                     },
@@ -121,7 +121,7 @@ function DropdownChip({
                             onChange(o.value);
                             setAnchor(null);
                         }}
-                        sx={{ fontSize: 13, py: 1.25 }}
+                        sx={{ fontSize: 13, py: 0.625 }}
                     >
                         {o.label}
                         {o.value === value && (
@@ -129,7 +129,7 @@ function DropdownChip({
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue, ml: 'auto' }}
+                                sx={{ fontSize: 16, color: COLOR.brand.fg, ml: 'auto' }}
                             >
                                 check
                             </Box>
@@ -181,23 +181,23 @@ export function TaskFiltersBar(props: Props) {
                 display: 'flex',
                 flexDirection: { xs: 'column', md: 'row' },
                 alignItems: { xs: 'stretch', md: 'center' },
-                gap: { xs: 4, md: 2 },
-                mb: 5,
+                gap: { xs: 2, md: 1 },
+                mb: 2.5,
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 2,
-                    rowGap: { md: 2 },
+                    gap: 1,
+                    rowGap: { md: 1 },
                     flexWrap: { xs: 'nowrap', md: 'wrap' },
                     flex: { md: 1 },
                     minWidth: 0,
                     overflowX: { xs: 'auto', md: 'visible' },
-                    pb: { xs: 1, md: 0 },
-                    mx: { xs: -3, md: 0 },
-                    px: { xs: 3, md: 0 },
+                    pb: { xs: 0.5, md: 0 },
+                    mx: { xs: -1.5, md: 0 },
+                    px: { xs: 1.5, md: 0 },
                     '&::-webkit-scrollbar': { display: 'none' },
                     msOverflowStyle: 'none',
                     scrollbarWidth: 'none',
@@ -246,7 +246,7 @@ export function TaskFiltersBar(props: Props) {
                                     component="span"
                                     className="material-symbols-rounded"
                                     aria-hidden="true"
-                                    sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
+                                    sx={{ fontSize: 18, color: COLOR.text.secondary }}
                                 >
                                     search
                                 </Box>
@@ -259,11 +259,11 @@ export function TaskFiltersBar(props: Props) {
                                     sx={{
                                         fontFamily: '"JetBrains Mono", monospace',
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate40,
-                                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                        color: COLOR.text.secondary,
+                                        border: `1px solid ${COLOR.border.base}`,
                                         borderRadius: '4px',
-                                        px: 0.75,
-                                        py: 0.25,
+                                        px: 0.375,
+                                        py: 0.125,
                                         lineHeight: 1.2,
                                     }}
                                 >

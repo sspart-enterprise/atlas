@@ -71,7 +71,7 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
     return (
         <Stack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -94,7 +94,7 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
             <Link href="/api/auth/saml/metadata" sx={{ alignSelf: 'flex-start' }}>
                 Download Atlas metadata
             </Link>
-            <Stack spacing={1}>
+            <Stack spacing={0.5}>
                 <TextField
                     label="Identity provider metadata"
                     multiline
@@ -123,7 +123,7 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     aria-hidden
                 />
                 {org.saml_idp_certs.map((c) => (
-                    <Typography key={c.sha256} variant="body2" data-testid="saml-cert">
+                    <Typography key={c.sha256} variant='caption' data-testid="saml-cert" component='p'>
                         Certificate {c.sha256.slice(0, 11)}… expires {new Date(c.not_after).toLocaleDateString()}
                     </Typography>
                 ))}

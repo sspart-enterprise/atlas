@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 // Phase C — dark-mode parity helper.
 //
-// Sets the localStorage key the React app reads on boot AND flips the
+// Sets the theme cookie the React app reads on boot AND flips the
 // `data-theme` attribute directly so the FOUC-prevention script's prior
 // paint doesn't fight the post-set state. Call BEFORE the test navigates.
 
@@ -11,7 +11,7 @@ export type ThemeMode = 'light' | 'dark';
 export async function setThemeMode(page: Page, mode: ThemeMode): Promise<void> {
     await page.addInitScript((m) => {
         try {
-            localStorage.setItem('atlas.themeMode', m);
+            document.cookie = `ss_theme=${m}; path=/`;
         } catch {
             // localStorage may be unavailable in some test contexts; the
             // initial-script `data-theme` flip below covers the visual.

@@ -3,19 +3,19 @@ import Tooltip from '@mui/material/Tooltip';
 import FlagRounded from '@mui/icons-material/FlagRounded';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import type { IssueType } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 const CONFIG = {
     task: {
         label: 'Task',
         Icon: FlagRounded,
-        color: ATLAS_PALETTE.cerulean,
+        color: COLOR.brand.fg,
         bg: 'rgba(0,185,255,.12)',
     },
     sub_task: {
         label: 'Sub-task',
         Icon: CheckCircleOutlineRounded,
-        color: ATLAS_PALETTE.green,
+        color: COLOR.brand.fg,
         bg: 'rgba(49,171,70,.12)',
     },
 } as const;

@@ -11,7 +11,7 @@ import type { CliSessionDiffScopeName, WorkflowRunRepoDiff } from '@atlas/shared
 import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
 import { StopSessionReviewPanel } from '../../components/StopSessionReviewPanel.js';
 import { loadDiffPrefs, saveDiffPrefs, type DiffPrefs } from '../../components/diff/diffViewPrefs.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -33,14 +33,14 @@ function RepoBody({ runId, repo }: { runId: string; repo: WorkflowRunRepoDiff })
 
     if (!repo.summary) {
         return (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="info">{repo.reason}</Alert>
             </Box>
         );
     }
     return (
         <>
-            <Typography variant="caption" sx={{ display: 'block', px: 2, pt: 1.5, color: ATLAS_PALETTE.slate60 }}>
+            <Typography variant='caption2' sx={{ display: 'block', px: 1, pt: 0.75, color: COLOR.text.secondary }}>
                 {repo.source === 'branch'
                     ? "Read from the run's branch — its checkout was removed after delivery."
                     : "Read from the run's checkout."}
@@ -101,20 +101,20 @@ export function RunChangesSection({ runId }: { runId: string }) {
     let body: React.ReactNode;
     if (!near || isLoading) {
         body = (
-            <Stack spacing={1} sx={{ p: 2 }}>
+            <Stack spacing={0.5} sx={{ p: 1 }}>
                 <Skeleton variant="rectangular" height={24} />
                 <Skeleton variant="rectangular" height={200} />
             </Stack>
         );
     } else if (error) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="error">Could not load the changes. {error.message}</Alert>
             </Box>
         );
     } else if (!active) {
         body = (
-            <Typography sx={{ p: 2, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+            <Typography sx={{ p: 1, fontSize: 13, color: COLOR.text.secondary }}>
                 This run has no repository checkout, so there are no code changes to review.
             </Typography>
         );
@@ -127,9 +127,9 @@ export function RunChangesSection({ runId }: { runId: string }) {
                         onChange={(_e, v: string) => setRepoId(v)}
                         aria-label="Repository"
                         sx={{
-                            px: 1.5,
+                            px: 0.75,
                             minHeight: 40,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                             '& .MuiTab-root': { minHeight: 40, textTransform: 'none' },
                         }}
                     >
@@ -151,14 +151,14 @@ export function RunChangesSection({ runId }: { runId: string }) {
             ref={ref}
             aria-label="Changes"
             sx={{
-                mt: 3,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mt: 1.5,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
                 overflow: 'hidden',
             }}
         >
-            <Typography variant="overline" sx={{ display: 'block', px: 2, pt: 1.5, color: ATLAS_PALETTE.slate60 }}>
+            <Typography variant='caption' sx={{ display: 'block', px: 1, pt: 0.75, color: COLOR.text.secondary }}>
                 Changes
             </Typography>
             {body}

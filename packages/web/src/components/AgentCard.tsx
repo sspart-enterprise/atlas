@@ -4,7 +4,8 @@ import Typography from '@mui/material/Typography';
 import Tooltip from '@mui/material/Tooltip';
 import type { IAgent, IAgentRun } from '@atlas/shared';
 import type { QualificationVerdict } from '../api/types.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 /** Short enough for a chip; the tooltip carries the sentence. */
 const QUALIFICATION_CHIP: Record<QualificationVerdict, string> = {
@@ -124,12 +125,12 @@ export function AgentCard({
             onClick={handleCardClick}
             sx={{
                 position: 'relative',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                outline: focused ? `2px solid ${ATLAS_PALETTE.brandBlue}` : 'none',
+                background: COLOR.bg.elevated,
+                border: `1px solid ${focused ? COLOR.brand.mark : COLOR.border.base}`,
+                outline: focused ? `2px solid ${COLOR.brand.mark}` : 'none',
                 outlineOffset: focused ? '-2px' : 0,
                 borderRadius: '12px',
-                p: 3,
+                p: 1.5,
                 cursor: 'pointer',
                 transition: 'box-shadow 150ms ease, transform 150ms ease, border-color 150ms ease',
                 display: 'flex',
@@ -144,15 +145,15 @@ export function AgentCard({
                 '&:hover': {
                     boxShadow: '0 4px 12px rgba(0,0,14,.08)',
                     transform: 'translateY(-1px)',
-                    borderColor: focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate12,
+                    borderColor: focused ? COLOR.brand.mark : COLOR.border.base,
                 },
                 '&:focus-visible': {
-                    outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                    outline: `2px solid ${COLOR.brand.mark}`,
                     outlineOffset: '-2px',
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
                 <Box
                     sx={{
                         width: 36,
@@ -177,14 +178,14 @@ export function AgentCard({
                 </Box>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                         <Typography
                             title={agent.name}
                             {...keyActivate(onClick, 'link')}
                             sx={{
                                 fontSize: 15,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 lineHeight: 1.25,
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -198,17 +199,15 @@ export function AgentCard({
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        bgcolor: ATLAS_PALETTE.warnSoft,
-                                        color: ATLAS_PALETTE.warnFg,
+                                        bgcolor: COLOR.warning.bg,
+                                        color: COLOR.warning.text,
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     Upgrade
@@ -230,23 +229,24 @@ export function AgentCard({
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
+
                                         bgcolor:
                                             qualification === 'failing'
-                                                ? ATLAS_PALETTE.dangerSoft
-                                                : ATLAS_PALETTE.slate06,
+                                                ? COLOR.error.bg
+                                                : COLOR.neutral.bg,
+
                                         color:
                                             qualification === 'failing'
-                                                ? ATLAS_PALETTE.red
-                                                : ATLAS_PALETTE.slate60,
+                                                ? COLOR.error.fg
+                                                : COLOR.text.secondary,
+
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     {QUALIFICATION_CHIP[qualification]}
@@ -258,17 +258,15 @@ export function AgentCard({
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        bgcolor: ATLAS_PALETTE.warnSoft,
-                                        color: ATLAS_PALETTE.warnFg,
+                                        bgcolor: COLOR.warning.bg,
+                                        color: COLOR.warning.text,
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     CLI missing
@@ -276,12 +274,12 @@ export function AgentCard({
                             </Tooltip>
                         )}
                     </Box>
-                    <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: '2px' }}>
+                    <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: '2px' }}>
                         {agentSubtitle(agent)}
                     </Typography>
                 </Box>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                     {onToggleFavorite ? (
                         <Tooltip
                             title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
@@ -302,13 +300,13 @@ export function AgentCard({
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     cursor: 'pointer',
-                                    color: isFavorite ? ATLAS_PALETTE.gold : ATLAS_PALETTE.slate40,
+                                    color: isFavorite ? COLOR.warning.fg : COLOR.text.secondary,
                                     transition: 'color 150ms ease, background 150ms ease',
                                     '&:hover': {
-                                        background: ATLAS_PALETTE.slate08,
+                                        background: COLOR.neutral.bg,
                                         color: isFavorite
-                                            ? ATLAS_PALETTE.gold
-                                            : ATLAS_PALETTE.slate60,
+                                            ? COLOR.warning.fg
+                                            : COLOR.text.secondary,
                                     },
                                 }}
                             >
@@ -335,9 +333,9 @@ export function AgentCard({
             <Typography
                 sx={{
                     fontSize: 12.5,
-                    color: ATLAS_PALETTE.slate70,
+                    color: COLOR.text.secondary,
                     lineHeight: 1.55,
-                    mb: 2.5,
+                    mb: 1.25,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
@@ -355,13 +353,13 @@ export function AgentCard({
                     // (content-based) for grid items, so a long Model name
                     // would push the whole card wider than its column.
                     gridTemplateColumns: 'auto minmax(0, 1fr)',
-                    columnGap: 1.5,
+                    columnGap: 0.75,
                     rowGap: '4px',
                     p: '10px 12px',
                     minWidth: 0,
-                    background: ATLAS_PALETTE.slate08,
+                    background: COLOR.neutral.bg,
                     borderRadius: '8px',
-                    mb: 2.5,
+                    mb: 1.25,
                 }}
             >
                 {[
@@ -374,7 +372,7 @@ export function AgentCard({
                             sx={{
                                 fontSize: 11,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 lineHeight: '18px',
                             }}
                         >
@@ -383,8 +381,8 @@ export function AgentCard({
                         <Typography
                             sx={{
                                 fontSize: 11.5,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
+                                fontFamily: font.mono,
+                                color: COLOR.text.primary,
                                 lineHeight: '18px',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -397,11 +395,11 @@ export function AgentCard({
                 ))}
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 'auto' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 'auto' }}>
                 {/* gap=1.5 (12px) clears the LiveDot ripple's ~7px overshoot
                     at peak scale (2.6x of the 9px dot) so the expanding ring
                     never visually collides with the "Running" label. */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {statusLabel === 'Running' ? (
                         <LiveDot size={9} hex={statusColor} label={statusLabel} />
                     ) : (
@@ -418,19 +416,19 @@ export function AgentCard({
                         {statusLabel}
                     </Typography>
                 </Box>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                     queue {queueDepth}
                 </Typography>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40 }}>·</Typography>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>·</Typography>
+                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                     {lastRunLabel}
                 </Typography>
                 {stats.totalCostThisMonthUsd != null && (
                     <>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                             ·
                         </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                             {formatCostUsd(stats.totalCostThisMonthUsd)} (
                             {new Date().toLocaleString('default', { month: 'short' })})
                         </Typography>

@@ -1,6 +1,6 @@
 import type { IAgent, IProject, IssueStatus, IssueType } from '@atlas/shared';
 import type { SearchHitRow, TranscriptHitRow, TranscriptSearchArgs } from '../../hooks/useSearch.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { agentRunPath } from '../../utils/itemPath.js';
 
 export type SearchType = IssueType | 'prompt' | 'run' | 'terminal';
@@ -22,11 +22,11 @@ export const TYPE_ICON: Record<SearchType, string> = {
 };
 
 export const TYPE_COLOR: Record<SearchType, string> = {
-    task: ATLAS_PALETTE.purple,
-    sub_task: ATLAS_PALETTE.emerald,
-    prompt: ATLAS_PALETTE.slate,
-    run: ATLAS_PALETTE.brandBlue,
-    terminal: ATLAS_PALETTE.slate60,
+    task: COLOR.brand.fg,
+    sub_task: COLOR.brand.fg,
+    prompt: COLOR.text.primary,
+    run: COLOR.brand.fg,
+    terminal: COLOR.text.secondary,
 };
 
 export interface SearchHit {

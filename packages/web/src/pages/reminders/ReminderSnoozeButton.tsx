@@ -7,7 +7,7 @@ import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
 import { useSnoozeReminder } from '../../hooks/useReminders.js';
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { snoozeOptions } from './snooze.js';
 
 export function snoozedToast(nextFireAt: string, timeZone: string | null | undefined): string {
@@ -60,7 +60,7 @@ export function ReminderSnoozeButton({
                 aria-haspopup="menu"
                 onClick={(e) => setAnchor(e.currentTarget)}
                 disabled={snooze.isPending}
-                sx={{ color: ATLAS_PALETTE.slate60, '&:hover': { color: ATLAS_PALETTE.slate } }}
+                sx={{ color: COLOR.text.secondary, '&:hover': { color: COLOR.text.primary } }}
             >
                 <SnoozeRounded sx={{ fontSize: 20 }} />
             </IconButton>

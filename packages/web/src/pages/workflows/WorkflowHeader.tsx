@@ -8,7 +8,7 @@ import type { IWorkflow } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { usePublishWorkflow, useUpgradeWorkflow } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { INPUT_KIND_LABEL, deliveryLabel, triggerLabel } from './labels.js';
 import { WorkflowScheduleDialog } from './WorkflowScheduleDialog.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
@@ -105,9 +105,9 @@ export function WorkflowHeader({
                 display: 'flex',
                 alignItems: 'flex-end',
                 justifyContent: 'space-between',
-                gap: 3,
+                gap: 1.5,
                 flexWrap: 'wrap',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box sx={{ minWidth: 0 }}>
@@ -117,30 +117,30 @@ export function WorkflowHeader({
                         { label: wf.name || 'Untitled workflow' },
                     ]}
                 />
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                     <Typography
-                        variant="h1"
+                        variant='h3'
                         sx={{
                             ...PAGE_TITLE_SX,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                         }}
-                    >
+                        component='h1'>
                         {wf.name || 'Untitled workflow'}
                     </Typography>
                     <Box
                         component="span"
                         sx={{
-                            px: 2,
+                            px: 1,
                             height: 20,
                             display: 'inline-flex',
                             alignItems: 'center',
                             borderRadius: '9999px',
                             fontSize: 10.5,
                             fontWeight: 600,
-                            background: active ? ATLAS_PALETTE.successSoft : ATLAS_PALETTE.slate06,
-                            color: active ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate60,
+                            background: active ? COLOR.success.bg : COLOR.neutral.bg,
+                            color: active ? COLOR.success.text : COLOR.text.secondary,
                             flexShrink: 0,
                         }}
                     >
@@ -148,13 +148,13 @@ export function WorkflowHeader({
                     </Box>
                     {dirty && (
                         <Typography
-                            sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, flexShrink: 0 }}
+                            sx={{ fontSize: 12, color: COLOR.warning.text, flexShrink: 0 }}
                         >
                             Unsaved changes
                         </Typography>
                     )}
                 </Box>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.5 }}>
                     {projectName} · {INPUT_KIND_LABEL[wf.input_kind]} ·{' '}
                     {onScheduleChange && wf.input_kind !== 'sub_task' && wf.input_kind !== 'repo' ? (
                         <Box
@@ -171,7 +171,7 @@ export function WorkflowHeader({
                                 textDecoration: 'underline',
                                 textDecorationStyle: 'dotted',
                                 textUnderlineOffset: 3,
-                                '&:hover': { color: ATLAS_PALETTE.slate },
+                                '&:hover': { color: COLOR.text.primary },
                             }}
                         >
                             {triggerLabel(wf)}
@@ -182,7 +182,7 @@ export function WorkflowHeader({
                     · {deliveryLabel(wf)}
                 </Typography>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {canEdit && (
                     <Button
                         variant="contained"
@@ -192,9 +192,9 @@ export function WorkflowHeader({
                         sx={{
                             textTransform: 'none',
                             fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
+                            bgcolor: COLOR.brand.fill,
                             boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                         }}
                     >
                         {saving ? 'Saving…' : 'Save'}
@@ -269,7 +269,7 @@ export function WorkflowHeader({
                         <IconButton
                             aria-label="Delete workflow"
                             onClick={onDelete}
-                            sx={{ color: ATLAS_PALETTE.slate60 }}
+                            sx={{ color: COLOR.text.secondary }}
                         >
                             <Icon name="delete" />
                         </IconButton>

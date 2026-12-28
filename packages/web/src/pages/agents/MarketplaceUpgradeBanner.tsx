@@ -10,7 +10,7 @@ import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AcceptUpgradeModal } from '../marketplace/AcceptUpgradeModal.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     agent: IAgent;
@@ -62,20 +62,20 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
-                p: 3,
-                mb: 4,
+                gap: 1.5,
+                p: 1.5,
+                mb: 2,
                 borderRadius: 1.5,
-                bgcolor: ATLAS_PALETTE.warnSoft,
-                border: `1px solid ${ATLAS_PALETTE.warnFg}`,
+                bgcolor: COLOR.warning.bg,
+                border: `1px solid ${COLOR.warning.text}`,
             }}
         >
-            <UpgradeRounded sx={{ color: ATLAS_PALETTE.warnFg }} />
+            <UpgradeRounded sx={{ color: COLOR.warning.text }} />
             <Box sx={{ flex: 1 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.warnFg }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.warning.text }}>
                     Marketplace upgrade available
                 </Typography>
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.warnFg, mt: 0.5 }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.warning.text, mt: 0.25 }}>
                     v{pulled} → v{catalogVersion}. Review the diff and apply only the fields you
                     want — your local edits stay intact for anything you skip.
                 </Typography>
@@ -93,7 +93,7 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
                 startIcon={<LinkOffRounded sx={{ fontSize: 16 }} />}
                 onClick={() => setConfirmDetach(true)}
                 disabled={busy}
-                sx={{ textTransform: 'none', color: ATLAS_PALETTE.warnFg }}
+                sx={{ textTransform: 'none', color: COLOR.warning.text }}
             >
                 Detach
             </Button>

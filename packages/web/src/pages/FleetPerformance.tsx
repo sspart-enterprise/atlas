@@ -18,7 +18,8 @@ import { EmptyState } from '../components/EmptyState.js';
 import { KpiTile } from '../components/KpiTile.js';
 import { TrendSparkline } from '../components/TrendSparkline.js';
 import { useFleetPerformance } from '../hooks/useAgentTests.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { formatSpan } from '../utils/time.js';
 import { formatDate } from '../utils/time.js';
@@ -56,34 +57,34 @@ function DeliveryTiles({ d }: { d: FleetDelivery }) {
         <Box
             sx={{
                 display: 'grid',
-                gap: 3,
+                gap: 1.5,
                 gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' },
-                mb: 5,
+                mb: 2.5,
             }}
         >
             <KpiTile
                 label="PRs merged"
-                dotColor={ATLAS_PALETTE.success}
-                value={<Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>{d.prs_merged}</Box>}
+                dotColor={COLOR.success.fill}
+                value={<Box component="span" sx={{ fontFamily: font.mono }}>{d.prs_merged}</Box>}
                 caption={`of ${d.prs_opened} opened`}
                 captionTitle="Merged as last checked on the git host. Agent-test Tasks are not counted."
             />
             <KpiTile
                 label="Cost per merged Task"
-                dotColor={ATLAS_PALETTE.brandBlue}
+                dotColor={COLOR.brand.fill}
                 value={d.cost_per_merged_task_usd === null ? '—' : formatCostUsd(d.cost_per_merged_task_usd)}
                 caption={`${d.tasks_merged} delivered · every step, failed ones too`}
                 captionTitle="What the delivered Tasks spent — every step of the Task run and its sub-task runs, including failed ones — divided by the Tasks whose every PR merged. A multi-repo Task's PRs count as one delivery."
             />
             <KpiTile
                 label="Median time to PR"
-                dotColor={ATLAS_PALETTE.slate40}
+                dotColor={COLOR.neutral.mark}
                 value={formatSpan(d.median_s_to_pr)}
                 caption="from run start"
             />
             <KpiTile
                 label="Task owner interventions per Task"
-                dotColor={ATLAS_PALETTE.warning}
+                dotColor={COLOR.warning.fill}
                 value={iv.per_task === null ? '—' : iv.per_task.toFixed(1)}
                 caption={
                     iv.since === null
@@ -101,14 +102,14 @@ function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
     return (
         <TableRow hover onClick={onOpen} sx={{ cursor: 'pointer' }}>
             <TableCell>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
                     <Box
                         sx={{
                             width: 8,
                             height: 8,
                             borderRadius: '9999px',
                             flexShrink: 0,
-                            background: row.accent_color ?? ATLAS_PALETTE.slate40,
+                            background: row.accent_color ?? COLOR.neutral.mark,
                         }}
                     />
                     {/* The row click is for the mouse; this link is the keyboard and screen-reader path. */}
@@ -116,35 +117,35 @@ function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
                         component={RouterLink}
                         to={`/agents/${row.agent_id}?tab=performance`}
                         onClick={(e) => e.stopPropagation()}
-                        sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate, textDecoration: 'none' }}
+                        sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, textDecoration: 'none' }}
                     >
                         {row.name}
                     </Typography>
                 </Box>
             </TableCell>
-            <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {row.quality.steps}
             </TableCell>
             <TableCell sx={{ minWidth: 180 }}>
                 <Tooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
                     <Box>
                         <OutcomeBar fp={fp} />
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 0.5, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
                             {fp.applied} · {fp.rejected} · {fp.parked}
                         </Typography>
                     </Box>
                 </Tooltip>
             </TableCell>
-            <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {row.quality.loops}
             </TableCell>
-            <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {row.quality.gate_catch}
             </TableCell>
-            <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {row.cost.per_step_usd === null ? '—' : formatCostUsd(row.cost.per_step_usd)}
             </TableCell>
-            <TableCell align="right" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {secs(row.latency.p95_s)}
             </TableCell>
             <TableCell>
@@ -157,10 +158,8 @@ function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
 const HEAD_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    textTransform: 'uppercase' as const,
-    letterSpacing: '.04em',
-    whiteSpace: 'nowrap' as const,
+    color: COLOR.text.secondary,
+    whiteSpace: 'nowrap' as const
 };
 
 // GET /api/agents/performance is org_admin; a member gets the not-found page, like the Admin pages.
@@ -179,7 +178,7 @@ function FleetPerformanceBody() {
     const nothing = data && data.agents.length === 0 && data.delivery.runs === 0;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="speed"
                 title="Fleet performance"
@@ -187,7 +186,7 @@ function FleetPerformanceBody() {
                 subtitle={
                     <>
                         Workflow steps and deliveries over the last{' '}
-                        <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                        <Box component="span" sx={{ fontFamily: font.mono }}>
                             {days}
                         </Box>{' '}
                         days. Ad-hoc runs are not counted, and agent tests are left out of deliveries.
@@ -204,7 +203,7 @@ function FleetPerformanceBody() {
                 }}
             >
                 {WINDOWS.map((w) => (
-                    <ToggleButton key={w} value={w} sx={{ textTransform: 'none', px: 2 }}>
+                    <ToggleButton key={w} value={w} sx={{ textTransform: 'none', px: 1 }}>
                         {w} days
                     </ToggleButton>
                 ))}
@@ -213,7 +212,7 @@ function FleetPerformanceBody() {
             />
 
             {isLoading ? (
-                <Box sx={{ display: 'grid', gap: 3 }}>
+                <Box sx={{ display: 'grid', gap: 1.5 }}>
                     <Skeleton variant="rounded" height={120} />
                     <Skeleton variant="rounded" height={240} />
                 </Box>
@@ -235,14 +234,14 @@ function FleetPerformanceBody() {
                     <DeliveryTiles d={data.delivery} />
                     <Box
                         sx={{
-                            background: ATLAS_PALETTE.white,
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            background: COLOR.bg.elevated,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '12px',
                             overflowX: 'auto',
                         }}
                     >
                         {data.agents.length === 0 ? (
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, p: 3 }}>
+                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, p: 1.5 }}>
                                 No agent took a workflow step in this window.
                             </Typography>
                         ) : (
@@ -254,10 +253,10 @@ function FleetPerformanceBody() {
                                             Steps
                                         </TableCell>
                                         <TableCell sx={HEAD_SX}>
-                                            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+                                            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                                                 First attempt
                                                 {OUTCOMES.map((o) => (
-                                                    <Box key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, textTransform: 'none' }}>
+                                                    <Box key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.25, textTransform: 'none' }}>
                                                         <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
                                                         {o.label}
                                                     </Box>

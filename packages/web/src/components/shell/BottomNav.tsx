@@ -2,7 +2,8 @@ import Box from '@mui/material/Box';
 import BottomNavigation from '@mui/material/BottomNavigation';
 import BottomNavigationAction from '@mui/material/BottomNavigationAction';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ATLAS_PALETTE, MOBILE_SHELL } from '../../theme/tokens.js';
+import { MOBILE_SHELL } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 
@@ -66,8 +67,8 @@ export function BottomNav({ onOpenMore }: Props) {
                 left: 0,
                 right: 0,
                 zIndex: (t) => t.zIndex.appBar,
-                background: ATLAS_PALETTE.white,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                background: COLOR.bg.elevated,
+                borderTop: `1px solid ${COLOR.border.base}`,
                 paddingBottom: 'env(safe-area-inset-bottom)',
             }}
         >
@@ -78,12 +79,12 @@ export function BottomNav({ onOpenMore }: Props) {
                     height: MOBILE_SHELL.bottomNavHeight,
                     background: 'transparent',
                     '& .MuiBottomNavigationAction-root': {
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         minWidth: 0,
                         padding: '6px 0',
                     },
                     '& .Mui-selected': {
-                        color: ATLAS_PALETTE.green,
+                        color: COLOR.brand.fg,
                     },
                     '& .MuiBottomNavigationAction-label': {
                         fontSize: 11,

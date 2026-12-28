@@ -21,7 +21,7 @@ import { useProject } from '../../hooks/useProjects.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
@@ -59,7 +59,7 @@ export function SetupTab({ projectId }: Props) {
     }
     if (isLoading || !repos) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                 <CircularProgress size={20} aria-label="Loading repos" />
             </Box>
         );
@@ -81,21 +81,21 @@ export function SetupTab({ projectId }: Props) {
                 sx={{
                     fontSize: 16,
                     fontWeight: 600,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                 }}
             >
-                <TerminalRounded sx={{ fontSize: 20, color: ATLAS_PALETTE.brandBlue }} />
+                <TerminalRounded sx={{ fontSize: 20, color: COLOR.brand.fg }} />
                 Setup scripts
             </Typography>
             <Typography
                 sx={{
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
-                    mt: 0.5,
-                    mb: 2.5,
+                    color: COLOR.text.secondary,
+                    mt: 0.25,
+                    mb: 1.25,
                     lineHeight: 1.5,
                 }}
             >
@@ -110,7 +110,7 @@ export function SetupTab({ projectId }: Props) {
                     listStyle: 'none',
                     m: 0,
                     p: 0,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: 1.5,
                 }}
             >
@@ -119,7 +119,7 @@ export function SetupTab({ projectId }: Props) {
                         component="li"
                         key={r.id}
                         sx={{
-                            borderTop: i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate12}`,
+                            borderTop: i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                             display: 'flex',
                             alignItems: 'center',
                         }}
@@ -131,11 +131,11 @@ export function SetupTab({ projectId }: Props) {
                                 width: '100%',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1.5,
-                                px: 2,
-                                py: 1.5,
+                                gap: 0.75,
+                                px: 1,
+                                py: 0.75,
                                 textAlign: 'left',
-                                '&:hover, &.Mui-focusVisible': { bgcolor: ATLAS_PALETTE.slate06 },
+                                '&:hover, &.Mui-focusVisible': { bgcolor: COLOR.neutral.bg },
                             }}
                         >
                             <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -144,19 +144,19 @@ export function SetupTab({ projectId }: Props) {
                                         fontFamily: MONO,
                                         fontSize: 13,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         overflowWrap: 'anywhere',
                                     }}
                                 >
                                     {r.name}
                                 </Typography>
-                                <Box sx={{ display: 'flex', gap: 1, mt: 0.75, flexWrap: 'wrap' }}>
+                                <Box sx={{ display: 'flex', gap: 0.5, mt: 0.375, flexWrap: 'wrap' }}>
                                     <ScriptChip ext=".sh" body={r.setup_sh_body} />
                                     <ScriptChip ext=".ps1" body={r.setup_ps1_body} />
                                     {r.provider === 'generic' && <GenericGitChip />}
                                 </Box>
                             </Box>
-                            <ChevronRightRounded sx={{ color: ATLAS_PALETTE.slate40 }} />
+                            <ChevronRightRounded sx={{ color: COLOR.text.secondary }} />
                         </ButtonBase>
                         {canAdmin && (
                             <Button
@@ -164,7 +164,7 @@ export function SetupTab({ projectId }: Props) {
                                 startIcon={<KeyRounded />}
                                 onClick={() => setSecretsId(r.id)}
                                 aria-label={`Secrets for ${r.name}`}
-                                sx={{ textTransform: 'none', mr: 1.5, flexShrink: 0 }}
+                                sx={{ textTransform: 'none', mr: 0.75, flexShrink: 0 }}
                             >
                                 Secrets
                             </Button>
@@ -212,14 +212,14 @@ function ScriptChip({ ext, body }: { ext: string; body: string | null | undefine
             sx={{
                 fontFamily: MONO,
                 fontSize: 11,
-                px: 1,
-                py: 0.25,
+                px: 0.5,
+                py: 0.125,
                 borderRadius: 1,
-                bgcolor: set ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.slate08,
-                color: set ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate60,
+                bgcolor: set ? COLOR.brand.bg : COLOR.neutral.bg,
+                color: set ? COLOR.brand.fg : COLOR.text.secondary,
             }}
         >
-            {ext} · {summary}
+            {`${ext} · ${summary}`}
         </Box>
     );
 }
@@ -286,7 +286,7 @@ function SetupScriptsDialog({
         >
             <DialogTitle
                 id="setup-dialog-title"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 6 }}
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pr: 3 }}
             >
                 <Box component="span" sx={{ fontSize: 16, fontWeight: 600 }}>
                     Setup scripts ·{' '}
@@ -304,14 +304,14 @@ function SetupScriptsDialog({
             </DialogTitle>
             <DialogContent dividers>
                 <Typography
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}
                 >
                     The API host runs the PowerShell script on Windows and the shell script
                     elsewhere. Leave a script blank if it isn&apos;t needed.
                 </Typography>
 
                 {update.isError && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
+                    <Alert severity="error" sx={{ mb: 1 }}>
                         Could not save:{' '}
                         {update.error instanceof Error ? update.error.message : 'unknown error'}.
                         Your edits are still here.
@@ -330,7 +330,7 @@ function SetupScriptsDialog({
                         htmlInput: { spellCheck: false, maxLength: 1000 },
                         input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
                     }}
-                    sx={{ mb: 2 }}
+                    sx={{ mb: 1 }}
                 />
 
                 <SecretsHelp />
@@ -339,7 +339,7 @@ function SetupScriptsDialog({
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     <ScriptEditor
@@ -364,12 +364,12 @@ function SetupScriptsDialog({
                     />
                 </Box>
             </DialogContent>
-            <DialogActions sx={{ px: 3, py: 1.5, gap: 1, flexWrap: 'wrap' }}>
+            <DialogActions sx={{ px: 1.5, py: 0.75, gap: 0.5, flexWrap: 'wrap' }}>
                 {confirmDiscard ? (
                     <>
                         <Typography
                             role="alert"
-                            sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, mr: 'auto' }}
+                            sx={{ fontSize: 13, color: COLOR.text.primary, mr: 'auto' }}
                         >
                             Discard your unsaved changes?
                         </Typography>
@@ -391,7 +391,7 @@ function SetupScriptsDialog({
                 ) : (
                     <>
                         {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
-                        <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             <Button
                                 variant="outlined"
                                 onClick={() => setTesting(true)}
@@ -402,7 +402,7 @@ function SetupScriptsDialog({
                                 Test on my runner
                             </Button>
                             {dirty && (
-                                <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                     Save first: the test runs the saved script.
                                 </Typography>
                             )}
@@ -449,11 +449,11 @@ function ScriptEditor(props: {
                 sx={{
                     fontSize: 13,
                     fontWeight: 600,
-                    color: ATLAS_PALETTE.slate,
-                    mb: 1,
+                    color: COLOR.text.primary,
+                    mb: 0.5,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                 }}
             >
                 <Box
@@ -461,10 +461,10 @@ function ScriptEditor(props: {
                     sx={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        bgcolor: ATLAS_PALETTE.slate08,
-                        color: ATLAS_PALETTE.slate60,
-                        px: 1,
-                        py: 0.25,
+                        bgcolor: COLOR.neutral.bg,
+                        color: COLOR.text.secondary,
+                        px: 0.5,
+                        py: 0.125,
                         borderRadius: 1,
                     }}
                 >
@@ -488,7 +488,7 @@ function ScriptEditor(props: {
                             fontSize: 12.5,
                             lineHeight: 1.6,
                             alignItems: 'flex-start',
-                            py: 1.5,
+                            py: 0.75,
                         },
                     },
                 }}
@@ -499,25 +499,25 @@ function ScriptEditor(props: {
 
 // Collapsed by default: the reference is for when you need it, not on every open.
 function SecretsHelp() {
-    const code = { fontFamily: MONO, color: ATLAS_PALETTE.slate } as const;
+    const code = { fontFamily: MONO, color: COLOR.text.primary } as const;
     return (
         <Box
             sx={{
-                border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                bgcolor: ATLAS_PALETTE.slate08,
+                border: `1px solid ${COLOR.border.base}`,
+                bgcolor: COLOR.neutral.bg,
                 borderRadius: 1.5,
-                px: 2,
-                py: 1.25,
-                mb: 2.5,
+                px: 1,
+                py: 0.625,
+                mb: 1.25,
                 fontSize: 12.5,
-                color: ATLAS_PALETTE.slate60,
+                color: COLOR.text.secondary,
                 lineHeight: 1.6,
-                '& summary': { cursor: 'pointer', fontWeight: 600, color: ATLAS_PALETTE.slate },
+                '& summary': { cursor: 'pointer', fontWeight: 600, color: COLOR.text.primary },
             }}
         >
             <details>
                 <summary>Using secrets in your scripts</summary>
-                <Box sx={{ mt: 1 }}>
+                <Box sx={{ mt: 0.5 }}>
                     Write{' '}
                     <Box component="span" sx={code}>
                         ${'{variable.KEY}'}
@@ -527,22 +527,22 @@ function SecretsHelp() {
                 </Box>
                 <Box
                     sx={{
-                        mt: 1,
+                        mt: 0.5,
                         fontFamily: MONO,
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate,
-                        bgcolor: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        color: COLOR.text.primary,
+                        bgcolor: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: 1,
-                        px: 1.25,
-                        py: 1,
+                        px: 0.625,
+                        py: 0.5,
                         whiteSpace: 'pre',
                         overflowX: 'auto',
                     }}
                 >
                     {`# bash\nexport GITHUB_TOKEN="\${variable.GITHUB_TOKEN}"\n\n# powershell\n$env:GITHUB_TOKEN = "\${variable.GITHUB_TOKEN}"`}
                 </Box>
-                <Box component="ul" sx={{ m: 0, mt: 1.25, pl: 2.5, '& li + li': { mt: 0.25 } }}>
+                <Box component="ul" sx={{ m: 0, mt: 0.625, pl: 1.25, '& li + li': { mt: 0.125 } }}>
                     <li>
                         <Box component="span" sx={code}>
                             KEY

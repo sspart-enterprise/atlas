@@ -8,7 +8,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import {
     useAgent,
     useUpdateAgent,
@@ -156,16 +156,16 @@ export function AgentDetail() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
 
     if (!agent || !view) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
                     Agent not found
                 </Typography>
                 <Button onClick={() => navigate('/agents')}>Back to Agents</Button>
@@ -192,13 +192,13 @@ export function AgentDetail() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 1,
+                    mb: 0.5,
                 }}
             >
                 <AgentBreadcrumbs
@@ -231,12 +231,12 @@ export function AgentDetail() {
                         xs: 'minmax(0, 1fr)',
                         md: 'minmax(0, 1fr) 300px',
                     },
-                    gap: 4,
+                    gap: 2,
                     alignItems: 'flex-start',
                 }}
             >
                 <Box>
-                    <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
+                    <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
                         <Tabs
                             value={tab}
                             onChange={(_, v: TabKey) => setTab(v)}
@@ -246,7 +246,7 @@ export function AgentDetail() {
                             sx={{
                                 minHeight: 42,
                                 '& .MuiTabs-indicator': {
-                                    backgroundColor: ATLAS_PALETTE.brandBlue,
+                                    backgroundColor: COLOR.brand.fill,
                                     height: 2,
                                 },
                                 '& .MuiTab-root': {
@@ -254,10 +254,10 @@ export function AgentDetail() {
                                     textTransform: 'none',
                                     fontWeight: 500,
                                     fontSize: 13.5,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 2,
+                                    color: COLOR.text.secondary,
+                                    px: 1,
                                     '&.Mui-selected': {
-                                        color: ATLAS_PALETTE.brandBlue,
+                                        color: COLOR.brand.fg,
                                         fontWeight: 600,
                                     },
                                 },
@@ -363,7 +363,7 @@ export function AgentDetail() {
                     {tab === 'overview' && <OverviewTab agent={agent} view={view} />}
                     <Suspense
                         fallback={
-                            <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
+                            <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
                                 <CircularProgress size={24} />
                             </Box>
                         }

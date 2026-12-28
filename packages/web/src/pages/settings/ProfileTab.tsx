@@ -5,7 +5,7 @@ import TextField from '@mui/material/TextField';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
@@ -79,7 +79,7 @@ export function ProfileTab() {
                                     e.key === 'Enter' && (e.target as HTMLInputElement).blur()
                                 }
                             />
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.5 }}>
                                 Shown on your assignee chip across the app.
                             </Typography>
                         </Box>
@@ -91,7 +91,7 @@ export function ProfileTab() {
 
                     <Row label="Appearance">
                         <ThemeModeToggle />
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75 }}>
                             Light or dark. Saved in this browser and applied immediately across the
                             app.
                         </Typography>
@@ -112,8 +112,8 @@ export function ProfileTab() {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 5 }}>
-            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mb: 2.5 }}>
+            <Typography sx={{ fontSize: 14, color: COLOR.text.primary, fontWeight: 600 }}>
                 {label}
             </Typography>
             <Box sx={{ minWidth: 0 }}>{children}</Box>

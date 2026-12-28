@@ -72,7 +72,7 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
             <DialogTitle>Generate AI scaffold</DialogTitle>
             <DialogContent>
                 {readyRepos.length > 1 && (
-                    <FormControl fullWidth size="small" sx={{ mt: 1, mb: 3 }}>
+                    <FormControl fullWidth size="small" sx={{ mt: 0.5, mb: 1.5 }}>
                         <InputLabel id="ai-scaffold-repo">Repo</InputLabel>
                         <Select
                             labelId="ai-scaffold-repo"
@@ -88,7 +88,7 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                         </Select>
                     </FormControl>
                 )}
-                <DialogContentText sx={{ mb: 2 }}>
+                <DialogContentText sx={{ mb: 1 }}>
                     {selected ? (
                         <>
                             Atlas will analyze <code>{selected.name}</code> at{' '}

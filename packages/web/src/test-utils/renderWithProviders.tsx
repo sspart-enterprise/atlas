@@ -5,7 +5,7 @@ import { render, type RenderOptions, type RenderResult } from '@testing-library/
 import type { IUser } from '@atlas/shared';
 import { CURRENT_USER_KEY } from '../hooks/useAuth.js';
 import { makeUser } from './factories.js';
-import { ThemeModeProvider } from '../components/ThemeModeProvider.js';
+import { AtlasTheme } from '../theme/AtlasTheme.js';
 import { ToastProvider } from '../hooks/useToast.js';
 
 interface ProvidersProps {
@@ -41,13 +41,13 @@ function AllProviders({ children, initialEntries, queryClient }: ProvidersProps)
     // `initialEntries: undefined` (which the strict optional contract rejects).
     const routerProps = initialEntries ? { initialEntries } : {};
     return (
-        <ThemeModeProvider>
+        <AtlasTheme>
             <QueryClientProvider client={client}>
                 <MemoryRouter {...routerProps}>
                     <ToastProvider>{children}</ToastProvider>
                 </MemoryRouter>
             </QueryClientProvider>
-        </ThemeModeProvider>
+        </AtlasTheme>
     );
 }
 

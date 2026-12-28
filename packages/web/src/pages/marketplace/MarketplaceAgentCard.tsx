@@ -11,7 +11,7 @@ import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
 import { iconOr } from '../../theme/icons.js';
 import { keyActivate } from '../../utils/keyActivate.js';
@@ -123,19 +123,19 @@ export function MarketplaceAgentCard({
             {...keyActivate(onOpen, 'link')}
             sx={{
                 position: 'relative',
-                p: 4,
+                p: 2,
                 borderRadius: 2,
                 // Selected = whole-card treatment: accent border, a soft
                 // accent ring, and a faint accent wash. Reads as "picked"
                 // far more clearly than a lone corner checkbox did.
-                bgcolor: selected ? `${agent.accent_color}0A` : ATLAS_PALETTE.white,
-                border: `1px solid ${selected ? agent.accent_color : ATLAS_PALETTE.slate06}`,
+                bgcolor: selected ? `${agent.accent_color}0A` : COLOR.bg.elevated,
+                border: `1px solid ${selected ? agent.accent_color : COLOR.border.base}`,
                 boxShadow: selected ? `0 0 0 3px ${agent.accent_color}1F` : 'none',
                 cursor: 'pointer',
                 transition: 'all 150ms ease',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 1,
                 minHeight: 180,
                 '&:hover': {
                     borderColor: agent.accent_color,
@@ -174,7 +174,7 @@ export function MarketplaceAgentCard({
                         justifyContent: 'center',
                         cursor: 'pointer',
                         transition: 'all 140ms ease',
-                        border: `1.5px solid ${selected ? agent.accent_color : ATLAS_PALETTE.slate30}`,
+                        border: `1.5px solid ${selected ? agent.accent_color : COLOR.border.control}`,
                         bgcolor: selected ? agent.accent_color : 'transparent',
                         // Fixed white tick: the fill is the per-agent catalog
                         // hue (does not flip with theme), so white reads
@@ -190,7 +190,7 @@ export function MarketplaceAgentCard({
                 </Box>
             )}
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, pr: selectable ? 3.5 : 0 }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, pr: selectable ? 1.75 : 0 }}
             >
                 <Box
                     sx={{
@@ -215,15 +215,15 @@ export function MarketplaceAgentCard({
                     </Box>
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
                         {agent.name}
                     </Typography>
                     <Typography
                         sx={{
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontFamily: '"JetBrains Mono", monospace',
-                            mt: 0.5,
+                            mt: 0.25,
                         }}
                     >
                         v{agent.version} · {agent.kind_slug}
@@ -234,7 +234,7 @@ export function MarketplaceAgentCard({
             <Typography
                 sx={{
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     lineHeight: 1.5,
                     overflow: 'hidden',
                     display: '-webkit-box',
@@ -245,7 +245,7 @@ export function MarketplaceAgentCard({
                 {agent.summary || 'No summary available.'}
             </Typography>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 'auto', pt: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 1 }}>
                 {hasUpgrade ? (
                     <Chip
                         icon={<UpgradeRounded sx={{ fontSize: 14 }} />}
@@ -261,7 +261,7 @@ export function MarketplaceAgentCard({
                         label="Installed"
                         size="small"
                         variant="outlined"
-                        sx={{ fontWeight: 500, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ fontWeight: 500, color: COLOR.text.secondary }}
                     />
                 ) : isAdmin ? (
                     <Button
@@ -276,9 +276,9 @@ export function MarketplaceAgentCard({
                         sx={{
                             textTransform: 'none',
                             fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
+                            bgcolor: COLOR.brand.fill,
                             boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                         }}
                     >
                         Add

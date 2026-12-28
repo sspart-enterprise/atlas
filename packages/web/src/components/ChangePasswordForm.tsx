@@ -32,7 +32,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
                     }
                 );
             }}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+            sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
         >
             <TextField
                 type="password"

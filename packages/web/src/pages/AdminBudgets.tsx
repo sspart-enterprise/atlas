@@ -18,7 +18,8 @@ import { useBudgets, useSetBudget } from '../hooks/useBudgets.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAdminUsers } from '../hooks/useTeam.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
@@ -26,7 +27,7 @@ import { SettingsSection } from './settings/SettingsSection.js';
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
-const mono = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 13 };
+const mono = { fontFamily: font.mono, fontSize: 13 };
 
 /** Admin → Budgets: monthly spend caps for the org, a project or a person. */
 export function AdminBudgets() {
@@ -42,8 +43,8 @@ export function AdminBudgets() {
     if (me && me.org_role !== 'admin') return <NotFound />;
     if (!me || isLoading || !budgets) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -56,7 +57,7 @@ export function AdminBudgets() {
               : `User · ${users.find((u) => u.id === b.scope_id)?.display_name ?? b.scope_id}`;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="target"
                 title="Budgets"
@@ -107,9 +108,9 @@ export function AdminBudgets() {
                                                     label="Over budget"
                                                     size="small"
                                                     sx={{
-                                                        ml: 1,
-                                                        bgcolor: ATLAS_PALETTE.dangerSoft,
-                                                        color: ATLAS_PALETTE.dangerFg,
+                                                        ml: 0.5,
+                                                        bgcolor: COLOR.error.bg,
+                                                        color: COLOR.error.text,
                                                     }}
                                                 />
                                             )}

@@ -21,7 +21,7 @@ import {
 } from '../hooks/useProjectGuardrails.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { ProjectGuardrailScriptsTab } from './projectGuardrails/ProjectGuardrailScriptsTab.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { iconOr } from '../theme/icons.js';
@@ -56,14 +56,14 @@ function RuleCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
+                p: 2,
                 opacity: enabled ? 1 : 0.6,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2.5, mb: 2.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, mb: 1.25 }}>
                 <Box
                     sx={{
                         width: 40,
@@ -80,21 +80,21 @@ function RuleCard({
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 22, color: ATLAS_PALETTE.purple }}
+                        sx={{ fontSize: 22, color: COLOR.brand.fg }}
                     >
                         {iconOr(rule.icon, 'shield')}
                     </Box>
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 0.5 }}
+                        sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}
                     >
                         {rule.title}
                     </Typography>
                     <Typography
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate80,
+                            color: COLOR.text.secondary,
                             lineHeight: 1.6,
                             whiteSpace: 'pre-wrap',
                         }}
@@ -110,8 +110,8 @@ function RuleCard({
                         height: 22,
                         px: '9px',
                         borderRadius: '9999px',
-                        background: enabled ? 'rgba(49,171,70,.16)' : ATLAS_PALETTE.slate08,
-                        color: enabled ? ATLAS_PALETTE.green : ATLAS_PALETTE.slate60,
+                        background: enabled ? 'rgba(49,171,70,.16)' : COLOR.neutral.bg,
+                        color: enabled ? COLOR.brand.fg : COLOR.text.secondary,
                         fontSize: 11,
                         fontWeight: 600,
                         flexShrink: 0,
@@ -152,7 +152,7 @@ function RuleCard({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                            sx={{ fontSize: 18, color: COLOR.text.secondary }}
                         >
                             edit
                         </Box>
@@ -168,7 +168,7 @@ function RuleCard({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
+                            sx={{ fontSize: 18, color: COLOR.error.fg }}
                         >
                             delete
                         </Box>
@@ -240,13 +240,13 @@ function RuleDialog({
             aria-labelledby="project-rule-dialog-title"
             slotProps={{ paper: { sx: { borderRadius: '12px' } } }}
         >
-            <Box sx={{ p: 4 }}>
+            <Box sx={{ p: 2 }}>
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        mb: 3,
+                        mb: 1.5,
                     }}
                 >
                     <Typography
@@ -260,13 +260,13 @@ function RuleDialog({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 20, color: ATLAS_PALETTE.slate60 }}
+                            sx={{ fontSize: 20, color: COLOR.text.secondary }}
                         >
                             close
                         </Box>
                     </IconButton>
                 </Box>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <TextField
                         label="Title"
                         value={title}
@@ -282,7 +282,7 @@ function RuleDialog({
                         minRows={3}
                     />
                 </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 4 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
                     <Button variant="outlined" onClick={onClose} sx={{ textTransform: 'none' }}>
                         Cancel
                     </Button>
@@ -336,8 +336,8 @@ export function ProjectGuardrailsBody({
                 variant="scrollable"
                 scrollButtons="auto"
                 sx={{
-                    mb: 4,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    mb: 2,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 },
                 }}
             >
@@ -355,17 +355,17 @@ export function ProjectGuardrailsBody({
                             flexDirection: { xs: 'column', sm: 'row' },
                             alignItems: { xs: 'stretch', sm: 'center' },
                             justifyContent: 'space-between',
-                            gap: { xs: 1.5, sm: 2 },
-                            mb: 4,
+                            gap: { xs: 0.75, sm: 1 },
+                            mb: 2,
                         }}
                     >
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Rules every agent must respect inside this project ·{' '}
                             <Box
                                 component="span"
                                 sx={{
                                     fontFamily: '"JetBrains Mono", monospace',
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {active.length}
@@ -409,13 +409,13 @@ export function ProjectGuardrailsBody({
                                 xs: `"icon title switch" "icon desc desc"`,
                                 sm: `"icon title-and-desc switch"`,
                             },
-                            columnGap: { xs: 1.75, sm: 3 },
-                            rowGap: { xs: 0.75, sm: 0 },
+                            columnGap: { xs: 0.875, sm: 1.5 },
+                            rowGap: { xs: 0.375, sm: 0 },
                             alignItems: { xs: 'start', sm: 'center' },
-                            p: { xs: 2.5, sm: 4 },
-                            mb: 5,
-                            bgcolor: ATLAS_PALETTE.accentSoft,
-                            border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                            p: { xs: 1.25, sm: 2 },
+                            mb: 2.5,
+                            bgcolor: COLOR.brand.bg,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '12px',
                         }}
                     >
@@ -425,7 +425,7 @@ export function ProjectGuardrailsBody({
                                 width: 36,
                                 height: 36,
                                 borderRadius: '10px',
-                                bgcolor: ATLAS_PALETTE.cloud,
+                                bgcolor: COLOR.neutral.bg,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -437,7 +437,7 @@ export function ProjectGuardrailsBody({
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 20, color: ATLAS_PALETTE.slate }}
+                                sx={{ fontSize: 20, color: COLOR.text.primary }}
                             >
                                 shield
                             </Box>
@@ -447,7 +447,7 @@ export function ProjectGuardrailsBody({
                                 gridArea: { xs: 'title', sm: 'title-and-desc' },
                                 fontSize: 14,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 alignSelf: 'center',
                             }}
                         >
@@ -458,9 +458,9 @@ export function ProjectGuardrailsBody({
                                     display: { xs: 'none', sm: 'block' },
                                     fontSize: 12.5,
                                     fontWeight: 400,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     lineHeight: 1.6,
-                                    mt: 0.5,
+                                    mt: 0.25,
                                 }}
                             >
                                 Every task and sub-task under {projectName ?? 'this project'}{' '}
@@ -471,7 +471,7 @@ export function ProjectGuardrailsBody({
                                     aria-hidden="true"
                                     sx={{
                                         fontSize: 14,
-                                        color: ATLAS_PALETTE.purple,
+                                        color: COLOR.brand.fg,
                                         verticalAlign: 'middle',
                                     }}
                                 >
@@ -485,7 +485,7 @@ export function ProjectGuardrailsBody({
                                 gridArea: 'desc',
                                 display: { xs: 'block', sm: 'none' },
                                 fontSize: 12.5,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 lineHeight: 1.6,
                             }}
                         >
@@ -497,7 +497,7 @@ export function ProjectGuardrailsBody({
                                 aria-hidden="true"
                                 sx={{
                                     fontSize: 14,
-                                    color: ATLAS_PALETTE.purple,
+                                    color: COLOR.brand.fg,
                                     verticalAlign: 'middle',
                                 }}
                             >
@@ -510,7 +510,7 @@ export function ProjectGuardrailsBody({
                                 gridArea: 'switch',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
+                                gap: 0.5,
                                 alignSelf: 'center',
                             }}
                         >
@@ -518,7 +518,7 @@ export function ProjectGuardrailsBody({
                                 sx={{
                                     fontSize: 12,
                                     fontWeight: 500,
-                                    color: ATLAS_PALETTE.green,
+                                    color: COLOR.brand.fg,
                                     display: { xs: 'none', sm: 'inline' },
                                 }}
                             >
@@ -545,7 +545,7 @@ export function ProjectGuardrailsBody({
                             sx={{
                                 display: 'grid',
                                 gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
                             {[1, 2, 3, 4].map((i) => (
@@ -561,9 +561,9 @@ export function ProjectGuardrailsBody({
                         <Box
                             sx={{
                                 textAlign: 'center',
-                                py: 16,
-                                background: ATLAS_PALETTE.white,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                py: 8,
+                                background: COLOR.bg.elevated,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '12px',
                             }}
                         >
@@ -573,9 +573,9 @@ export function ProjectGuardrailsBody({
                                 aria-hidden="true"
                                 sx={{
                                     fontSize: 48,
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                     display: 'block',
-                                    mb: 3,
+                                    mb: 1.5,
                                 }}
                             >
                                 shield
@@ -584,14 +584,14 @@ export function ProjectGuardrailsBody({
                                 sx={{
                                     fontSize: 14,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
-                                    mb: 1.5,
+                                    color: COLOR.text.secondary,
+                                    mb: 0.75,
                                 }}
                             >
                                 No guard-rails yet for this project
                             </Typography>
                             <Typography
-                                sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40, mb: 4 }}
+                                sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 2 }}
                             >
                                 Workspace rules still apply. Add a rule to enforce something
                                 project-specific.
@@ -607,7 +607,7 @@ export function ProjectGuardrailsBody({
                             sx={{
                                 display: 'grid',
                                 gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
                             {rules.map((r) => (

@@ -5,7 +5,7 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import type { IAgent } from '@atlas/shared';
 import { ProjectTag, StatusChip } from '../../components/index.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import {
     type SearchHit,
     type SearchType,
@@ -45,9 +45,9 @@ function highlightSubstring(text: string, q: string): React.ReactNode {
             <Box
                 component="mark"
                 sx={{
-                    background: `${ATLAS_PALETTE.gold}33`,
-                    color: ATLAS_PALETTE.slate,
-                    px: 0.25,
+                    background: COLOR.warning.bg,
+                    color: COLOR.text.primary,
+                    px: 0.125,
                     borderRadius: '3px',
                 }}
             >
@@ -93,15 +93,15 @@ export function SearchResults({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ml: 'auto' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 'auto' }}>
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
                     >
                         sort
                     </Box>
@@ -113,7 +113,7 @@ export function SearchResults({
                         disableUnderline
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             '& .MuiSelect-select': { py: 0 },
                         }}
                     >
@@ -130,7 +130,7 @@ export function SearchResults({
                 </Box>
             </Box>
 
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 {TYPE_ORDER.filter((t) => (grouped.get(t)?.length ?? 0) > 0).map((t) => {
                     const list = grouped.get(t) ?? [];
                     const color = TYPE_COLOR[t];
@@ -138,8 +138,8 @@ export function SearchResults({
                         <Box
                             key={t}
                             sx={{
-                                background: ATLAS_PALETTE.white,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                background: COLOR.bg.elevated,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '12px',
                                 overflow: 'hidden',
                             }}
@@ -149,13 +149,13 @@ export function SearchResults({
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
-                                    px: 4,
-                                    py: 2,
+                                    px: 2,
+                                    py: 1,
                                     background: `${color}06`,
-                                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                    borderBottom: `1px solid ${COLOR.border.base}`,
                                 }}
                             >
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     <Box
                                         component="span"
                                         className="material-symbols-rounded"
@@ -168,9 +168,7 @@ export function SearchResults({
                                         sx={{
                                             fontSize: 11,
                                             fontWeight: 600,
-                                            letterSpacing: '.06em',
-                                            textTransform: 'uppercase',
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary
                                         }}
                                     >
                                         {TYPE_LABEL[t]}
@@ -180,7 +178,7 @@ export function SearchResults({
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {list.length}
@@ -203,13 +201,13 @@ export function SearchResults({
                                         sx={{
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            gap: 1,
-                                            px: 4,
-                                            py: 3,
-                                            borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                            gap: 0.5,
+                                            px: 2,
+                                            py: 1.5,
+                                            borderTop: `1px solid ${COLOR.border.base}`,
                                             cursor: 'pointer',
                                             transition: 'background 150ms ease',
-                                            '&:hover': { background: ATLAS_PALETTE.cloud },
+                                            '&:hover': { background: COLOR.neutral.bg },
                                         }}
                                     >
                                         {/* Row 1: ticket # + status + assignee */}
@@ -217,7 +215,7 @@ export function SearchResults({
                                             sx={{
                                                 display: 'flex',
                                                 alignItems: 'center',
-                                                gap: 1.5,
+                                                gap: 0.75,
                                                 flexWrap: 'wrap',
                                             }}
                                         >
@@ -225,7 +223,7 @@ export function SearchResults({
                                                 sx={{
                                                     fontFamily: MONO,
                                                     fontSize: 11.5,
-                                                    color: ATLAS_PALETTE.brandBlue,
+                                                    color: COLOR.brand.fg,
                                                     fontWeight: 600,
                                                 }}
                                             >
@@ -233,7 +231,7 @@ export function SearchResults({
                                             </Typography>
                                             {hit.status &&
                                                 (hit.href ? (
-                                                    <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                                    <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
                                                         {hit.status}
                                                     </Typography>
                                                 ) : (
@@ -244,7 +242,7 @@ export function SearchResults({
                                                     sx={{
                                                         display: 'inline-flex',
                                                         alignItems: 'center',
-                                                        gap: 1,
+                                                        gap: 0.5,
                                                     }}
                                                 >
                                                     <Box
@@ -253,7 +251,7 @@ export function SearchResults({
                                                             height: 20,
                                                             borderRadius: '9999px',
                                                             background: agent.accent_color,
-                                                            color: ATLAS_PALETTE.white,
+                                                            color: COLOR.brand.onFill,
                                                             display: 'flex',
                                                             alignItems: 'center',
                                                             justifyContent: 'center',
@@ -272,7 +270,7 @@ export function SearchResults({
                                                     <Typography
                                                         sx={{
                                                             fontSize: 12,
-                                                            color: ATLAS_PALETTE.slate,
+                                                            color: COLOR.text.primary,
                                                             fontWeight: 500,
                                                         }}
                                                     >
@@ -286,7 +284,7 @@ export function SearchResults({
                                             sx={{
                                                 display: 'flex',
                                                 alignItems: 'center',
-                                                gap: 1.5,
+                                                gap: 0.75,
                                                 minWidth: 0,
                                             }}
                                         >
@@ -296,7 +294,7 @@ export function SearchResults({
                                                     minWidth: 0,
                                                     fontSize: 14,
                                                     fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                     overflow: 'hidden',
                                                     textOverflow: 'ellipsis',
                                                     whiteSpace: 'nowrap',
@@ -317,7 +315,7 @@ export function SearchResults({
                                             <Typography
                                                 sx={{
                                                     fontSize: 12.5,
-                                                    color: ATLAS_PALETTE.slate60,
+                                                    color: COLOR.text.secondary,
                                                     lineHeight: 1.5,
                                                     display: '-webkit-box',
                                                     WebkitLineClamp: 2,

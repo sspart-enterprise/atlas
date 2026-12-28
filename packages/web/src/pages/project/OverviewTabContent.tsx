@@ -8,7 +8,7 @@ import Tooltip from '@mui/material/Tooltip';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import type { ProjectCounts } from '../../api/types.js';
 import { KpiTile } from '../../components/index.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { useProjectAgentRuns, useAgents } from '../../hooks/useAgents.js';
@@ -57,22 +57,22 @@ function RecentRunRow({
                     xs: '1fr',
                     md: '200px 1fr 200px 90px',
                 },
-                gap: 2.5,
+                gap: 1.25,
                 alignItems: 'center',
-                py: 1.75,
-                px: 2,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                py: 0.875,
+                px: 1,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 '&:last-of-type': { borderBottom: 'none' },
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                '&:hover': { background: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625, minWidth: 0 }}>
                 {agent ? (
                     <AgentChip agent={agent} size="sm" layout="stacked" />
                 ) : (
                     <Typography
-                        sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40, fontStyle: 'italic' }}
+                        sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontStyle: 'italic' }}
                     >
                         unknown
                     </Typography>
@@ -84,11 +84,11 @@ function RecentRunRow({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.25,
+                    gap: 0.625,
                     minWidth: 0,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     textDecoration: 'none',
-                    '&:hover': { color: ATLAS_PALETTE.brandBlue },
+                    '&:hover': { color: COLOR.brand.fg },
                 }}
             >
                 <KindIcon kind={run.issue_type} size={13} />
@@ -105,7 +105,7 @@ function RecentRunRow({
                 <Typography
                     sx={{
                         fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate70,
+                        color: COLOR.text.secondary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -116,7 +116,7 @@ function RecentRunRow({
                     {run.item_title ?? ''}
                 </Typography>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                     component="span"
                     aria-label={RUN_STATUS_LABEL[run.status]}
@@ -143,10 +143,10 @@ function RecentRunRow({
                         size="small"
                         aria-label="View run"
                         sx={{
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             '&:hover': {
-                                color: ATLAS_PALETTE.brandBlue,
-                                background: ATLAS_PALETTE.slate08,
+                                color: COLOR.brand.fg,
+                                background: COLOR.neutral.bg,
                             },
                         }}
                     >
@@ -158,7 +158,7 @@ function RecentRunRow({
                 sx={{
                     fontFamily: '"JetBrains Mono", monospace',
                     fontSize: 11,
-                    color: ATLAS_PALETTE.slate40,
+                    color: COLOR.text.secondary,
                     textAlign: { xs: 'left', md: 'right' },
                 }}
             >
@@ -172,7 +172,7 @@ const MONO = '"JetBrains Mono", monospace';
 
 function BoldKpi({ children }: { children: React.ReactNode }) {
     return (
-        <Box component="span" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+        <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
             {children}
         </Box>
     );
@@ -274,7 +274,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
     ];
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box
                 sx={{
                     display: 'grid',
@@ -283,7 +283,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         sm: 'minmax(0, 1fr) minmax(0, 1fr)',
                         lg: 'repeat(3, minmax(0, 1fr))',
                     },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 {kpis.map((k) => (
@@ -300,10 +300,10 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
 
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    p: 5,
+                    p: 2.5,
                 }}
             >
                 <Box
@@ -311,17 +311,17 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        mb: 4,
+                        mb: 2,
                     }}
                 >
-                    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
                         <Typography
-                            sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             Recent activity
                         </Typography>
                         <Typography
-                            sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40, fontFamily: MONO }}
+                            sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontFamily: MONO }}
                         >
                             last {RECENT_LIMIT}
                         </Typography>
@@ -332,7 +332,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         onClick={onJumpToHistory}
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             cursor: 'pointer',
                             fontWeight: 600,
                             fontFamily: 'inherit',
@@ -341,7 +341,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                             padding: 0,
                             '&:hover': { textDecoration: 'underline' },
                             '&:focus-visible': {
-                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                outline: `2px solid ${COLOR.brand.mark}`,
                                 outlineOffset: 2,
                             },
                         }}
@@ -361,10 +361,10 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                 ) : recentRuns.length === 0 ? (
                     <Box
                         sx={{
-                            border: `1px dashed ${ATLAS_PALETTE.slate10}`,
+                            border: `1px dashed ${COLOR.border.base}`,
                             borderRadius: '10px',
-                            background: ATLAS_PALETTE.cloud,
-                            py: 10,
+                            background: COLOR.neutral.bg,
+                            py: 5,
                             textAlign: 'center',
                         }}
                     >
@@ -374,9 +374,9 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                             aria-hidden="true"
                             sx={{
                                 fontSize: 32,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 display: 'block',
-                                mb: 1.5,
+                                mb: 0.75,
                             }}
                         >
                             timeline
@@ -385,20 +385,20 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                             sx={{
                                 fontSize: 13,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 0.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.25,
                             }}
                         >
                             No recent activity yet
                         </Typography>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Agent actions and status changes will appear here.
                         </Typography>
                     </Box>
                 ) : (
                     <Box
                         sx={{
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '10px',
                             overflow: 'hidden',
                         }}

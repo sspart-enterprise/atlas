@@ -23,7 +23,7 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 
@@ -92,25 +92,25 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 3,
+                p: 2,
+                mb: 1.5,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
                         {title}
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         Open issues that carry every label of a source become Tasks. Atlas comments
                         on the issue as the Task moves and closes it when the Task is done.
                     </Typography>
                 </Box>
                 {canAdmin && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
                         <Button
                             variant="outlined"
                             size="small"
@@ -137,7 +137,7 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
             {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
             {sources?.length === 0 && (
-                <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
                     No {title} sources yet.
                 </Typography>
             )}
@@ -149,25 +149,25 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             <Chip label={repoName(s.repo_id)} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
                             {s.labels.map((l) => (
                                 <Chip key={l} label={l} size="small" variant="outlined" sx={{ fontSize: 11 }} />
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Syncs as{' '}
                             {s.owner_name ?? 'nobody'}
                         </Typography>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.25 }}>
                                 {s.last_sync_message}
                             </Typography>
                         )}
@@ -266,7 +266,7 @@ function SourceDialog({
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
                 {source ? `Edit ${title} source` : `Add ${title} source`}
             </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {noRepo ? (
                     <Typography sx={{ fontSize: 14 }}>
                         Attach a {host} credential to a repo on the Repos tab first.
@@ -331,7 +331,7 @@ function SourceDialog({
                 )}
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={busy}>
                     Cancel
                 </Button>

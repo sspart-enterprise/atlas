@@ -16,11 +16,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { CATEGORY_LABEL, getAgentView } from './agentViewModel.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
-const MONO = TYPOGRAPHY.fontFamilyMono;
+const MONO = font.mono;
 
 interface Props {
     open: boolean;
@@ -136,15 +137,15 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 paper: {
                     sx: {
                         borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                         boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, p: 4, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 2, pb: 0 }}>
                 <Box
                     sx={{
                         width: 36,
@@ -162,11 +163,11 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
+                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 22 }} />
+                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
                     ) : (
-                        <ContentCopyRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />
+                        <ContentCopyRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -176,7 +177,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                         {view === 'success' && 'Agent duplicated'}
                         {view === 'error' && 'Duplicate failed'}
                     </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         {view === 'confirm' &&
                             'A new agent will be created with the same prompt, model, and configuration. You can rename it before saving.'}
                         {view === 'submitting' && 'Creating the new agent in the registry.'}
@@ -187,22 +188,22 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 </Box>
                 {view !== 'submitting' && (
                     <IconButton onClick={onClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
+                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
                     </IconButton>
                 )}
             </Box>
 
-            <Box sx={{ p: 4, pt: 3 }}>
+            <Box sx={{ p: 2, pt: 1.5 }}>
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        p: 2.5,
+                        gap: 1,
+                        p: 1.25,
                         bgcolor: hexToRgba(agent.accent_color, 0.06),
                         border: `1px solid ${hexToRgba(agent.accent_color, 0.2)}`,
                         borderRadius: '10px',
-                        mb: view === 'confirm' ? 3 : 0,
+                        mb: view === 'confirm' ? 1.5 : 0,
                     }}
                 >
                     <Box
@@ -232,7 +233,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1.5,
+                                gap: 0.75,
                                 flexWrap: 'wrap',
                             }}
                         >
@@ -240,7 +241,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                 sx={{
                                     fontSize: 13.5,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {agent.name}
@@ -250,10 +251,10 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                     fontFamily: MONO,
                                     fontSize: 10,
                                     fontWeight: 600,
-                                    px: 1,
-                                    py: 0.25,
-                                    bgcolor: ATLAS_PALETTE.slate08,
-                                    color: ATLAS_PALETTE.slate70,
+                                    px: 0.5,
+                                    py: 0.125,
+                                    bgcolor: COLOR.neutral.bg,
+                                    color: COLOR.text.secondary,
                                     borderRadius: '4px',
                                 }}
                             >
@@ -264,8 +265,8 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate70,
-                                mt: 0.5,
+                                color: COLOR.text.secondary,
+                                mt: 0.25,
                             }}
                         >
                             {agent.cli} · {agent.model} · {agent.effort} effort · prompt v
@@ -280,10 +281,8 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             sx={{
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75
                             }}
                         >
                             New agent name
@@ -297,7 +296,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             autoFocus
                             sx={{
                                 '& .MuiOutlinedInput-root': { fontSize: 13.5 },
-                                mb: 1.5,
+                                mb: 0.75,
                             }}
                         />
                         <Box
@@ -305,15 +304,15 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                p: 2,
+                                p: 1,
                                 borderRadius: '8px',
-                                bgcolor: ATLAS_PALETTE.slate08,
-                                mb: 1,
+                                bgcolor: COLOR.neutral.bg,
+                                mb: 0.5,
                             }}
                         >
                             <Box>
                                 <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 0.25 }}
+                                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 0.125 }}
                                 >
                                     New slug
                                 </Typography>
@@ -322,7 +321,7 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                         fontFamily: MONO,
                                         fontSize: 12.5,
                                         fontWeight: 500,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                     }}
                                 >
                                     {newId.replace(/^agent-/, '')}
@@ -330,38 +329,36 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             </Box>
                             <Box
                                 sx={{
-                                    px: 1.5,
-                                    py: 0.5,
-                                    bgcolor: ATLAS_PALETTE.slate10,
-                                    color: ATLAS_PALETTE.slate70,
+                                    px: 0.75,
+                                    py: 0.25,
+                                    bgcolor: COLOR.neutral.bg,
+                                    color: COLOR.text.secondary,
                                     fontSize: 10.5,
                                     fontWeight: 600,
-                                    letterSpacing: '0.05em',
-                                    textTransform: 'uppercase',
-                                    borderRadius: '4px',
+                                    borderRadius: '4px'
                                 }}
                             >
                                 Created paused
                             </Box>
                         </Box>
 
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 2.5 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 1.25 }}>
                             {['Prompt history starts fresh', 'Allowed tools start empty'].map(
                                 (t) => (
                                     <Box
                                         key={t}
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+                                        sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                     >
                                         <Box
                                             component="span"
                                             className="material-symbols-rounded"
                                             aria-hidden="true"
-                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
+                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
                                         >
                                             radio_button_unchecked
                                         </Box>
                                         <Typography
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}
+                                            sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                         >
                                             {t}
                                         </Typography>
@@ -370,10 +367,10 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             )}
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                             <Button
                                 onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Cancel
                             </Button>
@@ -387,8 +384,8 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.brandBlue,
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                    bgcolor: COLOR.brand.fill,
+                                    '&:hover': { bgcolor: COLOR.brand.fill },
                                 }}
                             >
                                 Duplicate agent
@@ -400,18 +397,18 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 {view === 'submitting' && (
                     <Box
                         sx={{
-                            mt: 4,
+                            mt: 2,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            py: 4,
+                            py: 2,
                         }}
                     >
                         <CircularProgress
                             size={24}
-                            sx={{ color: ATLAS_PALETTE.brandBlue, mr: 2 }}
+                            sx={{ color: COLOR.brand.fg, mr: 1 }}
                         />
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Creating{' '}
                             <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600 }}>
                                 {trimmedName}
@@ -422,25 +419,25 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 )}
 
                 {view === 'success' && (
-                    <Box sx={{ mt: 3 }}>
+                    <Box sx={{ mt: 1.5 }}>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
+                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
                             sx={{
                                 bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
                             <strong>{trimmedName}</strong> is ready.
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 It starts paused — review the prompt and checklist, then flip status
                                 to Active.
                             </Box>
                         </Alert>
-                        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                             <Button
                                 onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Stay here
                             </Button>
@@ -450,8 +447,8 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.brandBlue,
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                    bgcolor: COLOR.brand.fill,
+                                    '&:hover': { bgcolor: COLOR.brand.fill },
                                 }}
                             >
                                 Open duplicate →
@@ -461,25 +458,25 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 )}
 
                 {view === 'error' && (
-                    <Box sx={{ mt: 3 }}>
+                    <Box sx={{ mt: 1.5 }}>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
+                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
                             sx={{
                                 bgcolor: 'rgba(220,38,38,.06)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
                             <strong>Could not duplicate</strong>
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 {error ?? 'The server rejected the request.'}
                             </Box>
                         </Alert>
-                        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                             <Button
                                 onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Close
                             </Button>
@@ -489,8 +486,8 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.brandBlue,
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                    bgcolor: COLOR.brand.fill,
+                                    '&:hover': { bgcolor: COLOR.brand.fill },
                                 }}
                             >
                                 Try again

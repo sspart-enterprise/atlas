@@ -12,7 +12,7 @@ import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { FormSection } from '../../components/FormSection.js';
 
@@ -91,7 +91,7 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
 
     return (
         <FormSection label="Quality checklist">
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: -1, mb: 2 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: -0.5, mb: 1 }}>
                 The agent reports each check in its outcome. A failed required check sends the work
                 down the workflow&apos;s fail path.
             </Typography>
@@ -99,8 +99,8 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                 <Typography
                     sx={{
                         fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate40,
-                        py: 1.5,
+                        color: COLOR.text.secondary,
+                        py: 0.75,
                         fontStyle: 'italic',
                     }}
                 >
@@ -114,9 +114,9 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         key={c.key}
                         sx={{
                             fontSize: 13,
-                            color: ATLAS_PALETTE.slate,
-                            py: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                            color: COLOR.text.primary,
+                            py: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                             '&:last-of-type': { borderBottom: 'none' },
                         }}
                     >
@@ -130,9 +130,9 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.5,
-                            py: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                            gap: 0.75,
+                            py: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                             '&:last-of-type': { borderBottom: 'none' },
                         }}
                     >
@@ -154,7 +154,7 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                             sx={{
                                 '& .MuiInputBase-input': {
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 },
                             }}
                         />
@@ -162,7 +162,7 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                             size="small"
                             onClick={() => setPendingDeleteIdx(idx)}
                             aria-label={`Remove checklist item: ${c.label || 'untitled'}`}
-                            sx={{ color: ATLAS_PALETTE.slate40 }}
+                            sx={{ color: COLOR.text.secondary }}
                         >
                             <DeleteOutlineRounded sx={{ fontSize: 16 }} />
                         </IconButton>
@@ -175,14 +175,14 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 2,
-                        mt: 2,
+                        gap: 1,
+                        mt: 1,
                     }}
                 >
                     <Button
                         size="small"
                         onClick={addCheck}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.brandBlue }}
+                        sx={{ textTransform: 'none', color: COLOR.brand.fg }}
                     >
                         Add check
                     </Button>
@@ -193,8 +193,8 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         disabled={saving || !hydrated || !dirty}
                         sx={{
                             textTransform: 'none',
-                            bgcolor: ATLAS_PALETTE.green,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                            bgcolor: COLOR.brand.fill,
+                            '&:hover': { bgcolor: COLOR.brand.fillHover },
                         }}
                     >
                         {saving ? 'Saving…' : 'Save checklist'}
@@ -209,17 +209,17 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                 maxWidth="xs"
                 fullWidth
                 slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: { xs: 2, sm: 4 } } },
+                    paper: { sx: { borderRadius: '12px', m: { xs: 1, sm: 2 } } },
                 }}
             >
-                <Box sx={{ p: 5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
+                <Box sx={{ p: 2.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                             <FormHeading id="delete-check-title">
                                 Delete this checklist item?
                             </FormHeading>
                             <Typography
-                                sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}
+                                sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}
                             >
                                 <strong>
                                     {pendingDeleteCheck?.label.trim() || 'this checklist item'}
@@ -236,7 +236,7 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                             <CloseRounded fontSize="small" />
                         </IconButton>
                     </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                         <Button
                             onClick={() => setPendingDeleteIdx(null)}
                             sx={{ textTransform: 'none' }}

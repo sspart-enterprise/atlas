@@ -49,7 +49,8 @@ import { useNow } from '../hooks/useNow.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { RefreshButton } from '../components/index.js';
-import { ATLAS_PALETTE, STATUS_PALETTE } from '../theme/tokens.js';
+import { STATUS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
@@ -166,7 +167,7 @@ export function Reminders() {
 
     return (
         // Phones: room under the last card so the FAB never sits on its ⋮ button.
-        <Box sx={{ px: { xs: 3, md: 8 }, pt: 4, pb: { xs: 20, md: 4 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, pt: 2, pb: { xs: 10, md: 2 } }}>
             <PageHeader
                 icon="alarm"
                 title="Reminders"
@@ -190,7 +191,7 @@ export function Reminders() {
                         />
                         <FormControlLabel
                             // Phones: the short label keeps the switch beside the title.
-                            sx={{ mr: 0, ml: 0, gap: 1, whiteSpace: 'nowrap' }}
+                            sx={{ mr: 0, ml: 0, gap: 0.5, whiteSpace: 'nowrap' }}
                             control={
                                 <Switch
                                     size="small"
@@ -200,7 +201,7 @@ export function Reminders() {
                                 />
                             }
                             label={
-                                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                     {isMobile ? 'History' : 'Show history'}
                                 </Typography>
                             }
@@ -225,14 +226,14 @@ export function Reminders() {
             {error ? (
                 <Alert severity="error">Could not load reminders: {error.message}</Alert>
             ) : isLoading ? (
-                <Box aria-busy="true" aria-label="Loading reminders" sx={{ display: 'grid', gap: 1.5 }}>
+                <Box aria-busy="true" aria-label="Loading reminders" sx={{ display: 'grid', gap: 0.75 }}>
                     {[0, 1].map((i) => (
                         <Skeleton key={i} variant="rounded" height={64} />
                     ))}
                 </Box>
             ) : active.length === 0 ? (
                 <HeroEmptyState
-                    icon={<AlarmRounded sx={{ fontSize: 30, color: ATLAS_PALETTE.slate60 }} />}
+                    icon={<AlarmRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
                     title="No active reminders"
                     description="Use New reminder to add one yourself, or ask Claude to set one for you."
                 />
@@ -244,17 +245,17 @@ export function Reminders() {
                 <Box
                     component="section"
                     aria-labelledby="reminders-history"
-                    sx={{ mt: 8, pt: 6, borderTop: `1px solid ${ATLAS_PALETTE.slate10}` }}
+                    sx={{ mt: 4, pt: 3, borderTop: `1px solid ${COLOR.border.base}` }}
                 >
-                    <Box sx={{ mb: 4 }}>
+                    <Box sx={{ mb: 2 }}>
                         <Typography
                             id="reminders-history"
                             component="h2"
-                            sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4, color: COLOR.text.primary }}
                         >
                             History
                         </Typography>
-                        <Typography sx={{ mt: 0.5, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ mt: 0.25, fontSize: 12, color: COLOR.text.secondary }}>
                             Cancelled and completed reminders. Open one to see when it fired.
                         </Typography>
                     </Box>
@@ -263,7 +264,7 @@ export function Reminders() {
                     ) : historyQuery.isLoading ? (
                         <Skeleton variant="rounded" height={72} />
                     ) : history.length === 0 ? (
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             No finished reminders yet.
                         </Typography>
                     ) : (
@@ -273,7 +274,7 @@ export function Reminders() {
                         <Button
                             onClick={() => void historyQuery.fetchNextPage()}
                             disabled={historyQuery.isFetchingNextPage}
-                            sx={{ mt: 3, textTransform: 'none' }}
+                            sx={{ mt: 1.5, textTransform: 'none' }}
                         >
                             {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more history'}
                         </Button>
@@ -335,7 +336,7 @@ function ConfirmDialog({
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{title}</DialogTitle>
             <DialogContent>
                 <DialogContentText sx={{ fontSize: 14 }}>
-                    <Box component="span" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                         {label}
                     </Box>
                     {' — '}
@@ -362,7 +363,7 @@ function ConfirmDialog({
 
 function ReminderList({ rows, actions }: { rows: IReminder[]; actions: RowActions }) {
     return (
-        <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 2, m: 0, p: 0, listStyle: 'none' }}>
+        <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
             {rows.map((r) => (
                 <ReminderRow key={r.id} reminder={r} actions={actions} />
             ))}
@@ -390,7 +391,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                 fontSize: 14,
                 fontWeight: 600,
                 lineHeight: 1.4,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
                 display: '-webkit-box',
                 WebkitLineClamp: mobile ? 2 : 1,
                 WebkitBoxOrient: 'vertical',
@@ -405,8 +406,8 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
         <Typography
             sx={{
                 fontSize: 12,
-                color: ATLAS_PALETTE.slate60,
-                mt: 0.5,
+                color: COLOR.text.secondary,
+                mt: 0.25,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -416,7 +417,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
         </Typography>
     ) : null;
     const schedule = (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
             <Chip
                 label={reminder.schedule_kind}
                 size="small"
@@ -426,14 +427,14 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                     fontWeight: 500,
                     textTransform: 'capitalize',
                     flexShrink: 0,
-                    background: ATLAS_PALETTE.slate06,
-                    color: ATLAS_PALETTE.slate70,
+                    background: COLOR.neutral.bg,
+                    color: COLOR.text.secondary,
                 }}
             />
             <Typography
                 sx={{
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     minWidth: 0,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -451,7 +452,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
             aria-hidden
             sx={{
                 fontSize: 18,
-                color: ATLAS_PALETTE.slate60,
+                color: COLOR.text.secondary,
                 transform: open ? 'rotate(180deg)' : 'none',
                 transition: 'transform 150ms ease',
                 flexShrink: 0,
@@ -460,17 +461,17 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
     ) : null;
 
     const content = mobile ? (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%', minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, width: '100%', minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>{label}</Box>
                 {status}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>{schedule}</Box>
                 <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
             </Box>
             {/* Room on the right for the ⋮ button pinned over this line: 12px pad + 32px clears its 8px inset + 30px box. */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 28, pr: 8 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 28, pr: 4 }}>
                 {time}
                 {expandIcon}
             </Box>
@@ -481,10 +482,10 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1.2fr) 40px minmax(0, 1fr) 96px',
                 alignItems: 'center',
-                columnGap: 3,
+                columnGap: 1.5,
                 width: '100%',
                 // The ⋮ button is pinned in this padding.
-                pr: 7,
+                pr: 3.5,
             }}
         >
             <Box sx={{ minWidth: 0 }}>
@@ -493,7 +494,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
             </Box>
             {schedule}
             <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                 {time}
                 {expandIcon}
             </Box>
@@ -501,17 +502,17 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
         </Box>
     );
 
-    const pad = { px: 3, py: mobile ? 3 : 2.5 };
+    const pad = { px: 1.5, py: mobile ? 1.5 : 1.25 };
     return (
         <Box
             component="li"
             data-testid="reminder-row"
             sx={{
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 // History sinks into the page (the page surface, full opacity) so it recedes
                 // in both themes while its text keeps full contrast.
-                background: history ? ATLAS_PALETTE.pageBg : ATLAS_PALETTE.white,
+                background: history ? COLOR.bg.surface : COLOR.bg.elevated,
                 minWidth: 0,
             }}
         >
@@ -530,7 +531,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                             justifyContent: 'flex-start',
                             borderRadius: '12px',
                             '&.Mui-focusVisible': {
-                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                outline: `2px solid ${COLOR.brand.mark}`,
                                 outlineOffset: 2,
                             },
                         }}
@@ -602,7 +603,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
             : []),
         live && <Divider key="div" />,
         live && (
-            <MenuItem key="cancel-reminder" onClick={run(() => actions.onCancel(reminder))} sx={{ color: ATLAS_PALETTE.error }}>
+            <MenuItem key="cancel-reminder" onClick={run(() => actions.onCancel(reminder))} sx={{ color: COLOR.error.fg }}>
                 <ListItemIcon sx={{ color: 'inherit' }}>
                     <CancelRounded fontSize="small" />
                 </ListItemIcon>
@@ -610,7 +611,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
             </MenuItem>
         ),
         !live && (
-            <MenuItem key="delete" onClick={run(() => actions.onDelete(reminder))} sx={{ color: ATLAS_PALETTE.error }}>
+            <MenuItem key="delete" onClick={run(() => actions.onDelete(reminder))} sx={{ color: COLOR.error.fg }}>
                 <ListItemIcon sx={{ color: 'inherit' }}>
                     <DeleteOutlineRounded fontSize="small" />
                 </ListItemIcon>
@@ -625,7 +626,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
                 aria-label={`Actions for ${reminder.label}`}
                 aria-haspopup="menu"
                 onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{ color: ATLAS_PALETTE.slate60, '&:hover': { color: ATLAS_PALETTE.slate } }}
+                sx={{ color: COLOR.text.secondary, '&:hover': { color: COLOR.text.primary } }}
             >
                 <MoreVertRounded sx={{ fontSize: 20 }} />
             </IconButton>
@@ -667,7 +668,7 @@ function TimeLine({ reminder, timeZone }: { reminder: IReminder; timeZone: strin
                 sx={{
                     fontSize: 12,
                     fontFamily: MONO,
-                    color: ATLAS_PALETTE.slate70,
+                    color: COLOR.text.secondary,
                     fontVariantNumeric: 'tabular-nums',
                     minWidth: 0,
                     overflow: 'hidden',
@@ -693,14 +694,14 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
     return (
         <Box
             id={id}
-            sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate10}`, px: 3, py: 3 }}
+            sx={{ borderTop: `1px solid ${COLOR.border.base}`, px: 1.5, py: 1.5 }}
         >
             {isLoading ? (
                 <Skeleton variant="text" width="60%" />
             ) : isError ? (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error }}>Could not load the fire log.</Typography>
+                <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>Could not load the fire log.</Typography>
             ) : !data || data.length === 0 ? (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     No fires logged. Fires before the log existed aren&apos;t listed.
                 </Typography>
             ) : (
@@ -717,10 +718,10 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
                             sx={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 1,
+                                gap: 0.5,
                                 minWidth: 0,
-                                py: 2,
-                                ...(i > 0 && { borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }),
+                                py: 1,
+                                ...(i > 0 && { borderTop: `1px solid ${COLOR.border.base}` }),
                                 '&:first-of-type': { pt: 0 },
                                 '&:last-of-type': { pb: 0 },
                             }}
@@ -729,13 +730,13 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     fontVariantNumeric: 'tabular-nums',
                                 }}
                             >
                                 {formatAt(f.fired_at, timeZone)}
                             </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                                 <DeliveryChip channel="Push" status={f.push_status} />
                                 <DeliveryChip channel="External" status={f.external_status} />
                             </Box>
@@ -753,20 +754,20 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
 function DeliveryChip({ channel, status }: { channel: string; status: IReminderFire['external_status'] }) {
     const tone =
         status === 'sent'
-            ? { bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg }
+            ? { bg: COLOR.success.bg, fg: COLOR.success.text }
             : status === 'failed'
-              ? { bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg }
+              ? { bg: COLOR.error.bg, fg: COLOR.error.text }
               : status === 'pending'
-                ? { bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
-                : { bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate70 };
+                ? { bg: COLOR.warning.bg, fg: COLOR.warning.text }
+                : { bg: COLOR.neutral.bg, fg: COLOR.text.secondary };
     return (
         <Box
             component="span"
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1,
-                px: 1.5,
+                gap: 0.5,
+                px: 0.75,
                 borderRadius: '9999px',
                 bgcolor: tone.bg,
                 color: tone.fg,
@@ -794,7 +795,7 @@ function FailureReason({ reason }: { reason: string }) {
                 width: '100%',
                 textAlign: 'left',
                 borderRadius: 1,
-                '&.Mui-focusVisible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}`, outlineOffset: 2 },
+                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 2 },
             }}
         >
             <Typography
@@ -803,7 +804,7 @@ function FailureReason({ reason }: { reason: string }) {
                     fontFamily: MONO,
                     fontSize: 11,
                     lineHeight: 1.5,
-                    color: ATLAS_PALETTE.error,
+                    color: COLOR.error.fg,
                     overflowWrap: 'anywhere',
                     ...(full
                         ? { display: 'block' }
@@ -825,7 +826,7 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
     if (assistant) {
         return (
             <Tooltip title="Asks the Atlas Assistant; the reply arrives in your chat" arrow>
-                <AssistantRounded role="img" aria-label="Asks the Atlas Assistant" sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60, flexShrink: 0 }} />
+                <AssistantRounded role="img" aria-label="Asks the Atlas Assistant" sx={{ fontSize: 16, color: COLOR.text.secondary, flexShrink: 0 }} />
             </Tooltip>
         );
     }
@@ -843,9 +844,9 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 0.5,
+                    gap: 0.25,
                     flexShrink: 0,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                 }}
             >
                 {(channel === 'notification' || channel === 'both') && (
@@ -889,9 +890,9 @@ function StatusChip({ status }: { status: ReminderStatus }) {
                 fontWeight: 600,
                 textTransform: 'capitalize',
                 flexShrink: 0,
-                background: ATLAS_PALETTE.slate06,
-                color: ATLAS_PALETTE.slate,
-                '& .MuiChip-icon': { ml: 1, mr: -0.25 },
+                background: COLOR.neutral.bg,
+                color: COLOR.text.primary,
+                '& .MuiChip-icon': { ml: 0.5, mr: -0.125 },
             }}
         />
     );

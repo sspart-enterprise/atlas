@@ -21,7 +21,7 @@ import {
     useRevealEnvironmentSecret,
 } from '../../hooks/useEnvironmentSecrets.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -241,8 +241,8 @@ export function SharedSecretsTab() {
 
     if (isLoading || !data) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={24} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -250,11 +250,11 @@ export function SharedSecretsTab() {
     return (
         <Box>
             <Alert
-                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                 sx={{
-                    mb: 4,
-                    bgcolor: ATLAS_PALETTE.cloud,
-                    color: ATLAS_PALETTE.slate,
+                    mb: 2,
+                    bgcolor: COLOR.neutral.bg,
+                    color: COLOR.text.primary,
                     border: `1px solid rgba(0,122,201,.12)`,
                     '& .MuiAlert-message': { fontSize: 12 },
                 }}
@@ -263,7 +263,7 @@ export function SharedSecretsTab() {
                 own secrets — project values win on collision — before substituting{' '}
                 <Box
                     component="code"
-                    sx={{ fontFamily: MONO, bgcolor: ATLAS_PALETTE.slate08, px: 0.5 }}
+                    sx={{ fontFamily: MONO, bgcolor: COLOR.neutral.bg, px: 0.25 }}
                 >
                     ${'{variable.KEY}'}
                 </Box>{' '}
@@ -276,30 +276,30 @@ export function SharedSecretsTab() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 2,
+                    mb: 1,
                 }}
             >
                 <Typography
                     sx={{
                         fontSize: 13,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1,
+                        gap: 0.5,
                     }}
                 >
-                    <KeyRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }} />
+                    <KeyRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />
                     {rows.length} {rows.length === 1 ? 'secret' : 'secrets'}
                 </Typography>
-                <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <Button
                         size="small"
                         startIcon={<AddRounded sx={{ fontSize: 16 }} />}
                         onClick={addRow}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             fontWeight: 600,
                         }}
                     >
@@ -310,7 +310,7 @@ export function SharedSecretsTab() {
                         variant="contained"
                         startIcon={
                             save.isPending ? (
-                                <CircularProgress size={14} sx={{ color: ATLAS_PALETTE.white }} />
+                                <CircularProgress size={14} sx={{ color: COLOR.brand.onFill }} />
                             ) : (
                                 <SaveRounded sx={{ fontSize: 16 }} />
                             )
@@ -320,11 +320,11 @@ export function SharedSecretsTab() {
                         sx={{
                             textTransform: 'none',
                             fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.brandBlue,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue, opacity: 0.9 },
+                            bgcolor: COLOR.brand.fill,
+                            '&:hover': { bgcolor: COLOR.brand.fill, opacity: 0.9 },
                             '&.Mui-disabled': {
-                                bgcolor: ATLAS_PALETTE.slate12,
-                                color: ATLAS_PALETTE.slate60,
+                                bgcolor: COLOR.neutral.bg,
+                                color: COLOR.text.secondary,
                             },
                         }}
                     >
@@ -334,14 +334,14 @@ export function SharedSecretsTab() {
             </Box>
 
             {invalid.length > 0 && (
-                <Alert severity="warning" sx={{ mb: 2 }}>
+                <Alert severity="warning" sx={{ mb: 1 }}>
                     {invalid.join(' · ')}
                 </Alert>
             )}
 
             <Box
                 sx={{
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: 1,
                     overflow: 'hidden',
                 }}
@@ -349,9 +349,9 @@ export function SharedSecretsTab() {
                 {rows.length === 0 ? (
                     <Box
                         sx={{
-                            p: 4,
+                            p: 2,
                             textAlign: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontSize: 13,
                         }}
                     >
@@ -368,14 +368,14 @@ export function SharedSecretsTab() {
                                     xs: '1fr auto auto',
                                     sm: '220px 1fr auto auto',
                                 },
-                                gap: 1.5,
+                                gap: 0.75,
                                 alignItems: 'center',
-                                px: 1.5,
-                                py: 1,
+                                px: 0.75,
+                                py: 0.5,
                                 borderBottom:
                                     idx === rows.length - 1
                                         ? 'none'
-                                        : `1px solid ${ATLAS_PALETTE.slate08}`,
+                                        : `1px solid ${COLOR.border.base}`,
                             }}
                         >
                             <InputBase
@@ -389,14 +389,14 @@ export function SharedSecretsTab() {
                                     gridColumn: { xs: '1 / -1', sm: 'auto' },
                                     fontFamily: MONO,
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
-                                    px: 1,
-                                    py: 0.5,
-                                    bgcolor: ATLAS_PALETTE.slate06,
+                                    color: COLOR.text.primary,
+                                    px: 0.5,
+                                    py: 0.25,
+                                    bgcolor: COLOR.neutral.bg,
                                     borderRadius: 0.5,
                                     border:
                                         row.key !== '' && !KEY_RE.test(row.key)
-                                            ? `1px solid ${ATLAS_PALETTE.error}`
+                                            ? `1px solid ${COLOR.error.mark}`
                                             : `1px solid transparent`,
                                 }}
                             />
@@ -417,10 +417,10 @@ export function SharedSecretsTab() {
                                         sx: {
                                             fontFamily: MONO,
                                             fontSize: 13,
-                                            bgcolor: ATLAS_PALETTE.slate06,
+                                            bgcolor: COLOR.neutral.bg,
                                             borderRadius: 0.5,
-                                            px: 1,
-                                            py: 0.5,
+                                            px: 0.5,
+                                            py: 0.25,
                                         },
                                     },
                                 }}
@@ -485,7 +485,7 @@ export function SharedSecretsTab() {
                                 <IconButton
                                     size="small"
                                     onClick={() => removeRow(row.rid)}
-                                    sx={{ color: ATLAS_PALETTE.error }}
+                                    sx={{ color: COLOR.error.fg }}
                                 >
                                     <DeleteOutlineRounded sx={{ fontSize: 18 }} />
                                 </IconButton>

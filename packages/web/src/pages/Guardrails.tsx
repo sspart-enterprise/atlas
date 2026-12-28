@@ -16,7 +16,7 @@ import {
 } from '../hooks/useGuardrails.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { GuardrailCategoryCard } from './guardrails/GuardrailCategoryCard.js';
 import { GuardrailRightRail } from './guardrails/GuardrailRightRail.js';
 import { GuardrailModal } from './guardrails/GuardrailModal.js';
@@ -137,7 +137,7 @@ export function Guardrails() {
 
     if (isError) {
         return (
-            <Box sx={{ p: 3 }}>
+            <Box sx={{ p: 1.5 }}>
                 <RetryAlert error={error} label="Could not load guard-rails" onRetry={() => void refetch()} />
             </Box>
         );
@@ -145,8 +145,8 @@ export function Guardrails() {
 
     if (isLoading || !data) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -155,7 +155,7 @@ export function Guardrails() {
     const publishedAt = data.published_at;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, pb: 24, position: 'relative' }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, pb: 12, position: 'relative' }}>
             <PageHeader
                 icon="shield"
                 title="Guard-rails"
@@ -173,7 +173,7 @@ export function Guardrails() {
                             </Box>{' '}
                             rule routes it to you.
                         </Box>
-                        <Box component="span" sx={{ display: 'block', mt: 1 }}>
+                        <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
                             {GUARDRAIL_CATEGORIES.length} categories · {totalRules} rules
                             {dirtyCount > 0 && ` · ${dirtyCount} dirty`}
                         </Box>
@@ -187,8 +187,8 @@ export function Guardrails() {
                 variant="scrollable"
                 scrollButtons="auto"
                 sx={{
-                    mb: 4,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    mb: 2,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 },
                 }}
             >
@@ -206,7 +206,7 @@ export function Guardrails() {
                                 xs: 'minmax(0, 1fr)',
                                 md: 'minmax(0, 1fr) 280px',
                             },
-                            gap: { xs: 4, md: 5 },
+                            gap: { xs: 2, md: 2.5 },
                             alignItems: 'flex-start',
                         }}
                     >
@@ -237,19 +237,19 @@ export function Guardrails() {
                                 xs: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
                                 md: 0,
                             },
-                            bgcolor: ATLAS_PALETTE.white,
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            px: { xs: 3, md: 8 },
-                            py: 3,
+                            bgcolor: COLOR.bg.elevated,
+                            borderTop: `1px solid ${COLOR.border.base}`,
+                            px: { xs: 1.5, md: 4 },
+                            py: 1.5,
                             display: 'flex',
                             flexDirection: { xs: 'column', md: 'row' },
                             alignItems: { xs: 'stretch', md: 'center' },
                             justifyContent: 'space-between',
-                            gap: { xs: 2, md: 4 },
+                            gap: { xs: 1, md: 2 },
                             zIndex: 10,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             {dirtyCount > 0
                                 ? `${dirtyCount} rule${dirtyCount === 1 ? '' : 's'} changed this session`
                                 : 'No unsaved changes'}
@@ -258,7 +258,7 @@ export function Guardrails() {
                         <Box
                             sx={{
                                 display: 'flex',
-                                gap: 2,
+                                gap: 1,
                                 justifyContent: { xs: 'flex-end', md: 'flex-start' },
                             }}
                         >

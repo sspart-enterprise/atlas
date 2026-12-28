@@ -38,7 +38,7 @@ import {
     useUploadChatFile,
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -70,14 +70,14 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
             sx={{
                 border: 1,
                 borderColor:
-                    approval.status === 'pending' ? ATLAS_PALETTE.amber : ATLAS_PALETTE.slate12,
+                    approval.status === 'pending' ? COLOR.warning.mark : COLOR.border.base,
                 borderRadius: 2,
-                p: 3,
-                bgcolor: ATLAS_PALETTE.surfaceRaised,
+                p: 1.5,
+                bgcolor: COLOR.bg.elevated,
             }}
         >
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
-                <Typography variant="subtitle2">
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+                <Typography variant='subtitle2' component='h6'>
                     {command !== null
                         ? 'Run a script on your runner'
                         : `Allow ${approval.tool_name}`}
@@ -97,7 +97,7 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                 {command ?? JSON.stringify(approval.args, null, 2)}
             </Box>
             {approval.status === 'pending' && (
-                <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                     <Button
                         size="small"
                         variant="contained"
@@ -120,14 +120,14 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                 <Box
                     component="pre"
                     sx={{
-                        mt: 2,
+                        mt: 1,
                         mb: 0,
                         fontFamily: 'monospace',
                         fontSize: 'caption.fontSize',
                         whiteSpace: 'pre-wrap',
                         maxHeight: 240,
                         overflow: 'auto',
-                        color: ATLAS_PALETTE.slate70,
+                        color: COLOR.text.secondary,
                     }}
                 >
                     {approval.result}
@@ -174,11 +174,11 @@ function Bubble({ message }: { message: IChatMessage }) {
     if (message.role === 'tool') return null;
     const mine = message.role === 'user';
     return (
-        <Stack spacing={1} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+        <Stack spacing={0.5} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {message.attachments && message.attachments.length > 0 && (
                 <Stack
                     direction="row"
-                    spacing={1}
+                    spacing={0.5}
                     sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
                 >
                     {message.attachments.map((f) => (
@@ -190,12 +190,12 @@ function Bubble({ message }: { message: IChatMessage }) {
                 <Box
                     sx={{
                         maxWidth: '85%',
-                        px: 3,
-                        py: 2,
+                        px: 1.5,
+                        py: 1,
                         borderRadius: 2,
-                        bgcolor: mine ? ATLAS_PALETTE.slate08 : ATLAS_PALETTE.surfaceRaised,
+                        bgcolor: mine ? COLOR.neutral.bg : COLOR.bg.elevated,
                         border: mine ? 0 : 1,
-                        borderColor: ATLAS_PALETTE.slate12,
+                        borderColor: COLOR.border.base,
                         '& p:first-of-type': { mt: 0 },
                         '& p:last-of-type': { mb: 0 },
                     }}
@@ -216,7 +216,7 @@ function Bubble({ message }: { message: IChatMessage }) {
                 </Box>
             )}
             {message.tool_calls && message.tool_calls.length > 0 && (
-                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+                <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
                     {message.tool_calls.map((t) => (
                         <Chip
                             key={t.id}
@@ -284,8 +284,8 @@ function Thread({ id }: { id: string }) {
 
     if (isLoading || !data) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={28} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={28} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -303,7 +303,7 @@ function Thread({ id }: { id: string }) {
 
     return (
         <Stack sx={{ height: '100%', minHeight: 0 }}>
-            <Stack spacing={3} sx={{ flex: 1, overflowY: 'auto', p: { xs: 2, md: 4 } }}>
+            <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', p: { xs: 1, md: 2 } }}>
                 {data.messages.length === 0 && (
                     <Typography
                         sx={{
@@ -332,7 +332,7 @@ function Thread({ id }: { id: string }) {
                 {waiting && !streaming && (
                     <CircularProgress
                         size={18}
-                        sx={{ color: ATLAS_PALETTE.green }}
+                        sx={{ color: COLOR.brand.fg }}
                         aria-label="Assistant is thinking"
                     />
                 )}
@@ -342,8 +342,8 @@ function Thread({ id }: { id: string }) {
             {files.length > 0 && (
                 <Stack
                     direction="row"
-                    spacing={1}
-                    sx={{ px: { xs: 2, md: 3 }, pt: 2, flexWrap: 'wrap' }}
+                    spacing={0.5}
+                    sx={{ px: { xs: 1, md: 1.5 }, pt: 1, flexWrap: 'wrap' }}
                 >
                     {files.map((f) => (
                         <Chip
@@ -358,11 +358,11 @@ function Thread({ id }: { id: string }) {
             )}
             <Stack
                 direction="row"
-                spacing={2}
+                spacing={1}
                 sx={{
-                    p: { xs: 2, md: 3 },
+                    p: { xs: 1, md: 1.5 },
                     borderTop: 1,
-                    borderColor: ATLAS_PALETTE.slate12,
+                    borderColor: COLOR.border.base,
                     alignItems: 'flex-end',
                 }}
             >
@@ -448,7 +448,7 @@ export function Chat() {
               });
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="assistant"
                 title="Chat"
@@ -467,7 +467,7 @@ export function Chat() {
             />
             {settings && !settings.configured ? (
                 <HeroEmptyState
-                    icon={<AssistantRounded sx={{ fontSize: 30, color: ATLAS_PALETTE.slate60 }} />}
+                    icon={<AssistantRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
                     title="The assistant is not set up yet"
                     description={
                         user?.org_role === 'admin'
@@ -490,7 +490,7 @@ export function Chat() {
                 />
             ) : !isLoading && conversations.length === 0 ? (
                 <HeroEmptyState
-                    icon={<AssistantRounded sx={{ fontSize: 30, color: ATLAS_PALETTE.slate60 }} />}
+                    icon={<AssistantRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
                     title="No chats yet"
                     description="Start one and tell the assistant what you need."
                     primaryAction={
@@ -504,7 +504,7 @@ export function Chat() {
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '260px 1fr' },
-                        gap: 4,
+                        gap: 2,
                         height: { md: 'calc(100vh - 220px)' },
                         minHeight: 420,
                     }}
@@ -550,7 +550,7 @@ export function Chat() {
                     <Box
                         sx={{
                             border: 1,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            borderColor: COLOR.border.base,
                             borderRadius: 2,
                             minHeight: 0,
                             display: 'flex',

@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
-import { ATLAS_PALETTE, ELEVATION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
@@ -37,8 +37,8 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
             sx={{
                 bgcolor: 'background.paper',
                 borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: 5,
+                boxShadow: COLOR.shadow.xs,
+                p: 2.5,
                 display: 'flex',
                 flexDirection: 'column',
                 width: '100%',
@@ -53,16 +53,16 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                     flexDirection: { xs: 'column', sm: 'row' },
                     alignItems: { xs: 'stretch', sm: 'center' },
                     justifyContent: 'space-between',
-                    gap: { xs: 1.5, sm: 2 },
+                    gap: { xs: 0.75, sm: 1 },
                     minHeight: 32,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <FormHeading>Awaiting You</FormHeading>
                     <Box
                         sx={{
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            color: ATLAS_PALETTE.slate,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
                             fontFamily: MONO_FONT,
                             fontSize: '0.6875rem',
                             fontWeight: 600,
@@ -85,13 +85,13 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                     sx={{
                         borderRadius: '6px',
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         width: { xs: '100%', sm: 'auto' },
                         '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate08,
+                            borderColor: COLOR.border.base,
                         },
                         '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate12,
+                            borderColor: COLOR.border.base,
                         },
                     }}
                 >
@@ -101,40 +101,40 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                 </Select>
             </Box>
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`, mt: 4 }} />
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mt: 2 }} />
 
             {isLoading ? (
-                <Box sx={{ pt: 2 }}>
+                <Box sx={{ pt: 1 }}>
                     {[1, 2, 3].map((i) => (
                         <Skeleton
                             key={i}
                             variant="rectangular"
                             height={64}
-                            sx={{ mb: 2, borderRadius: '8px' }}
+                            sx={{ mb: 1, borderRadius: '8px' }}
                         />
                     ))}
                 </Box>
             ) : filtered.length === 0 ? (
-                <Box sx={{ py: 8, textAlign: 'center' }}>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
                             fontSize: 48,
-                            color: ATLAS_PALETTE.slate40,
+                            color: COLOR.text.secondary,
                             display: 'block',
-                            mb: 2,
+                            mb: 1,
                         }}
                     >
                         check_circle
                     </Box>
                     <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 1 }}
+                        sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.secondary, mb: 0.5 }}
                     >
                         Nothing awaiting your review
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         Agents are handling everything in progress.
                     </Typography>
                 </Box>
@@ -147,8 +147,8 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate40,
-                                pt: 2,
+                                color: COLOR.text.secondary,
+                                pt: 1,
                                 textAlign: 'center',
                             }}
                         >

@@ -2,7 +2,8 @@ import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IRunTraceSummary } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 // What the agent DID, beside what it said it did.
 //
@@ -28,10 +29,13 @@ function duration(ms: number): string {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
     const body = (
         <Box>
-            <Typography sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate, lineHeight: 1.2 }}>
+            <Typography sx={{ fontSize: 18, fontWeight: 600, color: COLOR.text.primary, lineHeight: 1.2 }}>
                 {value}
             </Typography>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+            <Typography sx={{
+                fontSize: 11,
+                color: COLOR.text.secondary
+            }}>
                 {label}
             </Typography>
         </Box>
@@ -63,18 +67,18 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
     return (
         <Box
             sx={{
-                p: 2.5,
-                mb: 3,
+                p: 1.25,
+                mb: 1.5,
                 borderRadius: '8px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
             }}
         >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 2 }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, mb: 1 }}>
                 How it worked
             </Typography>
 
-            <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', mb: tools.length > 0 ? 2.5 : 0 }}>
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: tools.length > 0 ? 1.25 : 0 }}>
                 <Stat label="turns" value={String(trace.turns)} />
                 <Stat label="tool calls" value={String(trace.tool_calls)} />
                 {trace.thinking_blocks !== null && (
@@ -100,14 +104,14 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
             </Box>
 
             {shown.length > 0 && (
-                <Box sx={{ display: 'grid', gap: 0.75, mb: files.length > 0 ? 2.5 : 0 }}>
+                <Box sx={{ display: 'grid', gap: 0.375, mb: files.length > 0 ? 1.25 : 0 }}>
                     {shown.map(([name, count]) => (
-                        <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                             <Typography
                                 sx={{
                                     fontSize: 12,
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    color: ATLAS_PALETTE.slate,
+                                    fontFamily: font.mono,
+                                    color: COLOR.text.primary,
                                     minWidth: 160,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
@@ -121,16 +125,16 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
                                 sx={{
                                     height: 6,
                                     borderRadius: '3px',
-                                    background: ATLAS_PALETTE.brandBlue,
+                                    background: COLOR.brand.fill,
                                     width: `${Math.max(4, (count / busiest) * 100)}%`,
                                     maxWidth: 320,
                                 }}
                             />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{count}</Typography>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{count}</Typography>
                         </Box>
                     ))}
                     {rest.length > 0 && (
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             + {rest.length} more {rest.length === 1 ? 'tool' : 'tools'},{' '}
                             {rest.reduce((n, [, c]) => n + c, 0)} calls
                         </Typography>
@@ -140,28 +144,32 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
 
             {files.length > 0 && (
                 <Box>
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em', mb: 0.75 }}>
+                    <Typography sx={{
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        mb: 0.375
+                    }}>
                         Files touched
                     </Typography>
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.375 }}>
                         {files.slice(0, FILE_ROWS).map((f) => (
                             <Typography
                                 key={f}
                                 sx={{
                                     fontSize: 11,
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    color: ATLAS_PALETTE.slate60,
-                                    background: ATLAS_PALETTE.slate06,
+                                    fontFamily: font.mono,
+                                    color: COLOR.text.secondary,
+                                    background: COLOR.neutral.bg,
                                     borderRadius: '4px',
-                                    px: 0.75,
-                                    py: 0.25,
+                                    px: 0.375,
+                                    py: 0.125,
                                 }}
                             >
                                 {f}
                             </Typography>
                         ))}
                         {files.length > FILE_ROWS && (
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, alignSelf: 'center' }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, alignSelf: 'center' }}>
                                 + {files.length - FILE_ROWS} more
                             </Typography>
                         )}
@@ -170,7 +178,7 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
             )}
 
             {(unknown.length > 0 || trace.truncated) && (
-                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75 }}>
                     {unknown.length > 0 && `This CLI does not report ${unknown.join(' or ')}. `}
                     {trace.truncated && 'A long run: the list above is the first part of it.'}
                 </Typography>

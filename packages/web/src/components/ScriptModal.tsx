@@ -143,7 +143,7 @@ export function ScriptModal({
                     React warns "In HTML, <h6> cannot be a child of <h2>" on
                     every render. Same fix as StopSessionModal — we only want
                     the h6 type scale. */}
-                <Typography variant="h6" component="span" sx={{ fontWeight: 700 }}>
+                <Typography variant='subtitle2' component="span" sx={{ fontWeight: 700 }}>
                     {isEdit ? 'Edit script' : 'Add script'}
                 </Typography>
                 <IconButton size="small" onClick={onClose} aria-label="Close">
@@ -152,11 +152,11 @@ export function ScriptModal({
             </DialogTitle>
             <DialogContent dividers>
                 {error ? (
-                    <Alert severity="error" sx={{ mb: 2 }}>
+                    <Alert severity="error" sx={{ mb: 1 }}>
                         {error}
                     </Alert>
                 ) : null}
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     <TextField
                         label="Slug (id)"
                         value={id}
@@ -182,13 +182,13 @@ export function ScriptModal({
                     {!isEdit && slugSuggestions ? (
                         <Box>
                             <Typography
-                                variant="caption"
-                                sx={{ color: 'text.secondary', display: 'block', mb: 1 }}
+                                variant='caption2'
+                                sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
                             >
                                 A project script with the same slug overrides the workspace script.
                                 {slugSuggestions.length > 0 ? ' Override one:' : ''}
                             </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                 {slugSuggestions.map((s) => (
                                     <Chip
                                         key={s.id}
@@ -277,7 +277,7 @@ export function ScriptModal({
                     />
                 </Box>
             </DialogContent>
-            <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between' }}>
+            <DialogActions sx={{ px: 1.5, py: 1, justifyContent: 'space-between' }}>
                 {isEdit && onDelete ? (
                     <Button
                         color="error"
@@ -291,7 +291,7 @@ export function ScriptModal({
                 ) : (
                     <Box />
                 )}
-                <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <Button onClick={onClose} disabled={submitting}>
                         Cancel
                     </Button>

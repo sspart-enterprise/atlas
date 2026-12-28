@@ -5,7 +5,7 @@ import MenuItem from '@mui/material/MenuItem';
 import type { AgentCategory, SdlcRole } from '@atlas/shared';
 import { SDLC_ROLES, SDLC_ROLE_LABELS } from '@atlas/shared';
 import { FilterPill } from '../../components/filterPrimitives.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 export type FilterKey = 'all' | AgentCategory | 'favorites';
 export type SortKey = 'category-role' | 'role' | 'last-run' | 'queue-depth';
@@ -28,43 +28,43 @@ const CHIPS: ChipDef[] = [
         key: 'all',
         label: 'All',
         icon: 'apps',
-        activeBg: ATLAS_PALETTE.slate,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.text.primary,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'software-dev',
         label: 'Software dev',
         icon: 'developer_board',
-        activeBg: ATLAS_PALETTE.brandBlue,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'marketing',
         label: 'Marketing',
         icon: 'campaign',
-        activeBg: ATLAS_PALETTE.fuchsia,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'content',
         label: 'Content',
         icon: 'edit_note',
-        activeBg: ATLAS_PALETTE.eggplant,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'design',
         label: 'Design',
         icon: 'palette',
-        activeBg: ATLAS_PALETTE.orange,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.warning.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'favorites',
         label: 'My favorites',
         icon: 'star',
-        activeBg: ATLAS_PALETTE.gold,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.warning.fill,
+        activeFg: COLOR.brand.onFill,
     },
 ];
 
@@ -97,21 +97,21 @@ export function AgentFilterChips({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 4,
-                mb: 6,
+                gap: 2,
+                mb: 3,
                 flexWrap: 'wrap',
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
-                    gap: 1.5,
+                    gap: 0.75,
                     alignItems: 'center',
                     flexWrap: { xs: 'nowrap', md: 'wrap' },
                     overflowX: { xs: 'auto', md: 'visible' },
-                    pb: { xs: 1, md: 0 },
-                    mx: { xs: -3, md: 0 },
-                    px: { xs: 3, md: 0 },
+                    pb: { xs: 0.5, md: 0 },
+                    mx: { xs: -1.5, md: 0 },
+                    px: { xs: 1.5, md: 0 },
                     '&::-webkit-scrollbar': { display: 'none' },
                     msOverflowStyle: 'none',
                     scrollbarWidth: 'none',
@@ -141,10 +141,10 @@ export function AgentFilterChips({
                 ))}
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {onRoleChange ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Role:
                         </Typography>
                         <Select
@@ -156,8 +156,8 @@ export function AgentFilterChips({
                             sx={{
                                 fontSize: 12.5,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiSelect-select': { py: 0.5, pr: 3 },
+                                color: COLOR.text.primary,
+                                '& .MuiSelect-select': { py: 0.25, pr: 1.5 },
                             }}
                         >
                             <MenuItem value="all">
@@ -175,8 +175,8 @@ export function AgentFilterChips({
                         </Select>
                     </Box>
                 ) : null}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         Sort:
                     </Typography>
                     <Select
@@ -188,8 +188,8 @@ export function AgentFilterChips({
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
-                            '& .MuiSelect-select': { py: 0.5, pr: 3 },
+                            color: COLOR.text.primary,
+                            '& .MuiSelect-select': { py: 0.25, pr: 1.5 },
                         }}
                     >
                         <MenuItem value="category-role">Category, then role</MenuItem>

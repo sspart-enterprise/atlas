@@ -10,7 +10,8 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import { useAnalyticsSpend } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import {
     AXIS_TICK,
@@ -58,8 +59,8 @@ function monthLabelOf(ym: string): string {
     return new Date(y ?? 1970, (m ?? 1) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
 }
 
-const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: ATLAS_PALETTE.slate60, whiteSpace: 'nowrap' as const };
-const NUM_SX = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
+const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: COLOR.text.secondary, whiteSpace: 'nowrap' as const };
+const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 const usdOrDash = (v: number | null) => (v === null ? '—' : formatCostUsd(v));
 
 /** One unit-cost table: what the runs cost, per PR and per shipped Task. */
@@ -81,7 +82,7 @@ function UnitCostTable({ label, head, rows }: { label: string; head: string; row
                 <TableBody>
                     {rows.map((r) => (
                         <TableRow key={r.key}>
-                            <TableCell sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</TableCell>
+                            <TableCell sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</TableCell>
                             <TableCell align="right" sx={NUM_SX}>{r.runs}</TableCell>
                             <TableCell align="right" sx={NUM_SX}>{formatCostUsd(r.cost_usd)}</TableCell>
                             <TableCell align="right" sx={NUM_SX}>{r.prs}</TableCell>
@@ -153,7 +154,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
     const ce = s.cost_efficiency;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
             <TileGrid cols={4}>
                 <StatTile
                     label="Spend"
@@ -232,8 +233,8 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                                 <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
                                 <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
                                 <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                                <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
+                                <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
                             </BarChart>
                         </ResponsiveContainer>
                     )}
@@ -250,9 +251,9 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                                 <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={56} tickFormatter={tokenTick} />
                                 <Tooltip {...TOOLTIP_STYLE} formatter={tokenTooltip} />
                                 <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="input" name="Input" stackId="t" fill={CHART_COLORS.input} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="output" name="Output" stackId="t" fill={CHART_COLORS.output} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="cached" name="Cache reads" stackId="t" fill={CHART_COLORS.cached} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                                <Bar dataKey="input" name="Input" stackId="t" fill={CHART_COLORS.input} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
+                                <Bar dataKey="output" name="Output" stackId="t" fill={CHART_COLORS.output} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
+                                <Bar dataKey="cached" name="Cache reads" stackId="t" fill={CHART_COLORS.cached} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
                             </BarChart>
                         </ResponsiveContainer>
                     )}
@@ -287,7 +288,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                     {ce.by_workflow.length === 0 ? (
                         <ChartEmpty label="No workflow runs in this window" sub="Unit costs appear once a workflow run starts." />
                     ) : (
-                        <Box sx={{ display: 'grid', gap: 2 }}>
+                        <Box sx={{ display: 'grid', gap: 1 }}>
                             <UnitCostTable label="Cost per PR and Task by workflow" head="Workflow" rows={ce.by_workflow.map((r) => ({ ...r, key: r.workflow_id }))} />
                             {ce.by_model.length > 0 && (
                                 <UnitCostTable label="Cost per PR and Task by model" head="Model" rows={ce.by_model.map((r) => ({ key: `${r.model ?? ''}:${r.cli ?? ''}`, name: `${r.model ?? 'Unknown model'}${r.cli ? ` · ${r.cli}` : ''}`, ...r }))} />

@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { InitialAvatar } from './InitialAvatar.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     agent: Pick<IAgent, 'name' | 'accent_color'> & { designation?: string };
@@ -66,7 +66,7 @@ export function AgentChip({ agent, size = 'md', showName = true, layout = 'inlin
                         sx={{
                             fontSize: nameFontSize,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             fontFamily: '"Inter", system-ui, sans-serif',
                             lineHeight: 1.2,
                             whiteSpace: 'nowrap',
@@ -80,7 +80,7 @@ export function AgentChip({ agent, size = 'md', showName = true, layout = 'inlin
                         <Typography
                             sx={{
                                 fontSize: designationFontSize,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 fontFamily: '"Inter", system-ui, sans-serif',
                                 lineHeight: 1.2,
                                 whiteSpace: 'nowrap',
@@ -103,7 +103,7 @@ export function AgentChip({ agent, size = 'md', showName = true, layout = 'inlin
                         // readable on every surface in both modes (the human
                         // owner's default accent `#2E2E2E` was painting the
                         // name invisible on dark kanban cards).
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         fontFamily: '"Inter", system-ui, sans-serif',
                         lineHeight: 1,
                         // Truncate long labels like "PO Reviewer · Product

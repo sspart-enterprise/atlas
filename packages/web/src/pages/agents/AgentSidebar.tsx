@@ -3,7 +3,8 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { InfoPanel, InfoRow } from '../../components/InfoPanel.js';
 import type { AgentRuntimeStats } from './agentViewModel.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
@@ -31,16 +32,16 @@ export const AgentSidebar = memo(function AgentSidebar({
                     height: 12,
                     borderRadius: '3px',
                     background: agent.accent_color,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                 }}
             />
             <Typography
                 className="accent-edit-affordance"
                 sx={{
                     fontSize: 12,
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    fontFamily: font.mono,
                     fontWeight: 500,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     transition: 'color 120ms ease',
                 }}
             >
@@ -50,7 +51,7 @@ export const AgentSidebar = memo(function AgentSidebar({
     );
     return (
         <Box>
-            <InfoPanel label="Identity" mb={2.5}>
+            <InfoPanel label="Identity" mb={1.25}>
                 <InfoRow label="Role">
                     <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
                         <Typography
@@ -58,7 +59,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                             sx={{
                                 fontSize: 12.5,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -71,7 +72,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                                 title={agent.designation}
                                 sx={{
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     whiteSpace: 'nowrap',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
@@ -90,16 +91,16 @@ export const AgentSidebar = memo(function AgentSidebar({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 0.75,
+                                gap: 0.375,
                                 '&:hover .accent-edit-affordance': {
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                 },
                             }}
                         >
                             {swatch}
                         </ButtonBase>
                     ) : (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {swatch}
                         </Box>
                     )}
@@ -112,8 +113,8 @@ export const AgentSidebar = memo(function AgentSidebar({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 0.5,
-                                color: ATLAS_PALETTE.brandBlue,
+                                gap: 0.25,
+                                color: COLOR.brand.fg,
                                 cursor: 'pointer',
                                 fontFamily: 'inherit',
                                 fontSize: 12,
@@ -146,9 +147,9 @@ export const AgentSidebar = memo(function AgentSidebar({
                     <Typography
                         sx={{
                             fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                         }}
                     >
                         {stats.totalRunsThisMonth}
@@ -159,9 +160,9 @@ export const AgentSidebar = memo(function AgentSidebar({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                fontFamily: font.mono,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                             }}
                         >
                             {formatCostUsd(stats.totalCostThisMonthUsd)}
@@ -173,8 +174,8 @@ export const AgentSidebar = memo(function AgentSidebar({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
+                                fontFamily: font.mono,
+                                color: COLOR.text.primary,
                             }}
                         >
                             {formatTokenCount(stats.totalInputTokens)}
@@ -186,8 +187,8 @@ export const AgentSidebar = memo(function AgentSidebar({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
+                                fontFamily: font.mono,
+                                color: COLOR.text.primary,
                             }}
                         >
                             {formatTokenCount(stats.totalOutputTokens)}
@@ -199,8 +200,8 @@ export const AgentSidebar = memo(function AgentSidebar({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
+                                fontFamily: font.mono,
+                                color: COLOR.text.primary,
                             }}
                         >
                             {formatTokenCount(stats.totalCacheReadTokens)}

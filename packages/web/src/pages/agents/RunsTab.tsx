@@ -17,7 +17,7 @@ function RunsTabSkeleton() {
                     key={i}
                     variant="rectangular"
                     height={56}
-                    sx={{ borderRadius: '8px', mb: 1 }}
+                    sx={{ borderRadius: '8px', mb: 0.5 }}
                 />
             ))}
         </Box>

@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 type SemanticColor = 'success' | 'warning' | 'error' | 'info';
 
@@ -16,10 +16,10 @@ interface Props {
 }
 
 const SEMANTIC_COLORS: Record<SemanticColor, string> = {
-    success: ATLAS_PALETTE.success,
-    warning: ATLAS_PALETTE.warning,
-    error: ATLAS_PALETTE.error,
-    info: ATLAS_PALETTE.slate,
+    success: COLOR.success.fg,
+    warning: COLOR.warning.fg,
+    error: COLOR.error.fg,
+    info: COLOR.text.primary,
 };
 
 // 2026-06-10 — Live indicator with an expanding ring ripple.

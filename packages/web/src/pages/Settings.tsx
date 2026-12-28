@@ -9,7 +9,7 @@ import SyncRounded from '@mui/icons-material/SyncRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { ProfileTab } from './settings/ProfileTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { JiraTab } from './settings/JiraTab.js';
@@ -58,14 +58,14 @@ export function Settings() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="settings"
                 title="Preferences"
@@ -73,7 +73,7 @@ export function Settings() {
             />
 
             {/* Tab bar */}
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 5 }}>
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2.5 }}>
                 <Tabs
                     value={tab}
                     onChange={(_, v: TabKey) => setTab(v)}

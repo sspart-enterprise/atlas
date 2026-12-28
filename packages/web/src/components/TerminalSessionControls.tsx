@@ -222,7 +222,7 @@ export function TerminalSessionControls({
 
     return (
         <>
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={0.5}>
                 {canPause && (
                     <Button
                         variant="outlined"

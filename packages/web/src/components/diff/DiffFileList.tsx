@@ -5,7 +5,9 @@ import Checkbox from '@mui/material/Checkbox';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY, MOTION } from '../../theme/tokens.js';
+import { MOTION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
@@ -52,8 +54,8 @@ export function DiffFileList({
 
     if (files.length === 0) {
         return (
-            <Box sx={{ p: 3 }}>
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ p: 1.5 }}>
+                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
                     No changes in this view.
                 </Typography>
             </Box>
@@ -68,13 +70,13 @@ export function DiffFileList({
                     sx={{
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        px: 1.5,
-                        py: 0.5,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                        px: 0.75,
+                        py: 0.25,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
                         flexShrink: 0,
                     }}
                 >
-                    <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                    <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
                         {files.filter((f) => selected[f.path]).length} of {files.length} selected
                     </Typography>
                     <Button
@@ -95,24 +97,24 @@ export function DiffFileList({
                         <Stack
                             key={f.path}
                             direction="row"
-                            spacing={0.5}
+                            spacing={0.25}
                             onClick={() => onActivate(f.path)}
                             {...keyActivate(() => onActivate(f.path))}
                             aria-current={isActive || undefined}
                             onMouseEnter={() => onPrefetch?.(f.path)}
                             sx={{
                                 alignItems: 'center',
-                                px: 1,
-                                py: 0.5,
+                                px: 0.5,
+                                py: 0.25,
                                 cursor: 'pointer',
-                                bgcolor: isActive ? ATLAS_PALETTE.accentSoft : 'transparent',
-                                borderLeft: `2px solid ${isActive ? ATLAS_PALETTE.accentFg : 'transparent'}`,
+                                bgcolor: isActive ? COLOR.brand.bg : 'transparent',
+                                borderLeft: `2px solid ${isActive ? COLOR.brand.text : 'transparent'}`,
                                 transition: `background ${MOTION.hover}ms ease`,
 
                                 '&:hover': {
                                     bgcolor: isActive
-                                        ? ATLAS_PALETTE.accentSoft
-                                        : ATLAS_PALETTE.slate06,
+                                        ? COLOR.brand.bg
+                                        : COLOR.neutral.bg,
                                 },
                             }}
                         >
@@ -126,14 +128,14 @@ export function DiffFileList({
                                     // Without this the two fight.
                                     onClick={(e) => e.stopPropagation()}
                                     slotProps={{ input: { 'aria-label': `Stage ${f.path}` } }}
-                                    sx={{ p: 0.5 }}
+                                    sx={{ p: 0.25 }}
                                 />
                             )}
                             <Tooltip title={describeStatus(f.status)}>
                                 <Typography
-                                    variant="caption"
+                                    variant='caption2'
                                     sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                        fontFamily: font.mono,
                                         fontWeight: 700,
                                         color: statusColor(f.status),
                                         width: 14,
@@ -146,9 +148,9 @@ export function DiffFileList({
                             </Tooltip>
                             <Box sx={{ minWidth: 0, flex: 1 }}>
                                 <Typography
-                                    variant="caption"
+                                    variant='caption2'
                                     sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                        fontFamily: font.mono,
                                         display: 'block',
                                         whiteSpace: 'nowrap',
                                         overflow: 'hidden',
@@ -164,21 +166,21 @@ export function DiffFileList({
                                         and trailing punctuation: `.gitignore` drew as
                                         `gitignore.` */}
                                     <bdi dir="ltr">
-                                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                        <Box component="span" sx={{ color: COLOR.text.secondary }}>
                                             {dir}
                                         </Box>
-                                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate }}>
+                                        <Box component="span" sx={{ color: COLOR.text.primary }}>
                                             {base}
                                         </Box>
                                     </bdi>
                                 </Typography>
                                 {f.old_path && (
                                     <Typography
-                                        variant="caption"
+                                        variant='caption2'
                                         sx={{
                                             display: 'block',
-                                            color: ATLAS_PALETTE.slate60,
-                                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                            color: COLOR.text.secondary,
+                                            fontFamily: font.mono,
                                             fontSize: 10,
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
@@ -190,12 +192,12 @@ export function DiffFileList({
                                 )}
                             </Box>
                             <Typography
-                                variant="caption"
+                                variant='caption2'
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 10,
                                     flexShrink: 0,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {f.binary ? (
@@ -204,13 +206,13 @@ export function DiffFileList({
                                     <>
                                         <Box
                                             component="span"
-                                            sx={{ color: ATLAS_PALETTE.successFg }}
+                                            sx={{ color: COLOR.success.text }}
                                         >
                                             +{f.additions}
                                         </Box>{' '}
                                         <Box
                                             component="span"
-                                            sx={{ color: ATLAS_PALETTE.dangerFg }}
+                                            sx={{ color: COLOR.error.text }}
                                         >
                                             −{f.deletions}
                                         </Box>
@@ -223,8 +225,8 @@ export function DiffFileList({
 
                 {truncated && (
                     <Typography
-                        variant="caption"
-                        sx={{ display: 'block', p: 1.5, color: ATLAS_PALETTE.warnFg }}
+                        variant='caption2'
+                        sx={{ display: 'block', p: 0.75, color: COLOR.warning.text }}
                     >
                         Showing {files.length} of {totalFiles} changed files.
                     </Typography>

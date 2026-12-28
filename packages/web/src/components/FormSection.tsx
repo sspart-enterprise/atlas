@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface FormSectionProps {
     label: string;
@@ -9,14 +9,14 @@ interface FormSectionProps {
     mb?: number | string | undefined;
 }
 
-export function FormSection({ label, children, mb = 3 }: FormSectionProps) {
+export function FormSection({ label, children, mb = 1.5 }: FormSectionProps) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 3,
+                p: 1.5,
                 mb,
             }}
         >
@@ -24,10 +24,8 @@ export function FormSection({ label, children, mb = 3 }: FormSectionProps) {
                 sx={{
                     fontSize: 11,
                     fontWeight: 600,
-                    color: ATLAS_PALETTE.slate60,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    mb: 2,
+                    color: COLOR.text.secondary,
+                    mb: 1
                 }}
             >
                 {label}
@@ -49,11 +47,11 @@ export function FormRow({ label, children }: FormRowProps) {
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', md: '120px 1fr' },
                 alignItems: { xs: 'flex-start', md: 'center' },
-                gap: { xs: 0.5, md: 2 },
-                py: 1.5,
+                gap: { xs: 0.25, md: 1 },
+                py: 0.75,
             }}
         >
-            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, fontWeight: 500 }}>
+            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, fontWeight: 500 }}>
                 {label}
             </Typography>
             <Box>{children}</Box>

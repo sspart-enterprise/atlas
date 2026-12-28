@@ -30,8 +30,8 @@ export function ShowMoreButton({
 }) {
     if (remaining <= 0) return null;
     return (
-        <Button fullWidth variant="text" onClick={onMore} sx={{ mt: 2, minHeight: TOUCH.cta }}>
-            Show {Math.min(page, remaining)} more of {remaining}
+        <Button fullWidth variant="text" onClick={onMore} sx={{ mt: 1, minHeight: TOUCH.cta }}>
+            {`Show ${Math.min(page, remaining)} more of ${remaining}`}
         </Button>
     );
 }

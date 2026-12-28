@@ -11,7 +11,7 @@ import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { AddFromMarketplaceModal } from './marketplace/AddFromMarketplaceModal.js';
@@ -22,25 +22,23 @@ import { iconOr } from '../theme/icons.js';
 const SECTION_LABEL_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: ATLAS_PALETTE.slate60,
-    mb: 2,
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 const KV_ROW_SX = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    py: 1,
+    py: 0.5,
     fontSize: 13,
 } as const;
 
 function KvRow({ k, v }: { k: string; v: string | number }) {
     return (
         <Box sx={KV_ROW_SX}>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{k}</Typography>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate }}>{String(v)}</Typography>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{k}</Typography>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.primary }}>{String(v)}</Typography>
         </Box>
     );
 }
@@ -112,19 +110,19 @@ export function MarketplaceAgentDetail() {
 
     if (full.isLoading || !id) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 4 }} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Skeleton variant="rectangular" height={48} sx={{ mb: 2 }} />
                 <Skeleton variant="rectangular" height={300} />
             </Box>
         );
     }
     if (full.isError || !full.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Typography sx={{ color: COLOR.error.fg }}>
                     Marketplace agent not found.
                 </Typography>
-                <Button onClick={() => navigate('/agents/marketplace')} sx={{ mt: 2 }}>
+                <Button onClick={() => navigate('/agents/marketplace')} sx={{ mt: 1 }}>
                     Back to marketplace
                 </Button>
             </Box>
@@ -136,7 +134,7 @@ export function MarketplaceAgentDetail() {
     const hasUpgrade = summaryRow?.upgrade_available ?? false;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
                 items={[{ label: 'Marketplace', to: '/agents/marketplace' }, { label: agent.name }]}
             />
@@ -152,10 +150,10 @@ export function MarketplaceAgentDetail() {
                         xs: `"icon name" "buttons buttons"`,
                         sm: 'unset',
                     },
-                    columnGap: { xs: 2, sm: 4 },
-                    rowGap: { xs: 2.5, sm: 0 },
+                    columnGap: { xs: 1, sm: 2 },
+                    rowGap: { xs: 1.25, sm: 0 },
                     alignItems: 'flex-start',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
                 <Box
@@ -183,12 +181,12 @@ export function MarketplaceAgentDetail() {
                 </Box>
                 <Box sx={{ gridArea: { xs: 'name', sm: 'auto' }, minWidth: 0 }}>
                     <Typography
-                        variant="h1"
-                        sx={{ ...PAGE_TITLE_SX, mb: 1, wordBreak: 'break-word' }}
-                    >
+                        variant='h3'
+                        sx={{ ...PAGE_TITLE_SX, mb: 0.5, wordBreak: 'break-word' }}
+                        component='h1'>
                         {agent.name}
                     </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
                         <Chip
                             size="small"
                             label={`v${agent.version}`}
@@ -205,7 +203,7 @@ export function MarketplaceAgentDetail() {
                     sx={{
                         gridArea: { xs: 'buttons', sm: 'auto' },
                         display: 'flex',
-                        gap: 1.5,
+                        gap: 0.75,
                         flexWrap: 'wrap',
                         justifyContent: { xs: 'flex-end', sm: 'flex-start' },
                     }}
@@ -225,10 +223,10 @@ export function MarketplaceAgentDetail() {
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.green,
+                                    bgcolor: COLOR.brand.fill,
                                     boxShadow: 'none',
                                     '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.greenDark,
+                                        bgcolor: COLOR.brand.fillHover,
                                         boxShadow: 'none',
                                     },
                                 }}
@@ -261,32 +259,30 @@ export function MarketplaceAgentDetail() {
                 </Box>
             </Box>
 
-            <CliUnavailableAlert cli={agent.cli} beforeInstall={!isInstalled} sx={{ mb: 3 }} />
+            <CliUnavailableAlert cli={agent.cli} beforeInstall={!isInstalled} sx={{ mb: 1.5 }} />
 
             <Box
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' },
-                    gap: 4,
-                    mt: 5,
+                    gap: 2,
+                    mt: 2.5,
                 }}
             >
                 <Box>
                     {agent.summary && (
-                        <Box sx={{ mb: 4 }}>
+                        <Box sx={{ mb: 2 }}>
                             <Typography
                                 sx={{
                                     fontSize: 11,
                                     fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    mb: 1,
+                                    color: COLOR.text.secondary,
+                                    mb: 0.5
                                 }}
                             >
                                 Summary
                             </Typography>
-                            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70 }}>
+                            <Typography sx={{ fontSize: 14, color: COLOR.text.secondary }}>
                                 {agent.summary}
                             </Typography>
                         </Box>
@@ -296,10 +292,8 @@ export function MarketplaceAgentDetail() {
                             sx={{
                                 fontSize: 11,
                                 fontWeight: 600,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             Prompt
@@ -310,10 +304,10 @@ export function MarketplaceAgentDetail() {
                             role="region"
                             aria-label="Prompt"
                             sx={{
-                                p: 3,
+                                p: 1.5,
                                 borderRadius: 1.5,
-                                border: `1px solid ${ATLAS_PALETTE.slate06}`,
-                                bgcolor: ATLAS_PALETTE.cloud,
+                                border: `1px solid ${COLOR.border.base}`,
+                                bgcolor: COLOR.neutral.bg,
                                 fontFamily: '"JetBrains Mono", monospace',
                                 fontSize: 12,
                                 lineHeight: 1.6,
@@ -333,10 +327,10 @@ export function MarketplaceAgentDetail() {
                         column on mobile. */}
                     <Box
                         sx={{
-                            mt: 5,
+                            mt: 2.5,
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                            gap: 4,
+                            gap: 2,
                         }}
                     >
                         <Box>
@@ -355,10 +349,10 @@ export function MarketplaceAgentDetail() {
                                     role="region"
                                     aria-label="Custom settings"
                                     sx={{
-                                        p: 2.5,
+                                        p: 1.25,
                                         borderRadius: 1.5,
-                                        border: `1px solid ${ATLAS_PALETTE.slate06}`,
-                                        bgcolor: ATLAS_PALETTE.cloud,
+                                        border: `1px solid ${COLOR.border.base}`,
+                                        bgcolor: COLOR.neutral.bg,
                                         fontFamily: '"JetBrains Mono", monospace',
                                         fontSize: 12,
                                         lineHeight: 1.55,
@@ -379,25 +373,23 @@ export function MarketplaceAgentDetail() {
                             sx={{
                                 fontSize: 11,
                                 fontWeight: 600,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
+                                color: COLOR.text.secondary,
+                                mb: 1
                             }}
                         >
                             Quality checklist
                         </Typography>
                         {checklists.length === 0 ? (
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                 None.
                             </Typography>
                         ) : (
-                            <Box component="ol" sx={{ pl: 4, m: 0 }}>
+                            <Box component="ol" sx={{ pl: 2, m: 0 }}>
                                 {checklists.map((c, i) => (
                                     <Box
                                         component="li"
                                         key={i}
-                                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, mb: 1 }}
+                                        sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}
                                     >
                                         {c.label}
                                     </Box>

@@ -25,15 +25,16 @@ import { PageTitleIcon } from '../components/PageTitleIcon.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProbeRunner, useRunner, useUpdateOwnRunnerLabels } from '../hooks/useRunnerDetail.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../utils/itemPath.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { WorkflowRunStatusChip } from './workflows/WorkflowRunStatusChip.js';
 import { NotFound } from './NotFound.js';
 
 const RECHECK_TIMEOUT_MS = 60_000;
-const MONO = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 } as const;
-const MUTED = { fontSize: 13, color: ATLAS_PALETTE.slate60 } as const;
+const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
+const MUTED = { fontSize: 13, color: COLOR.text.secondary } as const;
 
 const CLIS: Array<{ id: keyof CliFixCommands; label: string }> = [
     { id: 'claude', label: 'Claude Code' },
@@ -47,8 +48,8 @@ const CLIS: Array<{ id: keyof CliFixCommands; label: string }> = [
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Paper variant="outlined" component="section" sx={{ p: 2.5, mb: 3 }}>
-            <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, mb: 1.5 }}>
+        <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
+            <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, mb: 0.75 }}>
                 {title}
             </Typography>
             {children}
@@ -59,10 +60,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
     return (
         <TableRow>
-            <TableCell component="th" scope="row" sx={{ ...MUTED, width: 180, borderBottom: 'none', py: 0.5, pl: 0 }}>
+            <TableCell component="th" scope="row" sx={{ ...MUTED, width: 180, borderBottom: 'none', py: 0.25, pl: 0 }}>
                 {label}
             </TableCell>
-            <TableCell sx={{ fontSize: 13, borderBottom: 'none', py: 0.5 }}>{children}</TableCell>
+            <TableCell sx={{ fontSize: 13, borderBottom: 'none', py: 0.25 }}>{children}</TableCell>
         </TableRow>
     );
 }
@@ -78,7 +79,7 @@ function LoginCell({ caps, cli, commands }: { caps: IRunnerCapabilities; cli: ke
             </>
         );
     }
-    return <Box component="span" sx={{ color: ATLAS_PALETTE.slate60 }}>Login not checked</Box>;
+    return <Box component="span" sx={{ color: COLOR.text.secondary }}>Login not checked</Box>;
 }
 
 function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void }) {
@@ -87,7 +88,7 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
     const labels = parseRunnerLabels(text);
     const bad = !runnerLabelsValid(labels);
     return (
-        <Stack spacing={1.5} sx={{ maxWidth: 420 }}>
+        <Stack spacing={0.75} sx={{ maxWidth: 420 }}>
             {update.error && <Alert severity="error">{update.error.message}</Alert>}
             <TextField
                 label="Labels"
@@ -98,7 +99,7 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
                 error={bad}
                 helperText={bad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
             />
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={0.5}>
                 <Button variant="contained" size="small" disabled={bad || update.isPending} onClick={() => update.mutate(labels, { onSuccess: onDone })}>
                     Save
                 </Button>
@@ -140,8 +141,8 @@ export function RunnerDetail() {
     if (error instanceof AtlasApiError && error.status === 404) return <NotFound />;
     if (isLoading || !r) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />}
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />}
             </Box>
         );
     }
@@ -154,10 +155,10 @@ export function RunnerDetail() {
     const tools = [...RUNNER_PROBED_TOOLS, ...extras.sort()];
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb items={[isOwner ? { label: 'My runners', to: '/runners' } : { label: 'All runners', to: '/admin/runners' }, { label: r.name }]} />
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1.5, mb: 4 }}>
-                <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mr: 'auto' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75, mb: 2 }}>
+                <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mr: 'auto' }} component='h1'>
                     <PageTitleIcon name="dns" />
                     {r.name}
                 </Typography>
@@ -181,12 +182,12 @@ export function RunnerDetail() {
                 )}
             </Stack>
             {timedOut && (
-                <Alert severity="warning" sx={{ mb: 3 }} onClose={() => setTimedOut(false)}>
+                <Alert severity="warning" sx={{ mb: 1.5 }} onClose={() => setTimedOut(false)}>
                     The runner did not answer within 60 seconds. Make sure it runs the latest atlas-runner, then press Re-check again.
                 </Alert>
             )}
             {probe.error && (
-                <Alert severity="error" sx={{ mb: 3 }}>
+                <Alert severity="error" sx={{ mb: 1.5 }}>
                     {probe.error.message}
                 </Alert>
             )}
@@ -251,22 +252,22 @@ export function RunnerDetail() {
                         ))}
                     </TableBody>
                 </Table>
-                <Typography sx={{ ...MUTED, fontSize: 12, mt: 1 }}>
+                <Typography sx={{ ...MUTED, fontSize: 12, mt: 0.5 }}>
                     Add more with <Box component="code" sx={MONO}>ATLAS_RUNNER_TOOLS=terraform,kubectl</Box> when you start the runner.
                 </Typography>
             </Section>
 
             <Section title="Environment file">
                 {caps?.env_file && (
-                    <Typography sx={{ ...MONO, mb: 1.5 }} data-testid="runner-env-file">
+                    <Typography sx={{ ...MONO, mb: 0.75 }} data-testid="runner-env-file">
                         {caps.env_file}
                     </Typography>
                 )}
                 {caps && caps.env_keys.length > 0 ? (
                     <>
-                        <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mb: 1 }}>
+                        <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.5 }}>
                             {caps.env_keys.map((k) => (
-                                <Chip key={k} size="small" label={k} variant="outlined" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }} />
+                                <Chip key={k} size="small" label={k} variant="outlined" sx={{ fontFamily: font.mono }} />
                             ))}
                         </Stack>
                         <Typography sx={{ ...MUTED, fontSize: 12 }}>Values stay on this machine. Atlas only sees the names.</Typography>
@@ -286,7 +287,7 @@ export function RunnerDetail() {
                 {editing ? (
                     <LabelsEditor r={r} onDone={() => setEditing(false)} />
                 ) : r.labels.length > 0 ? (
-                    <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap' }}>
                         {r.labels.map((l) => (
                             <Chip key={l} size="small" label={l} variant="outlined" />
                         ))}

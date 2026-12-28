@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, ELEVATION } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface IKpiTileProps {
     label: string;
@@ -23,12 +23,12 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
             sx={{
                 bgcolor: 'background.paper',
                 borderRadius: '8px',
-                boxShadow: ELEVATION.low,
+                boxShadow: COLOR.shadow.xs,
                 borderTop: `3px solid ${dotColor}`,
-                p: { xs: 2.5, sm: 3.5, md: 5 },
+                p: { xs: 1.25, sm: 1.75, md: 2.5 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <Box
                     sx={{
                         width: 8,
@@ -41,7 +41,7 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
                 <Typography
                     sx={{
                         fontSize: '0.8125rem',
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         whiteSpace: { xs: 'normal', md: 'nowrap' },
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -61,9 +61,9 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
                     fontFamily: '"Inter", system-ui, sans-serif',
                     fontSize: { xs: 26, md: 32 },
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     lineHeight: 1.1,
-                    mt: { xs: 1.5, md: 2 },
+                    mt: { xs: 0.75, md: 1 },
                     textAlign: 'center',
                 }}
             >
@@ -72,8 +72,8 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
             <Typography
                 sx={{
                     fontSize: '0.75rem',
-                    color: ATLAS_PALETTE.slate60,
-                    mt: { xs: 1.5, md: 3 },
+                    color: COLOR.text.secondary,
+                    mt: { xs: 0.75, md: 1.5 },
                     whiteSpace: { xs: 'normal', md: 'nowrap' },
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',

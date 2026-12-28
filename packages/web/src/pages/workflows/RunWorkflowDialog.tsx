@@ -12,7 +12,7 @@ import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface ReadyItem {
     id: string;
@@ -50,11 +50,11 @@ export function RunWorkflowDialog({
 
     return (
         <Dialog open onClose={start.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>
+            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
                 Run {workflow.name}
             </DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
             >
                 <TextField
                     select
@@ -72,13 +72,13 @@ export function RunWorkflowDialog({
                     ))}
                 </TextField>
                 {!isLoading && items.length === 0 && (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         No ready tasks in this project. Move a task to Ready to run it here.
                     </Typography>
                 )}
                 {start.error && <Alert severity="error">{start.error.message}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={start.isPending}>
                     Cancel
                 </Button>
@@ -87,9 +87,9 @@ export function RunWorkflowDialog({
                     disabled={!itemId || start.isPending}
                     onClick={() => void handleStart().catch(() => undefined)}
                     sx={{
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {start.isPending ? 'Starting…' : 'Start run'}

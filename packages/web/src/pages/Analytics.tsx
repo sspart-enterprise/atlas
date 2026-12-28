@@ -10,7 +10,7 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useTabParam } from '../hooks/useTabParam.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { TabSkeleton, WINDOW_LABEL } from './analytics/_chrome.js';
 
@@ -77,7 +77,7 @@ export function Analytics() {
             : `the last ${WINDOW_LABEL[window]}`;
 
     return (
-        <Box sx={{ px: { xs: 2, sm: 3, md: 8 }, py: { xs: 3, md: 4 }, minWidth: 0 }}>
+        <Box sx={{ px: { xs: 1, sm: 1.5, md: 4 }, py: { xs: 1.5, md: 2 }, minWidth: 0 }}>
             <PageHeader
                 icon="analytics"
                 title="Analytics"
@@ -103,7 +103,7 @@ export function Analytics() {
                                 value={w}
                                 sx={{
                                     textTransform: 'none',
-                                    px: { xs: 1.25, sm: 2 },
+                                    px: { xs: 0.625, sm: 1 },
                                     whiteSpace: 'nowrap',
                                 }}
                             >
@@ -116,9 +116,9 @@ export function Analytics() {
 
             <Box
                 sx={{
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    mb: { xs: 3, md: 4 },
-                    mt: -3,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
+                    mb: { xs: 1.5, md: 2 },
+                    mt: -1.5,
                 }}
             >
                 <Tabs
@@ -130,17 +130,17 @@ export function Analytics() {
                     // The app's tab style (Notifications): ink indicator and ink selected label.
                     sx={{
                         minHeight: 44,
-                        '& .MuiTabs-indicator': { backgroundColor: ATLAS_PALETTE.slate, height: 2 },
+                        '& .MuiTabs-indicator': { backgroundColor: COLOR.text.primary, height: 2 },
                         '& .MuiTab-root': {
                             minHeight: 44,
                             textTransform: 'none',
                             fontWeight: 500,
                             fontSize: 13,
-                            color: ATLAS_PALETTE.slate60,
-                            px: { xs: 1.5, md: 2 },
-                            '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
+                            color: COLOR.text.secondary,
+                            px: { xs: 0.75, md: 1 },
+                            '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
                         },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
+                        '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
                     }}
                 >
                     {tabs.map((t) => (

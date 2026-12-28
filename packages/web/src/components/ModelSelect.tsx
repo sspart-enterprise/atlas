@@ -6,7 +6,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import type { AgentCli, ICliModel } from '@atlas/shared';
 import { useCliModels } from '../hooks/useCliModels.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 interface Props {
     cli: AgentCli;
@@ -61,9 +62,9 @@ export function ModelSelect({
                   fontSize: 13.5,
                   minWidth: 180,
                   '& .MuiOutlinedInput-input': {
-                      fontFamily: TYPOGRAPHY.fontFamilyMono,
+                      fontFamily: font.mono,
                       fontSize: 12.5,
-                      py: 1,
+                      py: 0.5,
                   },
               };
 
@@ -88,7 +89,7 @@ export function ModelSelect({
                         return (
                             <Typography
                                 component="span"
-                                sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
+                                sx={{ fontSize: 13, color: COLOR.text.secondary }}
                             >
                                 {hasOptions ? 'Pick a model…' : 'No models registered for this CLI'}
                             </Typography>
@@ -109,8 +110,8 @@ export function ModelSelect({
                             <Typography
                                 component="span"
                                 sx={{
-                                    ml: 1,
-                                    color: ATLAS_PALETTE.slate40,
+                                    ml: 0.5,
+                                    color: COLOR.text.secondary,
                                     fontSize: 11,
                                 }}
                             >
@@ -124,7 +125,7 @@ export function ModelSelect({
                         {value}{' '}
                         <Typography
                             component="span"
-                            sx={{ ml: 1, color: ATLAS_PALETTE.slate40, fontSize: 11 }}
+                            sx={{ ml: 0.5, color: COLOR.text.secondary, fontSize: 11 }}
                         >
                             · current (not in registry)
                         </Typography>

@@ -138,7 +138,7 @@ describe('PerformanceTabContent', () => {
         expect(segments.length).toBeGreaterThan(0);
         for (const el of segments) {
             const bg = getComputedStyle(el).background;
-            expect(bg).toMatch(/brandblue/i);
+            expect(bg).toMatch(/brand/);
             expect(bg).not.toMatch(/error/i);
         }
     });

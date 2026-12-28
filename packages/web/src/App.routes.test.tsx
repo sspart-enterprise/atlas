@@ -9,7 +9,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from './test-setup.js';
 import { makeUser } from './test-utils/factories.js';
 import { defaultHandlers } from './test-utils/mock-handlers.js';
-import { ThemeModeProvider } from './components/ThemeModeProvider.js';
+import { AtlasTheme } from './theme/AtlasTheme.js';
 import { App, queryClient } from './App.js';
 
 const { stub } = vi.hoisted(() => ({
@@ -92,9 +92,9 @@ describe('App routes', () => {
 
     it('renders every signed-in route inside the shell', async () => {
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         expect(await screen.findByText('page:Dashboard')).toBeInTheDocument();
         const routes: Array<[string, string]> = [
@@ -175,9 +175,9 @@ describe('App routes', () => {
     it('gives an org member Not found on every Admin route, before the page mounts', async () => {
         server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         expect(await screen.findByText('page:Dashboard')).toBeInTheDocument();
         for (const path of [
@@ -215,9 +215,9 @@ describe('App routes', () => {
     ])('renders %s outside the shell', async (path, page) => {
         window.history.pushState({}, '', path);
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         expect(await screen.findByText(`page:${page}`)).toBeInTheDocument();
         expect(screen.queryByRole('main')).not.toBeInTheDocument();

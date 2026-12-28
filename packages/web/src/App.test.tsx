@@ -9,7 +9,7 @@ import { http, HttpResponse } from 'msw';
 import { render } from '@testing-library/react';
 import { server } from './test-setup.js';
 import { defaultHandlers } from './test-utils/mock-handlers.js';
-import { ThemeModeProvider } from './components/ThemeModeProvider.js';
+import { AtlasTheme } from './theme/AtlasTheme.js';
 import { makeUser } from './test-utils/factories.js';
 import { App, queryClient } from './App.js';
 
@@ -41,9 +41,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.querySelector('img[alt="Atlas"]')).toBeTruthy());
         release();
@@ -71,9 +71,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(dashboardEarly).toBe(true));
         release();
@@ -88,9 +88,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(window.location.pathname).toBe('/setup'));
         expect(await screen.findByText('Set up Atlas')).toBeInTheDocument();
@@ -108,9 +108,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(window.location.pathname).toBe('/login'));
         expect(await screen.findByRole('heading', { name: 'Sign in to Acme' })).toBeInTheDocument();
@@ -131,9 +131,9 @@ describe('App', () => {
                 ...defaultHandlers
             );
             render(
-                <ThemeModeProvider>
+                <AtlasTheme>
                     <App />
-                </ThemeModeProvider>
+                </AtlasTheme>
             );
             await waitFor(() => expect(registerSpy).toHaveBeenCalledWith('/sw.js'), {
                 timeout: 3000,
@@ -151,9 +151,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         // App shell renders; shortcutsOpen starts false. Verify no crash.
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
@@ -166,9 +166,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
 
         // Wait for settings to resolve and shell to mount
@@ -213,9 +213,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
 
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
@@ -242,9 +242,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
 
@@ -262,9 +262,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
         // In desktop mode (isMobile=false), the Topbar is rendered; its "Shortcuts" pill is in the DOM.
@@ -280,9 +280,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
 

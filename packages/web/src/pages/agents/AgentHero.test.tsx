@@ -9,7 +9,7 @@ import { makeAgent } from '../../test-utils/factories.js';
 import { AgentHero } from './AgentHero.js';
 import { getAgentView, getRuntimeStats } from './agentViewModel.js';
 import type { AgentCardMenuActions } from './AgentCardMenu.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 function makeStats() {
     return getRuntimeStats([]);
@@ -278,8 +278,8 @@ describe('AgentHero', () => {
             />
         );
         const label = await screen.findByText('Failed');
-        expect(label).toHaveStyle({ color: ATLAS_PALETTE.error });
-        expect(label.previousElementSibling).toHaveStyle({ background: ATLAS_PALETTE.error });
+        expect(label).toHaveStyle({ color: COLOR.error.fg });
+        expect(label.previousElementSibling).toHaveStyle({ background: COLOR.error.fg });
     });
 
     it('renders lastRunAt relative time when lastRunAt is set (truthy branch)', async () => {

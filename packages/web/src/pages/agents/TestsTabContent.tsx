@@ -34,7 +34,8 @@ import type {
 } from '../../api/types.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
@@ -111,9 +112,9 @@ function batchVerdict(batch: AgentTestBatch): { text: string; dot: string; note?
 function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
     const v = batchVerdict(batch);
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
             <Dot color={v.dot} />
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: ATLAS_PALETTE.slate, whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.text.primary, whiteSpace: 'nowrap' }}>
                 {v.text}
             </Typography>
             {v.note && (
@@ -123,7 +124,7 @@ function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
                             ? 'Passed in some samples, failed in others.'
                             : 'Dispatches that never started. Not counted in the score.'
                     }
-                    sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, whiteSpace: 'nowrap' }}
+                    sx={{ fontSize: 12, color: COLOR.warning.text, whiteSpace: 'nowrap' }}
                 >
                     · {v.note}
                 </Typography>
@@ -135,7 +136,7 @@ function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
 /** One dot per sample, in the order they were taken. Native titles: a Tooltip per dot was the heaviest thing on the page. */
 function SampleDots({ batch }: { batch: AgentTestBatch }) {
     return (
-        <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }} aria-label={`${batch.n_runs} samples`}>
+        <Box sx={{ display: 'flex', gap: 0.25, alignItems: 'center' }} aria-label={`${batch.n_runs} samples`}>
             {batch.runs.map((r) => (
                 <Box
                     key={r.id}
@@ -150,13 +151,13 @@ function SampleDots({ batch }: { batch: AgentTestBatch }) {
     );
 }
 
-const META = { fontSize: 12, color: ATLAS_PALETTE.slate60 } as const;
-const MONO = { fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate70 } as const;
+const META = { fontSize: 12, color: COLOR.text.secondary } as const;
+const MONO = { fontSize: 12, fontFamily: font.mono, color: COLOR.text.secondary } as const;
 
 function BatchRow({ batch }: { batch: AgentTestBatch }) {
     return (
-        <Box sx={{ py: 1.25, borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, '&:first-of-type': { borderTop: 0 } }}>
-            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Box sx={{ py: 0.625, borderTop: `1px solid ${COLOR.border.base}`, '&:first-of-type': { borderTop: 0 } }}>
+            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                 <BatchVerdict batch={batch} />
                 {batch.n_runs > 1 && <SampleDots batch={batch} />}
                 <Typography sx={META}>{relativeTime(batch.created_at)}</Typography>
@@ -164,7 +165,7 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
                 {batch.duration_s_p50 != null && <Typography sx={META}>{batch.duration_s_p50}s median</Typography>}
                 {batch.label && (
                     <Typography
-                        sx={{ ...MONO, fontSize: 11, background: ATLAS_PALETTE.slate06, borderRadius: '4px', px: 1 }}
+                        sx={{ ...MONO, fontSize: 11, background: COLOR.neutral.bg, borderRadius: '4px', px: 0.5 }}
                     >
                         {batch.label}
                     </Typography>
@@ -173,7 +174,7 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
             {/* WHICH expectation was unstable, not merely that something was.
                 "3 of 5 runs" is the part a single verdict cannot express. */}
             {batch.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: ATLAS_PALETTE.dangerFg, mt: 0.5 }}>
+                <Typography key={f.failure} sx={{ fontSize: 12, color: COLOR.error.text, mt: 0.25 }}>
                     • {batch.n_runs > 1 ? `${f.count} of ${batch.n_runs} runs: ` : ''}
                     {f.failure}
                 </Typography>
@@ -193,7 +194,7 @@ function TestHistory({ testId }: { testId: string }) {
                 <BatchRow key={b.batch_id} batch={b} />
             ))}
             {batches.length >= HISTORY_BATCHES && (
-                <Typography sx={{ ...META, pt: 1 }}>Showing the newest {HISTORY_BATCHES} runs.</Typography>
+                <Typography sx={{ ...META, pt: 0.5 }}>Showing the newest {HISTORY_BATCHES} runs.</Typography>
             )}
         </>
     );
@@ -237,21 +238,21 @@ function expectationSummary(e: AgentTest['expectations']): string[] {
  * per-agent — ADR 0023 forbids ranking agents on pass@1.
  */
 const VERDICT_LABEL: Record<QualificationVerdict, { label: string; bg: string; fg: string }> = {
-    qualified: { label: 'QUALIFIED', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    running: { label: 'RUNNING…', bg: ATLAS_PALETTE.accentSoft, fg: ATLAS_PALETTE.accentFg },
-    failing: { label: 'FAILING', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+    qualified: { label: 'QUALIFIED', bg: COLOR.success.bg, fg: COLOR.success.text },
+    running: { label: 'RUNNING…', bg: COLOR.brand.bg, fg: COLOR.brand.text },
+    failing: { label: 'FAILING', bg: COLOR.error.bg, fg: COLOR.error.text },
     // Amber, not red: nothing is known to be wrong, it is that nothing is known.
-    stale: { label: 'STALE', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    blocked: { label: 'BLOCKED', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    never_run: { label: 'NEVER RUN', bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate60 },
-    no_tests: { label: 'NO TESTS', bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate60 },
+    stale: { label: 'STALE', bg: COLOR.warning.bg, fg: COLOR.warning.text },
+    blocked: { label: 'BLOCKED', bg: COLOR.warning.bg, fg: COLOR.warning.text },
+    never_run: { label: 'NEVER RUN', bg: COLOR.neutral.bg, fg: COLOR.text.secondary },
+    no_tests: { label: 'NO TESTS', bg: COLOR.neutral.bg, fg: COLOR.text.secondary },
 };
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ ...META, mb: 0.5 }}>{label}</Typography>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{children}</Typography>
+            <Typography sx={{ ...META, mb: 0.25 }}>{label}</Typography>
+            <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>{children}</Typography>
         </Box>
     );
 }
@@ -276,7 +277,7 @@ function Qualification({
         <InfoPanel
             label="Qualification"
             headerRight={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     <Typography
                         sx={{
                             fontSize: 11,
@@ -285,8 +286,8 @@ function Qualification({
                             color: v.fg,
                             background: v.bg,
                             borderRadius: '6px',
-                            px: 1.5,
-                            py: 0.5,
+                            px: 0.75,
+                            py: 0.25,
                         }}
                     >
                         {v.label}
@@ -325,7 +326,7 @@ function Qualification({
                     <Box
                         sx={{
                             display: 'grid',
-                            gap: 2,
+                            gap: 1,
                             gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' },
                         }}
                     >
@@ -350,12 +351,12 @@ function Qualification({
                     {/* The actionable half of a stale badge. "Something changed"
                         is a shrug; naming the field is a next step. */}
                     {q.stale_reason && (
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, mt: 2 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.warning.text, mt: 1 }}>
                             {q.stale_reason} — re-run to re-qualify.
                         </Typography>
                     )}
                     {q.never_run > 0 && !q.stale_reason && (
-                        <Typography sx={{ ...META, mt: 2 }}>
+                        <Typography sx={{ ...META, mt: 1 }}>
                             {q.never_run} of {q.fixtures} have never run.
                         </Typography>
                     )}
@@ -428,7 +429,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
     };
 
     return (
-        <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, '&:first-of-type': { borderTop: 0 } }}>
+        <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, '&:first-of-type': { borderTop: 0 } }}>
             <Box
                 role="button"
                 tabIndex={0}
@@ -445,26 +446,26 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                     gridTemplateColumns: COLUMNS,
                     gridTemplateAreas: AREAS,
                     alignItems: 'center',
-                    columnGap: 2,
-                    rowGap: 1,
-                    py: 1.5,
-                    px: 1,
-                    mx: -1,
+                    columnGap: 1,
+                    rowGap: 0.5,
+                    py: 0.75,
+                    px: 0.5,
+                    mx: -0.5,
                     borderRadius: '6px',
                     cursor: 'pointer',
-                    '&:hover': { background: ATLAS_PALETTE.cloud },
-                    '&:focus-visible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}`, outlineOffset: '-2px' },
+                    '&:hover': { background: COLOR.neutral.bg },
+                    '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: '-2px' },
                 }}
             >
                 <Box sx={{ gridArea: 'name', minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
                         <Box
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
                                 fontSize: 18,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 transform: open ? 'rotate(90deg)' : 'none',
                                 transition: 'transform 120ms ease',
                             }}
@@ -475,7 +476,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             sx={{
                                 fontSize: 14,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
@@ -485,7 +486,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                         </Typography>
                     </Box>
                     <Box sx={{ pl: '21px' }}>
-                        <Typography sx={{ ...META, mt: 0.25 }}>
+                        <Typography sx={{ ...META, mt: 0.125 }}>
                             {test.item_template.issue_type === 'sub_task' ? 'Sub-task' : 'Task'}: {test.item_template.title}
                             {test.expectations.outcome_kind ? ` · expects ${test.expectations.outcome_kind}` : ''}
                         </Typography>
@@ -494,7 +495,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             <Typography
                                 sx={{
                                     ...META,
-                                    mt: 0.25,
+                                    mt: 0.125,
                                     display: '-webkit-box',
                                     WebkitLineClamp: open ? 'none' : 2,
                                     WebkitBoxOrient: 'vertical',
@@ -506,7 +507,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                         )}
                         {/* Whose fixture this is: it decides whether an upgrade may rewrite it. */}
                         {provenance && (
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40, mt: 0.25 }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.125 }}>
                                 {PROVENANCE[provenance] ?? provenance}
                             </Typography>
                         )}
@@ -524,7 +525,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                 <Typography sx={{ ...MONO, gridArea: 'cost', display: { xs: 'none', md: 'block' } }}>
                     {last && last.cost_usd > 0 ? formatCostUsd(last.cost_usd) : '—'}
                 </Typography>
-                <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'end' }}>
+                <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.25, justifySelf: 'end' }}>
                     <Button
                         size="small"
                         variant="outlined"
@@ -586,14 +587,14 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             setMenuOpen(false);
                             removeTest.mutate(test.id);
                         }}
-                        sx={{ color: ATLAS_PALETTE.dangerFg }}
+                        sx={{ color: COLOR.error.text }}
                     >
                         Delete
                     </MenuItem>
                 </Menu>
             )}
             {open && (
-                <Box sx={{ pl: '21px', pb: 1.5 }}>
+                <Box sx={{ pl: '21px', pb: 0.75 }}>
                     <TestHistory testId={test.id} />
                 </Box>
             )}
@@ -602,15 +603,19 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
 });
 
 function ColumnHeads() {
-    const head = { fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: ATLAS_PALETTE.slate60 } as const;
+    const head = {
+        fontSize: 11,
+        fontWeight: 600,
+        color: COLOR.text.secondary
+    } as const;
     return (
         <Box
             sx={{
                 display: { xs: 'none', md: 'grid' },
                 gridTemplateColumns: COLUMNS.md,
-                columnGap: 2,
-                pb: 1,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                columnGap: 1,
+                pb: 0.5,
+                borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
             <Typography sx={{ ...head, pl: '21px' }}>Test</Typography>
@@ -643,21 +648,21 @@ function StarterTests({
 
     return (
         <InfoPanel label="Ships with this agent">
-            <Typography sx={{ ...META, mb: 1 }}>Add makes your own copy. Upgrades never change it.</Typography>
+            <Typography sx={{ ...META, mb: 0.5 }}>Add makes your own copy. Upgrades never change it.</Typography>
             {available.map((t) => (
                 <Box
                     key={t.id}
                     sx={{
                         display: 'flex',
-                        gap: 2,
+                        gap: 1,
                         alignItems: 'center',
-                        py: 1.5,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        py: 0.75,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{t.name}</Typography>
+                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>{t.name}</Typography>
                         {/* What it asserts; the rationale is a hover, not an essay. */}
                         <Typography title={t.notes} sx={META}>
                             {expectationSummary(t.expectations).join(' · ')}
@@ -722,13 +727,13 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
 
     return (
         // No padding of its own: `AgentDetail` already pads the tab column.
-        <Box sx={{ display: 'grid', gap: 2.5 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60, lineHeight: 1.4 }}>
+        <Box sx={{ display: 'grid', gap: 1.25 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                <Typography variant='caption' sx={{ color: COLOR.text.secondary, lineHeight: 1.4 }}>
                     Tests
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>· {(tests ?? []).length}</Typography>
-                <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>· {(tests ?? []).length}</Typography>
+                <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {/* Where a run makes its throwaway item. Never one of the
                         Owner's projects by default: empty means the Tests sandbox. */}
                     <TextField
@@ -796,7 +801,7 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
             )}
 
             {isLoading ? (
-                <Box sx={{ display: 'grid', gap: 1.5 }}>
+                <Box sx={{ display: 'grid', gap: 0.75 }}>
                     <Skeleton variant="rounded" height={72} />
                     <Skeleton variant="rounded" height={72} />
                 </Box>
@@ -816,8 +821,8 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
             ) : (
                 <Box
                     sx={{
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         p: '16px 18px',
                     }}

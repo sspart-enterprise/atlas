@@ -7,7 +7,7 @@ import {
     type GuardrailCategory,
     type IGuardrailRule,
 } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailRuleRow } from './GuardrailRuleRow.js';
 
 interface Props {
@@ -22,20 +22,20 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
     return (
         <Box
             sx={{
-                bgcolor: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                bgcolor: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
-                mb: 4,
+                p: 2.5,
+                mb: 2,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                 <Box
                     sx={{
                         width: 28,
                         height: 28,
                         borderRadius: '8px',
-                        bgcolor: ATLAS_PALETTE.cloud,
+                        bgcolor: COLOR.neutral.bg,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -46,13 +46,13 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }}
+                        sx={{ fontSize: 16, color: COLOR.brand.fg }}
                     >
                         {meta.icon}
                     </Box>
                 </Box>
                 <Typography
-                    sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate, flex: 1 }}
+                    sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary, flex: 1 }}
                 >
                     {meta.label}
                 </Typography>
@@ -60,19 +60,19 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                     sx={{
                         fontFamily: '"JetBrains Mono", monospace',
                         fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                     }}
                 >
                     {rules.length} rule{rules.length === 1 ? '' : 's'}
                 </Typography>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3, ml: 5 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5, ml: 2.5 }}>
                 {meta.sub}
             </Typography>
 
-            <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, pt: 1 }}>
+            <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, pt: 0.5 }}>
                 {rules.length === 0 ? (
-                    <Box sx={{ py: 4, textAlign: 'center', color: ATLAS_PALETTE.slate40 }}>
+                    <Box sx={{ py: 2, textAlign: 'center', color: COLOR.text.secondary }}>
                         <Typography sx={{ fontSize: 12 }}>
                             No rules in this category yet.
                         </Typography>
@@ -84,7 +84,7 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                 )}
             </Box>
 
-            <Box sx={{ pt: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, mt: 2 }}>
+            <Box sx={{ pt: 1, borderTop: `1px solid ${COLOR.border.base}`, mt: 1 }}>
                 <Button
                     size="small"
                     onClick={onAdd}
@@ -92,7 +92,7 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                     sx={{
                         textTransform: 'none',
                         fontSize: 12,
-                        color: ATLAS_PALETTE.brandBlue,
+                        color: COLOR.brand.fg,
                         fontWeight: 500,
                     }}
                 >

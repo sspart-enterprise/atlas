@@ -9,7 +9,7 @@ import { AgentChip } from './AgentChip.js';
 import { KindIcon } from './KindIcon.js';
 import { LiveDot } from './LiveDot.js';
 import { SortableHeader, type SortDir } from './filterPrimitives.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MobileWorkItemList } from './MobileWorkItemList.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
@@ -41,9 +41,7 @@ const VIRTUALIZE_THRESHOLD = 60;
 const HEADER_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary
 };
 
 export type WorkItemSortKey = 'id' | 'title' | 'updated' | 'status';
@@ -146,17 +144,17 @@ const WorkItemRow = memo(function WorkItemRow({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: gridTemplate,
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'center',
-                px: 5,
+                px: 2.5,
                 height: ROW_HEIGHT_PX,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 cursor: 'pointer',
-                background: isChild ? 'rgba(46,46,46,.015)' : ATLAS_PALETTE.white,
+                background: isChild ? 'rgba(46,46,46,.015)' : COLOR.bg.elevated,
                 transition: 'background 120ms ease',
                 width: '100%',
                 textAlign: 'left',
-                '&:hover, &.Mui-focusVisible': { background: ATLAS_PALETTE.cloud },
+                '&:hover, &.Mui-focusVisible': { background: COLOR.neutral.bg },
             }}
         >
             {showLiveDot ? (
@@ -165,7 +163,7 @@ const WorkItemRow = memo(function WorkItemRow({
                 </Box>
             ) : null}
 
-            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.secondary }}>
                 {row.shortId}
             </Typography>
 
@@ -173,9 +171,9 @@ const WorkItemRow = memo(function WorkItemRow({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     minWidth: 0,
-                    pl: isChild ? 4 : 0,
+                    pl: isChild ? 2 : 0,
                 }}
             >
                 {isChild && (
@@ -184,7 +182,7 @@ const WorkItemRow = memo(function WorkItemRow({
                         sx={{
                             width: 12,
                             height: 1,
-                            background: ATLAS_PALETTE.slate12,
+                            background: COLOR.neutral.bg,
                             flexShrink: 0,
                         }}
                     />
@@ -194,7 +192,7 @@ const WorkItemRow = memo(function WorkItemRow({
                     sx={{
                         fontSize: 14,
                         fontWeight: 500,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -245,7 +243,7 @@ const WorkItemRow = memo(function WorkItemRow({
                 sx={{
                     fontFamily: MONO,
                     fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     textAlign: 'right',
                 }}
             >
@@ -401,8 +399,8 @@ export function WorkItemTable({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -412,25 +410,23 @@ export function WorkItemTable({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 5,
-                        py: 3,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 0.75,
+                        px: 2.5,
+                        py: 1.5,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
                     }}
                 >
                     <Typography
                         sx={{
                             fontSize: 11,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
+                            color: COLOR.text.secondary
                         }}
                     >
                         {title}
                     </Typography>
                     <Typography
-                        sx={{ fontSize: 12, fontFamily: MONO, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 12, fontFamily: MONO, color: COLOR.text.secondary }}
                     >
                         · {rows.length}
                     </Typography>
@@ -445,12 +441,12 @@ export function WorkItemTable({
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: gridTemplate,
-                            columnGap: 3,
+                            columnGap: 1.5,
                             alignItems: 'center',
-                            px: 5,
-                            py: 2.5,
-                            background: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            px: 2.5,
+                            py: 1.25,
+                            background: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {showLiveDot ? <Box /> : null}
@@ -464,8 +460,8 @@ export function WorkItemTable({
                     </Box>
 
                     {rows.length === 0 ? (
-                        <Box sx={{ py: 14, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ py: 7, textAlign: 'center' }}>
+                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                 {emptyMessage ??
                                     (title ? `No ${title.toLowerCase()} yet.` : 'No items.')}
                             </Typography>

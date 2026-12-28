@@ -14,7 +14,7 @@ import {
     useDeleteGuardrailScript,
 } from '../../hooks/useGuardrails.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModal.js';
 
@@ -40,15 +40,15 @@ const ScriptCard = memo(function ScriptCard({
                 justifyContent: 'flex-start',
                 width: '100%',
                 textAlign: 'left',
-                gap: 2,
-                p: 2.5,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                gap: 1,
+                p: 1.25,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: 2,
                 cursor: 'pointer',
-                bgcolor: ATLAS_PALETTE.white,
+                bgcolor: COLOR.bg.elevated,
                 transition: 'border-color 120ms ease, background 120ms ease',
                 '&:hover': {
-                    borderColor: ATLAS_PALETTE.brandBlue,
+                    borderColor: COLOR.brand.mark,
                     bgcolor: 'rgba(0,122,201,.04)',
                 },
             }}
@@ -58,25 +58,25 @@ const ScriptCard = memo(function ScriptCard({
                     width: 32,
                     height: 32,
                     borderRadius: '8px',
-                    bgcolor: ATLAS_PALETTE.slate06,
+                    bgcolor: COLOR.neutral.bg,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
                 }}
             >
-                <TerminalRounded sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }} />
+                <TerminalRounded sx={{ fontSize: 18, color: COLOR.text.secondary }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {script.name}
                 </Typography>
                 <Typography
                     sx={{
                         fontSize: 12,
                         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 0.25,
+                        color: COLOR.text.secondary,
+                        mt: 0.125,
                     }}
                 >
                     check-{script.id}.sh
@@ -85,8 +85,8 @@ const ScriptCard = memo(function ScriptCard({
                     <Typography
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate60,
-                            mt: 0.5,
+                            color: COLOR.text.secondary,
+                            mt: 0.25,
                             lineHeight: 1.5,
                             overflow: 'hidden',
                             display: '-webkit-box',
@@ -155,11 +155,11 @@ export function GuardrailScriptsTab() {
                 sx={{
                     alignItems: { xs: 'stretch', sm: 'center' },
                     justifyContent: 'space-between',
-                    gap: { xs: 1.5, sm: 2 },
-                    mb: 3,
+                    gap: { xs: 0.75, sm: 1 },
+                    mb: 1.5,
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     Shell scripts the reviewer runs as machine-verified evidence checks.{' '}
                     {scripts.length} {scripts.length === 1 ? 'script' : 'scripts'} configured.
                 </Typography>
@@ -184,23 +184,23 @@ export function GuardrailScriptsTab() {
                     onRetry={() => void refetch()}
                 />
             ) : isLoading ? (
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                <Typography variant='caption' sx={{ color: 'text.secondary' }} component='p'>
                     Loading…
                 </Typography>
             ) : scripts.length === 0 ? (
                 <Box
                     sx={{
-                        border: `1px dashed ${ATLAS_PALETTE.slate10}`,
+                        border: `1px dashed ${COLOR.border.base}`,
                         borderRadius: 2,
-                        p: 5,
+                        p: 2.5,
                         textAlign: 'center',
                         color: 'text.secondary',
                     }}
                 >
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
+                    <Typography variant='h6' sx={{ fontWeight: 600, mb: 0.5 }} component='h6'>
                         No scripts yet
                     </Typography>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
+                    <Typography variant='caption' sx={{ mb: 1 }} component='p'>
                         Add a shell script the reviewer will run to verify compliance. Each script
                         needs a paired bash + PowerShell body.
                     </Typography>
@@ -217,7 +217,7 @@ export function GuardrailScriptsTab() {
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        gap: 2,
+                        gap: 1,
                     }}
                 >
                     {scripts.map((s) => (

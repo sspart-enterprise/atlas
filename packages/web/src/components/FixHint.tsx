@@ -5,7 +5,8 @@ import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import type { IFailureHint } from '@atlas/shared';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 /**
  * The fix for a failure (ADR 0049): what is wrong, what to do, the command to run and where to go.
@@ -26,7 +27,7 @@ export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
         }
     };
     return (
-        <Box data-testid="fix-hint" sx={{ fontSize: 12.5, lineHeight: 1.55, mt: 0.5, flexBasis: '100%' }}>
+        <Box data-testid="fix-hint" sx={{ fontSize: 12.5, lineHeight: 1.55, mt: 0.25, flexBasis: '100%' }}>
             <Box sx={{ fontWeight: 600 }}>{hint.message}</Box>
             <Box>
                 <Box component="span" sx={{ fontWeight: 600 }}>
@@ -43,14 +44,14 @@ export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
                 )}
             </Box>
             {hint.command && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, mt: 0.25 }}>
                     <Box
                         component="code"
                         sx={{
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontSize: 12,
-                            px: 1,
-                            py: 0.25,
+                            px: 0.5,
+                            py: 0.125,
                             borderRadius: 1,
                             bgcolor: 'action.hover',
                             overflowWrap: 'anywhere',
@@ -58,8 +59,8 @@ export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
                     >
                         {hint.command}
                     </Box>
-                    <IconButton size="small" aria-label={copied ? 'Copied' : 'Copy command'} onClick={() => void copy(hint.command ?? '')} sx={{ p: 0.25 }}>
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+                    <IconButton size="small" aria-label={copied ? 'Copied' : 'Copy command'} onClick={() => void copy(hint.command ?? '')} sx={{ p: 0.125 }}>
+                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16, color: COLOR.text.secondary }}>
                             {copied ? 'check' : 'content_copy'}
                         </Box>
                     </IconButton>

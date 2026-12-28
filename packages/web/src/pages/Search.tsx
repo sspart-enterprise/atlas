@@ -9,7 +9,7 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useProjectLabels } from '../hooks/useProjectLabels.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSearch, useTranscriptSearch, useDebouncedValue } from '../hooks/useSearch.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { SearchModeToggle, type SearchMode } from './search/SearchModeToggle.js';
 import { SearchFilterBuilder } from './search/SearchFilterBuilder.js';
 import { SearchQueryInput } from './search/SearchQueryInput.js';
@@ -153,33 +153,33 @@ export function Search() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="search"
                 title="Search"
                 subtitle={
                     <>
                         Across{' '}
-                        <Box component="b" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        <Box component="b" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                             tasks
                         </Box>
                         ,{' '}
-                        <Box component="b" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        <Box component="b" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                             sub-tasks
                         </Box>
                         ,{' '}
-                        <Box component="b" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        <Box component="b" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                             prompts
                         </Box>
                         , and{' '}
-                        <Box component="b" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                        <Box component="b" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                             conversation history
                         </Box>
                         .
                         {isFetching || isFetchingTranscripts ? (
                             <Box
                                 component="span"
-                                sx={{ ml: 1, fontSize: 12, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ ml: 0.5, fontSize: 12, color: COLOR.text.secondary }}
                             >
                                 · searching…
                             </Box>
@@ -192,7 +192,7 @@ export function Search() {
             {/* Filters mode only: Query mode searches what its own query says (bare words are text),
                 so this box would take typing that changes nothing. */}
             {mode === 'filters' && (
-                <Box sx={{ mb: 4 }}>
+                <Box sx={{ mb: 2 }}>
                     <SearchTextInput
                         value={filters.text}
                         onChange={(next) => setFilters((prev) => ({ ...prev, text: next }))}
@@ -227,7 +227,7 @@ export function Search() {
             )}
 
             {isError || transcriptsFailed ? (
-                <Alert severity="error" sx={{ mb: 2 }}>
+                <Alert severity="error" sx={{ mb: 1 }}>
                     Search failed, so some matches may be missing. Try again.
                 </Alert>
             ) : null}

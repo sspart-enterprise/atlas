@@ -56,13 +56,14 @@ test('accent: two picks persist across reload', async ({ page, request }) => {
 
 test('theme: dark survives a reload, then back to light', async ({ page }) => {
     await goto(page, '/settings');
-    const group = page.getByRole('radiogroup', { name: 'Theme mode' });
-    await group.getByRole('radio', { name: /Dark/ }).click();
+    const theme = page.getByRole('group', { name: 'Theme' });
+    const saved = async () => (await page.context().cookies()).find((c) => c.name === 'ss_theme')?.value;
+    await theme.getByRole('button', { name: 'Dark' }).click();
     await page.reload();
-    expect(await page.evaluate(() => localStorage.getItem('atlas.themeMode'))).toBe('dark');
-    await expect(page.getByRole('radiogroup', { name: 'Theme mode' }).getByRole('radio', { name: /Dark/ })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radiogroup', { name: 'Theme mode' }).getByRole('radio', { name: /Light/ }).click();
-    expect(await page.evaluate(() => localStorage.getItem('atlas.themeMode'))).toBe('light');
+    expect(await saved()).toBe('dark');
+    await expect(theme.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    await theme.getByRole('button', { name: 'Light' }).click();
+    expect(await saved()).toBe('light');
 });
 
 test('the workspace folder is not a Profile field any more', async ({ page }) => {

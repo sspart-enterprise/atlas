@@ -31,7 +31,7 @@ function Digest() {
             { onError: (e: Error) => toast.show({ message: 'Could not save the digest', detail: e.message }) }
         );
     return (
-        <Stack direction="row" spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <FormControlLabel
                 control={<Switch checked={!!data?.enabled} disabled={!data || save.isPending} onChange={(e) => apply(e.target.checked)} />}
                 label="Morning digest"
@@ -59,7 +59,7 @@ function Memory() {
     }, [data]);
     const dirty = !!data && body !== data.body_md;
     return (
-        <Stack spacing={2}>
+        <Stack spacing={1}>
             <TextField
                 label="What the assistant remembers about you"
                 multiline
@@ -70,7 +70,7 @@ function Memory() {
                 helperText={`${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.`}
                 error={body.length > 4000}
             />
-            <Stack direction="row" spacing={2}>
+            <Stack direction="row" spacing={1}>
                 <Button
                     variant="contained"
                     disabled={!dirty || body.length > 4000 || save.isPending}
@@ -99,7 +99,7 @@ export function AssistantPrefsSection() {
             title="Atlas Assistant"
             subtitle="The digest is a short morning summary from the assistant (what needs you, failed runs, reminders due), sent to your Telegram or Slack, or to Chat. It runs in your timezone and uses your daily allowance."
         >
-            <Stack spacing={4}>
+            <Stack spacing={2}>
                 <Digest />
                 <Memory />
             </Stack>

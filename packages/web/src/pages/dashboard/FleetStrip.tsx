@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { ATLAS_PALETTE, ELEVATION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
@@ -23,7 +23,7 @@ const MAX_DOTS = 40;
 function Cell({
     value,
     unit,
-    valueColor = ATLAS_PALETTE.slate,
+    valueColor = COLOR.text.primary,
     adornment,
     children,
     sx,
@@ -36,8 +36,8 @@ function Cell({
     sx?: object;
 }) {
     return (
-        <Box sx={{ minWidth: 0, px: { xs: 4, sm: 5 }, py: 4, ...sx }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 2 }}>
+        <Box sx={{ minWidth: 0, px: { xs: 2, sm: 2.5 }, py: 2, ...sx }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1 }}>
                 {adornment}
                 <Typography
                     component="span"
@@ -54,12 +54,12 @@ function Cell({
                 </Typography>
                 <Typography
                     component="span"
-                    sx={{ fontSize: 13, fontWeight: 500, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 13, fontWeight: 500, color: COLOR.text.secondary }}
                 >
                     {unit}
                 </Typography>
             </Box>
-            <Box sx={{ mt: 2, minHeight: 18, display: 'flex', alignItems: 'center' }}>
+            <Box sx={{ mt: 1, minHeight: 18, display: 'flex', alignItems: 'center' }}>
                 {children}
             </Box>
         </Box>
@@ -77,7 +77,7 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
     const working = agents.filter((a) => busy.has(a.id)).length;
     const live = liveCount > 0;
 
-    const divider = `1px solid ${ATLAS_PALETTE.slate08}`;
+    const divider = `1px solid ${COLOR.border.base}`;
 
     return (
         <Paper
@@ -87,7 +87,7 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
             sx={{
                 bgcolor: 'background.paper',
                 borderRadius: '8px',
-                boxShadow: ELEVATION.low,
+                boxShadow: COLOR.shadow.xs,
                 display: 'grid',
                 gridTemplateColumns: {
                     xs: 'minmax(0, 1fr) minmax(0, 1fr)',
@@ -120,17 +120,17 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
                                 height: 8,
                                 borderRadius: '2px',
                                 bgcolor: busy.has(a.id)
-                                    ? ATLAS_PALETTE.success
-                                    : ATLAS_PALETTE.slate12,
+                                    ? COLOR.success.fill
+                                    : COLOR.neutral.bg,
                             }}
                         />
                     ))}
                     {agents.length > MAX_DOTS && (
-                        <Typography sx={{ ml: 1, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ ml: 0.5, fontSize: 12, color: COLOR.text.secondary }}>
                             +{agents.length - MAX_DOTS}
                         </Typography>
                     )}
-                    <Typography sx={{ ml: 2, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ ml: 1, fontSize: 12, color: COLOR.text.secondary }}>
                         {working > 0 ? `${working} working` : 'all idle'}
                     </Typography>
                 </Box>
@@ -139,7 +139,7 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
             <Cell
                 value={String(liveCount)}
                 unit={liveCount === 1 ? 'run live' : 'runs live'}
-                valueColor={live ? ATLAS_PALETTE.success : ATLAS_PALETTE.slate40}
+                valueColor={live ? COLOR.success.fg : COLOR.text.secondary}
                 adornment={
                     live ? (
                         <Box sx={{ alignSelf: 'center', display: 'flex' }}>
@@ -153,13 +153,13 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
                 }
                 sx={{ borderRight: divider }}
             >
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     {live ? 'Agents at work right now' : 'All quiet right now'}
                 </Typography>
             </Cell>
 
             <Cell value={spend ? formatCostUsd(spend.usd) : '—'} unit="this month">
-                <Typography noWrap sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Typography noWrap sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     {spend
                         ? `${spend.runs} ${spend.runs === 1 ? 'run' : 'runs'}, ${formatTokenCount(spend.tokens)} tokens`
                         : 'No spend yet this month'}

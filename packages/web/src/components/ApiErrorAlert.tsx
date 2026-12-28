@@ -157,7 +157,7 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
                   <>
                       {hint.fix}
                       {hint.command && (
-                          <Box component="code" sx={{ display: 'block', mt: 0.5, fontFamily: 'mono', fontSize: 12 }}>
+                          <Box component="code" sx={{ display: 'block', mt: 0.25, fontFamily: 'mono', fontSize: 12 }}>
                               {hint.command}
                           </Box>
                       )}
@@ -176,7 +176,7 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
             sx={{ '& .MuiAlert-message': { fontSize: 12.5, width: '100%' }, ...sx }}
             action={cta ?? actionSlot}
         >
-            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 600, mb: 0.5 }}>
+            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 600, mb: 0.25 }}>
                 {contextLabel ? `${contextLabel} — ${title}` : title}
             </AlertTitle>
             <Box sx={{ fontSize: 12.5, lineHeight: 1.55 }}>{detail}</Box>

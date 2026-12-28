@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 type RowKind = 'eq' | 'add' | 'del';
 interface DiffRow {
@@ -96,35 +96,35 @@ export function DiffViewer({ from, to, maxHeight = 320 }: Props) {
     return (
         <Box
             sx={{
-                border: `1px solid ${ATLAS_PALETTE.slate06}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: 1.5,
                 overflow: 'auto',
                 maxHeight,
-                bgcolor: ATLAS_PALETTE.surfaceRaised,
+                bgcolor: COLOR.bg.elevated,
                 fontFamily: '"JetBrains Mono", monospace',
                 fontSize: 12,
                 lineHeight: 1.55,
             }}
         >
             {!hasChanges ? (
-                <Box sx={{ p: 3, color: ATLAS_PALETTE.slate60 }}>No changes.</Box>
+                <Box sx={{ p: 1.5, color: COLOR.text.secondary }}>No changes.</Box>
             ) : (
                 rows.map((r, idx) => {
                     const bg =
                         r.kind === 'add'
-                            ? ATLAS_PALETTE.successSoft
+                            ? COLOR.success.bg
                             : r.kind === 'del'
-                              ? ATLAS_PALETTE.dangerSoft
+                              ? COLOR.error.bg
                               : 'transparent';
                     const sigil = r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ' ';
-                    const numColor = ATLAS_PALETTE.slate60;
+                    const numColor = COLOR.text.secondary;
                     return (
                         <Box
                             key={idx}
                             sx={{
                                 display: 'flex',
                                 bgcolor: bg,
-                                px: 1,
+                                px: 0.5,
                                 whiteSpace: 'pre',
                             }}
                         >
@@ -133,7 +133,7 @@ export function DiffViewer({ from, to, maxHeight = 320 }: Props) {
                                     width: 36,
                                     color: numColor,
                                     textAlign: 'right',
-                                    pr: 1,
+                                    pr: 0.5,
                                     flexShrink: 0,
                                 }}
                             >
@@ -144,7 +144,7 @@ export function DiffViewer({ from, to, maxHeight = 320 }: Props) {
                                     width: 36,
                                     color: numColor,
                                     textAlign: 'right',
-                                    pr: 1,
+                                    pr: 0.5,
                                     flexShrink: 0,
                                 }}
                             >
@@ -176,8 +176,7 @@ export function JsonDiff({ from, to, maxHeight }: JsonDiffProps) {
 
 export function NoChangeNotice() {
     return (
-        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, fontStyle: 'italic' }}>
-            No changes.
-        </Typography>
+        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, fontStyle: 'italic' }}>No changes.
+                    </Typography>
     );
 }

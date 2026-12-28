@@ -3,7 +3,7 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { isSafeHref } from '../utils/safeHref.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -20,7 +20,7 @@ const MONO = '"JetBrains Mono", monospace';
 //   images.
 const isJiraAttachment = (src: string): boolean => /^\/api\/jira-attachments\/[^/?#]+$/.test(src);
 
-const body = { fontSize: 13.5, lineHeight: 1.7, color: ATLAS_PALETTE.slate80 } as const;
+const body = { fontSize: 13.5, lineHeight: 1.7, color: COLOR.text.secondary } as const;
 
 const components: Components = {
     // Real headings, one level under the card title (h2): # → h3, ## → h4,
@@ -31,9 +31,9 @@ const components: Components = {
             sx={{
                 fontSize: 20,
                 fontWeight: 700,
-                color: ATLAS_PALETTE.slate,
-                mt: 4,
-                mb: 2,
+                color: COLOR.text.primary,
+                mt: 2,
+                mb: 1,
                 letterSpacing: '-0.01em',
                 '&:first-of-type': { mt: 0 },
             }}
@@ -47,12 +47,10 @@ const components: Components = {
             sx={{
                 fontSize: 12,
                 fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: ATLAS_PALETTE.purple,
-                mt: 4,
-                mb: 1.5,
-                '&:first-of-type': { mt: 0 },
+                color: COLOR.brand.fg,
+                mt: 2,
+                mb: 0.75,
+                '&:first-of-type': { mt: 0 }
             }}
         >
             {children}
@@ -62,7 +60,7 @@ const components: Components = {
     h4: ({ children }) => <Heading level="h6" size={13.5}>{children}</Heading>,
     h5: ({ children }) => <Heading level="h6" size={13}>{children}</Heading>,
     h6: ({ children }) => <Heading level="h6" size={13}>{children}</Heading>,
-    p: ({ children }) => <Typography sx={{ ...body, mb: 2, '&:last-of-type': { mb: 0 } }}>{children}</Typography>,
+    p: ({ children }) => <Typography sx={{ ...body, mb: 1, '&:last-of-type': { mb: 0 } }}>{children}</Typography>,
     ul: ({ children }) => <List component="ul">{children}</List>,
     ol: ({ children, start }) => (
         <List component="ol" {...(start !== undefined ? { start } : {})}>
@@ -75,7 +73,7 @@ const components: Components = {
         </Box>
     ),
     strong: ({ children }) => (
-        <Box component="strong" sx={{ fontWeight: 700, color: ATLAS_PALETTE.slate }}>
+        <Box component="strong" sx={{ fontWeight: 700, color: COLOR.text.primary }}>
             {children}
         </Box>
     ),
@@ -84,7 +82,7 @@ const components: Components = {
             {children}
         </Box>
     ),
-    hr: () => <Box component="hr" sx={{ border: 0, borderTop: `1px solid ${ATLAS_PALETTE.slate10}`, my: 2 }} />,
+    hr: () => <Box component="hr" sx={{ border: 0, borderTop: `1px solid ${COLOR.border.base}`, my: 1 }} />,
     // Fenced code: keep every line and its whitespace (CLI / test output is
     // the common agent payload), scroll sideways instead of wrapping.
     pre: ({ children }) => (
@@ -95,19 +93,19 @@ const components: Components = {
             tabIndex={0}
             sx={{
                 m: 0,
-                mb: 2,
-                p: 1.5,
+                mb: 1,
+                p: 0.75,
                 // Long CLI / test output scrolls inside the block instead of
                 // pushing the rest of the thread off screen.
                 maxHeight: 420,
                 overflow: 'auto',
                 overflowWrap: 'normal',
-                background: ATLAS_PALETTE.slate08,
+                background: COLOR.neutral.bg,
                 borderRadius: '6px',
                 fontFamily: MONO,
                 fontSize: 12.5,
                 lineHeight: 1.6,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
                 '& code': { background: 'none', p: 0, fontSize: 'inherit' },
             }}
         >
@@ -120,10 +118,10 @@ const components: Components = {
             sx={{
                 fontFamily: MONO,
                 fontSize: '0.9em',
-                background: ATLAS_PALETTE.slate08,
-                color: ATLAS_PALETTE.slate,
-                px: 0.75,
-                py: 0.25,
+                background: COLOR.neutral.bg,
+                color: COLOR.text.primary,
+                px: 0.375,
+                py: 0.125,
                 borderRadius: '4px',
             }}
         >
@@ -133,7 +131,7 @@ const components: Components = {
     // Wide tables scroll inside their own box instead of pushing the page
     // past the viewport on a phone.
     table: ({ children }) => (
-        <Box tabIndex={0} sx={{ overflowX: 'auto', mb: 2 }}>
+        <Box tabIndex={0} sx={{ overflowX: 'auto', mb: 1 }}>
             <Box
                 component="table"
                 sx={{
@@ -141,14 +139,14 @@ const components: Components = {
                     fontSize: 13,
                     overflowWrap: 'normal',
                     '& th, & td': {
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        px: 1.25,
-                        py: 0.75,
+                        border: `1px solid ${COLOR.border.base}`,
+                        px: 0.625,
+                        py: 0.375,
                         textAlign: 'left',
                         verticalAlign: 'top',
-                        color: ATLAS_PALETTE.slate80,
+                        color: COLOR.text.secondary,
                     },
-                    '& th': { fontWeight: 600, color: ATLAS_PALETTE.slate, background: ATLAS_PALETTE.slate08 },
+                    '& th': { fontWeight: 600, color: COLOR.text.primary, background: COLOR.neutral.bg },
                 }}
             >
                 {children}
@@ -164,10 +162,10 @@ const components: Components = {
                 href={href}
                 {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 sx={{
-                    color: ATLAS_PALETTE.purple,
+                    color: COLOR.brand.fg,
                     textDecoration: 'underline',
                     textUnderlineOffset: '2px',
-                    '&:hover': { color: ATLAS_PALETTE.purple, textDecorationThickness: '2px' },
+                    '&:hover': { color: COLOR.brand.fg, textDecorationThickness: '2px' },
                 }}
             >
                 {children}
@@ -198,20 +196,20 @@ const components: Components = {
                         maxWidth: '100%',
                         maxHeight: 360,
                         borderRadius: '6px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                     }}
                 />
             </Box>
         );
     },
     input: ({ checked }) => (
-        <Box component="input" type="checkbox" checked={Boolean(checked)} disabled readOnly sx={{ mr: 0.75 }} />
+        <Box component="input" type="checkbox" checked={Boolean(checked)} disabled readOnly sx={{ mr: 0.375 }} />
     ),
 };
 
 function Heading({ level, size, children }: { level: 'h5' | 'h6'; size: number; children: ReactNode }) {
     return (
-        <Typography component={level} sx={{ fontSize: size, fontWeight: 600, color: ATLAS_PALETTE.slate, mt: 3, mb: 1, '&:first-of-type': { mt: 0 } }}>
+        <Typography component={level} sx={{ fontSize: size, fontWeight: 600, color: COLOR.text.primary, mt: 1.5, mb: 0.5, '&:first-of-type': { mt: 0 } }}>
             {children}
         </Typography>
     );
@@ -222,7 +220,7 @@ function List({ component, children, start }: { component: 'ul' | 'ol'; children
         <Box
             component={component}
             {...(start !== undefined ? { start } : {})}
-            sx={{ pl: 3, my: 1.5, display: 'flex', flexDirection: 'column', gap: 1, '& ul, & ol': { my: 0.5 } }}
+            sx={{ pl: 1.5, my: 0.75, display: 'flex', flexDirection: 'column', gap: 0.5, '& ul, & ol': { my: 0.25 } }}
         >
             {children}
         </Box>
@@ -315,10 +313,10 @@ function Quote({ source }: { source: string }) {
             component="blockquote"
             sx={{
                 m: 0,
-                mb: 2,
-                pl: 2,
-                borderLeft: `3px solid ${ATLAS_PALETTE.slate10}`,
-                '& p': { mb: 1 },
+                mb: 1,
+                pl: 1,
+                borderLeft: `3px solid ${COLOR.border.base}`,
+                '& p': { mb: 0.5 },
                 '& p:last-of-type': { mb: 0 },
             }}
         >

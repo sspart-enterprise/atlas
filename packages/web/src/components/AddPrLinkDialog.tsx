@@ -16,7 +16,7 @@ import {
     githubPrUrlRe,
     gitlabMrUrlRe,
 } from '../utils/githubUrls.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     open: boolean;
@@ -86,20 +86,20 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                 paper: { sx: { width: 520, maxWidth: '90vw', borderRadius: 2 } },
             }}
         >
-            <Box sx={{ p: 3 }}>
+            <Box sx={{ p: 1.5 }}>
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        mb: 2,
+                        mb: 1,
                     }}
                 >
                     <Box>
                         <Typography id="add-pr-link-title" sx={{ fontSize: 16, fontWeight: 600 }}>
                             Add PR link
                         </Typography>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Attach a pull request or merge request from a configured git host.
                         </Typography>
                     </Box>
@@ -131,7 +131,7 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                         htmlInput: { 'aria-label': 'Pull request URL' },
                     }}
                 />
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5, mt: 0.5 }}>
                     <Button
                         onClick={handleClose}
                         disabled={createLink.isPending}

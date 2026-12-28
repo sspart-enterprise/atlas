@@ -15,7 +15,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useToast } from '../hooks/useToast.js';
 import { api } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { CredentialsEmptyState } from './credentials/CredentialsEmptyState.js';
 import { CredentialsTable, daysUntilExpiry } from './credentials/CredentialsTable.js';
 import { type CredentialModalMode } from './credentials/CredentialModal.js';
@@ -75,7 +75,7 @@ export function Credentials() {
                     justifyContent: 'center',
                 }}
             >
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -93,7 +93,7 @@ export function Credentials() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="password"
                 title="Service credentials"
@@ -125,11 +125,11 @@ export function Credentials() {
             ) : (
                 <>
                     <Alert
-                        icon={<LockOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                        icon={<LockOutlined sx={{ color: COLOR.brand.fg }} />}
                         sx={{
-                            mb: 4,
-                            bgcolor: ATLAS_PALETTE.cloud,
-                            color: ATLAS_PALETTE.slate,
+                            mb: 2,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
                             border: `1px solid rgba(0,122,201,.12)`,
                             alignItems: 'center',
                             '& .MuiAlert-icon': { alignSelf: 'center', py: 0 },
@@ -166,16 +166,16 @@ export function Credentials() {
                 <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete credential?</DialogTitle>
                 <DialogContent>
                     <Typography
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, lineHeight: 1.6 }}
+                        sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
                     >
                         This will not affect projects already cloned — but new clones using this
                         credential will fail until you replace it.
                     </Typography>
                 </DialogContent>
-                <DialogActions sx={{ p: 4 }}>
+                <DialogActions sx={{ p: 2 }}>
                     <Button
                         onClick={() => setDeleteId(null)}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                     >
                         Cancel
                     </Button>

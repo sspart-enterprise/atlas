@@ -7,7 +7,7 @@ import Typography from '@mui/material/Typography';
 import type { IJiraStatusMap, IProject, IssueStatus } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -123,17 +123,17 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mt: 4,
+                p: 2,
+                mt: 2,
             }}
         >
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
                 Status mapping
             </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5, mb: 3 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25, mb: 1.5 }}>
                 Which Jira statuses mean each Atlas status on this project's board, comma-separated.
                 Only issues in a Draft or Ready status import (leave Draft empty if your board has
                 no backlog column); moving one to Ready in Jira queues it; Atlas moves the Jira
@@ -142,28 +142,28 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                 Ready status; to ignore Jira's status, don't save one (or use Clear mapping).
             </Typography>
             {!project.jira_status_map && (
-                <Alert severity="info" sx={{ mb: 3 }}>
+                <Alert severity="info" sx={{ mb: 1.5 }}>
                     Not set: Jira's status is ignored and every issue the JQL finds imports.
                 </Alert>
             )}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {ROWS.map((r) => (
                     <Box
                         key={r.status}
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', sm: '160px 1fr' },
-                            gap: { xs: 1, sm: 3 },
+                            gap: { xs: 0.5, sm: 1.5 },
                             alignItems: 'start',
                         }}
                     >
-                        <Box sx={{ pt: { sm: 1 } }}>
+                        <Box sx={{ pt: { sm: 0.5 } }}>
                             <Typography
-                                sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                                sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                             >
                                 {r.label}
                             </Typography>
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 {r.hint}
                             </Typography>
                         </Box>
@@ -182,7 +182,7 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                     </Box>
                 ))}
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 3 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
                 {project.jira_status_map && (
                     <Button
                         color="error"

@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     /** Number of currently-selected catalog agents. */
@@ -25,7 +25,7 @@ export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Pro
     const ghostButton = {
         textTransform: 'none' as const,
         fontWeight: 500,
-        color: ATLAS_PALETTE.white,
+        color: COLOR.brand.onFill,
         '&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
     };
 
@@ -35,18 +35,18 @@ export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Pro
                 position: 'sticky',
                 bottom: 16,
                 zIndex: 10,
-                mt: 4,
+                mt: 2,
                 mx: 'auto',
                 maxWidth: 640,
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: 1.5,
-                px: 3,
-                py: 1.5,
+                gap: 0.75,
+                px: 1.5,
+                py: 0.75,
                 borderRadius: 2,
-                bgcolor: ATLAS_PALETTE.slate,
-                color: ATLAS_PALETTE.white,
+                bgcolor: COLOR.text.primary,
+                color: COLOR.text.inverse,
                 boxShadow: '0 8px 28px rgba(0,0,0,0.18)',
             }}
         >
@@ -68,9 +68,9 @@ export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Pro
                 sx={{
                     textTransform: 'none',
                     fontWeight: 600,
-                    bgcolor: ATLAS_PALETTE.green,
+                    bgcolor: COLOR.brand.fill,
                     boxShadow: 'none',
-                    '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                 }}
             >
                 {busy ? 'Adding…' : 'Add selected'}

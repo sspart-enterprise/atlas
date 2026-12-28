@@ -35,7 +35,7 @@ export function RunnerPicker({ value, onChange, disabled = false, requiredTools 
     if (isLoading) return null;
     if (online.length === 0) {
         return (
-            <Alert severity="warning" sx={{ mb: 3 }}>
+            <Alert severity="warning" sx={{ mb: 1.5 }}>
                 No runner online. Start <code>atlas-runner run</code> on your machine, or{' '}
                 <Link component={RouterLink} to="/runners">
                     add a runner
@@ -58,7 +58,7 @@ export function RunnerPicker({ value, onChange, disabled = false, requiredTools 
                     ? `${picked.name} lacks ${pickedMissing.join(', ')}: setup steps that need them will fail there.`
                     : 'The terminal runs on this machine, with its git, gh and CLI logins.'
             }
-            sx={{ mb: 3 }}
+            sx={{ mb: 1.5 }}
         >
             {online.map((r) => (
                 <MenuItem key={r.id} value={r.id}>

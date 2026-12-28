@@ -16,7 +16,7 @@ interface Props {
 
 function OverviewTabSkeleton() {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box
                 sx={{
                     display: 'grid',
@@ -25,7 +25,7 @@ function OverviewTabSkeleton() {
                         sm: 'minmax(0, 1fr) minmax(0, 1fr)',
                         lg: 'repeat(3, minmax(0, 1fr))',
                     },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 {[1, 2, 3].map((i) => (

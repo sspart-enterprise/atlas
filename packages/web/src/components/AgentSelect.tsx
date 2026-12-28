@@ -4,7 +4,7 @@ import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { SdlcRole } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
 
 // Searchable assignee picker used by TaskNew.
@@ -66,7 +66,7 @@ export function AgentSelect({
                 id: 'OWNER',
                 name: ownerName,
                 designation: 'Owner',
-                accent_color: ATLAS_PALETTE.slate,
+                accent_color: COLOR.text.primary,
             });
         }
         const suggested: AgentSelectOption[] = [];
@@ -115,7 +115,7 @@ export function AgentSelect({
                     placeholder={placeholder ?? 'Pick an assignee…'}
                     sx={{
                         '& .MuiOutlinedInput-root': {
-                            background: ATLAS_PALETTE.white,
+                            background: COLOR.bg.elevated,
                             fontSize: 13,
                             fontFamily: '"Inter", system-ui, sans-serif',
                         },
@@ -132,8 +132,8 @@ export function AgentSelect({
                                         height: 12,
                                         borderRadius: '50%',
                                         background: selected.accent_color,
-                                        ml: 1,
-                                        mr: 0.5,
+                                        ml: 0.5,
+                                        mr: 0.25,
                                         flexShrink: 0,
                                     }}
                                 />
@@ -159,8 +159,8 @@ export function AgentSelect({
                         sx={{
                             display: 'flex !important',
                             alignItems: 'center',
-                            gap: 1.5,
-                            py: 1,
+                            gap: 0.75,
+                            py: 0.5,
                         }}
                     >
                         <Box
@@ -177,7 +177,7 @@ export function AgentSelect({
                                 sx={{
                                     fontSize: 13,
                                     fontWeight: 500,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     lineHeight: 1.3,
                                 }}
                             >
@@ -186,7 +186,7 @@ export function AgentSelect({
                             <Typography
                                 sx={{
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     lineHeight: 1.3,
                                 }}
                             >

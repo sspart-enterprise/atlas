@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IssueType } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { StatusPill } from './StatusPill.js';
@@ -52,19 +52,19 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                 flexDirection: { xs: 'column', sm: 'row' },
                 alignItems: { xs: 'stretch', sm: 'center' },
                 justifyContent: 'space-between',
-                gap: { xs: 1.5, sm: 3 },
-                py: 2.5,
-                px: 3,
-                mx: -3,
+                gap: { xs: 0.75, sm: 1.5 },
+                py: 1.25,
+                px: 1.5,
+                mx: -1.5,
                 minHeight: 72,
                 cursor: 'pointer',
                 transition: 'background 150ms ease',
-                '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
-                '&:active': { bgcolor: ATLAS_PALETTE.slate06 },
-                '&:not(:last-of-type)': { borderBottom: `1px solid ${ATLAS_PALETTE.slate06}` },
+                '&:hover': { bgcolor: COLOR.neutral.bg },
+                '&:active': { bgcolor: COLOR.neutral.bg },
+                '&:not(:last-of-type)': { borderBottom: `1px solid ${COLOR.border.base}` },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, minWidth: 0, flex: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, minWidth: 0, flex: 1 }}>
                 <Box sx={{ mt: '2px', flexShrink: 0 }}>
                     <KindIcon kind={row.issue_type} size={16} />
                 </Box>
@@ -73,7 +73,7 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                         sx={{
                             fontFamily: MONO_FONT,
                             fontSize: '0.6875rem',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             letterSpacing: '0.02em',
                         }}
                     >
@@ -82,7 +82,7 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                     <Typography
                         sx={{
                             fontSize: 14,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             // Wrap title on mobile (two-line clamp) so the
                             // entire row reads as a self-contained card.
                             // Truncate to a single line on desktop where the
@@ -94,7 +94,7 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                             textOverflow: 'ellipsis',
                             whiteSpace: { xs: 'normal', sm: 'nowrap' },
                             lineHeight: 1.4,
-                            mt: 0.5,
+                            mt: 0.25,
                         }}
                     >
                         {row.title}
@@ -109,21 +109,21 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                     flexDirection: { xs: 'row', sm: 'column' },
                     alignItems: { xs: 'center', sm: 'flex-end' },
                     justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-                    gap: { xs: 2, sm: 1 },
+                    gap: { xs: 1, sm: 0.5 },
                     flexShrink: 0,
-                    pl: { xs: 5, sm: 0 }, // align under the title on mobile
+                    pl: { xs: 2.5, sm: 0 }, // align under the title on mobile
                 }}
             >
                 <StatusPill status={row.status} />
                 {duration && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                         <Box
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
                                 fontSize: 14,
-                                color: overdue ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate60,
+                                color: overdue ? COLOR.warning.fg : COLOR.text.secondary,
                             }}
                         >
                             schedule
@@ -132,7 +132,7 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                             sx={{
                                 fontFamily: MONO_FONT,
                                 fontSize: '0.6875rem',
-                                color: overdue ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate60,
+                                color: overdue ? COLOR.warning.fg : COLOR.text.secondary,
                             }}
                         >
                             {duration}

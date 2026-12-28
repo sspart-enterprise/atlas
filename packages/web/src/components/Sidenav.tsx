@@ -5,7 +5,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
 import { prefetchRoute } from '../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../hooks/useDraftGuard.js';
@@ -206,10 +206,10 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 minWidth: width,
                 transition: 'width 150ms ease, min-width 150ms ease',
                 height: '100vh',
-                background: ATLAS_PALETTE.sideBg,
+                background: COLOR.bg.elevated,
                 display: 'flex',
                 flexDirection: 'column',
-                borderRight: `1px solid ${ATLAS_PALETTE.sideBorder}`,
+                borderRight: `1px solid ${COLOR.border.base}`,
                 overflow: 'hidden',
                 flexShrink: 0,
             }}
@@ -222,8 +222,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     alignItems: 'center',
                     justifyContent: collapsed ? 'center' : 'flex-start',
                     gap: '10px',
-                    px: collapsed ? 0 : 4,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.sideBorder}`,
+                    px: collapsed ? 0 : 2,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     flexShrink: 0,
                 }}
             >
@@ -248,7 +248,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                         sx={{
                             fontSize: 14,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.sideTextStrong,
+                            color: COLOR.text.primary,
                             letterSpacing: '-0.01em',
                         }}
                     >
@@ -258,24 +258,22 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
             </Box>
 
             {/* Nav Groups */}
-            <Box sx={{ flex: 1, overflow: 'auto', py: 2 }}>
+            <Box sx={{ flex: 1, overflow: 'auto', py: 1 }}>
                 {groups.map((group, groupIndex) => (
-                    <Box key={group.group} sx={{ px: collapsed ? 2 : 3, mb: 1 }}>
+                    <Box key={group.group} sx={{ px: collapsed ? 1 : 1.5, mb: 0.5 }}>
                         {collapsed ? (
                             groupIndex > 0 && (
-                                <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder, my: 2 }} />
+                                <Divider sx={{ borderColor: COLOR.border.base, my: 1 }} />
                             )
                         ) : (
                             <Typography
                                 sx={{
                                     fontSize: 11,
                                     fontWeight: 500,
-                                    letterSpacing: '0.06em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.sideMuted,
-                                    py: 3,
-                                    px: 2,
-                                    display: 'block',
+                                    color: COLOR.text.tertiary,
+                                    py: 1.5,
+                                    px: 1,
+                                    display: 'block'
                                 }}
                             >
                                 {group.group}
@@ -321,34 +319,34 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: collapsed ? 'center' : 'flex-start',
-                                            px: 2,
+                                            px: 1,
                                             borderRadius: '8px',
                                             cursor: 'pointer',
                                             position: 'relative',
                                             color: isActive
-                                                ? ATLAS_PALETTE.sideTextStrong
-                                                : ATLAS_PALETTE.sideText,
+                                                ? COLOR.text.primary
+                                                : COLOR.text.secondary,
                                             fontWeight: isActive ? 500 : 400,
                                             background: isActive
-                                                ? ATLAS_PALETTE.sideActiveBg
+                                                ? COLOR.brand.bg
                                                 : 'transparent',
                                             // Mercury active-row recipe: subtle card lift on the
                                             // recessed sidebar surface instead of a colour fill.
                                             boxShadow: isActive
-                                                ? `0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px ${ATLAS_PALETTE.sideBorder}`
+                                                ? `0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px ${COLOR.border.base}`
                                                 : 'none',
                                             transition: 'all 150ms ease',
                                             '&:hover': {
                                                 background: isActive
-                                                    ? ATLAS_PALETTE.sideActiveBg
-                                                    : ATLAS_PALETTE.slate08,
-                                                color: ATLAS_PALETTE.sideTextStrong,
+                                                    ? COLOR.brand.bg
+                                                    : COLOR.neutral.bg,
+                                                color: COLOR.text.primary,
                                             },
-                                            mb: 0.5,
+                                            mb: 0.25,
                                             overflow: 'hidden',
                                             textDecoration: 'none',
                                             '&:focus-visible': {
-                                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                                outline: `2px solid ${COLOR.brand.mark}`,
                                                 outlineOffset: -2,
                                             },
                                         }}
@@ -362,7 +360,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                                     top: 6,
                                                     bottom: 6,
                                                     width: 3,
-                                                    background: ATLAS_PALETTE.sideTextStrong,
+                                                    background: COLOR.text.primary,
                                                     borderRadius: '0 3px 3px 0',
                                                 }}
                                             />
@@ -395,7 +393,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                                     width: 8,
                                                     height: 8,
                                                     borderRadius: '50%',
-                                                    background: ATLAS_PALETTE.error,
+                                                    background: COLOR.error.fill,
                                                 }}
                                             />
                                         )}
@@ -403,7 +401,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                             <>
                                                 <Typography
                                                     sx={{
-                                                        ml: 3,
+                                                        ml: 1.5,
                                                         flex: 1,
                                                         fontSize: 13,
                                                         fontWeight: 'inherit',
@@ -430,9 +428,9 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                                                         fontSize: '0.6875rem',
                                                                         fontWeight: 600,
                                                                         letterSpacing: '0.02em',
-                                                                        color: ATLAS_PALETTE.onAccent,
+                                                                        color: COLOR.brand.onFill,
                                                                         background:
-                                                                            ATLAS_PALETTE.error,
+                                                                            COLOR.error.fill,
                                                                         padding: '2px 8px',
                                                                         borderRadius: '9999px',
                                                                         fontVariantNumeric:
@@ -452,10 +450,10 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                                                         '"JetBrains Mono", monospace',
                                                                     fontSize: '0.6875rem',
                                                                     fontWeight: 400,
-                                                                    color: ATLAS_PALETTE.sideMuted,
+                                                                    color: COLOR.text.tertiary,
                                                                     textAlign: 'right',
                                                                     flexShrink: 0,
-                                                                    ml: 2,
+                                                                    ml: 1,
                                                                 }}
                                                             >
                                                                 {count}
@@ -476,10 +474,10 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 <Typography
                     sx={{
                         fontSize: 11,
-                        color: ATLAS_PALETTE.sideMuted,
+                        color: COLOR.text.tertiary,
                         textAlign: 'center',
-                        px: 4,
-                        py: 3,
+                        px: 2,
+                        py: 1.5,
                         lineHeight: 1.5,
                     }}
                 >
@@ -489,7 +487,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                         type="button"
                         onClick={() => go('/about')}
                         sx={{
-                            color: ATLAS_PALETTE.sideText,
+                            color: COLOR.text.secondary,
                             fontWeight: 500,
                             background: 'none',
                             border: 'none',
@@ -505,7 +503,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 </Typography>
             )}
 
-            <Divider sx={{ borderColor: ATLAS_PALETTE.sideBorder }} />
+            <Divider sx={{ borderColor: COLOR.border.base }} />
 
             {/* Account and the collapse toggle share the bottom row; stacked on the rail. */}
             <Box
@@ -513,8 +511,8 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     display: 'flex',
                     flexDirection: collapsed ? 'column' : 'row',
                     alignItems: 'center',
-                    gap: 1,
-                    p: collapsed ? 2 : 3,
+                    gap: 0.5,
+                    p: collapsed ? 1 : 1.5,
                 }}
             >
                 <Box sx={{ flex: 1, minWidth: 0, width: collapsed ? 'auto' : undefined }}>
@@ -530,7 +528,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                         aria-expanded={!collapsed}
                         data-testid="sidenav-toggle"
-                        sx={{ color: ATLAS_PALETTE.sideMuted }}
+                        sx={{ color: COLOR.text.tertiary }}
                     >
                         <Box
                             component="span"

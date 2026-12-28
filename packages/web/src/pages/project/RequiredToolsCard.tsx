@@ -13,7 +13,7 @@ import { RUNNER_PROBED_TOOLS, RunnerToolNameSchema } from '@atlas/shared';
 import { useProject, useUpdateProject } from '../../hooks/useProjects.js';
 import { useRunners } from '../../hooks/useRunners.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -33,19 +33,19 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
     const dirty = tools.join(',') !== saved.join(',');
     const mine = (runners ?? []).filter((r) => !r.revoked_at);
     return (
-        <Paper variant="outlined" component="section" sx={{ p: 2.5, mb: 3 }}>
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+        <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
+            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
                 Required tools
             </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5, mb: 2 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25, mb: 1 }}>
                 Tasks in this project only run on runners that have these. Runners report what they have on their page.
             </Typography>
             {update.error && (
-                <Alert severity="error" sx={{ mb: 2 }}>
+                <Alert severity="error" sx={{ mb: 1 }}>
                     {update.error.message}
                 </Alert>
             )}
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'flex-start' } }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
                 <Autocomplete
                     multiple
                     freeSolo
@@ -72,11 +72,11 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                 </Button>
             </Stack>
             {saved.length > 0 && mine.length > 0 && (
-                <Box component="ul" aria-label="My runners" sx={{ listStyle: 'none', m: 0, mt: 2, p: 0 }}>
+                <Box component="ul" aria-label="My runners" sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}>
                     {mine.map((r) => {
                         const missing = saved.filter((t) => !r.capabilities?.tools || !Object.hasOwn(r.capabilities.tools, t));
                         return (
-                            <Box component="li" key={r.id} sx={{ fontSize: 13, py: 0.25 }}>
+                            <Box component="li" key={r.id} sx={{ fontSize: 13, py: 0.125 }}>
                                 <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover">
                                     {r.name}
                                 </Link>
@@ -84,7 +84,7 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                                 {missing.length === 0 ? (
                                     'has all'
                                 ) : (
-                                    <Box component="span" sx={{ color: ATLAS_PALETTE.amber }}>
+                                    <Box component="span" sx={{ color: COLOR.warning.fg }}>
                                         missing {missing.join(', ')}
                                     </Box>
                                 )}

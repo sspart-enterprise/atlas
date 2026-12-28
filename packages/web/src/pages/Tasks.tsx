@@ -24,7 +24,7 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProjectRoles } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { IssueStatus, ITaskListItem, IWorkflow } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -39,8 +39,7 @@ const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'),
 // recently done (`DONE_LIST_CAP` in the API), never load here.
 function OlderDoneHint() {
     return (
-        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textAlign: 'center', mt: 2 }}>
-            Older done Tasks are in{' '}
+        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, textAlign: 'center', mt: 1 }}>Older done Tasks are in{' '}
             <Link component={RouterLink} to="/search" underline="always">
                 Search
             </Link>
@@ -80,13 +79,13 @@ function BulkBar({
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
+                gap: 1.5,
                 flexWrap: 'wrap',
-                mb: 3,
-                px: 4,
-                py: 2,
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mb: 1.5,
+                px: 2,
+                py: 1,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
             }}
         >
@@ -96,7 +95,7 @@ function BulkBar({
                 {selected} selected
             </Typography>
             {projectId === null ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     Select Tasks from one project to queue them together.
                 </Typography>
             ) : (
@@ -110,11 +109,11 @@ function BulkBar({
                         }
                         sx={{
                             height: 32,
-                            px: 1.5,
+                            px: 0.75,
                             borderRadius: '8px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            background: ATLAS_PALETTE.white,
-                            color: ATLAS_PALETTE.slate,
+                            border: `1px solid ${COLOR.border.base}`,
+                            background: COLOR.bg.elevated,
+                            color: COLOR.text.primary,
                             fontSize: 13,
                             fontFamily: 'inherit',
                         }}
@@ -220,7 +219,7 @@ export function Tasks() {
     }
 
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
     const filtered = useMemo(() => {
         return scopedTasks.filter((e) => {
@@ -276,7 +275,7 @@ export function Tasks() {
     const readyCount = filtered.filter((t) => t.status === 'ready').length;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="flag"
                 title="Tasks"
@@ -332,7 +331,7 @@ export function Tasks() {
             />
 
             {isLoading ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {[1, 2, 3, 4, 5].map((i) => (
                         <Skeleton
                             key={i}

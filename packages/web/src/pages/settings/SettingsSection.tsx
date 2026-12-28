@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     title?: string;
@@ -14,11 +14,11 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
-                mb: 4,
+                p: 2.5,
+                mb: 2,
                 ...sx,
             }}
         >
@@ -28,8 +28,8 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
                         display: 'flex',
                         alignItems: 'flex-start',
                         justifyContent: 'space-between',
-                        gap: 3,
-                        mb: subtitle ? 1 : 4,
+                        gap: 1.5,
+                        mb: subtitle ? 0.5 : 2,
                     }}
                 >
                     {title && (
@@ -37,7 +37,7 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
                             sx={{
                                 fontSize: 20,
                                 fontWeight: 700,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 lineHeight: 1.3,
                                 letterSpacing: '-0.005em',
                             }}
@@ -50,7 +50,7 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
             )}
             {subtitle && (
                 <Typography
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 5, lineHeight: 1.5 }}
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 2.5, lineHeight: 1.5 }}
                 >
                     {subtitle}
                 </Typography>

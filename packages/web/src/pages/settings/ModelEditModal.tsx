@@ -7,7 +7,7 @@ import Typography from '@mui/material/Typography';
 import type { ICliModel, AgentCli } from '@atlas/shared';
 import { useCreateCliModel, useUpdateCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -96,33 +96,33 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
             maxWidth="sm"
             fullWidth
             slotProps={{
-                paper: { sx: { borderRadius: '14px', m: 2 } },
+                paper: { sx: { borderRadius: '14px', m: 1 } },
             }}
         >
-            <Box sx={{ p: 5 }}>
+            <Box sx={{ p: 2.5 }}>
                 <Typography
                     id="model-edit-title"
                     sx={{
                         fontSize: 18,
                         fontWeight: 700,
-                        color: ATLAS_PALETTE.slate,
-                        mb: 1,
+                        color: COLOR.text.primary,
+                        mb: 0.5,
                     }}
                 >
                     {isEdit ? 'Edit model' : 'Add model'}
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 4 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 2 }}>
                     {cliLabel}
                 </Typography>
 
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <Box>
                         <Typography
                             sx={{
                                 fontSize: 13,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                mb: 1,
+                                color: COLOR.text.primary,
+                                mb: 0.5,
                             }}
                         >
                             Model name
@@ -152,8 +152,8 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                             sx={{
                                 fontSize: 13,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                mb: 1,
+                                color: COLOR.text.primary,
+                                mb: 0.5,
                             }}
                         >
                             Note
@@ -172,11 +172,11 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                     </Box>
                 </Box>
 
-                <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', mt: 5 }}>
+                <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', mt: 2.5 }}>
                     <Button
                         onClick={onClose}
                         disabled={pending}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                     >
                         Cancel
                     </Button>

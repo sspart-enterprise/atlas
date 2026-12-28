@@ -13,7 +13,7 @@ import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -63,9 +63,9 @@ interface ShapeProps {
 }
 
 function ShapeIcon({ kind, size = 32, selected }: ShapeProps & { kind: LayoutKind }) {
-    const fg = selected ? ATLAS_PALETTE.onAccent : ATLAS_PALETTE.slate;
-    const bg = selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.surfaceRaised;
-    const stroke = selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate30;
+    const fg = selected ? COLOR.brand.onFill : COLOR.text.primary;
+    const bg = selected ? COLOR.text.primary : COLOR.bg.elevated;
+    const stroke = selected ? COLOR.text.primary : COLOR.border.control;
     const cell = (x: number, y: number, w: number, h: number): ReactElement => (
         <rect
             key={`${x}-${y}-${w}-${h}`}
@@ -302,9 +302,9 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                     aria-haspopup="menu"
                     aria-expanded={open}
                     sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '6px',
-                        p: 0.5,
+                        p: 0.25,
                     }}
                 >
                     <ShapeIcon kind={value} size={28} />
@@ -327,9 +327,9 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                     paper: {
                         sx: {
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            p: 1,
-                            mt: 0.5,
+                            border: `1px solid ${COLOR.border.base}`,
+                            p: 0.5,
+                            mt: 0.25,
                         },
                     },
 
@@ -340,7 +340,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                     role="menu"
                     aria-label="Pane layout"
                     onKeyDown={onKeyDown}
-                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, outline: 'none' }}
+                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.375, outline: 'none' }}
                 >
                     {groupedRows.map(({ paneCount, kinds, startIndex }) => (
                         <Box
@@ -350,21 +350,19 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                         >
                             <Typography
                                 aria-hidden
-                                variant="caption"
+                                variant='caption2'
                                 sx={{
                                     display: 'block',
                                     fontSize: 9,
                                     fontWeight: 700,
-                                    color: ATLAS_PALETTE.slate60,
-                                    letterSpacing: 0.8,
-                                    px: 0.5,
-                                    mb: 0.25,
-                                    textTransform: 'uppercase',
+                                    color: COLOR.text.secondary,
+                                    px: 0.25,
+                                    mb: 0.125
                                 }}
                             >
                                 {paneCount}
                             </Typography>
-                            <Box sx={{ display: 'flex', gap: 0.5 }}>
+                            <Box sx={{ display: 'flex', gap: 0.25 }}>
                                 {kinds.map((kind, offset) => {
                                     const idx = startIndex + offset;
                                     const selected = kind === value;
@@ -380,7 +378,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                 tabIndex={idx === focusIndex ? 0 : -1}
                                                 onClick={() => commit(kind)}
                                                 sx={{
-                                                    p: 0.75,
+                                                    p: 0.375,
                                                     borderRadius: 1,
                                                     // Selected-item ring — matches MUI's
                                                     // MenuItem 'selected' visual so users
@@ -393,7 +391,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                         bgcolor: 'rgba(0,0,0,0.06)',
                                                     },
                                                     '&:focus-visible': {
-                                                        outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                                        outline: `2px solid ${COLOR.brand.mark}`,
                                                         outlineOffset: 1,
                                                     },
                                                 }}

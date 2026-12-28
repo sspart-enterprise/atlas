@@ -39,7 +39,7 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
             <DialogTitle>New SCIM token</DialogTitle>
             <DialogContent>
                 {secret ? (
-                    <Stack spacing={2} sx={{ pt: 1 }}>
+                    <Stack spacing={1} sx={{ pt: 0.5 }}>
                         <CopyField label="Token" value={secret} />
                         <Alert severity="warning">
                             Copy this token into your identity provider now. You won't see it again.
@@ -51,8 +51,8 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                     <Stack
                         component="form"
                         id="scim-token-form"
-                        spacing={2}
-                        sx={{ pt: 1 }}
+                        spacing={1}
+                        sx={{ pt: 0.5 }}
                         onSubmit={(e) => {
                             e.preventDefault();
                             create.mutate(label.trim());
@@ -101,17 +101,17 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
     const [revoking, setRevoking] = useState<IScimToken | null>(null);
 
     return (
-        <Paper variant="outlined" sx={{ p: 3 }}>
-            <Stack spacing={2}>
+        <Paper variant="outlined" sx={{ p: 1.5 }}>
+            <Stack spacing={1}>
                 <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
                     SCIM provisioning
                 </Typography>
                 <Typography
-                    variant="body2"
+                    variant='caption'
                     sx={{
                         color: 'text.secondary',
                     }}
-                >
+                    component='p'>
                     Your identity provider creates, updates and deactivates people through SCIM 2.0.
                     Deactivating someone there signs them out of Atlas and revokes their runners at
                     once.

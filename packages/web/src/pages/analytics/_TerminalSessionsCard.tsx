@@ -4,7 +4,8 @@ import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
@@ -79,10 +80,10 @@ const NO_SUBAGENT_COST: ReadonlySet<AgentCli> = new Set<AgentCli>(['copilot', 'c
 const CLI_ACCENT: Record<AgentCli, string> = {
     claude: '#6366F1',
     copilot: '#22C55E',
-    ollama: ATLAS_PALETTE.amber,
-    codex: ATLAS_PALETTE.slate60,
-    gemini: ATLAS_PALETTE.cerulean,
-    opencode: ATLAS_PALETTE.eggplant,
+    ollama: COLOR.warning.fg,
+    codex: COLOR.text.secondary,
+    gemini: COLOR.brand.fg,
+    opencode: COLOR.brand.fg,
 };
 
 function relativeShort(iso: string): string {
@@ -121,10 +122,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 <Box
                     sx={{
                         textAlign: 'center',
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontFamily: MONO,
                         fontSize: 12,
-                        py: 4,
+                        py: 2,
                     }}
                 >
                     — no terminal sessions for {monthLabel} —
@@ -151,10 +152,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                    gap: 2,
-                    mb: 4,
-                    pb: 3,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    gap: 1,
+                    mb: 2,
+                    pb: 1.5,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <MetricTile
@@ -192,14 +193,14 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', lg: '1fr 1.2fr' },
-                    gap: 4,
+                    gap: 2,
                     '& > *': { minWidth: 0 },
                 }}
             >
                 {/* By CLI */}
                 <Box>
                     <Eyebrow>Split by CLI</Eyebrow>
-                    <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                         {byCli.map((r) => {
                             const pct =
                                 totalCliCost > 0 ? (r.total_cost_usd / totalCliCost) * 100 : 0;
@@ -210,10 +211,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             display: 'flex',
                                             alignItems: 'baseline',
                                             justifyContent: 'space-between',
-                                            mb: 0.75,
+                                            mb: 0.375,
                                         }}
                                     >
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                             <Box
                                                 sx={{
                                                     width: 8,
@@ -226,7 +227,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 sx={{
                                                     fontSize: 13,
                                                     fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                 }}
                                             >
                                                 {CLI_LABEL[r.cli]}
@@ -235,7 +236,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 sx={{
                                                     fontFamily: MONO,
                                                     fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    color: COLOR.text.secondary,
                                                 }}
                                             >
                                                 {r.session_count} session
@@ -247,7 +248,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 fontFamily: MONO,
                                                 fontSize: 12.5,
                                                 fontWeight: 700,
-                                                color: ATLAS_PALETTE.slate,
+                                                color: COLOR.text.primary,
                                                 fontVariantNumeric: 'tabular-nums',
                                             }}
                                         >
@@ -255,8 +256,8 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             <Box
                                                 component="span"
                                                 sx={{
-                                                    ml: 1,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    ml: 0.5,
+                                                    color: COLOR.text.secondary,
                                                     fontSize: 10.5,
                                                 }}
                                             >
@@ -270,7 +271,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             position: 'relative',
                                             height: 8,
                                             borderRadius: '999px',
-                                            background: ATLAS_PALETTE.slate06,
+                                            background: COLOR.neutral.bg,
                                             overflow: 'hidden',
                                         }}
                                     >
@@ -293,10 +294,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                         {byCli.length === 0 && (
                             <Typography
                                 sx={{
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    py: 2,
+                                    py: 1,
                                 }}
                             >
                                 no CLI breakdown
@@ -308,7 +309,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 {/* Top sessions table */}
                 <Box>
                     <Eyebrow>Top sessions by cost</Eyebrow>
-                    <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                    <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.375 }}>
                         {topSessions.slice(0, 5).map((s) => {
                             const isOpen = expanded.has(s.session_id);
                             const hasSubagents = s.subagents.length > 0;
@@ -319,11 +320,11 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             display: 'grid',
                                             gridTemplateColumns: '1fr auto auto auto',
                                             alignItems: 'center',
-                                            gap: 1.5,
-                                            p: 1.5,
+                                            gap: 0.75,
+                                            p: 0.75,
                                             borderRadius: '10px',
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            background: ATLAS_PALETTE.surfaceRaised,
+                                            border: `1px solid ${COLOR.border.base}`,
+                                            background: COLOR.bg.elevated,
                                             transition:
                                                 'border-color 160ms ease, background 160ms ease',
                                             '&:hover': {
@@ -345,7 +346,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 sx={{
                                                     fontSize: 13,
                                                     fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                     overflow: 'hidden',
                                                     textOverflow: 'ellipsis',
                                                     whiteSpace: 'nowrap',
@@ -357,8 +358,8 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 sx={{
                                                     fontFamily: MONO,
                                                     fontSize: 10.5,
-                                                    color: ATLAS_PALETTE.slate40,
-                                                    mt: 0.25,
+                                                    color: COLOR.text.secondary,
+                                                    mt: 0.125,
                                                 }}
                                             >
                                                 {s.project_name ?? 'Standalone'} ·{' '}
@@ -391,7 +392,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 fontFamily: MONO,
                                                 fontSize: 13,
                                                 fontWeight: 700,
-                                                color: ATLAS_PALETTE.slate,
+                                                color: COLOR.text.primary,
                                                 fontVariantNumeric: 'tabular-nums',
                                                 textAlign: 'right',
                                                 minWidth: 60,
@@ -408,8 +409,8 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             size="small"
                                             sx={{
                                                 color: hasSubagents
-                                                    ? ATLAS_PALETTE.slate60
-                                                    : ATLAS_PALETTE.slate30,
+                                                    ? COLOR.text.secondary
+                                                    : COLOR.text.tertiary,
                                                 width: 28,
                                                 height: 28,
                                             }}
@@ -439,10 +440,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                         {topSessions.length === 0 && (
                             <Typography
                                 sx={{
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    py: 2,
+                                    py: 1,
                                 }}
                             >
                                 no sessions yet
@@ -469,7 +470,7 @@ function MetricTile({
     return (
         <Box
             sx={{
-                pl: 2,
+                pl: 1,
                 borderLeft: `2px solid ${accent}`,
             }}
         >
@@ -478,20 +479,18 @@ function MetricTile({
                     fontFamily: MONO,
                     fontSize: 10.5,
                     fontWeight: 600,
-                    letterSpacing: '0.18em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate40,
+                    color: COLOR.text.secondary
                 }}
             >
                 {label}
             </Typography>
             <Typography
                 sx={{
-                    fontFamily: TYPOGRAPHY.fontFamily,
+                    fontFamily: font.family,
                     fontSize: 22,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    mt: 0.5,
+                    color: COLOR.text.primary,
+                    mt: 0.25,
                     lineHeight: 1.1,
                     fontVariantNumeric: 'tabular-nums',
                 }}
@@ -503,8 +502,8 @@ function MetricTile({
                     sx={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 0.5,
+                        color: COLOR.text.secondary,
+                        mt: 0.25,
                     }}
                 >
                     {sub}
@@ -524,15 +523,15 @@ function SubagentPanel({
     return (
         <Box
             sx={{
-                ml: 2,
-                mt: -0.25,
-                mb: 0.5,
-                pl: 2,
-                py: 1.5,
+                ml: 1,
+                mt: -0.125,
+                mb: 0.25,
+                pl: 1,
+                py: 0.75,
                 borderLeft: `2px solid ${CLI_ACCENT[cli]}44`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 0.75,
+                gap: 0.375,
             }}
         >
             {subagents.map((sa) => {
@@ -545,7 +544,7 @@ function SubagentPanel({
                             display: 'grid',
                             gridTemplateColumns: '1fr auto',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                         }}
                     >
                         <Box sx={{ minWidth: 0 }}>
@@ -553,7 +552,7 @@ function SubagentPanel({
                                 sx={{
                                     fontSize: 12.5,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
                                     whiteSpace: 'nowrap',
@@ -564,15 +563,15 @@ function SubagentPanel({
                                     <Box
                                         component="span"
                                         sx={{
-                                            ml: 1,
-                                            px: 0.75,
-                                            py: 0.1,
+                                            ml: 0.5,
+                                            px: 0.375,
+                                            py: 0.05,
                                             borderRadius: '4px',
                                             fontFamily: MONO,
                                             fontSize: 9.5,
                                             fontWeight: 500,
-                                            color: ATLAS_PALETTE.slate60,
-                                            background: ATLAS_PALETTE.slate06,
+                                            color: COLOR.text.secondary,
+                                            background: COLOR.neutral.bg,
                                             verticalAlign: 'middle',
                                         }}
                                     >
@@ -585,8 +584,8 @@ function SubagentPanel({
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 10.5,
-                                        color: ATLAS_PALETTE.slate40,
-                                        mt: 0.25,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.125,
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
                                         whiteSpace: 'nowrap',
@@ -600,7 +599,7 @@ function SubagentPanel({
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 fontVariantNumeric: 'tabular-nums',
                                 textAlign: 'right',
                             }}
@@ -609,7 +608,7 @@ function SubagentPanel({
                                 ? formatCostUsd(sa.cost_usd)
                                 : '—'}
                             {totalTokens > 0 && (
-                                <Box component="span" sx={{ color: ATLAS_PALETTE.slate40, ml: 1 }}>
+                                <Box component="span" sx={{ color: COLOR.text.secondary, ml: 0.5 }}>
                                     {formatTokenCount(totalTokens)} tok
                                 </Box>
                             )}
@@ -620,10 +619,10 @@ function SubagentPanel({
             {NO_SUBAGENT_COST.has(cli) && (
                 <Typography
                     sx={{
-                        mt: 0.5,
+                        mt: 0.25,
                         fontFamily: MONO,
                         fontSize: 10,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                     }}
                 >

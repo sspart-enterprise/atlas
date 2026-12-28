@@ -1,17 +1,18 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { Breadcrumb, type BreadcrumbItem } from './Breadcrumb.js';
 import { PageTitleIcon } from './PageTitleIcon.js';
 
 /** The page title's type — shared with detail pages that lay out their own header. */
 export const PAGE_TITLE_SX = {
-    fontSize: { xs: '1.75rem', md: '2.25rem' },
-    fontWeight: 700,
+    fontFamily: font.display,
+    fontSize: { xs: '1.3125rem', md: '1.625rem' },
+    fontWeight: 600,
     lineHeight: 1.2,
-    letterSpacing: '-0.01em',
-    color: ATLAS_PALETTE.slate,
+    color: COLOR.text.primary,
 } as const;
 
 /** A section page inside a tabbed hub (Admin): its header is one size down, under the hub's own. */
@@ -20,25 +21,25 @@ export const SectionHeaderContext = createContext(false);
 /** The tab row under a tabbed page's header (Preferences, Admin). */
 export const PAGE_TABS_SX = {
     minHeight: 44,
-    '& .MuiTabs-indicator': { backgroundColor: ATLAS_PALETTE.brandBlue, height: 2 },
+    '& .MuiTabs-indicator': { backgroundColor: COLOR.brand.fill, height: 2 },
     '& .MuiTab-root': {
         minHeight: 44,
         fontSize: 13,
         textTransform: 'none',
         fontWeight: 500,
-        color: ATLAS_PALETTE.slate60,
-        gap: 1.5,
-        '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
+        color: COLOR.text.secondary,
+        gap: 0.75,
+        '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
     },
-    '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
+    '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
 } as const;
 
 /** The line under a page title. */
 const PAGE_SUBTITLE_SX = {
-    mt: 1.5,
+    mt: 0.75,
     fontSize: 13,
     lineHeight: 1.5,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary,
 } as const;
 
 interface PageHeaderProps {
@@ -70,7 +71,7 @@ export function PageHeader({
 }: PageHeaderProps) {
     const section = useContext(SectionHeaderContext);
     return (
-        <Box component="header" sx={{ mb: section ? 5 : 6 }}>
+        <Box component="header" sx={{ mb: section ? 2.5 : 3 }}>
             {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumb items={breadcrumbs} />}
             {/* Desktop: a grid — title over subtitle on the left, the actions spanning
                 both on the right. Phones: title + actions are one row (the title wraps
@@ -83,7 +84,7 @@ export function PageHeader({
                     display: { xs: 'block', md: 'grid' },
                     gridTemplateColumns: 'minmax(0, 1fr) auto',
                     gridTemplateAreas: '"title actions" "subtitle actions"',
-                    columnGap: 4,
+                    columnGap: 2,
                 }}
             >
                 <Box
@@ -93,8 +94,8 @@ export function PageHeader({
                         display: { xs: 'flex', md: 'contents' },
                         flexWrap: 'wrap',
                         alignItems: 'center',
-                        columnGap: 2,
-                        rowGap: 2,
+                        columnGap: 1,
+                        rowGap: 1,
                     }}
                 >
                     <Typography
@@ -125,7 +126,7 @@ export function PageHeader({
                                 alignItems: 'center',
                                 justifyContent: 'flex-end',
                                 flexWrap: { xs: 'nowrap', md: 'wrap' },
-                                gap: { xs: 1, md: 2 },
+                                gap: { xs: 0.5, md: 1 },
                                 ml: 'auto',
                                 // Dropped onto a line of their own, the actions fill it,
                                 // so a segmented control can stretch full width.

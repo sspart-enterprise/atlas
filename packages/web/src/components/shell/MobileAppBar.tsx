@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, MOBILE_SHELL } from '../../theme/tokens.js';
+import { MOBILE_SHELL } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { usePageTitle } from './PageTitleContext.js';
 import { HeaderMascot } from '../HeaderMascot.js';
 
@@ -13,8 +14,8 @@ export function MobileAppBar() {
             component="header"
             sx={{
                 flexShrink: 0,
-                background: ATLAS_PALETTE.white,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                background: COLOR.bg.elevated,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 paddingTop: 'env(safe-area-inset-top)',
             }}
         >
@@ -23,8 +24,8 @@ export function MobileAppBar() {
                     height: MOBILE_SHELL.appBarHeight,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 2,
-                    px: 3,
+                    gap: 1,
+                    px: 1.5,
                 }}
             >
                 <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
@@ -32,7 +33,7 @@ export function MobileAppBar() {
                         sx={{
                             fontSize: 17,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             lineHeight: 1.2,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -46,7 +47,7 @@ export function MobileAppBar() {
                             component="div"
                             sx={{
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 lineHeight: 1.2,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -60,7 +61,7 @@ export function MobileAppBar() {
                 {/* Mascot — same live idle/working signal as the desktop topbar. */}
                 <HeaderMascot size={32} />
                 {page?.trailing && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         {page.trailing}
                     </Box>
                 )}

@@ -127,7 +127,7 @@ export function SecretRevealButton({
     if (revealedValue !== undefined && revealedValue !== null) {
         // Visible state: value + countdown + copy + mask-now button.
         return (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                     component="code"
                     sx={{
@@ -135,8 +135,8 @@ export function SecretRevealButton({
                         fontSize: 12,
                         background: 'rgba(0,0,0,0.05)',
                         borderRadius: 0.75,
-                        px: 1,
-                        py: 0.5,
+                        px: 0.5,
+                        py: 0.25,
                         userSelect: 'all',
                         overflowX: 'auto',
                         maxWidth: 320,
@@ -176,7 +176,7 @@ export function SecretRevealButton({
                     </IconButton>
                 </Tooltip>
                 <Typography
-                    variant="caption"
+                    variant='caption2'
                     sx={{
                         color: 'text.secondary',
                     }}
@@ -189,7 +189,7 @@ export function SecretRevealButton({
 
     // Masked state: dots + Reveal button.
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Typography
                 component="span"
                 sx={{

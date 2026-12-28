@@ -8,7 +8,8 @@ import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
 import { api } from '../../api/api.js';
@@ -71,14 +72,14 @@ export function MemoryTabContent({ agent, memory }: Props) {
         <Box>
             <Box
                 sx={{
-                    px: 2,
-                    py: 1.5,
-                    mb: 3,
+                    px: 1,
+                    py: 0.75,
+                    mb: 1.5,
                     borderRadius: '8px',
                     background: 'rgba(0, 122, 201, 0.06)',
                     border: `1px solid rgba(0, 122, 201, 0.18)`,
                     display: 'flex',
-                    gap: 1.5,
+                    gap: 0.75,
                     alignItems: 'flex-start',
                 }}
             >
@@ -88,7 +89,7 @@ export function MemoryTabContent({ agent, memory }: Props) {
                     aria-hidden="true"
                     sx={{
                         fontSize: 18,
-                        color: ATLAS_PALETTE.brandBlue,
+                        color: COLOR.brand.fg,
                         mt: '2px',
                         fontVariationSettings: "'FILL' 1",
                     }}
@@ -100,13 +101,13 @@ export function MemoryTabContent({ agent, memory }: Props) {
                         sx={{
                             fontSize: 13,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.brandBlue,
-                            mb: 0.5,
+                            color: COLOR.brand.fg,
+                            mb: 0.25,
                         }}
                     >
                         Procedural memory — course corrections only.
                     </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate70 }}>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                         The agent auto-writes this <code>memory.md</code> after each run by
                         reflecting on what went wrong and what to do differently next time. You can
                         edit it directly — your edits are kept.
@@ -119,30 +120,30 @@ export function MemoryTabContent({ agent, memory }: Props) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2,
+                    gap: 1,
+                    mb: 1,
                     flexWrap: 'wrap',
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                     <Typography
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                         }}
                     >
                         {sourceLabel}
                     </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                         · updated {updatedLabel}
                     </Typography>
                     {memory.last_run_id ? (
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate60,
+                                fontFamily: font.mono,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             · last run {memory.last_run_id.slice(0, 8)}
@@ -178,13 +179,13 @@ export function MemoryTabContent({ agent, memory }: Props) {
                             textTransform: 'none',
                             fontWeight: 500,
                             fontSize: 13,
-                            color: ATLAS_PALETTE.brandBlue,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            bgcolor: ATLAS_PALETTE.white,
-                            px: 2,
-                            py: 0.75,
+                            color: COLOR.brand.fg,
+                            borderColor: COLOR.border.base,
+                            bgcolor: COLOR.bg.elevated,
+                            px: 1,
+                            py: 0.375,
                             '&:hover': {
-                                borderColor: ATLAS_PALETTE.brandBlue,
+                                borderColor: COLOR.brand.mark,
                                 bgcolor: 'rgba(0, 122, 201, 0.04)',
                             },
                         }}
@@ -213,40 +214,40 @@ export function MemoryTabContent({ agent, memory }: Props) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
+                            gap: 0.5,
                             fontSize: 11.5,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         <Typography
                             sx={{
                                 fontSize: 11,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate60,
+                                fontFamily: font.mono,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             version {memory.version}.0
                         </Typography>
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40 }}>
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                             ·
                         </Typography>
                         <Box
                             sx={{
-                                px: 1,
+                                px: 0.5,
                                 py: '2px',
                                 borderRadius: '4px',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
+
                                 background:
                                     memory.source === 'ai-generated'
                                         ? 'rgba(49, 171, 70, 0.12)'
                                         : 'rgba(0, 122, 201, 0.12)',
+
                                 color:
                                     memory.source === 'ai-generated'
-                                        ? ATLAS_PALETTE.green
-                                        : ATLAS_PALETTE.brandBlue,
+                                        ? COLOR.brand.fg
+                                        : COLOR.brand.fg
                             }}
                         >
                             {memory.source === 'ai-generated' ? 'AI-GEN' : 'MANUAL'}
@@ -269,30 +270,28 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
     });
     if (!data || data.length === 0) return null;
     const triggerColor: Record<string, string> = {
-        manual: ATLAS_PALETTE.brandBlue,
-        cadence: ATLAS_PALETTE.green,
+        manual: COLOR.brand.fg,
+        cadence: COLOR.brand.fg,
         high_signal: '#D97706',
-        mcp_update: ATLAS_PALETTE.slate70,
+        mcp_update: COLOR.text.secondary,
     };
     return (
-        <Box sx={{ mb: 3 }}>
+        <Box sx={{ mb: 1.5 }}>
             <Typography
                 sx={{
                     fontSize: 11,
                     fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 1.5,
+                    color: COLOR.text.secondary,
+                    mb: 0.75
                 }}
             >
                 Regeneration history
             </Typography>
             <Box
                 sx={{
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '8px',
-                    bgcolor: ATLAS_PALETTE.white,
+                    bgcolor: COLOR.bg.elevated,
                     overflow: 'hidden',
                 }}
             >
@@ -302,29 +301,27 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.5,
-                            px: 2,
-                            py: 1,
+                            gap: 0.75,
+                            px: 1,
+                            py: 0.5,
                             borderBottom:
                                 idx < data.length - 1
-                                    ? `1px solid ${ATLAS_PALETTE.slate12}`
+                                    ? `1px solid ${COLOR.border.base}`
                                     : 'none',
                             fontSize: 12.5,
                         }}
                     >
                         <Box
                             sx={{
-                                px: 1,
+                                px: 0.5,
                                 py: '2px',
                                 borderRadius: '4px',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                bgcolor: `${triggerColor[row.trigger] ?? ATLAS_PALETTE.slate60}1f`,
-                                color: triggerColor[row.trigger] ?? ATLAS_PALETTE.slate70,
+                                bgcolor: `${triggerColor[row.trigger] ?? COLOR.neutral.mark}1f`,
+                                color: triggerColor[row.trigger] ?? COLOR.text.secondary,
                                 minWidth: 76,
-                                textAlign: 'center',
+                                textAlign: 'center'
                             }}
                         >
                             {row.trigger.replace('_', ' ')}
@@ -338,17 +335,15 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                                     sx={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: 0.5,
-                                        px: 1,
+                                        gap: 0.25,
+                                        px: 0.5,
                                         py: '2px',
                                         borderRadius: '4px',
                                         fontSize: 10,
                                         fontWeight: 700,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
                                         bgcolor: 'rgba(217, 119, 6, 0.14)',
                                         color: '#B45309',
-                                        cursor: 'help',
+                                        cursor: 'help'
                                     }}
                                 >
                                     <Box
@@ -366,8 +361,8 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate70,
+                                fontFamily: font.mono,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             v{row.prev_version} → v{row.new_version}
@@ -375,8 +370,8 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.green,
+                                fontFamily: font.mono,
+                                color: COLOR.brand.fg,
                             }}
                         >
                             +{row.chars_added}
@@ -384,14 +379,14 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.error ?? '#dc2626',
+                                fontFamily: font.mono,
+                                color: COLOR.error.fg ?? '#dc2626',
                             }}
                         >
                             −{row.chars_removed}
                         </Typography>
                         <Box sx={{ flex: 1 }} />
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                             {relativeTime(row.created_at)}
                         </Typography>
                     </Box>

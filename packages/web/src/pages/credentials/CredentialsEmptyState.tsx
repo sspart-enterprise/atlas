@@ -6,7 +6,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     onAdd: () => void;
@@ -22,7 +22,7 @@ const BULLETS = [
 export function CredentialsEmptyState({ onAdd }: Props) {
     return (
         <HeroEmptyState
-            icon={<VpnKeyOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }} />}
+            icon={<VpnKeyOutlined sx={{ color: COLOR.brand.fg, fontSize: 28 }} />}
             title="No credentials yet."
             description={
                 <>
@@ -33,19 +33,19 @@ export function CredentialsEmptyState({ onAdd }: Props) {
             primaryAction={
                 <Box
                     sx={{
-                        p: 5,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        p: 2.5,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         textAlign: 'left',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                     }}
                 >
                     <Box
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 4,
-                            mb: { xs: 3, sm: 0 },
+                            gap: 2,
+                            mb: { xs: 1.5, sm: 0 },
                         }}
                     >
                         <Box
@@ -53,27 +53,27 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                                 width: 36,
                                 height: 36,
                                 borderRadius: '10px',
-                                bgcolor: ATLAS_PALETTE.cloud,
+                                bgcolor: COLOR.neutral.bg,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexShrink: 0,
                             }}
                         >
-                            <AddRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />
+                            <AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography
                                 sx={{
                                     fontSize: 14,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                    mb: 0.5,
+                                    color: COLOR.text.primary,
+                                    mb: 0.25,
                                 }}
                             >
                                 Add your first credential
                             </Typography>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                 Personal Access Token — encrypted at rest with AES-256-GCM, scoped
                                 per project.
                             </Typography>
@@ -112,31 +112,31 @@ export function CredentialsEmptyState({ onAdd }: Props) {
             supplemental={
                 <Box
                     sx={{
-                        p: 5,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        p: 2.5,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         textAlign: 'left',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                     }}
                 >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-                        <LockOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 18 }} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                        <LockOutlined sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
                         <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             How we store credentials
                         </Typography>
                     </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {BULLETS.map((b) => (
-                            <Box key={b} sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                            <Box key={b} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                                 <CheckCircleOutline
-                                    sx={{ color: ATLAS_PALETTE.green, fontSize: 16, mt: '2px' }}
+                                    sx={{ color: COLOR.brand.fg, fontSize: 16, mt: '2px' }}
                                 />
                                 <Typography
                                     sx={{
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate70,
+                                        color: COLOR.text.secondary,
                                         lineHeight: 1.5,
                                     }}
                                 >

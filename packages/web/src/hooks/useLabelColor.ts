@@ -1,5 +1,5 @@
 import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
-import { useThemeModeContext } from './useThemeModeContext.js';
+import { useSspartMode } from '@sspart/ui/theme';
 
 // 2026-06-10 — Per-category color resolver.
 //
@@ -14,6 +14,6 @@ import { useThemeModeContext } from './useThemeModeContext.js';
 //   const { border, bg, fg } = useLabelColor('emerald');
 //   <Tile dotColor={border} />
 export function useLabelColor(key: LabelColorKey): LabelColorPair {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     return LABEL_COLORS[key][mode];
 }

@@ -7,7 +7,7 @@ import { PageTitleIcon } from './PageTitleIcon.js';
 describe('PageTitleIcon', () => {
     it('adds a hidden glyph that stays out of the heading name', () => {
         renderWithProviders(
-            <Typography variant="h1">
+            <Typography variant='h3' component='h1'>
                 <PageTitleIcon name="flag" />
                 Tasks
             </Typography>

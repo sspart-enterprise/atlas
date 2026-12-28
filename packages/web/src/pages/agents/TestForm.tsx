@@ -12,7 +12,8 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, StarterTest } from '../../api/types.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { applyChecks, checksFrom, EMPTY_CHECKS, type ChecksForm } from './testChecks.js';
 
 // The create / edit / adopt form for one agent test.
@@ -36,8 +37,8 @@ export type TestFormSource = { kind: 'new' } | { kind: 'edit'; test: AgentTest }
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <Box sx={{ display: 'grid', gap: 2, pt: 2.5, borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }}>
-            <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60, lineHeight: 1.4 }}>
+        <Box sx={{ display: 'grid', gap: 1, pt: 1.25, borderTop: `1px solid ${COLOR.border.base}` }}>
+            <Typography variant='caption' sx={{ color: COLOR.text.secondary, lineHeight: 1.4 }}>
                 {label}
             </Typography>
             {children}
@@ -47,7 +48,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 
 /** Two short fields side by side on a wide column, stacked on a phone. */
 function Pair({ children }: { children: ReactNode }) {
-    return <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
+    return <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
 }
 
 export function TestForm({
@@ -139,7 +140,7 @@ export function TestForm({
 
     return (
         <InfoPanel label={editing ? 'Edit test' : adopted ? 'Add a shipped test' : 'New test'}>
-            <Box sx={{ display: 'grid', gap: 2.5 }}>
+            <Box sx={{ display: 'grid', gap: 1.25 }}>
                 <TextField size="small" label="Test name" value={name} onChange={(e) => setName(e.target.value)} />
 
                 <Section label="What it acts on">
@@ -284,12 +285,12 @@ export function TestForm({
                         label="Check script (bash)"
                         value={checks.script}
                         onChange={(e) => setCheck('script', e.target.value)}
-                        slotProps={{ htmlInput: { sx: { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 } } }}
+                        slotProps={{ htmlInput: { sx: { fontFamily: font.mono, fontSize: 12 } } }}
                         helperText="Runs in a folder with reply.txt, commands.txt, tool_calls.json, files_changed.txt, diff.patch and outcome.json. Exit 0 passes; what it prints on failure is the reason."
                     />
                 </Section>
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.5 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.25 }}>
                     <Button variant="contained" disabled={!canSubmit || pending} onClick={submit}>
                         {editing
                             ? updateTest.isPending

@@ -3,7 +3,8 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 export interface BreadcrumbItem {
     label: string;
@@ -31,15 +32,15 @@ export function Breadcrumb({ items, after }: Props) {
         <Box
             component="nav"
             aria-label="Breadcrumb"
-            sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}
+            sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5, mb: 1 }}
         >
             {items.map((item, idx) => {
                 const isLast = idx === items.length - 1;
-                const font = item.mono ? TYPOGRAPHY.fontFamilyMono : undefined;
+                const family = item.mono ? font.mono : undefined;
                 return (
                     <Fragment key={`${item.label}-${idx}`}>
                         {item.icon && (
-                            <Box component="span" sx={{ display: 'inline-flex', mr: -0.5 }}>
+                            <Box component="span" sx={{ display: 'inline-flex', mr: -0.25 }}>
                                 {item.icon}
                             </Box>
                         )}
@@ -50,8 +51,8 @@ export function Breadcrumb({ items, after }: Props) {
                                 underline="hover"
                                 sx={{
                                     fontSize: 13,
-                                    fontFamily: font,
-                                    color: ATLAS_PALETTE.slate60,
+                                    fontFamily: family,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {item.label}
@@ -62,8 +63,8 @@ export function Breadcrumb({ items, after }: Props) {
                                 aria-current={isLast ? 'page' : undefined}
                                 sx={{
                                     fontSize: 13,
-                                    fontFamily: font,
-                                    color: ATLAS_PALETTE.slate60,
+                                    fontFamily: family,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {item.label}
@@ -74,7 +75,7 @@ export function Breadcrumb({ items, after }: Props) {
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 14, color: ATLAS_PALETTE.slate30 }}
+                                sx={{ fontSize: 14, color: COLOR.text.tertiary }}
                             >
                                 chevron_right
                             </Box>

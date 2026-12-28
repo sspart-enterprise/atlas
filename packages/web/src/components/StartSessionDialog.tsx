@@ -27,7 +27,7 @@ import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
 import { useRunnerMode } from '../hooks/useRunners.js';
 import { RunnerPicker } from './RunnerPicker.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface ItemPickerOption {
     id: string;
@@ -167,7 +167,7 @@ export function StartSessionDialog({
         });
     }
 
-    const accent = ATLAS_PALETTE.green;
+    const accent = COLOR.brand.fg;
     const isPending = createMutation.isPending;
 
     return (
@@ -183,12 +183,12 @@ export function StartSessionDialog({
                         maxWidth: '92vw',
                         borderRadius: '14px',
                         overflow: 'hidden',
-                        m: 2,
+                        m: 1,
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, p: 4, pb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, pb: 1.5 }}>
                 <Box
                     sx={{
                         width: 34,
@@ -210,13 +210,13 @@ export function StartSessionDialog({
                         sx={{
                             fontSize: 18,
                             fontWeight: 700,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             lineHeight: 1.2,
                         }}
                     >
                         Start a Terminal session
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         Spawns Claude Code, GitHub Copilot, Codex, Gemini or OpenCode in a fresh
                         worktree for the chosen project.
                     </Typography>
@@ -226,21 +226,21 @@ export function StartSessionDialog({
                     onClick={handleClose}
                     size="small"
                     disabled={isPending}
-                    sx={{ color: ATLAS_PALETTE.slate60, flexShrink: 0 }}
+                    sx={{ color: COLOR.text.secondary, flexShrink: 0 }}
                 >
                     <CloseRounded fontSize="small" />
                 </IconButton>
             </Box>
 
-            <Box sx={{ px: 4, pt: 3, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
+            <Box sx={{ px: 2, pt: 1.5, pb: 1.5, maxHeight: '62vh', overflow: 'auto' }}>
                 {runnerMode && (
                     <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
                 )}
 
-                <Box sx={{ mb: 3 }}>
+                <Box sx={{ mb: 1.5 }}>
                     <Typography
-                        variant="caption"
-                        sx={{ display: 'block', color: ATLAS_PALETTE.slate60, mb: 1 }}
+                        variant='caption2'
+                        sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
                     >
                         CLI
                     </Typography>
@@ -268,9 +268,9 @@ export function StartSessionDialog({
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        columnGap: 4,
-                        rowGap: 3,
-                        mb: 3,
+                        columnGap: 2,
+                        rowGap: 1.5,
+                        mb: 1.5,
                     }}
                 >
                     <TextField
@@ -335,7 +335,7 @@ export function StartSessionDialog({
                     </TextField>
                 </Box>
 
-                <Box sx={{ mb: 3 }}>
+                <Box sx={{ mb: 1.5 }}>
                     <Autocomplete<ItemPickerOption>
                         options={itemOptions}
                         value={itemOptions.find((o) => o.id === itemId) ?? null}
@@ -363,9 +363,9 @@ export function StartSessionDialog({
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        columnGap: 4,
-                        rowGap: 3,
-                        mb: 3,
+                        columnGap: 2,
+                        rowGap: 1.5,
+                        mb: 1.5,
                     }}
                 >
                     <TextField
@@ -409,16 +409,16 @@ export function StartSessionDialog({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'flex-end',
-                    gap: 2,
-                    px: 4,
-                    py: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    gap: 1,
+                    px: 2,
+                    py: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <Button
                     onClick={handleClose}
                     disabled={isPending}
-                    sx={{ color: ATLAS_PALETTE.slate60, textTransform: 'none' }}
+                    sx={{ color: COLOR.text.secondary, textTransform: 'none' }}
                 >
                     Cancel
                 </Button>
@@ -431,8 +431,8 @@ export function StartSessionDialog({
                     }
                     sx={{
                         textTransform: 'none',
-                        background: ATLAS_PALETTE.green,
-                        '&:hover': { background: ATLAS_PALETTE.greenDark },
+                        background: COLOR.brand.fill,
+                        '&:hover': { background: COLOR.brand.fillHover },
                     }}
                 >
                     {isPending ? 'Starting…' : 'Start session'}

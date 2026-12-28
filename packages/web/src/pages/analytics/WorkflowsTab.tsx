@@ -12,7 +12,8 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { AnalyticsWindow, IAnalyticsWorkflows } from '@atlas/shared';
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import { OUTCOMES, OutcomeBar } from '../agents/PerformanceTabContent.js';
@@ -44,17 +45,17 @@ function AgentDotTooltip({ active, payload }: { active?: boolean; payload?: Arra
     const p = active ? payload?.[0]?.payload : undefined;
     if (!p) return null;
     return (
-        <Box sx={{ ...TOOLTIP_STYLE.contentStyle, px: 1.5, py: 1 }}>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{p.name}</Typography>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate80 }}>
+        <Box sx={{ ...TOOLTIP_STYLE.contentStyle, px: 0.75, py: 0.5 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.text.primary }}>{p.name}</Typography>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                 {formatCostUsd(p.cost)} a step · {p.applied}% applied first time · {p.steps} steps
             </Typography>
         </Box>
     );
 }
 
-const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: ATLAS_PALETTE.slate60, whiteSpace: 'nowrap' as const };
-const NUM_SX = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
+const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: COLOR.text.secondary, whiteSpace: 'nowrap' as const };
+const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
 export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const { data: w, error } = useAnalyticsWorkflows(window);
@@ -71,7 +72,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const gateTotal = w.gates.pass + w.gates.fail + w.gates.unavailable + w.gates.needs_review;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
             <TileGrid cols={5}>
                 <StatTile
                     label="Success rate"
@@ -112,7 +113,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
             {/* The park list grows with every kind; the two short cards stack beside it
                 rather than one of them stretching to its height. */}
             <CardGrid>
-                <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 }, alignContent: 'start' }}>
+                <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 }, alignContent: 'start' }}>
                     <Card>
                         <ChartTitle title="How runs ended" sub="Top-level runs started in this window, by where they are now." />
                         {w.runs.total === 0 ? (
@@ -121,11 +122,11 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                             <BarList
                                 label="Runs by outcome"
                                 rows={[
-                                    { key: 'completed', label: 'Completed', value: w.runs.completed, display: String(w.runs.completed), color: ATLAS_PALETTE.success },
-                                    { key: 'waiting', label: 'Waiting for you', value: w.runs.waiting_for_owner, display: String(w.runs.waiting_for_owner), color: ATLAS_PALETTE.warning },
-                                    { key: 'running', label: 'Running', value: w.runs.running, display: String(w.runs.running), color: ATLAS_PALETTE.brandBlue },
-                                    { key: 'cancelled', label: 'Cancelled', value: w.runs.cancelled, display: String(w.runs.cancelled), color: ATLAS_PALETTE.slate40 },
-                                    { key: 'error', label: 'Error', value: w.runs.error, display: String(w.runs.error), color: ATLAS_PALETTE.error },
+                                    { key: 'completed', label: 'Completed', value: w.runs.completed, display: String(w.runs.completed), color: COLOR.success.fg },
+                                    { key: 'waiting', label: 'Waiting for you', value: w.runs.waiting_for_owner, display: String(w.runs.waiting_for_owner), color: COLOR.warning.fg },
+                                    { key: 'running', label: 'Running', value: w.runs.running, display: String(w.runs.running), color: COLOR.brand.fg },
+                                    { key: 'cancelled', label: 'Cancelled', value: w.runs.cancelled, display: String(w.runs.cancelled), color: COLOR.text.secondary },
+                                    { key: 'error', label: 'Error', value: w.runs.error, display: String(w.runs.error), color: COLOR.error.fg },
                                 ]}
                             />
                         )}
@@ -139,10 +140,10 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                             <BarList
                                 label="Gate verdicts"
                                 rows={[
-                                    { key: 'pass', label: 'Passed', value: w.gates.pass, display: String(w.gates.pass), color: ATLAS_PALETTE.success },
-                                    { key: 'fail', label: 'Failed', value: w.gates.fail, display: String(w.gates.fail), color: ATLAS_PALETTE.error },
-                                    { key: 'needs_review', label: 'Needs review', value: w.gates.needs_review, display: String(w.gates.needs_review), color: ATLAS_PALETTE.warning },
-                                    { key: 'unavailable', label: 'Could not run', value: w.gates.unavailable, display: String(w.gates.unavailable), color: ATLAS_PALETTE.slate40 },
+                                    { key: 'pass', label: 'Passed', value: w.gates.pass, display: String(w.gates.pass), color: COLOR.success.fg },
+                                    { key: 'fail', label: 'Failed', value: w.gates.fail, display: String(w.gates.fail), color: COLOR.error.fg },
+                                    { key: 'needs_review', label: 'Needs review', value: w.gates.needs_review, display: String(w.gates.needs_review), color: COLOR.warning.fg },
+                                    { key: 'unavailable', label: 'Could not run', value: w.gates.unavailable, display: String(w.gates.unavailable), color: COLOR.text.secondary },
                                 ]}
                             />
                         )}
@@ -156,7 +157,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <BarList
                             label="Park reasons"
-                            color={ATLAS_PALETTE.warning}
+                            color={COLOR.warning.fg}
                             rows={w.park_reasons.map((p) => ({ key: p.kind, label: p.reason, value: p.count, display: String(p.count) }))}
                         />
                     )}
@@ -183,7 +184,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 <TableBody>
                                     {w.gate_failures.map((g) => (
                                         <TableRow key={g.script_id}>
-                                            <TableCell sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 600 }}>{g.name}</TableCell>
+                                            <TableCell sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 600 }}>{g.name}</TableCell>
                                             <TableCell align="right" sx={NUM_SX}>{g.failures}</TableCell>
                                             <TableCell align="right" sx={NUM_SX}>{g.runs}</TableCell>
                                             <TableCell align="right" sx={NUM_SX}>{bucketLabel(g.last_at)}</TableCell>
@@ -209,7 +210,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 <XAxis type="number" dataKey="cost" name="Cost per step" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} tickFormatter={usdTick} />
                                 <YAxis type="number" dataKey="applied" name="Applied first time" domain={[0, 100]} tick={AXIS_TICK} axisLine={false} tickLine={false} width={44} tickFormatter={pctTick} />
                                 <ChartTooltip {...TOOLTIP_STYLE} cursor={{ stroke: CHART_COLORS.rail }} content={<AgentDotTooltip />} />
-                                <Scatter data={scatter} name="Agents" fill={CHART_COLORS.cost} stroke={ATLAS_PALETTE.white} strokeWidth={2} />
+                                <Scatter data={scatter} name="Agents" fill={CHART_COLORS.cost} stroke={COLOR.bg.elevated} strokeWidth={2} />
                             </ScatterChart>
                         </ResponsiveContainer>
                     )}
@@ -237,7 +238,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
             <Card>
                 <ChartTitle title="Workflows" sub="Each workflow's runs started in this window. Duration is the median of completed runs; loops and gate rounds are averages per run." />
                 {w.by_workflow.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No workflow ran in this window.</Typography>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No workflow ran in this window.</Typography>
                 ) : (
                     <TableScroll label="Workflows compared">
                         <Table size="small" aria-label="Workflows compared" sx={{ minWidth: 640 }}>
@@ -256,7 +257,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 {w.by_workflow.map((r) => (
                                     <TableRow key={r.workflow_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/workflows/${r.workflow_id}`)}>
                                         <TableCell>
-                                            <Box component={RouterLink} to={`/workflows/${r.workflow_id}`} onClick={stopRowClick} sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                            <Box component={RouterLink} to={`/workflows/${r.workflow_id}`} onClick={stopRowClick} sx={{ color: COLOR.text.primary, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                                 {r.name}
                                             </Box>
                                         </TableCell>
@@ -275,7 +276,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
             </Card>
 
             <Card>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap' }}>
                     <ChartTitle
                         title="Agents"
                         sub="Every agent that took a workflow step in this window, in name order. This is a comparison, not a ranking: a reviewer that sends work back is doing its job, so “Sent back” is never shown as failure."
@@ -284,17 +285,17 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                         Fleet performance
                     </Button>
                 </Box>
-                <Box component="ul" aria-label="First attempt legend" sx={{ listStyle: 'none', m: 0, mb: 1, p: 0, display: 'flex', gap: 1.5, flexWrap: 'wrap', fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Box component="ul" aria-label="First attempt legend" sx={{ listStyle: 'none', m: 0, mb: 0.5, p: 0, display: 'flex', gap: 0.75, flexWrap: 'wrap', fontSize: 12, color: COLOR.text.secondary }}>
                     <Box component="li" sx={{ fontWeight: 600 }}>First attempt:</Box>
                     {OUTCOMES.map((o) => (
-                        <Box component="li" key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box component="li" key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
                             {o.label}
                         </Box>
                     ))}
                 </Box>
                 {w.agents.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No agent took a workflow step in this window.</Typography>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No agent took a workflow step in this window.</Typography>
                 ) : (
                     <TableScroll label="Agents compared">
                         <Table size="small" aria-label="Agents compared" sx={{ minWidth: 640 }}>
@@ -313,9 +314,9 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 {w.agents.map((a) => (
                                     <TableRow key={a.agent_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/agents/${a.agent_id}?tab=performance`)}>
                                         <TableCell>
-                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                                                <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: a.accent_color ?? ATLAS_PALETTE.slate40 }} />
-                                                <Box component={RouterLink} to={`/agents/${a.agent_id}?tab=performance`} onClick={stopRowClick} sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
+                                                <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: a.accent_color ?? COLOR.neutral.mark }} />
+                                                <Box component={RouterLink} to={`/agents/${a.agent_id}?tab=performance`} onClick={stopRowClick} sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                                     {a.name}
                                                 </Box>
                                             </Box>
@@ -325,7 +326,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                             <Tooltip title={OUTCOMES.map((o) => `${o.label}: ${a.first_pass[o.key]}`).join(' · ')}>
                                                 <Box>
                                                     <OutcomeBar fp={a.first_pass} />
-                                                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 0.5, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                                                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
                                                         {a.first_pass.applied} · {a.first_pass.rejected} · {a.first_pass.parked}
                                                     </Typography>
                                                 </Box>

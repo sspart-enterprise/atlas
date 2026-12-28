@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import { EmptyState } from '../../components/EmptyState.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { FilterState } from './searchViewModel.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -31,7 +31,7 @@ export function SearchEmptyState({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 28, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 28, color: COLOR.text.secondary }}
                 >
                     travel_explore
                 </Box>
@@ -43,16 +43,16 @@ export function SearchEmptyState({
                     <Box
                         sx={{
                             display: 'inline-block',
-                            background: ATLAS_PALETTE.cloud,
-                            border: `1px solid ${ATLAS_PALETTE.brandBlue}30`,
+                            background: COLOR.neutral.bg,
+                            border: `1px solid ${COLOR.brand.muted}`,
                             borderRadius: '8px',
-                            px: 2.5,
-                            py: 1.5,
+                            px: 1.25,
+                            py: 0.75,
                         }}
                     >
                         <Typography
                             component="code"
-                            sx={{ fontFamily: MONO, fontSize: 12, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.primary }}
                         >
                             {queryText}
                         </Typography>
@@ -119,10 +119,10 @@ export function SearchEmptyState({
                             sx={{
                                 textTransform: 'none',
                                 fontSize: 12.5,
-                                background: ATLAS_PALETTE.green,
+                                background: COLOR.brand.fill,
                                 boxShadow: 'none',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.greenDark,
+                                    background: COLOR.brand.fillHover,
                                     boxShadow: 'none',
                                 },
                             }}

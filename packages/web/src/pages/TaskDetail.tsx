@@ -42,7 +42,7 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -57,19 +57,17 @@ const ReorderSubTasksDialog = lazyNamed(
 );
 
 const CARD_SX = {
-    background: ATLAS_PALETTE.white,
-    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+    background: COLOR.bg.elevated,
+    border: `1px solid ${COLOR.border.base}`,
     borderRadius: '12px',
-    p: 5,
+    p: 2.5,
 };
 
 const CARD_TITLE_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    mb: 2,
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 function ReadOnlyCard({ title, children }: { title: string; children: ReactNode }) {
@@ -121,7 +119,7 @@ function AddSubTaskForm({
                 e.preventDefault();
                 void submit().catch(() => undefined);
             }}
-            sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 3 }}
+            sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 1.5 }}
         >
             <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>
                 New sub-task
@@ -153,11 +151,11 @@ function AddSubTaskForm({
             />
             <LabelsFormField labels={labels} onChange={setLabels} suggestions={labelSuggestions} />
             {createSubTask.error && (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>
                     {createSubTask.error.message}
                 </Typography>
             )}
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                 <Button variant="text" onClick={onDone} disabled={createSubTask.isPending}>
                     Cancel
                 </Button>
@@ -233,8 +231,8 @@ export function TaskDetail() {
 
     if (!task) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>Task not found</Typography>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>Task not found</Typography>
                 <Button onClick={() => navigate('/tasks')}>Back to Tasks</Button>
             </Box>
         );
@@ -249,7 +247,7 @@ export function TaskDetail() {
     // The Task owner, not whoever is looking at it.
     const owner = people?.find((u) => u.id === task?.owner_user_id);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
-    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? COLOR.text.primary;
     const labelSuggestions = projectLabels?.labels ?? [];
 
     const addOptions: AddRelatedMenuOption[] = [
@@ -281,7 +279,7 @@ export function TaskDetail() {
                 titleSaving={updateTask.isPending}
                 issueType="task"
                 headerExtras={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         {task.is_test && <TestItemTag />}
                         {canWrite && (
                             <AddRelatedMenu options={addOptions} label="Add related item" />
@@ -479,7 +477,7 @@ export function TaskDetail() {
                     onRowClick={(row) => navigate(`/sub-tasks/${row.id}`)}
                     headerRight={
                         adding || !canWrite ? null : (
-                            <Stack direction="row" spacing={1}>
+                            <Stack direction="row" spacing={0.5}>
                                 {subTasks.length > 1 && (
                                     <Button
                                         size="small"

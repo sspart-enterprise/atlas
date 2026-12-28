@@ -3,13 +3,9 @@ import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import {
-    ATLAS_PALETTE,
-    LABEL_COLORS,
-    type LabelColorKey,
-    type LabelColorPair,
-} from '../theme/tokens.js';
-import { useThemeModeContext } from '../hooks/useThemeModeContext.js';
+import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { useSspartMode } from '@sspart/ui/theme';
 
 interface Props {
     labels: string[];
@@ -36,7 +32,7 @@ function labelColorIndex(label: string): number {
 const CHIP_FONT = '"JetBrains Mono", monospace';
 
 export function LabelsFormField({ labels, onChange, suggestions, helperText }: Props) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const labelColor = (l: string): LabelColorPair =>
         LABEL_COLORS[LABEL_KEYS[labelColorIndex(l)]!]![mode];
 
@@ -59,12 +55,12 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                 sx={{
                     fontSize: 12,
                     fontWeight: 600,
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 1.5,
+                    color: COLOR.text.secondary,
+                    mb: 0.75,
                 }}
             >
                 Labels{' '}
-                <Box component="span" sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}>
+                <Box component="span" sx={{ color: COLOR.text.secondary, fontWeight: 400 }}>
                     — optional, press Enter to add
                 </Box>
             </Typography>
@@ -86,10 +82,10 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 0.5,
+                                    gap: 0.25,
                                     height: 24,
-                                    px: 1,
-                                    m: 0.25,
+                                    px: 0.5,
+                                    m: 0.125,
                                     background: c.bg,
                                     color: c.fg,
                                     border: `1px solid ${c.border}`,
@@ -135,7 +131,7 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                         sx={{
                             '& .MuiOutlinedInput-root': {
                                 fontSize: 13,
-                                background: ATLAS_PALETTE.white,
+                                background: COLOR.bg.elevated,
                                 fontFamily: CHIP_FONT,
                             },
                         }}
@@ -148,13 +144,13 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                 slotProps={{
                     paper: {
                         sx: {
-                            mt: 0.5,
+                            mt: 0.25,
                             boxShadow: '0 8px 24px rgba(15,23,42,.12)',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             '& .MuiAutocomplete-option': {
                                 fontSize: 12.5,
                                 fontFamily: CHIP_FONT,
-                                py: 0.75,
+                                py: 0.375,
                             },
                         },
                     },

@@ -11,7 +11,8 @@ import { api } from '../../api/api.js';
 import { useAgentTestBatches, useRunAgentTest } from '../../hooks/useAgentTests.js';
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, AgentTestBatch, ParkedFixture } from '../../api/types.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 
@@ -35,34 +36,34 @@ import { relativeTime } from '../../utils/time.js';
 // ever sees its own branch.
 
 function verdictOf(batch: AgentTestBatch | undefined): { label: string; color: string } {
-    if (!batch) return { label: 'never run', color: ATLAS_PALETTE.slate60 };
-    if (batch.running > 0) return { label: 'running…', color: ATLAS_PALETTE.slate60 };
+    if (!batch) return { label: 'never run', color: COLOR.text.secondary };
+    if (batch.running > 0) return { label: 'running…', color: COLOR.text.secondary };
     const judged = batch.n_runs - batch.errored;
-    if (judged === 0) return { label: 'could not run', color: ATLAS_PALETTE.amber };
-    if (batch.flaky) return { label: `${batch.passed}/${judged} passed · flaky`, color: ATLAS_PALETTE.amber };
+    if (judged === 0) return { label: 'could not run', color: COLOR.warning.fg };
+    if (batch.flaky) return { label: `${batch.passed}/${judged} passed · flaky`, color: COLOR.warning.fg };
     return batch.passed === judged
-        ? { label: judged > 1 ? `${judged}/${judged} passed` : 'passed', color: ATLAS_PALETTE.greenDark }
-        : { label: 'failed', color: ATLAS_PALETTE.red };
+        ? { label: judged > 1 ? `${judged}/${judged} passed` : 'passed', color: COLOR.brand.fg }
+        : { label: 'failed', color: COLOR.error.fg };
 }
 
 function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflowId: string }) {
     if (parked.length === 0) return null;
     return (
-        <Alert severity="warning" sx={{ mb: 2.5 }}>
+        <Alert severity="warning" sx={{ mb: 1.25 }}>
             <AlertTitle>
                 {parked.length} {parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you
             </AlertTitle>
-            <Typography sx={{ fontSize: 12, mb: 1.5 }}>
+            <Typography sx={{ fontSize: 12, mb: 0.75 }}>
                 Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
                 answers are visible to each other here, so two of them cannot contradict.
             </Typography>
-            <Box sx={{ display: 'grid', gap: 1 }}>
+            <Box sx={{ display: 'grid', gap: 0.5 }}>
                 {parked.map((p) => (
-                    <Box key={p.run_id} sx={{ display: 'flex', gap: 1.5, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                    <Box key={p.run_id} sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline', flexWrap: 'wrap' }}>
                         <Typography sx={{ fontSize: 13, fontWeight: 600, minWidth: 180 }}>{p.test_name}</Typography>
                         {p.parked_node_id && (
                             <Typography
-                                sx={{ fontSize: 11, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 11, fontFamily: font.mono, color: COLOR.text.secondary }}
                             >
                                 {p.parked_node_id}
                             </Typography>
@@ -92,12 +93,12 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
     const v = verdictOf(last);
 
     return (
-        <Box sx={{ border: `1px solid ${ATLAS_PALETTE.slate12}`, borderRadius: 1, p: 2, mb: 1.5 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+        <Box sx={{ border: `1px solid ${COLOR.border.base}`, borderRadius: 1, p: 1, mb: 0.75 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{fixture.name}</Typography>
                 <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>{v.label}</Typography>
                 {last && last.cost_usd > 0 && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         {formatCostUsd(last.cost_usd)} · {relativeTime(last.created_at)}
                     </Typography>
                 )}
@@ -118,12 +119,12 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
                     Run
                 </Button>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                 {fixture.item_template.title}
                 {fixture.suite ? ` · in "${fixture.suite}"` : ''}
             </Typography>
             {last?.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: ATLAS_PALETTE.red, pl: 0.5, mt: 0.5 }}>
+                <Typography key={f.failure} sx={{ fontSize: 12, color: COLOR.error.fg, pl: 0.25, mt: 0.25 }}>
                     • {last.n_runs > 1 ? `${f.count} of ${last.n_runs} runs: ` : ''}
                     {f.failure}
                 </Typography>
@@ -151,12 +152,12 @@ export function WorkflowEvalsTab({ workflowId }: { workflowId: string }) {
     return (
         <Box>
             <ParkedInbox parked={parked} workflowId={workflowId} />
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                 A fixture is an input item, a repo and what should happen. Run one through this whole workflow and it
                 is measured end to end — the same primitive the Tests tab runs through a single agent.
             </Typography>
             {(fixtures ?? []).length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     No fixtures point at this workflow yet. One run of a delivery chain is dollars and tens of
                     minutes, so they are written deliberately — through the API or MCP, or seeded from the golden set.
                 </Typography>

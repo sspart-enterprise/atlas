@@ -28,7 +28,7 @@ import { TaskReposRow } from './TaskReposRow.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { useRefreshIssueExternalLinks } from '../hooks/useIssueExternalLinks.js';
 import { useItemWorkflowRuns } from '../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { formatDate, relativeTime } from '../utils/time.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
@@ -146,9 +146,9 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
                 onClick={handleClick}
                 aria-label={copied ? 'Copied' : `Copy ${label}`}
                 sx={{
-                    p: 0.25,
-                    color: copied ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate40,
-                    '&:hover': { color: ATLAS_PALETTE.slate },
+                    p: 0.125,
+                    color: copied ? COLOR.brand.fg : COLOR.text.secondary,
+                    '&:hover': { color: COLOR.text.primary },
                 }}
             >
                 {copied ? (
@@ -257,14 +257,14 @@ export function DetailsRailCard({
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             fontFamily: MONO,
                         }}
                     >
                         {project.name}
                     </Link>
                 ) : (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>—</Typography>
                 )}
             </InfoRow>
 
@@ -281,7 +281,7 @@ export function DetailsRailCard({
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             fontFamily: MONO,
                         }}
                     >
@@ -303,7 +303,7 @@ export function DetailsRailCard({
                 {runLocked ? (
                     <LockOutlined
                         titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 13, color: COLOR.text.secondary }}
                     />
                 ) : (
                     statusEditable && (
@@ -311,7 +311,7 @@ export function DetailsRailCard({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
                         >
                             arrow_drop_down
                         </Box>
@@ -340,7 +340,7 @@ export function DetailsRailCard({
                 {runLocked ? (
                     <LockOutlined
                         titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 13, color: COLOR.text.secondary }}
                     />
                 ) : (
                     assigneeEditable && (
@@ -348,7 +348,7 @@ export function DetailsRailCard({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
                         >
                             arrow_drop_down
                         </Box>
@@ -392,7 +392,7 @@ export function DetailsRailCard({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
                         >
                             arrow_drop_down
                         </Box>
@@ -413,7 +413,7 @@ export function DetailsRailCard({
                     <Typography
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             fontFamily: MONO,
                         }}
                     >
@@ -423,13 +423,13 @@ export function DetailsRailCard({
             )}
 
             <InfoRow label="Created">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO }}>
                     {relativeTime(createdAt)} · {formatDate(createdAt)}
                 </Typography>
             </InfoRow>
 
             <InfoRow label="Last updated">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO }}>
                     {relativeTime(updatedAt)}
                 </Typography>
             </InfoRow>
@@ -447,11 +447,11 @@ export function DetailsRailCard({
                                 {pushedBranch}
                             </Link>
                         ) : (
-                            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO, overflowWrap: 'anywhere' }}>
+                            <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO, overflowWrap: 'anywhere' }}>
                                 {pushedBranch}
                             </Typography>
                         )}
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.25 }}>
                             This git host has no pull-request support in Atlas: open the PR on the host and mark the Task done when it merges.
                         </Typography>
                     </Box>
@@ -465,7 +465,7 @@ export function DetailsRailCard({
                             <Typography
                                 sx={{
                                     fontSize: 12.5,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     fontFamily: MONO,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
@@ -481,7 +481,7 @@ export function DetailsRailCard({
                         <Typography
                             sx={{
                                 fontSize: 12.5,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 fontStyle: 'italic',
                             }}
                         >
@@ -498,7 +498,7 @@ export function DetailsRailCard({
                             <Typography
                                 sx={{
                                     fontSize: 12.5,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     fontFamily: MONO,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
@@ -514,7 +514,7 @@ export function DetailsRailCard({
                                     placement="top"
                                 >
                                     <InfoOutlined
-                                        sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
+                                        sx={{ fontSize: 14, color: COLOR.text.secondary }}
                                     />
                                 </Tooltip>
                             )}
@@ -524,7 +524,7 @@ export function DetailsRailCard({
                         <Typography
                             sx={{
                                 fontSize: 12.5,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 fontStyle: 'italic',
                             }}
                         >

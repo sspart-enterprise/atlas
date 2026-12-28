@@ -35,7 +35,7 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useCreateComment, useUpdateComment } from '../hooks/useComments.js';
 import { useDeleteComment } from '../hooks/useDeleteComment.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { relativeTime, formatAbsolute } from '../utils/time.js';
 import { InitialAvatar } from './InitialAvatar.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
@@ -116,7 +116,7 @@ function CommentRow({
             ? (personName(comment.author_user_id) ?? ownerName)
             : (agent?.name ?? comment.agent_name ?? (comment.agent_id ? 'Agent' : 'Workflow'));
     const color =
-        comment.author === 'owner' ? ownerAccent : (agent?.accent_color ?? ATLAS_PALETTE.slate);
+        comment.author === 'owner' ? ownerAccent : (agent?.accent_color ?? COLOR.text.primary);
     const isAgent = comment.author === 'agent';
 
     const updateComment = useUpdateComment(comment.issue_type, comment.issue_id);
@@ -172,7 +172,7 @@ function CommentRow({
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 2,
+                gap: 1,
                 // Reveal the inline Edit button on hover — keeps the resting
                 // state clean on long threads — and on keyboard focus.
                 '&:hover .comment-edit-affordance, & .comment-edit-affordance:focus-within': {
@@ -186,12 +186,12 @@ function CommentRow({
                     sx={{
                         display: 'flex',
                         alignItems: 'baseline',
-                        gap: 1.5,
-                        mb: 0.5,
+                        gap: 0.75,
+                        mb: 0.25,
                         flexWrap: 'wrap',
                     }}
                 >
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                         {name}
                     </Typography>
                     <Tooltip title={formatAbsolute(comment.created_at)} placement="top" arrow>
@@ -199,7 +199,7 @@ function CommentRow({
                             component="span"
                             sx={{
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 fontFamily: '"JetBrains Mono", monospace',
                                 cursor: 'help',
                             }}
@@ -218,14 +218,12 @@ function CommentRow({
                                 sx={{
                                     fontSize: 10,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
-                                    letterSpacing: '0.06em',
-                                    textTransform: 'uppercase',
-                                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                                    color: COLOR.text.secondary,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '4px',
-                                    px: 0.75,
-                                    py: 0.125,
-                                    cursor: 'default',
+                                    px: 0.375,
+                                    py: 0.0625,
+                                    cursor: 'default'
                                 }}
                             >
                                 edited
@@ -241,14 +239,14 @@ function CommentRow({
                                 transition: 'opacity 120ms ease',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 0.25,
+                                gap: 0.125,
                             }}
                         >
                             <IconButton
                                 size="small"
                                 onClick={beginEdit}
                                 aria-label="Edit comment"
-                                sx={{ color: ATLAS_PALETTE.slate60 }}
+                                sx={{ color: COLOR.text.secondary }}
                             >
                                 <Box
                                     component="span"
@@ -264,8 +262,8 @@ function CommentRow({
                                 onClick={() => setConfirmingDelete(true)}
                                 aria-label="Delete comment"
                                 sx={{
-                                    color: ATLAS_PALETTE.slate60,
-                                    '&:hover': { color: ATLAS_PALETTE.error },
+                                    color: COLOR.text.secondary,
+                                    '&:hover': { color: COLOR.error.fg },
                                 }}
                             >
                                 <DeleteOutlineRounded sx={{ fontSize: 16 }} />
@@ -280,26 +278,24 @@ function CommentRow({
                     TextField for owner, markdown TextField + preview toggle for
                     agent comments. */}
                 {!editing ? (
-                    <Box sx={{ fontSize: 13, color: ATLAS_PALETTE.slate80 }}>
+                    <Box sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         <MarkdownPreview source={comment.body} />
                     </Box>
                 ) : (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                         <Box
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1.5,
+                                gap: 0.75,
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             <Box
                                 component="span"
                                 sx={{
-                                    fontWeight: 600,
-                                    letterSpacing: '0.06em',
-                                    textTransform: 'uppercase',
+                                    fontWeight: 600
                                 }}
                             >
                                 Markdown
@@ -310,10 +306,10 @@ function CommentRow({
                                 sx={{
                                     textTransform: 'none',
                                     minWidth: 0,
-                                    px: 1,
+                                    px: 0.5,
                                     height: 22,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {showPreview ? 'Back to editor' : 'Preview'}
@@ -323,11 +319,11 @@ function CommentRow({
                             <Box
                                 sx={{
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.slate80,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    color: COLOR.text.secondary,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '8px',
-                                    p: 1.5,
-                                    background: ATLAS_PALETTE.slate06,
+                                    p: 0.75,
+                                    background: COLOR.neutral.bg,
                                 }}
                             >
                                 <MarkdownPreview
@@ -349,7 +345,7 @@ function CommentRow({
                                         sx: {
                                             fontSize: 13,
                                             lineHeight: 1.6,
-                                            color: ATLAS_PALETTE.slate80,
+                                            color: COLOR.text.secondary,
                                             fontFamily: isAgent
                                                 ? '"JetBrains Mono", monospace'
                                                 : '"Inter", system-ui, sans-serif',
@@ -358,7 +354,7 @@ function CommentRow({
                                 }}
                             />
                         )}
-                        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
                             <Button
                                 variant="outlined"
                                 size="small"
@@ -398,12 +394,12 @@ function CommentRow({
                     Delete this comment?
                 </DialogTitle>
                 <DialogContent>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         The comment will be hidden from the conversation thread. The underlying
                         audit row stays on disk; this can&apos;t be undone from the UI.
                     </Typography>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 3 }}>
+                <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
                     <Button
                         onClick={() => setConfirmingDelete(false)}
                         disabled={deleteComment.isPending}
@@ -446,18 +442,18 @@ function EventRow({
         actor?.name ?? personName(event.actor_user_id) ?? (system ? 'Atlas' : ownerName);
     const actorColor = actor?.accent_color ?? ownerAccent;
 
-    let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }} />;
+    let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: COLOR.text.secondary }} />;
     let body: React.ReactNode = null;
 
     if (event.event_type === 'created') {
-        icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.brandBlue }} />;
+        icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: COLOR.brand.fg }} />;
         body = (
             <>
                 <strong>{actorName}</strong> created the item
             </>
         );
     } else if (event.event_type === 'status_changed') {
-        icon = <SwapHorizRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }} />;
+        icon = <SwapHorizRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
         const fromLabel = event.from_value
             ? (STATUS_LABELS[event.from_value as keyof typeof STATUS_LABELS] ?? event.from_value)
             : '—';
@@ -478,12 +474,10 @@ function EventRow({
                     <Box
                         component="span"
                         sx={{
-                            ml: 1,
+                            ml: 0.5,
                             fontSize: 10,
                             fontWeight: 700,
-                            color: ATLAS_PALETTE.orange,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
+                            color: COLOR.warning.fg
                         }}
                     >
                         override
@@ -492,7 +486,7 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'assigned') {
-        icon = <PersonRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }} />;
+        icon = <PersonRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
         const fromAgent = event.from_value ? agentsById.get(event.from_value) : null;
         const toAgent = event.to_value ? agentsById.get(event.to_value) : null;
         const fromName = event.from_value ? (fromAgent?.name ?? 'unknown') : ownerName;
@@ -504,7 +498,7 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'field_updated') {
-        icon = <EditNoteRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }} />;
+        icon = <EditNoteRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
         const label = humanFieldLabel(event.field);
         const before = truncateValue(event.from_value);
         const after = truncateValue(event.to_value);
@@ -515,9 +509,9 @@ function EventRow({
                     <Box
                         component="span"
                         sx={{
-                            ml: 1,
+                            ml: 0.5,
                             fontSize: 12,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontFamily: '"JetBrains Mono", monospace',
                         }}
                     >
@@ -529,14 +523,14 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'comment_added') {
-        icon = <ChatBubbleOutlineRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }} />;
+        icon = <ChatBubbleOutlineRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
         body = (
             <>
                 <strong>{actorName}</strong> added a comment
             </>
         );
     } else if (event.event_type === 'link_created') {
-        icon = <LinkRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }} />;
+        icon = <LinkRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />;
         // `detail` carries direction + relation like "depends_on → ATL-3" or
         // "depends_on ← ATL-2" so we can show what side of the link this is.
         const other = event.to_value ?? 'another item';
@@ -549,7 +543,7 @@ function EventRow({
                 {event.detail && (
                     <Box
                         component="span"
-                        sx={{ ml: 1, fontSize: 11, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ ml: 0.5, fontSize: 11, color: COLOR.text.secondary }}
                     >
                         ({event.detail})
                     </Box>
@@ -557,7 +551,7 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'link_deleted') {
-        icon = <LinkOffRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.orange }} />;
+        icon = <LinkOffRounded sx={{ fontSize: 16, color: COLOR.warning.fg }} />;
         const other = event.to_value ?? 'another item';
         body = (
             <>
@@ -568,7 +562,7 @@ function EventRow({
                 {event.detail && (
                     <Box
                         component="span"
-                        sx={{ ml: 1, fontSize: 11, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ ml: 0.5, fontSize: 11, color: COLOR.text.secondary }}
                     >
                         ({event.detail})
                     </Box>
@@ -579,7 +573,7 @@ function EventRow({
         // A04 — Owner-initiated reset of the per-CLI round counter. The
         // server writes `to_value` = current assignee id, `from_value` =
         // previous count. actor is null → renders as "Owner".
-        icon = <RestartAltRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }} />;
+        icon = <RestartAltRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />;
         const subjectAgent = event.to_value ? agentsById.get(event.to_value) : null;
         const subjectName = subjectAgent?.name ?? 'the assigned agent';
         const prev = event.from_value;
@@ -589,7 +583,7 @@ function EventRow({
                 {prev != null && (
                     <Box
                         component="span"
-                        sx={{ ml: 1, fontSize: 11, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ ml: 0.5, fontSize: 11, color: COLOR.text.secondary }}
                     >
                         (was {prev})
                     </Box>
@@ -597,7 +591,7 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'deleted') {
-        icon = <DeleteOutlineRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.error }} />;
+        icon = <DeleteOutlineRounded sx={{ fontSize: 16, color: COLOR.error.fg }} />;
         body = (
             <>
                 <strong>{actorName}</strong> deleted this item
@@ -608,7 +602,7 @@ function EventRow({
         // Server writes `actor_agent_id` = the agent that was meant to run,
         // `detail` = comma-separated "ATL-12 (in_progress), ATL-15 (in_review)"
         // blocker list. from_value / to_value / field unused.
-        icon = <BlockRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.orange }} />;
+        icon = <BlockRounded sx={{ fontSize: 16, color: COLOR.warning.fg }} />;
         body = (
             <>
                 Dispatch blocked for <strong>{actorName}</strong>
@@ -626,7 +620,7 @@ function EventRow({
     }
 
     return (
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
             <Box
                 sx={{
                     width: 26,
@@ -643,11 +637,11 @@ function EventRow({
             </Box>
             {/* minWidth:0 lets the flex child shrink below its content — without it an
                 unbreakable PR URL in a link_created/link_deleted row widens the whole rail. */}
-            <Box sx={{ flex: 1, minWidth: 0, pt: 0.5 }}>
+            <Box sx={{ flex: 1, minWidth: 0, pt: 0.25 }}>
                 <Typography
                     sx={{
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate80,
+                        color: COLOR.text.secondary,
                         lineHeight: 1.6,
                         overflowWrap: 'anywhere',
                     }}
@@ -659,9 +653,9 @@ function EventRow({
                         component="span"
                         sx={{
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate40,
+                            color: COLOR.text.secondary,
                             fontFamily: '"JetBrains Mono", monospace',
-                            mt: 0.25,
+                            mt: 0.125,
                             display: 'inline-block',
                             cursor: 'help',
                         }}
@@ -693,24 +687,22 @@ function useActivityData(
     const currentUser = useCurrentUser();
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
     return { items, agentsById, ownerName, ownerAccent };
 }
 
 const cardSx = {
-    background: ATLAS_PALETTE.white,
-    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+    background: COLOR.bg.elevated,
+    border: `1px solid ${COLOR.border.base}`,
     borderRadius: '12px',
-    p: 5,
+    p: 2.5,
 } as const;
 
 const headerSx = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    mb: 3,
+    color: COLOR.text.secondary,
+    mb: 1.5
 } as const;
 
 // ── ConversationCard ───────────────────────────────────────────────────
@@ -819,8 +811,8 @@ export function ConversationCard({
                 sx={{
                     display: 'flex',
                     alignItems: 'baseline',
-                    gap: 1.5,
-                    mb: 3,
+                    gap: 0.75,
+                    mb: 1.5,
                 }}
             >
                 <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
@@ -829,7 +821,7 @@ export function ConversationCard({
                 <Typography
                     sx={{
                         fontSize: 11.5,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontFamily: '"JetBrains Mono", monospace',
                     }}
                 >
@@ -841,15 +833,15 @@ export function ConversationCard({
                 <Typography
                     sx={{
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
-                        mb: 3,
+                        mb: 1.5,
                     }}
                 >
                     No comments yet — your replies and any agent notes will appear here.
                 </Typography>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mb: 4 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 2 }}>
                     <ShowEarlier count={commentPage.earlier} onClick={commentPage.showEarlier} />
                     {commentPage.visible.map((it) => (
                         <CommentRow
@@ -868,7 +860,7 @@ export function ConversationCard({
             )}
 
             {canComment && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     <TextField
                         multiline
                         minRows={2}
@@ -886,7 +878,7 @@ export function ConversationCard({
                             input: {
                                 sx: {
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.slate80,
+                                    color: COLOR.text.secondary,
                                     fontFamily: '"Inter", system-ui, sans-serif',
                                 },
                             },
@@ -941,14 +933,14 @@ export function ActivityLogCard({
 
     return (
         <Box sx={cardSx}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, mb: 1.5 }}>
                 <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
                     Activity log
                 </Typography>
                 <Typography
                     sx={{
                         fontSize: 11.5,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontFamily: '"JetBrains Mono", monospace',
                     }}
                 >
@@ -960,14 +952,14 @@ export function ActivityLogCard({
                 <Typography
                     sx={{
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                     }}
                 >
                     Status changes, reassignments, and field edits will appear here.
                 </Typography>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <ShowEarlier count={eventPage.earlier} onClick={eventPage.showEarlier} />
                     {eventPage.visible.map((it) => (
                         <EventRow
@@ -991,7 +983,7 @@ export function ActivityLogCard({
 // work without churn.
 export function ActivityCard(props: Props) {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <ConversationCard {...props} />
             <ActivityLogCard {...props} />
         </Box>

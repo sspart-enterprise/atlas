@@ -11,7 +11,7 @@ import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
 interface Props {
@@ -87,7 +87,7 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
         <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontWeight: 600 }}>Import agent from zip</DialogTitle>
             <DialogContent>
-                <Typography sx={{ fontSize: 13.5, color: ATLAS_PALETTE.slate70, mb: 3 }}>
+                <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
                     Upload an agent bundle (manifest.json + prompt.md + memory.md +
                     checklists.json). The imported agent is fully owned locally — no link to the
                     marketplace, no upgrade tracking.
@@ -96,17 +96,17 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                     onClick={() => fileRef.current?.click()}
                     {...keyActivate(() => fileRef.current?.click())}
                     sx={{
-                        border: `2px dashed ${ATLAS_PALETTE.slate06}`,
+                        border: `2px dashed ${COLOR.border.base}`,
                         borderRadius: 2,
-                        p: 4,
+                        p: 2,
                         textAlign: 'center',
                         cursor: 'pointer',
-                        mb: 3,
-                        '&:hover': { borderColor: ATLAS_PALETTE.slate60 },
+                        mb: 1.5,
+                        '&:hover': { borderColor: COLOR.border.strong },
                     }}
                 >
-                    <FileUploadRounded sx={{ fontSize: 36, color: ATLAS_PALETTE.slate60, mb: 1 }} />
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>
+                    <FileUploadRounded sx={{ fontSize: 36, color: COLOR.text.secondary, mb: 0.5 }} />
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         {file ? file.name : 'Click to choose a .zip file'}
                     </Typography>
                 </Box>
@@ -120,19 +120,19 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                 {slugTaken ? (
                     <Box
                         sx={{
-                            p: 2.5,
+                            p: 1.25,
                             borderRadius: 1.5,
-                            bgcolor: ATLAS_PALETTE.warnSoft,
-                            border: `1px solid ${ATLAS_PALETTE.warnFg}`,
-                            mb: 2,
+                            bgcolor: COLOR.warning.bg,
+                            border: `1px solid ${COLOR.warning.text}`,
+                            mb: 1,
                         }}
                     >
                         <Typography
                             sx={{
                                 fontSize: 13,
-                                color: ATLAS_PALETTE.warnFg,
+                                color: COLOR.warning.text,
                                 fontWeight: 500,
-                                mb: 2,
+                                mb: 1,
                             }}
                         >
                             <code>{slugTaken.conflictingId}</code> is already in use locally. Pick a
@@ -155,16 +155,16 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                         placeholder="leave blank to use manifest.id"
                         value={agentId}
                         onChange={(e) => setAgentId(e.target.value)}
-                        sx={{ mb: 2 }}
+                        sx={{ mb: 1 }}
                     />
                 )}
                 {error && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 2 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 1 }}>
                         {error}
                     </Typography>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
                 <Button onClick={handleClose} sx={{ textTransform: 'none' }} disabled={uploading}>
                     Cancel
                 </Button>
@@ -175,9 +175,9 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {uploading ? 'Importing…' : slugTaken ? 'Import at new slug' : 'Import'}

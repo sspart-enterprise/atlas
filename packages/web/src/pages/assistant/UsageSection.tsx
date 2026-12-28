@@ -134,7 +134,7 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
                             </BarChart>
                         </ResponsiveContainer>
                     </Box>
-                    <Table size="small" aria-label="Usage by person" sx={{ mt: 3 }}>
+                    <Table size="small" aria-label="Usage by person" sx={{ mt: 1.5 }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell>Person</TableCell>

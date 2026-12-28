@@ -30,7 +30,7 @@ import {
 } from '../../hooks/useProjectEnv.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -472,7 +472,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     sx: {
                         borderRadius: '14px',
                         boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
@@ -483,10 +483,10 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2.5,
-                        px: 4,
-                        pt: 4,
-                        pb: 3,
+                        gap: 1.25,
+                        px: 2,
+                        pt: 2,
+                        pb: 1.5,
                     }}
                 >
                     <Box
@@ -494,23 +494,23 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             width: 36,
                             height: 36,
                             borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            bgcolor: COLOR.neutral.bg,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         <KeyRounded sx={{ fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                             <Typography
                                 id="project-secrets-title"
                                 sx={{
                                     fontSize: 16,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {repo ? 'Repo Secrets' : 'Project Secrets'}
@@ -519,17 +519,17 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 1,
-                                    py: 0.25,
+                                    color: COLOR.text.secondary,
+                                    px: 0.5,
+                                    py: 0.125,
                                     borderRadius: '4px',
-                                    bgcolor: ATLAS_PALETTE.slate06,
+                                    bgcolor: COLOR.neutral.bg,
                                 }}
                             >
                                 {displayId}
                             </Box>
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                             Substituted into <strong>{scopeName}</strong>&apos;s setup script as{' '}
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
@@ -546,17 +546,17 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     </IconButton>
                 </Box>
 
-                <Box sx={{ px: 4, pb: 3 }}>
+                <Box sx={{ px: 2, pb: 1.5 }}>
                     {noWorkspace ? (
                         <Alert
                             severity="warning"
                             sx={{
-                                py: 0.5,
+                                py: 0.25,
                                 alignItems: 'center',
                                 bgcolor: 'rgba(199,83,47,.10)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 border: `1px solid rgba(199,83,47,.20)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
+                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
                             }}
                         >
                             This project has no repos yet, so nothing on disk to inject into. Add a
@@ -565,15 +565,15 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     ) : (
                         <Alert
                             icon={
-                                <LockOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.success }} />
+                                <LockOutlined sx={{ fontSize: 16, color: COLOR.success.fg }} />
                             }
                             sx={{
-                                py: 0.5,
+                                py: 0.25,
                                 alignItems: 'center',
                                 bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 border: `1px solid rgba(49,171,70,.18)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
+                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
                             }}
                         >
                             Encrypted at rest with AES-256-GCM. Merged with{' '}
@@ -592,9 +592,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 4,
-                        pb: 3,
+                        gap: 0.75,
+                        px: 2,
+                        pb: 1.5,
                         flexWrap: 'wrap',
                     }}
                 >
@@ -604,14 +604,14 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             alignItems: 'center',
                             flex: 1,
                             minWidth: 220,
-                            px: 1.5,
-                            py: 0.75,
-                            border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                            px: 0.75,
+                            py: 0.375,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.white,
+                            bgcolor: COLOR.bg.elevated,
                         }}
                     >
-                        <SearchRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40, mr: 1 }} />
+                        <SearchRounded sx={{ fontSize: 16, color: COLOR.text.secondary, mr: 0.5 }} />
                         <InputBase
                             inputProps={{ 'aria-label': 'Search variables by key' }}
                             value={search}
@@ -636,8 +636,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         disabled={!data}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            color: COLOR.text.primary,
+                            borderColor: COLOR.border.base,
                             fontSize: 12,
                         }}
                     >
@@ -651,8 +651,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         disabled={rows.length === 0}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            color: COLOR.text.primary,
+                            borderColor: COLOR.border.base,
                             fontSize: 12,
                         }}
                     >
@@ -674,8 +674,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         }}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            color: COLOR.text.primary,
+                            borderColor: COLOR.border.base,
                             fontSize: 12,
                         }}
                     >
@@ -693,19 +693,17 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     />
                 </Box>
 
-                <Box sx={{ px: 4 }}>
+                <Box sx={{ px: 2 }}>
                     <Box
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                            gap: 1,
-                            px: 1.5,
-                            pb: 0.5,
+                            gap: 0.5,
+                            px: 0.75,
+                            pb: 0.25,
                             fontSize: 10,
                             fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate40,
+                            color: COLOR.text.secondary
                         }}
                     >
                         <Box>Key</Box>
@@ -716,7 +714,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
 
                     <Box
                         sx={{
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '10px',
                             overflow: 'hidden',
                             maxHeight: 360,
@@ -727,9 +725,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             <Box
                                 role="alert"
                                 sx={{
-                                    p: 4,
+                                    p: 2,
                                     textAlign: 'center',
-                                    color: ATLAS_PALETTE.error,
+                                    color: COLOR.error.fg,
                                     fontSize: 13,
                                 }}
                             >
@@ -737,18 +735,18 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                 Close and try again.
                             </Box>
                         ) : isLoading ? (
-                            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                            <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}>
                                 <CircularProgress
                                     size={20}
-                                    sx={{ color: ATLAS_PALETTE.brandBlue }}
+                                    sx={{ color: COLOR.brand.fg }}
                                 />
                             </Box>
                         ) : filteredRows.length === 0 ? (
                             <Box
                                 sx={{
-                                    p: 5,
+                                    p: 2.5,
                                     textAlign: 'center',
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     fontSize: 12,
                                 }}
                             >
@@ -763,23 +761,23 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                                        gap: 1,
+                                        gap: 0.5,
                                         alignItems: 'center',
-                                        px: 1.5,
-                                        py: 1,
+                                        px: 0.75,
+                                        py: 0.5,
                                         bgcolor: r.isNew
                                             ? 'rgba(49,171,70,.06)'
-                                            : ATLAS_PALETTE.white,
+                                            : COLOR.bg.elevated,
                                         borderTop:
-                                            i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                            i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                                         '&:hover': {
                                             bgcolor: r.isNew
                                                 ? 'rgba(49,171,70,.10)'
-                                                : ATLAS_PALETTE.cloud,
+                                                : COLOR.neutral.bg,
                                         },
                                     }}
                                 >
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                                         {r.isNew && (
                                             <Box
                                                 sx={{
@@ -787,10 +785,10 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                     fontSize: 9,
                                                     fontWeight: 600,
                                                     letterSpacing: '0.06em',
-                                                    color: ATLAS_PALETTE.success,
+                                                    color: COLOR.success.fg,
                                                     bgcolor: 'rgba(49,171,70,.12)',
-                                                    px: 0.75,
-                                                    py: 0.25,
+                                                    px: 0.375,
+                                                    py: 0.125,
                                                     borderRadius: '3px',
                                                 }}
                                             >
@@ -817,7 +815,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                         fontFamily: MONO,
                                                         fontSize: 12.5,
                                                         fontWeight: 600,
-                                                        color: ATLAS_PALETTE.slate,
+                                                        color: COLOR.text.primary,
                                                     },
                                                 },
                                             }}
@@ -858,7 +856,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                 sx: {
                                                     fontFamily: MONO,
                                                     fontSize: 12.5,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                 },
                                                 endAdornment: (
                                                     <InputAdornment position="end">
@@ -892,7 +890,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                                     });
                                                                 }}
                                                                 sx={{
-                                                                    color: ATLAS_PALETTE.slate40,
+                                                                    color: COLOR.text.secondary,
                                                                 }}
                                                             >
                                                                 {r.revealed ||
@@ -938,7 +936,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                                     });
                                                                 }}
                                                                 sx={{
-                                                                    color: ATLAS_PALETTE.slate40,
+                                                                    color: COLOR.text.secondary,
                                                                 }}
                                                             >
                                                                 <ContentCopyRounded
@@ -957,10 +955,10 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                             fontSize: 10,
                                             fontWeight: 600,
                                             letterSpacing: '0.04em',
-                                            color: ATLAS_PALETTE.slate60,
-                                            bgcolor: ATLAS_PALETTE.slate06,
-                                            px: 1,
-                                            py: 0.5,
+                                            color: COLOR.text.secondary,
+                                            bgcolor: COLOR.neutral.bg,
+                                            px: 0.5,
+                                            py: 0.25,
                                             borderRadius: '4px',
                                             textAlign: 'center',
                                             width: 'fit-content',
@@ -972,7 +970,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                         <IconButton
                                             size="small"
                                             onClick={() => removeRow(r.rid)}
-                                            sx={{ color: ATLAS_PALETTE.slate40 }}
+                                            sx={{ color: COLOR.text.secondary }}
                                         >
                                             <DeleteOutlineRounded sx={{ fontSize: 16 }} />
                                         </IconButton>
@@ -988,9 +986,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 2,
-                        px: 4,
-                        py: 3,
+                        gap: 1,
+                        px: 2,
+                        py: 1.5,
                     }}
                 >
                     <Button
@@ -1001,8 +999,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         disabled={!data}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            color: COLOR.text.primary,
+                            borderColor: COLOR.border.base,
                             borderStyle: 'dashed',
                             fontSize: 12,
                         }}
@@ -1013,7 +1011,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         sx={{
                             fontFamily: MONO,
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         {plainCount} key{plainCount === 1 ? '' : 's'}
@@ -1025,20 +1023,20 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 2,
-                        px: 4,
-                        py: 3,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        bgcolor: ATLAS_PALETTE.slate06,
+                        gap: 1,
+                        px: 2,
+                        py: 1.5,
+                        borderTop: `1px solid ${COLOR.border.base}`,
+                        bgcolor: COLOR.neutral.bg,
                     }}
                 >
                     <Box
                         sx={{
                             fontSize: 12,
-                            color: dirtyCount > 0 ? ATLAS_PALETTE.warning : ATLAS_PALETTE.slate60,
+                            color: dirtyCount > 0 ? COLOR.warning.fg : COLOR.text.secondary,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
+                            gap: 0.5,
                         }}
                     >
                         {dirtyCount > 0 && (
@@ -1047,7 +1045,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                     width: 6,
                                     height: 6,
                                     borderRadius: '50%',
-                                    bgcolor: ATLAS_PALETTE.warning,
+                                    bgcolor: COLOR.warning.fill,
                                 }}
                             />
                         )}
@@ -1055,12 +1053,12 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
                             : 'no unsaved changes'}
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 0.5 }}>
                         <Button
                             onClick={onClose}
                             sx={{
                                 textTransform: 'none',
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             Cancel
@@ -1085,8 +1083,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.success,
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                                bgcolor: COLOR.success.fill,
+                                '&:hover': { bgcolor: COLOR.brand.fillHover },
                             }}
                         >
                             {save.isPending ? 'Saving…' : 'Save secrets'}

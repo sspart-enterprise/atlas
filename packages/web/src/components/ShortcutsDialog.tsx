@@ -1,7 +1,7 @@
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, ELEVATION } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface IShortcutsDialogProps {
     open: boolean;
@@ -52,9 +52,9 @@ function Kbd({ children }: { children: React.ReactNode }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                bgcolor: ATLAS_PALETTE.slate06,
-                color: ATLAS_PALETTE.slate,
-                border: `1px solid ${ATLAS_PALETTE.slate08}`,
+                bgcolor: COLOR.neutral.bg,
+                color: COLOR.text.primary,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '4px',
                 padding: '2px 6px',
                 fontFamily: MONO_FONT,
@@ -85,12 +85,12 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
                 paper: {
                     sx: {
                         borderRadius: '8px',
-                        boxShadow: ELEVATION.overlay,
-                        p: 6,
+                        boxShadow: COLOR.shadow.xl,
+                        p: 3,
                         bgcolor: 'background.paper',
                         position: 'relative',
                         zIndex: 1,
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
@@ -102,27 +102,25 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
                     sx={{
                         fontSize: 18,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         letterSpacing: '-0.01em',
                     }}
                 >
                     Keyboard Shortcuts
                 </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                     Press ? from anywhere to open this dialog.
                 </Typography>
             </Box>
 
             {SECTIONS.map((section) => (
-                <Box key={section.title} sx={{ mt: 4 }}>
+                <Box key={section.title} sx={{ mt: 2 }}>
                     <Typography
                         sx={{
                             fontSize: '0.6875rem',
                             fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 2,
+                            color: COLOR.text.secondary,
+                            mb: 1
                         }}
                     >
                         {section.title}
@@ -131,8 +129,8 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: 'auto 1fr',
-                            columnGap: 4,
-                            rowGap: 2,
+                            columnGap: 2,
+                            rowGap: 1,
                             alignItems: 'center',
                         }}
                     >
@@ -149,20 +147,20 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
 function RowFragment({ row }: { row: IShortcutRow }) {
     return (
         <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                 {row.keys.map((k, i) => (
                     <Box
                         key={`${k}-${i}`}
                         component="span"
-                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}
                     >
                         {i > 0 && (
                             <Typography
                                 component="span"
                                 sx={{
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    mx: 0.25,
+                                    color: COLOR.text.secondary,
+                                    mx: 0.125,
                                 }}
                             >
                                 {row.sequence ? 'then' : '+'}
@@ -172,7 +170,7 @@ function RowFragment({ row }: { row: IShortcutRow }) {
                     </Box>
                 ))}
             </Box>
-            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate }}>{row.desc}</Typography>
+            <Typography sx={{ fontSize: 14, color: COLOR.text.primary }}>{row.desc}</Typography>
         </>
     );
 }

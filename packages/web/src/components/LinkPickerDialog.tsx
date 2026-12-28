@@ -14,7 +14,7 @@ import { useTasks } from '../hooks/useTasks.js';
 import { useAllSubTasks } from '../hooks/useSubTasks.js';
 import { useToast } from '../hooks/useToast.js';
 import { KindIcon } from './KindIcon.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -166,20 +166,20 @@ export function LinkPickerDialog({
                         maxWidth: '92vw',
                         borderRadius: '14px',
                         overflow: 'hidden',
-                        m: 2,
+                        m: 1,
                     },
                 },
             }}
         >
             {/* Header */}
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, p: 4, pb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, pb: 1.5 }}>
                 <Box
                     sx={{
                         width: 34,
                         height: 34,
                         borderRadius: '8px',
-                        background: `${ATLAS_PALETTE.brandBlue}1A`,
-                        color: ATLAS_PALETTE.brandBlue,
+                        background: COLOR.brand.bg,
+                        color: COLOR.brand.fg,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -194,7 +194,7 @@ export function LinkPickerDialog({
                         sx={{
                             fontSize: 18,
                             fontWeight: 700,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             lineHeight: 1.2,
                         }}
                     >
@@ -204,7 +204,7 @@ export function LinkPickerDialog({
                               ? 'Add test link'
                               : 'Link an item'}
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         {mode === 'depends_on'
                             ? 'This item will stay blocked until the picked target reaches done.'
                             : mode === 'tested_by'
@@ -216,14 +216,14 @@ export function LinkPickerDialog({
                     onClick={onClose}
                     size="small"
                     aria-label="Close"
-                    sx={{ color: ATLAS_PALETTE.slate60, flexShrink: 0 }}
+                    sx={{ color: COLOR.text.secondary, flexShrink: 0 }}
                 >
                     <CloseRounded fontSize="small" />
                 </IconButton>
             </Box>
 
             {/* Body */}
-            <Box sx={{ px: 4, pb: 3 }}>
+            <Box sx={{ px: 2, pb: 1.5 }}>
                 <TextField
                     label="Id or title"
                     value={query}
@@ -232,7 +232,7 @@ export function LinkPickerDialog({
                     slotProps={{
                         input: {
                             sx: {
-                                background: ATLAS_PALETTE.white,
+                                background: COLOR.bg.elevated,
                                 fontSize: 13,
                             },
                         },
@@ -240,17 +240,17 @@ export function LinkPickerDialog({
                 />
 
                 {errorMsg && (
-                    <Typography sx={{ mt: 2, fontSize: 12, color: ATLAS_PALETTE.error }}>
+                    <Typography sx={{ mt: 1, fontSize: 12, color: COLOR.error.fg }}>
                         {errorMsg}
                     </Typography>
                 )}
 
                 <Box
                     sx={{
-                        mt: 2,
+                        mt: 1,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 1,
+                        gap: 0.5,
                         maxHeight: '48vh',
                         overflow: 'auto',
                     }}
@@ -259,9 +259,9 @@ export function LinkPickerDialog({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 fontStyle: 'italic',
-                                py: 4,
+                                py: 2,
                                 textAlign: 'center',
                             }}
                         >
@@ -271,9 +271,9 @@ export function LinkPickerDialog({
                         <Typography
                             sx={{
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 fontStyle: 'italic',
-                                py: 4,
+                                py: 2,
                                 textAlign: 'center',
                             }}
                         >
@@ -291,17 +291,17 @@ export function LinkPickerDialog({
                                     display: 'grid',
                                     gridTemplateColumns: '20px 92px 1fr',
                                     alignItems: 'center',
-                                    gap: 1.5,
-                                    px: 2,
-                                    py: 1.25,
+                                    gap: 0.75,
+                                    px: 1,
+                                    py: 0.625,
                                     borderRadius: '8px',
-                                    background: ATLAS_PALETTE.white,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    background: COLOR.bg.elevated,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     cursor: 'pointer',
                                     transition: 'border-color 120ms ease',
                                     '&:hover, &.Mui-focusVisible': {
-                                        borderColor: ATLAS_PALETTE.brandBlue,
-                                        background: ATLAS_PALETTE.cloud,
+                                        borderColor: COLOR.brand.mark,
+                                        background: COLOR.neutral.bg,
                                     },
                                 }}
                             >
@@ -311,7 +311,7 @@ export function LinkPickerDialog({
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {m.shortId}
@@ -320,7 +320,7 @@ export function LinkPickerDialog({
                                     component="span"
                                     sx={{
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         fontWeight: 500,
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
@@ -341,15 +341,15 @@ export function LinkPickerDialog({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'flex-end',
-                    gap: 2,
-                    px: 4,
-                    py: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    gap: 1,
+                    px: 2,
+                    py: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <Button
                     onClick={onClose}
-                    sx={{ color: ATLAS_PALETTE.slate60, textTransform: 'none' }}
+                    sx={{ color: COLOR.text.secondary, textTransform: 'none' }}
                 >
                     Cancel
                 </Button>

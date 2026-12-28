@@ -8,7 +8,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
 import { RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { INPUT_KIND_HINT, INPUT_KIND_LABEL } from './labels.js';
 import { WorkflowTriggerFields } from './WorkflowTriggerFields.js';
 
@@ -21,8 +21,8 @@ interface Props {
 export function SectionLabel({ children }: { children: string }) {
     return (
         <Typography
-            variant="overline"
-            sx={{ display: 'block', color: ATLAS_PALETTE.slate60, mb: 1.5 }}
+            variant='caption'
+            sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.75 }}
         >
             {children}
         </Typography>
@@ -46,7 +46,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
         if (parsed.join() !== wf.runner_labels.join()) onChange({ runner_labels: parsed });
     };
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <TextField
                 label="Name"
                 size="small"
@@ -82,7 +82,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
 
             <Box>
                 <SectionLabel>Input</SectionLabel>
-                <Box sx={{ display: 'grid', gap: 1.5 }}>
+                <Box sx={{ display: 'grid', gap: 0.75 }}>
                     {WORKFLOW_INPUT_KINDS.map((k) => (
                         <SelectableCard
                             key={k}
@@ -168,7 +168,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                     />
                 }
                 label={
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
                         Active — starts runs from its trigger
                     </Typography>
                 }
@@ -179,7 +179,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                 on this node said a checkout would appear, which read as the flag
                 being on the wrong step. */}
             {wf.use_worktree && wf.input_kind !== 'none' && (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     Starting a run checks out one worktree per repo on branch{' '}
                     <Box component="span" sx={{ fontFamily: 'mono' }}>
                         &lt;prefix&gt;/wf/&lt;item&gt;

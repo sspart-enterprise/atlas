@@ -13,7 +13,7 @@ interface Props {
 function OverviewTabSkeleton() {
     return (
         <Box>
-            <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '8px', mb: 4 }} />
+            <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '8px', mb: 2 }} />
             <Skeleton variant="rectangular" height={280} sx={{ borderRadius: '8px' }} />
         </Box>
     );

@@ -3,7 +3,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
 import MonitorHeartRounded from '@mui/icons-material/MonitorHeartRounded';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { PageHeader } from '../../components/PageHeader.js';
 
 interface Props {
@@ -44,8 +44,8 @@ export function AgentListHeader({
                                 textTransform: 'none',
                                 fontWeight: 600,
                                 fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
+                                px: 1.5,
+                                py: 0.625,
                             }}
                         >
                             Fleet performance
@@ -60,8 +60,8 @@ export function AgentListHeader({
                                 textTransform: 'none',
                                 fontWeight: 600,
                                 fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
+                                px: 1.5,
+                                py: 0.625,
                                 display: { xs: 'none', md: 'inline-flex' },
                             }}
                         >
@@ -77,12 +77,12 @@ export function AgentListHeader({
                                 textTransform: 'none',
                                 fontWeight: 600,
                                 fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                                bgcolor: ATLAS_PALETTE.green,
+                                px: 1.5,
+                                py: 0.625,
+                                bgcolor: COLOR.brand.fill,
                                 boxShadow: 'none',
                                 display: { xs: 'none', md: 'inline-flex' },
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                                '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                             }}
                         >
                             Add Agent

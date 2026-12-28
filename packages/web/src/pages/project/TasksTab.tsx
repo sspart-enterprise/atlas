@@ -21,7 +21,7 @@ interface Props {
 function TasksTabSkeleton() {
     return (
         <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1.5 }}>
                 <Skeleton variant="text" width={160} height={20} />
                 <Skeleton variant="text" width={100} height={20} />
             </Box>

@@ -18,7 +18,7 @@ import {
     useTestAssistant,
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
@@ -70,7 +70,7 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
     return (
         <Stack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -149,7 +149,7 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
             {test.data && (
                 <Alert severity={test.data.ok ? 'success' : 'error'}>{test.data.message}</Alert>
             )}
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Button
                     type="submit"
                     variant="contained"
@@ -182,11 +182,11 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                         </Button>
                         {dirty && (
                             <Typography
-                                variant="body2"
+                                variant='caption'
                                 sx={{
                                     color: 'text.secondary',
                                 }}
-                            >
+                                component='p'>
                                 Save first to test these settings.
                             </Typography>
                         )}
@@ -205,18 +205,18 @@ export function AdminAssistant() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="assistant"
                 title="AI Assistant"
                 subtitle="One provider key for the whole org. Everyone can then use Chat, message their Telegram notification bot (each person sets theirs up in Settings → Notifications), or DM the Slack or Teams app, to have the assistant act in Atlas with their own permissions. Calls go straight to the provider, not through runners."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
                 </Box>
             ) : (
-                <Stack spacing={4}>
+                <Stack spacing={2}>
                     <SettingsSection>
                         <AssistantForm
                             key={`${data.provider}:${data.model}:${data.configured}`}

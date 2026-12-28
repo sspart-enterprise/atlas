@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 // Shared section-header for modals and forms. Pure type primitive — does not
 // own spacing; the caller's layout controls margin. Replaces the
@@ -13,7 +13,7 @@ export function FormHeading({ children, id }: { children: ReactNode; id?: string
             sx={{
                 fontSize: 16,
                 fontWeight: 600,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
             }}
         >
             {children}

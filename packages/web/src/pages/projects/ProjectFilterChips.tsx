@@ -34,12 +34,12 @@ export function ProjectFilterChips({ value, onChange, counts }: IProjectFilterCh
         <Box
             sx={{
                 display: 'flex',
-                gap: 2,
+                gap: 1,
                 flexWrap: { xs: 'nowrap', md: 'wrap' },
                 overflowX: { xs: 'auto', md: 'visible' },
-                pb: { xs: 1, md: 0 },
-                mx: { xs: -3, md: 0 },
-                px: { xs: 3, md: 0 },
+                pb: { xs: 0.5, md: 0 },
+                mx: { xs: -1.5, md: 0 },
+                px: { xs: 1.5, md: 0 },
                 '&::-webkit-scrollbar': { display: 'none' },
                 msOverflowStyle: 'none',
                 scrollbarWidth: 'none',

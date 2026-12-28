@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { setThemeMode } from '../helpers/theme.js';
 import AxeBuilder from '@axe-core/playwright';
 import { goto } from '../helpers/nav.js';
 import { routeAnalytics } from '../fixtures/analytics-fixtures.js';
@@ -86,7 +87,7 @@ test.describe('/analytics — tabs and window', () => {
 for (const mode of ['light', 'dark'] as const) {
     test.describe(`/analytics axe · ${mode}`, () => {
         test.beforeEach(async ({ page }) => {
-            await page.addInitScript((m) => localStorage.setItem('atlas.themeMode', m), mode);
+            await setThemeMode(page, mode);
             await routeAnalytics(page);
         });
         for (const t of TABS) {

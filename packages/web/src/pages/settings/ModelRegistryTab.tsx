@@ -14,7 +14,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { SettingsSection } from './SettingsSection.js';
 import { ModelEditModal } from './ModelEditModal.js';
@@ -67,8 +67,8 @@ export function ModelRegistryTab() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={24} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
@@ -76,11 +76,11 @@ export function ModelRegistryTab() {
     return (
         <Box>
             <Alert
-                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                 sx={{
-                    mb: 4,
-                    bgcolor: ATLAS_PALETTE.cloud,
-                    color: ATLAS_PALETTE.slate,
+                    mb: 2,
+                    bgcolor: COLOR.neutral.bg,
+                    color: COLOR.text.primary,
                     border: `1px solid rgba(0,122,201,.12)`,
                     '& .MuiAlert-message': { fontSize: 12 },
                 }}
@@ -105,10 +105,10 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
     const installed = availability?.find((a) => a.cli === cli)?.available;
     const dot =
         installed === undefined
-            ? { color: ATLAS_PALETTE.slate40, label: 'Checking install' }
+            ? { color: COLOR.text.secondary, label: 'Checking install' }
             : installed
-              ? { color: ATLAS_PALETTE.success, label: 'Installed' }
-              : { color: ATLAS_PALETTE.error, label: 'Not installed' };
+              ? { color: COLOR.success.fg, label: 'Installed' }
+              : { color: COLOR.error.fg, label: 'Not installed' };
     const toast = useToast();
     const remove = useRemoveCliModel();
     const [modalOpen, setModalOpen] = useState(false);
@@ -147,14 +147,14 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
     }
 
     return (
-        <SettingsSection sx={{ pt: 4 }}>
+        <SettingsSection sx={{ pt: 2 }}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                 }}
             >
                 <Box
@@ -163,7 +163,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                     title={dot.label}
                     sx={{ width: 8, height: 8, borderRadius: '50%', background: dot.color }}
                 />
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {meta.title}
                 </Typography>
                 <Box
@@ -171,10 +171,10 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                         fontFamily: MONO,
                         fontSize: 10,
                         fontWeight: 600,
-                        px: 1,
-                        py: 0.25,
-                        bgcolor: ATLAS_PALETTE.slate08,
-                        color: ATLAS_PALETTE.slate70,
+                        px: 0.5,
+                        py: 0.125,
+                        bgcolor: COLOR.neutral.bg,
+                        color: COLOR.text.secondary,
                         borderRadius: '4px',
                     }}
                 >
@@ -184,34 +184,34 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                     sx={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         ml: 'auto',
                     }}
                 >
                     {models.length} model{models.length === 1 ? '' : 's'}
                 </Typography>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}>
                 {meta.sub}
             </Typography>
 
             {models.length > 0 && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
                     {models.map((m) => (
                         <Box
                             key={m.id}
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 2,
-                                px: 3,
-                                py: 2,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                gap: 1,
+                                px: 1.5,
+                                py: 1,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '8px',
-                                bgcolor: ATLAS_PALETTE.white,
+                                bgcolor: COLOR.bg.elevated,
                                 cursor: 'pointer',
                                 transition: 'background 120ms ease',
-                                '&:hover': { background: ATLAS_PALETTE.cloud },
+                                '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
                             {/* The name + note is the edit button; the row itself is a
@@ -233,7 +233,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                         fontFamily: MONO,
                                         fontSize: 13,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
                                         whiteSpace: 'nowrap',
@@ -246,8 +246,8 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                         sx={{
                                             fontSize: 11,
                                             fontStyle: 'italic',
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.125,
                                             lineHeight: 1.4,
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
@@ -264,7 +264,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                 aria-label={`Remove ${m.model_name}`}
                                 sx={{ flexShrink: 0 }}
                             >
-                                <CloseRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }} />
+                                <CloseRounded sx={{ fontSize: 14, color: COLOR.text.secondary }} />
                             </IconButton>
                         </Box>
                     ))}
@@ -324,11 +324,11 @@ function ConfirmRemoveModelDialog({
             maxWidth="xs"
             fullWidth
             slotProps={{
-                paper: { sx: { borderRadius: '12px', m: 2 } },
+                paper: { sx: { borderRadius: '12px', m: 1 } },
             }}
         >
-            <Box sx={{ p: 5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
+            <Box sx={{ p: 2.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
                     <Box
                         sx={{
                             width: 32,
@@ -341,11 +341,11 @@ function ConfirmRemoveModelDialog({
                             flexShrink: 0,
                         }}
                     >
-                        <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
+                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <FormHeading id="remove-model-title">Remove this model?</FormHeading>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                             <strong>{model?.model_name ?? ''}</strong> will be removed from{' '}
                             {cliLabel}. Only models nothing depends on can be removed — if any agent
                             or marketplace entry still names this model, the removal is refused and
@@ -357,7 +357,7 @@ function ConfirmRemoveModelDialog({
                     </IconButton>
                 </Box>
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                     <Button onClick={onCancel} disabled={busy} sx={{ textTransform: 'none' }}>
                         Cancel
                     </Button>

@@ -12,7 +12,7 @@ interface Props {
 function MemoryTabSkeleton() {
     return (
         <Box>
-            <Skeleton variant="rounded" height={64} sx={{ mb: 2 }} />
+            <Skeleton variant="rounded" height={64} sx={{ mb: 1 }} />
             <Skeleton variant="rounded" height={320} />
         </Box>
     );

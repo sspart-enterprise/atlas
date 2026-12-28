@@ -7,7 +7,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { HeroActionCard } from '../../components/HeroActionCard.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
@@ -40,12 +40,12 @@ export function DashboardEmptyState({
     const noCredentials = (credentials?.length ?? 0) === 0;
     const noAgents = agents?.length === 0;
     const alertSx = {
-        bgcolor: ATLAS_PALETTE.cloud,
-        color: ATLAS_PALETTE.slate,
+        bgcolor: COLOR.neutral.bg,
+        color: COLOR.text.primary,
         textAlign: 'left',
         '& .MuiAlert-message': { fontSize: 13, lineHeight: 1.6 },
     } as const;
-    const linkSx = { color: ATLAS_PALETTE.brandBlue, cursor: 'pointer', fontWeight: 500 } as const;
+    const linkSx = { color: COLOR.brand.fg, cursor: 'pointer', fontWeight: 500 } as const;
 
     return (
         <>
@@ -53,7 +53,7 @@ export function DashboardEmptyState({
                 titleComponent="h1"
                 icon={
                     <FolderOpenRounded
-                        sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }}
+                        sx={{ color: COLOR.brand.fg, fontSize: 28 }}
                     />
                 }
                 title="No projects yet."
@@ -66,7 +66,7 @@ export function DashboardEmptyState({
                 }
                 primaryAction={
                     <HeroActionCard
-                        icon={<AddRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />}
+                        icon={<AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />}
                         title="Add your first project"
                         description={
                             <>
@@ -82,11 +82,11 @@ export function DashboardEmptyState({
                     />
                 }
                 supplemental={
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
                         {noCredentials && (
                             <Alert
-                                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                                 sx={alertSx}
                             >
                                 <Box component="span" sx={{ fontWeight: 600 }}>
@@ -106,7 +106,7 @@ export function DashboardEmptyState({
                         )}
                         {noAgents && (
                             <Alert
-                                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                                 sx={alertSx}
                             >
                                 <Box component="span" sx={{ fontWeight: 600 }}>

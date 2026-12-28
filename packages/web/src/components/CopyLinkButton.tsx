@@ -3,7 +3,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     url?: string | undefined;
@@ -32,9 +32,9 @@ export function CopyLinkButton({ url, size = 16 }: Props) {
                 size="small"
                 onClick={handleClick}
                 sx={{
-                    p: 0.25,
-                    color: copied ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate40,
-                    '&:hover': { color: ATLAS_PALETTE.slate },
+                    p: 0.125,
+                    color: copied ? COLOR.brand.fg : COLOR.text.secondary,
+                    '&:hover': { color: COLOR.text.primary },
                 }}
             >
                 {copied ? (

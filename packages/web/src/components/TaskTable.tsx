@@ -11,7 +11,7 @@ import { StatusChip } from './StatusChip.js';
 import { ProjectTag } from './ProjectTag.js';
 import { AgentChip } from './AgentChip.js';
 import { LiveDot } from './LiveDot.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MobileTaskList } from './MobileTaskList.js';
 import { relativeTime } from '../utils/time.js';
@@ -51,9 +51,7 @@ type SortDir = 'asc' | 'desc';
 const HEADER_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary
 };
 
 // Fixed column widths so virtualised rows (which fall outside the parent
@@ -114,14 +112,14 @@ const TaskRow = memo(function TaskRow({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: select ? SELECT_COLUMN + '1fr' : '1fr',
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'center',
-                pl: select ? 5 : 0,
+                pl: select ? 2.5 : 0,
                 height: ROW_HEIGHT_PX,
-                borderBottom: isLast ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderBottom: isLast ? 'none' : `1px solid ${COLOR.border.base}`,
                 width: '100%',
                 transition: 'background 120ms ease',
-                '&:hover, &:has(.Mui-focusVisible)': { background: ATLAS_PALETTE.cloud },
+                '&:hover, &:has(.Mui-focusVisible)': { background: COLOR.neutral.bg },
             }}
         >
             {select &&
@@ -143,10 +141,10 @@ const TaskRow = memo(function TaskRow({
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: GRID_TEMPLATE,
-                    columnGap: 3,
+                    columnGap: 1.5,
                     alignItems: 'center',
-                    pl: select ? 0 : 5,
-                    pr: 5,
+                    pl: select ? 0 : 2.5,
+                    pr: 2.5,
                     height: '100%',
                     width: '100%',
                     minWidth: 0,
@@ -161,18 +159,18 @@ const TaskRow = memo(function TaskRow({
                     sx={{
                         fontSize: 12,
                         fontFamily: '"JetBrains Mono", monospace',
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                     }}
                 >
                     {row.id}
                 </Typography>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, flexShrink: 0 }}
+                        sx={{ fontSize: 18, color: COLOR.brand.fg, flexShrink: 0 }}
                     >
                         flag
                     </Box>
@@ -180,7 +178,7 @@ const TaskRow = memo(function TaskRow({
                         sx={{
                             fontSize: 14,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -198,7 +196,7 @@ const TaskRow = memo(function TaskRow({
                     sx={{
                         fontSize: 13,
                         fontFamily: '"JetBrains Mono", monospace',
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         textAlign: 'center',
                     }}
                 >
@@ -232,7 +230,7 @@ const TaskRow = memo(function TaskRow({
                 <Typography
                     sx={{
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         textAlign: 'right',
                         fontFamily: '"JetBrains Mono", monospace',
                     }}
@@ -420,8 +418,8 @@ export function TaskTable({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -435,12 +433,12 @@ export function TaskTable({
                             gridTemplateColumns: onToggleSelect
                                 ? SELECT_COLUMN + GRID_TEMPLATE
                                 : GRID_TEMPLATE,
-                            columnGap: 3,
+                            columnGap: 1.5,
                             alignItems: 'center',
-                            px: 5,
-                            py: 2.5,
-                            background: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            px: 2.5,
+                            py: 1.25,
+                            background: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {onToggleSelect && <Box />}
@@ -476,8 +474,8 @@ export function TaskTable({
                     </Box>
 
                     {sorted.length === 0 ? (
-                        <Box sx={{ py: 16, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40, mb: 3 }}>
+                        <Box sx={{ py: 8, textAlign: 'center' }}>
+                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
                                 No tasks match this view.
                             </Typography>
                             {onCreate && (
@@ -562,37 +560,37 @@ function PaginationFooter({
     const navBtnSx = {
         minWidth: 28,
         height: 28,
-        px: 1,
+        px: 0.5,
         fontSize: 14,
-        color: ATLAS_PALETTE.slate60,
-        borderColor: ATLAS_PALETTE.slate10,
+        color: COLOR.text.secondary,
+        borderColor: COLOR.border.base,
         '&:hover': {
-            borderColor: ATLAS_PALETTE.slate30,
-            background: ATLAS_PALETTE.slate06,
+            borderColor: COLOR.border.control,
+            background: COLOR.neutral.bg,
         },
-        '&.Mui-disabled': { color: ATLAS_PALETTE.slate30 },
+        '&.Mui-disabled': { color: COLOR.text.tertiary },
     } as const;
     return (
         <Box
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
-                px: 5,
-                py: 2,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.slate06,
+                gap: 1.5,
+                px: 2.5,
+                py: 1,
+                borderTop: `1px solid ${COLOR.border.base}`,
+                background: COLOR.neutral.bg,
                 fontSize: 12,
-                color: ATLAS_PALETTE.slate60,
+                color: COLOR.text.secondary,
             }}
         >
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                 {totalRows} task{totalRows === 1 ? '' : 's'} · page {page} of {pageCount}
             </Typography>
             <Box sx={{ flex: 1 }} />
             <Box
                 component="label"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: 12 }}
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}
             >
                 <span>Rows</span>
                 <Box
@@ -606,11 +604,11 @@ function PaginationFooter({
                     }}
                     sx={{
                         height: 28,
-                        px: 1.5,
+                        px: 0.75,
                         borderRadius: '8px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        background: ATLAS_PALETTE.white,
-                        color: ATLAS_PALETTE.slate,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
+                        color: COLOR.text.primary,
                         fontSize: 12,
                         fontFamily: 'inherit',
                         cursor: 'pointer',
@@ -622,7 +620,7 @@ function PaginationFooter({
                     <option value="all">all</option>
                 </Box>
             </Box>
-            <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', gap: 0.25 }}>
                 <Button
                     variant="outlined"
                     size="small"

@@ -52,7 +52,7 @@ export function SlackAppSection() {
         >
             <Stack
                 component="form"
-                spacing={3}
+                spacing={1.5}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
@@ -86,7 +86,7 @@ export function SlackAppSection() {
                     slotProps={{ htmlInput: { placeholder: data?.configured ? 'Stored. Type to replace.' : '' } }}
                 />
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
-                <Stack direction="row" spacing={2}>
+                <Stack direction="row" spacing={1}>
                     <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Slack app'}
                     </Button>
@@ -104,7 +104,7 @@ export function SlackAppSection() {
                         </Button>
                     )}
                 </Stack>
-                <Typography variant="subtitle2">App manifest</Typography>
+                <Typography variant='subtitle2' component='h6'>App manifest</Typography>
                 <TextField
                     multiline
                     minRows={4}

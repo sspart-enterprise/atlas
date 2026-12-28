@@ -2,7 +2,8 @@ import Box from '@mui/material/Box';
 import SwipeableDrawer from '@mui/material/SwipeableDrawer';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
-import { ATLAS_PALETTE, TOUCH } from '../../theme/tokens.js';
+import { TOUCH } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { useSidenavCounts } from '../../hooks/useSidenavCounts.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
@@ -98,20 +99,20 @@ export function MoreSheet({ open, onClose }: Props) {
                         borderTopLeftRadius: 16,
                         borderTopRightRadius: 16,
                         paddingBottom: 'env(safe-area-inset-bottom)',
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                     },
                 },
             }}
         >
-            <Box sx={{ pt: 2, pb: 4 }}>
+            <Box sx={{ pt: 1, pb: 2 }}>
                 <Box
                     sx={{
                         width: 36,
                         height: 4,
                         borderRadius: 2,
-                        background: ATLAS_PALETTE.slate12,
+                        background: COLOR.neutral.bg,
                         mx: 'auto',
-                        mb: 3,
+                        mb: 1.5,
                     }}
                 />
                 <Box
@@ -119,18 +120,16 @@ export function MoreSheet({ open, onClose }: Props) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        pl: 5,
-                        pr: 2,
-                        pb: 2,
+                        pl: 2.5,
+                        pr: 1,
+                        pb: 1,
                     }}
                 >
                     <Typography
                         sx={{
                             fontSize: 11,
                             fontWeight: 600,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary
                         }}
                     >
                         More
@@ -147,13 +146,13 @@ export function MoreSheet({ open, onClose }: Props) {
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 4,
-                                px: 5,
+                                gap: 2,
+                                px: 2.5,
                                 minHeight: TOUCH.rowMin,
                                 cursor: 'pointer',
                                 transition: 'background 150ms ease',
-                                '&:hover': { background: ATLAS_PALETTE.slate06 },
-                                '&:active': { background: ATLAS_PALETTE.slate08 },
+                                '&:hover': { background: COLOR.neutral.bg },
+                                '&:active': { background: COLOR.neutral.bg },
                             }}
                         >
                             <Box
@@ -162,7 +161,7 @@ export function MoreSheet({ open, onClose }: Props) {
                                 aria-hidden="true"
                                 sx={{
                                     fontSize: 24,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     width: 24,
                                 }}
                             >
@@ -173,7 +172,7 @@ export function MoreSheet({ open, onClose }: Props) {
                                     flex: 1,
                                     fontSize: 15,
                                     fontWeight: 500,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {item.label}
@@ -183,10 +182,10 @@ export function MoreSheet({ open, onClose }: Props) {
                                     sx={{
                                         minWidth: 20,
                                         height: 20,
-                                        px: 1.5,
+                                        px: 0.75,
                                         borderRadius: '9999px',
-                                        background: ATLAS_PALETTE.error,
-                                        color: ATLAS_PALETTE.white,
+                                        background: COLOR.error.fill,
+                                        color: COLOR.error.onFill,
                                         fontSize: 11,
                                         fontWeight: 600,
                                         fontFamily: '"JetBrains Mono", monospace',
@@ -202,7 +201,7 @@ export function MoreSheet({ open, onClose }: Props) {
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 20, color: ATLAS_PALETTE.slate40 }}
+                                sx={{ fontSize: 20, color: COLOR.text.secondary }}
                             >
                                 chevron_right
                             </Box>
@@ -212,16 +211,16 @@ export function MoreSheet({ open, onClose }: Props) {
 
                 <Box
                     sx={{
-                        mt: 3,
-                        pt: 3,
-                        px: 5,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        mt: 1.5,
+                        pt: 1.5,
+                        px: 2.5,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
                     <Typography
                         sx={{
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             textAlign: 'center',
                         }}
                     >
@@ -231,7 +230,7 @@ export function MoreSheet({ open, onClose }: Props) {
                             type="button"
                             onClick={() => go('/about')}
                             sx={{
-                                color: ATLAS_PALETTE.brandBlue,
+                                color: COLOR.brand.fg,
                                 textDecoration: 'none',
                                 fontWeight: 500,
                                 background: 'none',

@@ -51,7 +51,7 @@ export function Dashboard() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
             <DashboardPopulated data={data} getStarted={getStarted} />
         </Box>
     );

@@ -8,7 +8,7 @@ import Tabs from '@mui/material/Tabs';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionDiffSummaryResponse } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { DiffFileList } from './diff/DiffFileList.js';
 import { DiffFilePane } from './diff/DiffFilePane.js';
 import { DiffToolbar } from './diff/DiffToolbar.js';
@@ -82,7 +82,7 @@ export function StopSessionReviewPanel({
 
     if (error) {
         return (
-            <Box sx={{ p: 2, width: '100%' }}>
+            <Box sx={{ p: 1, width: '100%' }}>
                 <Alert severity="error">
                     Could not load the diff. {error.message} — you can still stop the session.
                 </Alert>
@@ -92,7 +92,7 @@ export function StopSessionReviewPanel({
 
     if (isLoading || !summary) {
         return (
-            <Stack spacing={1} sx={{ p: 2, width: '100%' }}>
+            <Stack spacing={0.5} sx={{ p: 1, width: '100%' }}>
                 <Skeleton variant="rectangular" height={24} />
                 <Skeleton variant="rectangular" height={200} />
             </Stack>
@@ -107,8 +107,8 @@ export function StopSessionReviewPanel({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    px: 1.5,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                    px: 0.75,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     flexShrink: 0,
                 }}
             >
@@ -152,7 +152,7 @@ export function StopSessionReviewPanel({
                     sx={{
                         width: { xs: '100%', md: 300 },
                         flexShrink: 0,
-                        borderRight: { md: `1px solid ${ATLAS_PALETTE.slate08}` },
+                        borderRight: { md: `1px solid ${COLOR.border.base}` },
                         // Narrow viewport is master/detail: the list fills the
                         // pane until a file is tapped, then the diff replaces it.
                         display: { xs: activePath ? 'none' : 'flex', md: 'flex' },

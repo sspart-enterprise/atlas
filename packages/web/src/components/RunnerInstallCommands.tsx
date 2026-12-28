@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box';
-import { TYPOGRAPHY } from '../theme/tokens.js';
+import { font } from '@sspart/core/tokens';
 
 /** The element id the My runners empty state scrolls to. */
 export const RUNNER_INSTALL_COMMANDS_ID = 'runner-install-commands';
@@ -23,7 +23,7 @@ export function RunnerInstallCommands() {
         <Box
             id={RUNNER_INSTALL_COMMANDS_ID}
             component="pre"
-            sx={{ m: 0, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, overflowX: 'auto' }}
+            sx={{ m: 0, p: 0.75, bgcolor: 'action.hover', borderRadius: 1, fontFamily: font.mono, fontSize: 12, overflowX: 'auto' }}
         >
             {runnerInstallLines().join('\n')}
         </Box>

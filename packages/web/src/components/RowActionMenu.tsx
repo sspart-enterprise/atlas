@@ -6,7 +6,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 export interface RowActionMenuItem {
     label: string;
@@ -46,7 +46,7 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                     e.stopPropagation();
                     setAnchor(e.currentTarget);
                 }}
-                sx={{ color: ATLAS_PALETTE.slate60 }}
+                sx={{ color: COLOR.text.secondary }}
             >
                 <MoreVertRounded sx={{ fontSize: 18 }} />
             </IconButton>
@@ -60,11 +60,11 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                 slotProps={{
                     paper: {
                         sx: {
-                            mt: 0.5,
+                            mt: 0.25,
                             minWidth: 200,
                             borderRadius: '10px',
                             boxShadow: '0 10px 28px rgba(0,0,0,.12)',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                         },
                     },
                 }}
@@ -77,14 +77,14 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                                 close();
                                 item.onClick();
                             }}
-                            sx={item.danger ? { color: ATLAS_PALETTE.error } : undefined}
+                            sx={item.danger ? { color: COLOR.error.fg } : undefined}
                         >
                             {item.icon && (
                                 <ListItemIcon
                                     sx={{
                                         color: item.danger
-                                            ? ATLAS_PALETTE.error
-                                            : ATLAS_PALETTE.slate70,
+                                            ? COLOR.error.fg
+                                            : COLOR.text.secondary,
                                     }}
                                 >
                                     {item.icon}
@@ -95,7 +95,7 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                                     primary: {
                                         sx: {
                                             fontSize: 13,
-                                            color: item.danger ? ATLAS_PALETTE.error : undefined,
+                                            color: item.danger ? COLOR.error.fg : undefined,
                                         },
                                     },
                                 }}
@@ -107,7 +107,7 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                     if (item.dividerAbove) {
                         return (
                             <span key={`${item.label}-grp`}>
-                                <Divider sx={{ my: 0.5 }} />
+                                <Divider sx={{ my: 0.25 }} />
                                 {node}
                             </span>
                         );

@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import type { IGuardrailRule } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { InlineRuleText } from './InlineRuleText.js';
 
@@ -25,17 +25,17 @@ export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }:
                 alignItems: 'stretch',
                 width: '100%',
                 textAlign: 'left',
-                gap: 0.75,
-                py: 2.5,
-                px: 1.5,
+                gap: 0.375,
+                py: 1.25,
+                px: 0.75,
                 borderRadius: '6px',
                 cursor: 'pointer',
-                '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                '&:hover': { bgcolor: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
             {/* Row 1: title (1 line, ellipsis) + severity chip pinned right */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <Typography
                     component="span"
                     sx={{
@@ -45,7 +45,7 @@ export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }:
                         fontSize: 13,
                         fontWeight: 500,
                         lineHeight: 1.4,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -64,7 +64,7 @@ export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }:
                     sx={{
                         display: 'block',
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         lineHeight: 1.55,
                     }}
                 >

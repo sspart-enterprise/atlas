@@ -8,7 +8,8 @@ import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { FixHint } from '../../components/FixHint.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { TRIGGER_LABEL, agentLabel } from '../workflows/labels.js';
@@ -57,9 +58,8 @@ function stepName(run: IWorkflowRunSummary, agentsById: Map<string, AgentSummary
 function TaskRef({ id, title }: { id: string | null; title: string | null }) {
     if (!id) {
         return (
-            <Typography sx={{ flex: 1, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                Project run
-            </Typography>
+            <Typography sx={{ flex: 1, fontSize: 13, color: COLOR.text.secondary }}>Project run
+                            </Typography>
         );
     }
     return (
@@ -67,14 +67,14 @@ function TaskRef({ id, title }: { id: string | null; title: string | null }) {
             component={RouterLink}
             to={itemPath('task', id)}
             underline="hover"
-            sx={{ display: 'flex', gap: 1.5, minWidth: 0, flex: 1, color: ATLAS_PALETTE.slate }}
+            sx={{ display: 'flex', gap: 0.75, minWidth: 0, flex: 1, color: COLOR.text.primary }}
         >
             <Box
                 component="span"
                 sx={{
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    fontFamily: font.mono,
                     fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     flexShrink: 0,
                 }}
             >
@@ -116,9 +116,9 @@ function Row({ children }: { children: ReactNode }) {
                 display: 'flex',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: 2,
-                py: 1.5,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                gap: 1,
+                py: 0.75,
+                borderTop: `1px solid ${COLOR.border.base}`,
             }}
         >
             {children}
@@ -138,9 +138,9 @@ function Section({
     if (count === 0) return null;
     return (
         <Box>
-            <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Typography variant='caption' sx={{ color: COLOR.text.secondary }}>
                 {label}{' '}
-                <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                <Box component="span" sx={{ fontFamily: font.mono }}>
                     {count}
                 </Box>
             </Typography>
@@ -181,35 +181,35 @@ export function WorkflowQueueCard({
             component="section"
             aria-label={wf.name}
             sx={{
-                p: 4,
+                p: 2,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 3,
+                gap: 1.5,
                 minWidth: 0,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Link
                         component={RouterLink}
                         to={`/workflows/${wf.id}`}
                         underline="hover"
-                        sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}
                     >
                         {wf.name}
                     </Link>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         {projectName} · {trigger}
                     </Typography>
                 </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
-                            color: active ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate60,
+                            color: active ? COLOR.success.text : COLOR.text.secondary,
                         }}
                     >
                         {active ? 'Active' : 'Paused'}
@@ -226,15 +226,15 @@ export function WorkflowQueueCard({
             </Box>
 
             <Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         Running
                     </Typography>
                     <Typography
                         sx={{
                             fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate,
+                            fontFamily: font.mono,
+                            color: COLOR.text.primary,
                         }}
                     >
                         {running.length} / {wf.max_parallel_runs}
@@ -244,7 +244,7 @@ export function WorkflowQueueCard({
                     variant="determinate"
                     value={Math.min(100, (running.length / wf.max_parallel_runs) * 100)}
                     aria-label={`${wf.name} running slots`}
-                    sx={{ height: 6, borderRadius: 3, bgcolor: ATLAS_PALETTE.slate06 }}
+                    sx={{ height: 6, borderRadius: 3, bgcolor: COLOR.neutral.bg }}
                 />
             </Box>
 
@@ -256,11 +256,11 @@ export function WorkflowQueueCard({
                             component="span"
                             sx={{
                                 fontSize: 11.5,
-                                px: 1.5,
-                                py: 0.25,
+                                px: 0.75,
+                                py: 0.125,
                                 borderRadius: '6px',
-                                background: ATLAS_PALETTE.accentSoft,
-                                color: ATLAS_PALETTE.accentFg,
+                                background: COLOR.brand.bg,
+                                color: COLOR.brand.text,
                                 flexShrink: 0,
                             }}
                         >
@@ -282,7 +282,7 @@ export function WorkflowQueueCard({
                                 sx={{
                                     flexBasis: '100%',
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.slate70,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {r.park_reason}
@@ -297,7 +297,7 @@ export function WorkflowQueueCard({
                 {waitsOnYou && (
                     <Typography
                         component="li"
-                        sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, pb: 1 }}
+                        sx={{ fontSize: 12, color: COLOR.text.secondary, pb: 0.5 }}
                     >
                         {waitsOnYou}
                     </Typography>
@@ -307,9 +307,9 @@ export function WorkflowQueueCard({
                         <Box
                             component="span"
                             sx={{
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                fontFamily: font.mono,
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate30,
+                                color: COLOR.text.tertiary,
                             }}
                         >
                             {i + 1}
@@ -340,7 +340,7 @@ export function WorkflowQueueCard({
                                 sx={{
                                     flexBasis: '100%',
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.slate70,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {waitReasons[t.id]}
@@ -352,7 +352,7 @@ export function WorkflowQueueCard({
             </Section>
 
             {running.length + waiting.length + queued.length === 0 && (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     Nothing running or queued. Set a ready Task’s workflow to this one to queue it.
                 </Typography>
             )}

@@ -6,7 +6,7 @@ import Send from '@mui/icons-material/Send';
 import { Link as RouterLink } from 'react-router-dom';
 import { usePreferences, isExternalChannelConnected, PROVIDER_LABEL } from '../hooks/usePreferences.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
-import { ATLAS_PALETTE, ELEVATION } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface INotificationStatusPopoverProps {
     anchorEl: HTMLElement | null;
@@ -35,24 +35,24 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                     role: 'dialog',
                     'aria-label': 'Notifications status',
                     sx: {
-                        mt: 1,
+                        mt: 0.5,
                         bgcolor: 'background.paper',
                         borderRadius: '8px',
-                        boxShadow: ELEVATION.overlay,
+                        boxShadow: COLOR.shadow.xl,
                         width: 300,
                         maxWidth: 'calc(100vw - 32px)',
-                        p: 4,
+                        p: 2,
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Send sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }} />
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Send sx={{ fontSize: 16, color: COLOR.text.secondary }} />
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {connected ? `Sending via ${provider}` : 'No external channel'}
                 </Typography>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.75 }}>
                 {connected
                     ? endpoint
                         ? `Connected to ${endpoint}.`
@@ -64,17 +64,17 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                 sx={{
                     fontSize: 13,
                     fontWeight: 500,
-                    color: ATLAS_PALETTE.slate,
-                    mt: 3,
-                    pt: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
+                    color: COLOR.text.primary,
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 {unread === 0
                     ? 'No unread notifications'
                     : `${unread} unread notification${unread === 1 ? '' : 's'}`}
             </Typography>
-            <Box sx={{ display: 'flex', gap: 2, mt: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
                 <Button
                     component={RouterLink}
                     to="/notifications?tab=in-app"

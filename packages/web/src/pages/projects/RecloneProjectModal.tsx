@@ -21,7 +21,8 @@ import type { IProject, IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useRecloneJob } from '../../hooks/useRecloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -74,20 +75,20 @@ function ProjectChip({
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 3,
-                p: 3,
+                gap: 1.5,
+                p: 1.5,
                 bgcolor: 'rgba(49,171,70,.06)',
                 border: `1px solid rgba(49,171,70,.18)`,
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.green, mt: '2px' }} />
+            <FolderOutlined sx={{ fontSize: 16, color: COLOR.brand.fg, mt: '2px' }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                         {project.name}
                     </Typography>
-                    <Box sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate70 }}>
+                    <Box sx={{ fontFamily: MONO, fontSize: 11, color: COLOR.text.secondary }}>
                         {repo.name}
                     </Box>
                     <Box
@@ -95,10 +96,10 @@ function ProjectChip({
                             fontFamily: MONO,
                             fontSize: 10,
                             fontWeight: 600,
-                            px: 1,
-                            py: 0.25,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate70,
+                            px: 0.5,
+                            py: 0.125,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.secondary,
                             borderRadius: '4px',
                         }}
                     >
@@ -109,8 +110,8 @@ function ProjectChip({
                     sx={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        color: ATLAS_PALETTE.slate70,
-                        mt: 0.5,
+                        color: COLOR.text.secondary,
+                        mt: 0.25,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -126,8 +127,8 @@ function ProjectChip({
 const KV_ROW_SX = {
     display: 'grid',
     gridTemplateColumns: '160px 1fr',
-    px: 3,
-    py: 2,
+    px: 1.5,
+    py: 1,
 };
 
 export function RecloneProjectModal({ open, project, repo, displayId, onClose }: Props) {
@@ -242,15 +243,15 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                 paper: {
                     sx: {
                         borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                         boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
                 <Box
                     sx={{
                         width: 36,
@@ -261,18 +262,18 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                 ? 'rgba(49,171,70,.12)'
                                 : view === 'error'
                                   ? 'rgba(220,38,38,.10)'
-                                  : ATLAS_PALETTE.cloud,
+                                  : COLOR.neutral.bg,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
+                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 22 }} />
+                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
                     ) : (
-                        <RefreshRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />
+                        <RefreshRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -282,7 +283,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         {view === 'success' && 'Pulled from remote'}
                         {view === 'error' && 'Pull failed'}
                     </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         {view === 'confirm' &&
                             'Stash local changes, fetch from remote, and fast-forward.'}
                         {view === 'running' && 'Running git in the background.'}
@@ -292,12 +293,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                 </Box>
                 {view !== 'running' && (
                     <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
+                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
                     </IconButton>
                 )}
             </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
+            <Box sx={{ p: 2.5, pt: 2 }}>
                 <ProjectChip project={project} repo={repo} displayId={displayId} />
 
                 {view === 'confirm' && (
@@ -305,23 +306,23 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         {statusQuery.isPending ? (
                             <Box
                                 sx={{
-                                    mt: 4,
+                                    mt: 2,
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    py: 6,
+                                    py: 3,
                                 }}
                             >
                                 <CircularProgress
                                     size={24}
-                                    sx={{ color: ATLAS_PALETTE.brandBlue }}
+                                    sx={{ color: COLOR.brand.fg }}
                                 />
                             </Box>
                         ) : statusQuery.isError ? (
                             <Alert
                                 severity="error"
                                 sx={{
-                                    mt: 4,
+                                    mt: 2,
                                     fontSize: 12,
                                     '& .MuiAlert-message': { fontSize: 12 },
                                 }}
@@ -332,8 +333,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             <>
                                 <Box
                                     sx={{
-                                        mt: 4,
-                                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                        mt: 2,
+                                        border: `1px solid ${COLOR.border.base}`,
                                         borderRadius: '10px',
                                         overflow: 'hidden',
                                     }}
@@ -356,16 +357,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                 ...KV_ROW_SX,
                                                 borderBottom:
                                                     i < 3
-                                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                                        ? `1px solid ${COLOR.border.base}`
                                                         : 'none',
                                                 bgcolor:
                                                     i % 2 === 0
-                                                        ? ATLAS_PALETTE.white
-                                                        : ATLAS_PALETTE.slate08,
+                                                        ? COLOR.bg.elevated
+                                                        : COLOR.neutral.bg,
                                             }}
                                         >
                                             <Typography
-                                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}
+                                                sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                             >
                                                 {k as string}
                                             </Typography>
@@ -374,8 +375,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                     fontFamily: MONO,
                                                     fontSize: 12,
                                                     color: dirty
-                                                        ? ATLAS_PALETTE.error
-                                                        : ATLAS_PALETTE.slate,
+                                                        ? COLOR.error.fg
+                                                        : COLOR.text.primary,
                                                     fontWeight: dirty ? 600 : 400,
                                                 }}
                                             >
@@ -389,10 +390,10 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     <Alert
                                         icon={<WarningAmberRounded sx={{ color: '#C7532F' }} />}
                                         sx={{
-                                            mt: 3,
+                                            mt: 1.5,
                                             bgcolor: 'rgba(199,83,47,.06)',
                                             border: `1px solid rgba(199,83,47,.18)`,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             '& .MuiAlert-message': { fontSize: 12 },
                                         }}
                                     >
@@ -417,17 +418,17 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         submitError.startsWith('Original credential was deleted') ? (
                             <Alert
                                 severity="error"
-                                icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.error }} />}
+                                icon={<WarningAmberRounded sx={{ color: COLOR.error.fg }} />}
                                 sx={{
-                                    mt: 3,
+                                    mt: 1.5,
                                     bgcolor: 'rgba(220,38,38,.06)',
                                     border: `1px solid rgba(220,38,38,.18)`,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     '& .MuiAlert-message': { fontSize: 13 },
                                 }}
                             >
                                 <strong>Original credential was deleted</strong>
-                                <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                     Re-attach a credential in Admin → Service credentials before
                                     pulling.
                                 </Box>
@@ -436,7 +437,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             <Alert
                                 severity="error"
                                 sx={{
-                                    mt: 3,
+                                    mt: 1.5,
                                     fontSize: 12,
                                     '& .MuiAlert-message': { fontSize: 12 },
                                 }}
@@ -445,10 +446,10 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             </Alert>
                         ) : null}
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Cancel
                             </Button>
@@ -463,8 +464,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     sx={{
                                         textTransform: 'none',
                                         fontWeight: 600,
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                        bgcolor: COLOR.brand.fill,
+                                        '&:hover': { bgcolor: COLOR.brand.fill },
                                     }}
                                 >
                                     Manage credentials →
@@ -487,15 +488,13 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                 {view === 'running' && (
                     <>
-                        <Box sx={{ mt: 4, mb: 4 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                        <Box sx={{ mt: 2, mb: 2 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                                 <Typography
                                     sx={{
                                         fontSize: 10,
                                         fontWeight: 600,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary
                                     }}
                                 >
                                     Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length} ·{' '}
@@ -505,7 +504,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {Math.floor(elapsedMs / 1000)}s
@@ -517,15 +516,15 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                 sx={{
                                     height: 6,
                                     borderRadius: 3,
-                                    bgcolor: ATLAS_PALETTE.slate08,
+                                    bgcolor: COLOR.neutral.bg,
                                     '& .MuiLinearProgress-bar': {
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
+                                        bgcolor: COLOR.brand.fill,
                                     },
                                 }}
                             />
                         </Box>
 
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
                             {STEPS.map((s, i) => {
                                 const done = i < stepIndex;
                                 const active = i === stepIndex;
@@ -535,25 +534,25 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: 2,
-                                            p: 2,
-                                            border: `1px solid ${active ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
+                                            gap: 1,
+                                            p: 1,
+                                            border: `1px solid ${active ? COLOR.brand.mark : COLOR.border.base}`,
                                             bgcolor: active ? 'rgba(0,122,201,.04)' : 'transparent',
                                             borderRadius: '8px',
                                         }}
                                     >
                                         {done ? (
                                             <CheckCircleOutline
-                                                sx={{ color: ATLAS_PALETTE.green, fontSize: 18 }}
+                                                sx={{ color: COLOR.brand.fg, fontSize: 18 }}
                                             />
                                         ) : active ? (
                                             <CircularProgress
                                                 size={16}
-                                                sx={{ color: ATLAS_PALETTE.brandBlue }}
+                                                sx={{ color: COLOR.brand.fg }}
                                             />
                                         ) : (
                                             <RadioButtonUnchecked
-                                                sx={{ color: ATLAS_PALETTE.slate30, fontSize: 18 }}
+                                                sx={{ color: COLOR.text.tertiary, fontSize: 18 }}
                                             />
                                         )}
                                         <Typography
@@ -561,8 +560,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                 fontSize: 13,
                                                 color:
                                                     done || active
-                                                        ? ATLAS_PALETTE.slate
-                                                        : ATLAS_PALETTE.slate60,
+                                                        ? COLOR.text.primary
+                                                        : COLOR.text.secondary,
                                                 fontWeight: active ? 600 : 400,
                                             }}
                                         >
@@ -577,10 +576,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             sx={{
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             git · live output
@@ -588,13 +585,13 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         <Box
                             ref={terminalRef}
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgOk,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 height: 160,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -606,13 +603,13 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                         <Box
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                             }}
                         >
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 Closing disabled — pull in progress
                             </Typography>
                             <Button
@@ -630,11 +627,11 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                 {view === 'success' && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
+                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
@@ -653,8 +650,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate70,
-                                        mt: 0.5,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
                                     }}
                                 >
                                     Your stashed files are kept in {job.stashPath}
@@ -664,26 +661,24 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                         <Typography
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             git · transcript
                         </Typography>
                         <Box
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgOk,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 maxHeight: 160,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -694,7 +689,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 variant="contained"
                                 color="success"
@@ -712,16 +707,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     <>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
+                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 bgcolor: 'rgba(220,38,38,.06)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
                             <strong>{activeStep?.label} failed</strong>
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 Possible cause: diverged history, missing branch, or auth failure.
                                 See stderr below.
                             </Box>
@@ -729,26 +724,24 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                         <Typography
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             git · stderr
                         </Typography>
                         <Box
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgErr,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgErr,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 maxHeight: 200,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -760,10 +753,10 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                 'No stderr captured.'}
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Close
                             </Button>

@@ -2,7 +2,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
 import ViewColumnRounded from '@mui/icons-material/ViewColumnRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 export type ViewMode = 'table' | 'kanban';
 
@@ -25,17 +25,17 @@ export function ViewModeToggle({ value, onChange }: Props) {
                     textTransform: 'none',
                     fontWeight: 600,
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
-                    borderColor: ATLAS_PALETTE.slate10,
-                    backgroundColor: ATLAS_PALETTE.white,
-                    px: 3,
-                    py: 1.5,
-                    gap: 1.5,
-                    '&:hover': { backgroundColor: ATLAS_PALETTE.cloud },
+                    color: COLOR.text.primary,
+                    borderColor: COLOR.border.base,
+                    backgroundColor: COLOR.bg.elevated,
+                    px: 1.5,
+                    py: 0.75,
+                    gap: 0.75,
+                    '&:hover': { backgroundColor: COLOR.neutral.bg },
                     '&.Mui-selected': {
-                        backgroundColor: ATLAS_PALETTE.slate,
-                        color: ATLAS_PALETTE.white,
-                        '&:hover': { backgroundColor: ATLAS_PALETTE.slate },
+                        backgroundColor: COLOR.text.primary,
+                        color: COLOR.text.inverse,
+                        '&:hover': { backgroundColor: COLOR.text.primary },
                     },
                 },
             }}

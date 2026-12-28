@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { IProject, IAgent } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import {
     highlightQuery,
     parseQuery,
@@ -13,12 +13,12 @@ import {
 const MONO = '"JetBrains Mono", monospace';
 
 const KIND_COLOR: Record<string, string> = {
-    field: ATLAS_PALETTE.brandBlue,
-    op: ATLAS_PALETTE.slate60,
-    value: ATLAS_PALETTE.green,
-    'value-string': ATLAS_PALETTE.green,
-    connector: ATLAS_PALETTE.purple,
-    unknown: ATLAS_PALETTE.slate,
+    field: COLOR.brand.fg,
+    op: COLOR.text.secondary,
+    value: COLOR.brand.fg,
+    'value-string': COLOR.brand.mark,
+    connector: COLOR.brand.fg,
+    unknown: COLOR.text.primary,
     space: 'transparent',
 };
 
@@ -94,11 +94,11 @@ export function SearchQueryInput({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 4,
+                p: 2,
+                mb: 2,
             }}
         >
             {/* Header */}
@@ -107,17 +107,17 @@ export function SearchQueryInput({
                     display: 'flex',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
                     <Box
                         sx={{
                             width: 28,
                             height: 28,
                             borderRadius: '6px',
-                            background: `${ATLAS_PALETTE.brandBlue}14`,
-                            border: `1px solid ${ATLAS_PALETTE.brandBlue}30`,
+                            background: COLOR.brand.bg,
+                            border: `1px solid ${COLOR.brand.muted}`,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -128,27 +128,27 @@ export function SearchQueryInput({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }}
+                            sx={{ fontSize: 16, color: COLOR.brand.fg }}
                         >
                             code
                         </Box>
                     </Box>
                     <Box>
                         <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             JQL-lite
                         </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.25 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.125 }}>
                             Press{' '}
                             <Box
                                 component="span"
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 10.5,
-                                    background: ATLAS_PALETTE.slate08,
-                                    px: 0.75,
-                                    py: 0.25,
+                                    background: COLOR.neutral.bg,
+                                    px: 0.375,
+                                    py: 0.125,
                                     borderRadius: '4px',
                                 }}
                             >
@@ -160,9 +160,9 @@ export function SearchQueryInput({
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 10.5,
-                                    background: ATLAS_PALETTE.slate08,
-                                    px: 0.75,
-                                    py: 0.25,
+                                    background: COLOR.neutral.bg,
+                                    px: 0.375,
+                                    py: 0.125,
                                     borderRadius: '4px',
                                 }}
                             >
@@ -177,8 +177,8 @@ export function SearchQueryInput({
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 0.5,
-                            color: ATLAS_PALETTE.error,
+                            gap: 0.25,
+                            color: COLOR.error.fg,
                         }}
                     >
                         <Box
@@ -186,7 +186,7 @@ export function SearchQueryInput({
                                 width: 6,
                                 height: 6,
                                 borderRadius: '9999px',
-                                background: ATLAS_PALETTE.error,
+                                background: COLOR.error.fill,
                             }}
                         />
                         <Typography
@@ -208,12 +208,12 @@ export function SearchQueryInput({
             <Box
                 sx={{
                     position: 'relative',
-                    border: `1px solid ${focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${focused ? COLOR.brand.mark : COLOR.border.base}`,
                     borderRadius: '8px',
-                    background: ATLAS_PALETTE.white,
+                    background: COLOR.bg.elevated,
                     transition: 'border-color 150ms ease',
                     '&:hover': {
-                        borderColor: focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate30,
+                        borderColor: focused ? COLOR.brand.mark : COLOR.border.control,
                     },
                 }}
             >
@@ -222,16 +222,16 @@ export function SearchQueryInput({
                         position: 'relative',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 2,
-                        py: 1.5,
+                        gap: 0.75,
+                        px: 1,
+                        py: 0.75,
                     }}
                 >
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40, flexShrink: 0 }}
+                        sx={{ fontSize: 18, color: COLOR.text.secondary, flexShrink: 0 }}
                     >
                         search
                     </Box>
@@ -248,7 +248,7 @@ export function SearchQueryInput({
                                 whiteSpace: 'pre',
                                 overflow: 'hidden',
                                 pointerEvents: 'none',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                             }}
                         >
                             {tokens.length === 0
@@ -259,7 +259,7 @@ export function SearchQueryInput({
                                           component="span"
                                           sx={{
                                               /* v8 ignore next -- defensive fallback: SyntaxToken['kind'] is a closed union and KIND_COLOR has an entry for every member, so the ?? fallback can never trigger. */
-                                              color: KIND_COLOR[t.kind] ?? ATLAS_PALETTE.slate,
+                                              color: KIND_COLOR[t.kind] ?? COLOR.text.primary,
                                               fontWeight:
                                                   t.kind === 'field' || t.kind === 'connector'
                                                       ? 600
@@ -288,13 +288,13 @@ export function SearchQueryInput({
                                 border: 'none',
                                 outline: 'none',
                                 background: 'transparent',
-                                color: query.length > 0 ? 'transparent' : ATLAS_PALETTE.slate40,
-                                caretColor: ATLAS_PALETTE.slate,
+                                color: query.length > 0 ? 'transparent' : COLOR.text.secondary,
+                                caretColor: COLOR.text.primary,
                                 fontFamily: MONO,
                                 fontSize: 14,
                                 lineHeight: '24px',
                                 p: 0,
-                                '&::placeholder': { color: ATLAS_PALETTE.slate40 },
+                                '&::placeholder': { color: COLOR.text.secondary },
                             }}
                         />
                     </Box>
@@ -304,26 +304,24 @@ export function SearchQueryInput({
                 {focused && suggestions.length > 0 ? (
                     <Box
                         sx={{
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                            background: ATLAS_PALETTE.cloud,
-                            px: 2,
-                            py: 1.5,
+                            borderTop: `1px solid ${COLOR.border.base}`,
+                            background: COLOR.neutral.bg,
+                            px: 1,
+                            py: 0.75,
                         }}
                     >
                         <Typography
                             sx={{
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75
                             }}
                         >
                             Autocomplete · {suggestions.length} match
                             {suggestions.length === 1 ? '' : 'es'}
                         </Typography>
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                             {suggestions.map((s, i) => (
                                 <Box
                                     key={i}
@@ -354,17 +352,17 @@ export function SearchQueryInput({
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: '60px 1fr auto',
-                                        gap: 2,
+                                        gap: 1,
                                         alignItems: 'center',
-                                        px: 1.5,
-                                        py: 1,
+                                        px: 0.75,
+                                        py: 0.5,
                                         borderRadius: '6px',
                                         cursor: 'pointer',
                                         background:
                                             i === 0
-                                                ? `${ATLAS_PALETTE.brandBlue}10`
+                                                ? COLOR.brand.bg
                                                 : 'transparent',
-                                        '&:hover': { background: `${ATLAS_PALETTE.brandBlue}14` },
+                                        '&:hover': { background: COLOR.brand.bg },
                                     }}
                                 >
                                     <Box
@@ -372,10 +370,8 @@ export function SearchQueryInput({
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 10,
-                                            color: ATLAS_PALETTE.slate60,
-                                            fontWeight: 600,
-                                            textTransform: 'uppercase',
-                                            letterSpacing: '.06em',
+                                            color: COLOR.text.secondary,
+                                            fontWeight: 600
                                         }}
                                     >
                                         {s.kind}
@@ -386,8 +382,8 @@ export function SearchQueryInput({
                                             fontSize: 12,
                                             color:
                                                 s.kind === 'field'
-                                                    ? ATLAS_PALETTE.brandBlue
-                                                    : ATLAS_PALETTE.green,
+                                                    ? COLOR.brand.fg
+                                                    : COLOR.brand.fg,
                                             fontWeight: 500,
                                         }}
                                     >
@@ -397,7 +393,7 @@ export function SearchQueryInput({
                                         <Typography
                                             sx={{
                                                 fontSize: 11,
-                                                color: ATLAS_PALETTE.slate60,
+                                                color: COLOR.text.secondary,
                                                 textAlign: 'right',
                                             }}
                                         >
@@ -412,20 +408,18 @@ export function SearchQueryInput({
             </Box>
 
             {/* Example queries */}
-            <Box sx={{ mt: 3 }}>
+            <Box sx={{ mt: 1.5 }}>
                 <Typography
                     sx={{
                         fontSize: 10,
                         fontWeight: 600,
-                        letterSpacing: '.06em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                        mb: 1.5,
+                        color: COLOR.text.secondary,
+                        mb: 0.75
                     }}
                 >
                     Example queries
                 </Typography>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                     {EXAMPLE_QUERIES.map((eq) => (
                         <Box
                             key={eq.query}
@@ -438,14 +432,14 @@ export function SearchQueryInput({
                             sx={{
                                 display: 'grid',
                                 gridTemplateColumns: '20px 1fr',
-                                gap: 2,
+                                gap: 1,
                                 alignItems: 'flex-start',
-                                px: 1.5,
-                                py: 1.25,
+                                px: 0.75,
+                                py: 0.625,
                                 borderRadius: '6px',
                                 cursor: 'pointer',
                                 transition: 'background 150ms ease',
-                                '&:hover': { background: ATLAS_PALETTE.cloud },
+                                '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
                             <Box
@@ -454,7 +448,7 @@ export function SearchQueryInput({
                                 aria-hidden="true"
                                 sx={{
                                     fontSize: 14,
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                     mt: '2px',
                                 }}
                             >
@@ -465,7 +459,7 @@ export function SearchQueryInput({
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         wordBreak: 'break-word',
                                     }}
                                 >
@@ -474,8 +468,8 @@ export function SearchQueryInput({
                                 <Typography
                                     sx={{
                                         fontSize: 11.5,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 0.5,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -490,12 +484,12 @@ export function SearchQueryInput({
             {/* Count summary for the current query */}
             <Box
                 sx={{
-                    mt: 3,
-                    pt: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     flexWrap: 'wrap',
                 }}
             >
@@ -503,17 +497,17 @@ export function SearchQueryInput({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
                 >
                     visibility
                 </Box>
-                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
                     Showing{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultCount} result{resultCount === 1 ? '' : 's'}
                     </Box>{' '}
                     across{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultTypeCount} type{resultTypeCount === 1 ? '' : 's'}
                     </Box>
                 </Typography>

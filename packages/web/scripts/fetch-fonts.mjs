@@ -30,7 +30,7 @@ const icons = [...readFileSync(join(WEB, 'src', 'theme', 'icons.ts'), 'utf8')
 
 const SOURCES = [
     {
-        css: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap',
+        css: 'https://fonts.googleapis.com/css2?family=Anek+Latin:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap',
     },
     {
         // Only FILL varies in the app; `display=block` keeps an icon blank

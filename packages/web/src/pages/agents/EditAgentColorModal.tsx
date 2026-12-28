@@ -9,7 +9,7 @@ import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AccentColorPicker } from '../settings/AccentColorPicker.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     open: boolean;
@@ -53,20 +53,20 @@ export function EditAgentColorModal({ open, agent, onClose }: Props) {
                 sx={{
                     fontSize: 17,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    pb: 1,
+                    color: COLOR.text.primary,
+                    pb: 0.5,
                 }}
             >
                 Edit accent color
             </DialogTitle>
-            <DialogContent sx={{ pt: 1 }}>
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+            <DialogContent sx={{ pt: 0.5 }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
                     The accent appears on this agent&apos;s avatar, card border, and chip across the
                     app.
                 </Typography>
                 <AccentColorPicker value={color} onChange={setColor} />
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
                 <Button onClick={onClose} sx={{ textTransform: 'none' }}>
                     Cancel
                 </Button>
@@ -77,8 +77,8 @@ export function EditAgentColorModal({ open, agent, onClose }: Props) {
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                        bgcolor: COLOR.brand.fill,
+                        '&:hover': { bgcolor: COLOR.brand.fillHover },
                     }}
                 >
                     {updateAgent.isPending ? 'Saving…' : 'Save'}

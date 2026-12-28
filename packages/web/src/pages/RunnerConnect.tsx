@@ -17,7 +17,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useApproveRunner, useRunnerConnectRequest, useRunners } from '../hooks/useRunners.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
@@ -29,7 +30,7 @@ function ReplacesShared({ name }: { name: string }) {
 
 const OS_LABELS: Record<string, string> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
 
-function Glyph({ name, size = 18, color = ATLAS_PALETTE.slate60 }: { name: string; size?: number; color?: string }) {
+function Glyph({ name, size = 18, color = COLOR.text.secondary }: { name: string; size?: number; color?: string }) {
     return (
         <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: size, lineHeight: 1, color, flexShrink: 0 }}>
             {name}
@@ -39,7 +40,7 @@ function Glyph({ name, size = 18, color = ATLAS_PALETTE.slate60 }: { name: strin
 
 function StepTitle({ n, title, done }: { n: number; title: string; done?: boolean }) {
     return (
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
             <Box
                 sx={{
                     width: 24,
@@ -50,8 +51,8 @@ function StepTitle({ n, title, done }: { n: number; title: string; done?: boolea
                     justifyContent: 'center',
                     fontSize: 12,
                     fontWeight: 600,
-                    color: done ? ATLAS_PALETTE.onAccent : ATLAS_PALETTE.slate,
-                    bgcolor: done ? ATLAS_PALETTE.green : ATLAS_PALETTE.slate08,
+                    color: done ? COLOR.brand.onFill : COLOR.text.primary,
+                    bgcolor: done ? COLOR.brand.fill : COLOR.neutral.bg,
                 }}
             >
                 {done ? <Glyph name="check" size={16} color="inherit" /> : n}
@@ -63,16 +64,16 @@ function StepTitle({ n, title, done }: { n: number; title: string; done?: boolea
 
 function Fact({ icon, label, value, mono = false }: { icon: string; label: string; value: string; mono?: boolean }) {
     return (
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Glyph name={icon} />
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, width: 72, flexShrink: 0 }}>{label}</Typography>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, width: 72, flexShrink: 0 }}>{label}</Typography>
             <Typography
                 sx={{
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    ...(mono ? { fontFamily: TYPOGRAPHY.fontFamilyMono } : {}),
+                    ...(mono ? { fontFamily: font.mono } : {}),
                 }}
             >
                 {value}
@@ -110,14 +111,14 @@ export function RunnerConnect() {
         );
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader icon="dns" title="Connect runner" subtitle="Approve a runner you are configuring on your machine." />
             <Box sx={{ maxWidth: 560, mx: 'auto' }}>
                 <Paper
                     variant="outlined"
-                    sx={{ p: { xs: 4, sm: 5 }, borderRadius: '12px', borderColor: ATLAS_PALETTE.slate10 }}
+                    sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '12px', borderColor: COLOR.border.base }}
                 >
-                    <Stack spacing={3}>
+                    <Stack spacing={1.5}>
                         <StepTitle n={1} title="Enter the code from your terminal" done={!!found} />
                         <TextField
                             label="Code"
@@ -139,7 +140,7 @@ export function RunnerConnect() {
                             helperText="atlas-runner configure prints it next to this page's link."
                             sx={{
                                 '& input': {
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 16,
                                     letterSpacing: '0.12em',
                                     textAlign: 'center',
@@ -153,20 +154,20 @@ export function RunnerConnect() {
                             <>
                                 <Divider />
                                 <StepTitle n={2} title="Check the machine and connect it" />
-                                <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate }}>
+                                <Typography sx={{ fontSize: 14, color: COLOR.text.primary }}>
                                     Connect runner <Box component="strong">“{found.name}”</Box>
                                     {found.hostname ? ` on ${found.hostname}` : ''}
                                     {shared ? ' as a shared runner?' : ` to ${me?.display_name ?? 'your account'}?`}
                                 </Typography>
-                                <Stack spacing={1.25} sx={{ p: 2.5, borderRadius: '10px', bgcolor: ATLAS_PALETTE.slate08 }}>
+                                <Stack spacing={0.625} sx={{ p: 1.25, borderRadius: '10px', bgcolor: COLOR.neutral.bg }}>
                                     <Fact icon="dns" label="Runner" value={found.name} />
                                     <Fact icon="terminal" label="Machine" value={found.hostname ?? 'unknown'} mono={!!found.hostname} />
                                     <Fact icon="memory" label="System" value={found.os ? (OS_LABELS[found.os] ?? found.os) : 'unknown OS'} />
                                     <Fact icon="key" label="Code" value={found.user_code} mono />
                                 </Stack>
-                                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-                                    <Glyph name="shield" color={ATLAS_PALETTE.warning} />
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
+                                    <Glyph name="shield" color={COLOR.warning.fg} />
+                                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                         {shared
                                             ? 'It will run Tasks from every project that allows shared runners, with this machine’s git, GitHub and AI logins. Pull requests it opens are authored by the account logged in there. Only approve a code you just saw in that machine’s log.'
                                             : 'It will run the Tasks you own with this machine’s git, GitHub and AI logins. Only approve a code you just saw in your own terminal.'}
@@ -191,7 +192,7 @@ export function RunnerConnect() {
                                 )}
                                 {shared && <ReplacesShared name={found.name} />}
                                 {approve.error && <Alert severity="error">{approve.error.message}</Alert>}
-                                <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}>
+                                <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
                                     <Button variant="outlined" color="inherit" disabled={approve.isPending} onClick={() => decide(false)}>
                                         Deny
                                     </Button>
@@ -205,11 +206,11 @@ export function RunnerConnect() {
                 </Paper>
 
                 {!found && (
-                    <Stack component="ol" spacing={2} sx={{ listStyle: 'none', p: 0, mt: 4, mb: 0 }}>
+                    <Stack component="ol" spacing={1} sx={{ listStyle: 'none', p: 0, mt: 2, mb: 0 }}>
                         {HOW_IT_WORKS.map(([icon, text]) => (
-                            <Stack component="li" key={icon} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                            <Stack component="li" key={icon} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                                 <Glyph name={icon} />
-                                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>{text}</Typography>
+                                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{text}</Typography>
                             </Stack>
                         ))}
                     </Stack>

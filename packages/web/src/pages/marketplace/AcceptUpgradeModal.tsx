@@ -13,7 +13,7 @@ import type { IMarketplaceUpgradeDiff, MarketplaceUpgradeField } from '@atlas/sh
 import { api } from '../../api/api.js';
 import { DiffViewer, JsonDiff } from '../../components/DiffViewer.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     open: boolean;
@@ -113,12 +113,12 @@ export function AcceptUpgradeModal({
             <DialogTitle sx={{ fontWeight: 600 }}>Review marketplace upgrade</DialogTitle>
             <DialogContent>
                 {loading && (
-                    <Typography sx={{ color: ATLAS_PALETTE.slate60 }}>Loading diff…</Typography>
+                    <Typography sx={{ color: COLOR.text.secondary }}>Loading diff…</Typography>
                 )}
-                {error && <Typography sx={{ color: ATLAS_PALETTE.error }}>{error}</Typography>}
+                {error && <Typography sx={{ color: COLOR.error.fg }}>{error}</Typography>}
                 {diff && (
                     <Box>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, mb: 3 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
                             Marketplace v{diff.marketplace_version} · your version v
                             {diff.local_pulled_version ?? '?'}. Pick which fields to apply; your
                             current values are kept for any field you leave unchecked.
@@ -128,7 +128,7 @@ export function AcceptUpgradeModal({
                             if (!field.changed) return null;
                             const isJson = key === 'settings_json' || key === 'checklists';
                             return (
-                                <Box key={key} sx={{ mb: 4 }}>
+                                <Box key={key} sx={{ mb: 2 }}>
                                     <FormControlLabel
                                         control={
                                             <Checkbox
@@ -142,7 +142,7 @@ export function AcceptUpgradeModal({
                                                 Apply {label}
                                             </Typography>
                                         }
-                                        sx={{ mb: 1 }}
+                                        sx={{ mb: 0.5 }}
                                     />
                                     {isJson ? (
                                         <JsonDiff from={field.from} to={field.to} maxHeight={240} />
@@ -157,7 +157,7 @@ export function AcceptUpgradeModal({
                             );
                         })}
                         {FIELDS.every((f) => !diff.fields[f.key].changed) && (
-                            <Typography sx={{ color: ATLAS_PALETTE.slate60, fontSize: 13 }}>
+                            <Typography sx={{ color: COLOR.text.secondary, fontSize: 13 }}>
                                 The catalog version is identical to your local agent. You can
                                 dismiss to clear the upgrade indicator.
                             </Typography>
@@ -165,7 +165,7 @@ export function AcceptUpgradeModal({
                     </Box>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.25, gap: 0.5 }}>
                 <Button onClick={onClose} sx={{ textTransform: 'none' }} disabled={submitting}>
                     Cancel
                 </Button>
@@ -183,9 +183,9 @@ export function AcceptUpgradeModal({
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {submitting ? 'Applying…' : `Accept selected (${selected.size})`}

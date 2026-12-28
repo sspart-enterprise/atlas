@@ -14,34 +14,27 @@
     <style>
       *, *::before, *::after { box-sizing: border-box; }
       html, body, #root { height: 100%; margin: 0; padding: 0; }
-      /* Boot fallbacks for both modes. The inline FOUC script below
-         sets data-theme on documentElement BEFORE any other script runs,
-         so the right background paints immediately. theme-vars.css will
-         override this once it loads (mid-boot) with the full palette. */
-      :root { --atlas-pageBg-boot: #FFFFFF; }
-      :root[data-theme="dark"] { --atlas-pageBg-boot: #101218; }
-      body { background: var(--atlas-pageBg-boot); }
+      /* Page background until the theme loads. */
+      body { background: #f7fafb; }
+      :root[data-theme="dark"] body { background: #0a0a0a; }
     </style>
     <script>
-      // FOUC prevention. Runs before any module script — reads the
-      // persisted theme from localStorage (or system preference) and
-      // applies data-theme + colorScheme on documentElement so the
-      // browser paints the right colours in the very first paint frame.
-      // Kept tiny and dependency-free; mirrors useThemeMode's logic.
+      // Runs before any module script so the first frame has the right theme. Same rule as SspartThemeProvider:
+      // the `ss_theme` cookie, else the system. A choice saved by Atlas 3 (localStorage) moves to the cookie.
       (function () {
         try {
-          var stored = localStorage.getItem('atlas.themeMode');
-          var mode = (stored === 'light' || stored === 'dark') ? stored : null;
-          if (!mode) {
-            mode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
-              ? 'dark'
-              : 'light';
+          var old = localStorage.getItem('atlas.themeMode');
+          if (old === 'light' || old === 'dark') {
+            document.cookie = 'ss_theme=' + old + '; path=/; max-age=31536000; samesite=lax';
+            localStorage.removeItem('atlas.themeMode');
           }
-          document.documentElement.setAttribute('data-theme', mode);
-          document.documentElement.style.colorScheme = mode;
         } catch (e) {
-          // localStorage unavailable / matchMedia throws — leave default.
+          // Storage is blocked: fall through to the cookie or the system.
         }
+        var saved = /(?:^|; )ss_theme=(light|dark)/.exec(document.cookie);
+        var mode = saved ? saved[1] : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', mode);
+        document.documentElement.style.colorScheme = mode;
       })();
     </script>
   </head>

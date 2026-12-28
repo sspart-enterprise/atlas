@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { randomGreeting } from './greetingMessages.js';
 
 interface IGreetingBlockProps {
@@ -31,26 +31,24 @@ export function GreetingBlock({ ownerFirstName, awaitingCount }: IGreetingBlockP
                 sx={{
                     fontSize: '0.6875rem',
                     fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 1,
+                    color: COLOR.text.secondary,
+                    mb: 0.5
                 }}
             >
                 {kicker}
             </Typography>
             <Typography
-                variant="h1"
+                variant='h3'
                 sx={{
                     fontSize: '2.25rem',
                     fontWeight: 700,
                     lineHeight: 1.2,
                     letterSpacing: '-0.01em',
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                 }}
-            >
+                component='h1'>
                 {sentenceOne}{' '}
-                <Box component="span" sx={{ color: ATLAS_PALETTE.orange }}>
+                <Box component="span" sx={{ color: COLOR.warning.fg }}>
                     {sentenceTwo}
                 </Box>
             </Typography>

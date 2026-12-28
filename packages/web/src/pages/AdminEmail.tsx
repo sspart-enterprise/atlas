@@ -17,7 +17,7 @@ import {
     useUpdateEmailSettings,
 } from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 
@@ -57,7 +57,7 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
     return (
         <Stack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -139,7 +139,7 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 helperText="Notifications are sent from this address."
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Button
                     type="submit"
                     variant="contained"
@@ -165,11 +165,11 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                         </Button>
                         {dirty && (
                             <Typography
-                                variant="body2"
+                                variant='caption'
                                 sx={{
                                     color: 'text.secondary',
                                 }}
-                            >
+                                component='p'>
                                 Save first to test these settings.
                             </Typography>
                         )}
@@ -188,15 +188,15 @@ export function AdminEmail() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="email"
                 title="Email"
                 subtitle="The mail server Atlas uses to send notification emails. Each user chooses Email under Preferences → Notifications."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
                 </Box>
             ) : (
                 <SettingsSection>

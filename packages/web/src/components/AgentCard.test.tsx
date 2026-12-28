@@ -4,7 +4,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { AgentCard } from './AgentCard.js';
 import type { IAgentRun } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 function makeRun(overrides: Partial<IAgentRun> = {}): IAgentRun {
     return {
@@ -136,7 +136,7 @@ describe('AgentCard', () => {
                 runs={[makeRun({ status: 'error' })]}
             />
         );
-        expect(screen.getByText('Failed')).toHaveStyle({ color: ATLAS_PALETTE.error });
+        expect(screen.getByText('Failed')).toHaveStyle({ color: COLOR.error.fg });
     });
 
     it('renders Idle for an active agent with nothing in flight', () => {

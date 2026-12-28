@@ -5,7 +5,7 @@ import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
 export interface AgentCardMenuActions {
@@ -53,10 +53,10 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     cursor: 'pointer',
                     transition: 'background 150ms ease',
-                    '&:hover': { background: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate },
+                    '&:hover': { background: COLOR.neutral.bg, color: COLOR.text.primary },
                 }}
             >
                 <Box
@@ -80,9 +80,9 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                         sx: {
                             minWidth: 160,
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             boxShadow: '0 8px 24px rgba(0,0,14,.10)',
-                            mt: 0.5,
+                            mt: 0.25,
                         },
                     },
                 }}
@@ -94,7 +94,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 open_in_new
                             </Box>
@@ -115,7 +115,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 edit
                             </Box>
@@ -136,7 +136,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 content_copy
                             </Box>
@@ -157,7 +157,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 download
                             </Box>
@@ -171,7 +171,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                         </ListItemText>
                     </MenuItem>
                 ) : null}
-                {actions.onPause ? <Divider sx={{ my: 0.5 }} /> : null}
+                {actions.onPause ? <Divider sx={{ my: 0.25 }} /> : null}
                 {actions.onPause ? (
                     <MenuItem onClick={run(actions.onPause)}>
                         <ListItemIcon>
@@ -179,7 +179,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 {actions.paused ? 'play_arrow' : 'pause'}
                             </Box>
@@ -193,7 +193,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                         </ListItemText>
                     </MenuItem>
                 ) : null}
-                {actions.onDelete ? <Divider sx={{ my: 0.5 }} /> : null}
+                {actions.onDelete ? <Divider sx={{ my: 0.25 }} /> : null}
                 {actions.onDelete ? (
                     <MenuItem onClick={run(actions.onDelete)}>
                         <ListItemIcon>
@@ -201,14 +201,14 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
+                                sx={{ fontSize: 18, color: COLOR.error.fg }}
                             >
                                 delete
                             </Box>
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
-                                primary: { sx: { fontSize: 13, color: ATLAS_PALETTE.error } },
+                                primary: { sx: { fontSize: 13, color: COLOR.error.fg } },
                             }}
                         >
                             Delete

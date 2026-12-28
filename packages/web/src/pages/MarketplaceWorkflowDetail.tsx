@@ -26,7 +26,7 @@ import {
     useUnpublishWorkflow,
     useWorkflowTemplates,
 } from '../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import {
@@ -58,18 +58,16 @@ const WorkflowGraphPreview = lazyNamed(
 const SECTION_LABEL_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: ATLAS_PALETTE.slate60,
-    mb: 2,
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 const GREEN_BUTTON_SX = {
     textTransform: 'none',
     fontWeight: 600,
-    bgcolor: ATLAS_PALETTE.green,
+    bgcolor: COLOR.brand.fill,
     boxShadow: 'none',
-    '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
 } as const;
 
 /** What the page shows, the same for a starter template and a published workflow. */
@@ -142,11 +140,11 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
 
     return (
         <Dialog open onClose={importer.isPending ? undefined : onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>
+            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
                 Use in a project
             </DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
             >
                 <TextField
                     select
@@ -163,7 +161,7 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                 </TextField>
                 {importer.error && <Alert severity="error">{importer.error.message}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={importer.isPending}>
                     Cancel
                 </Button>
@@ -243,19 +241,19 @@ export function MarketplaceWorkflowDetail() {
 
     if (isLoading) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 4 }} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Skeleton variant="rectangular" height={48} sx={{ mb: 2 }} />
                 <Skeleton variant="rectangular" height={300} />
             </Box>
         );
     }
     if (isError || !view) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Typography sx={{ color: COLOR.error.fg }}>
                     Marketplace workflow not found.
                 </Typography>
-                <Button onClick={back} sx={{ mt: 2 }}>
+                <Button onClick={back} sx={{ mt: 1 }}>
                     Back to marketplace
                 </Button>
             </Box>
@@ -263,7 +261,7 @@ export function MarketplaceWorkflowDetail() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
                 items={[
                     { label: 'Marketplace', to: '/agents/marketplace?tab=workflows' },
@@ -272,7 +270,7 @@ export function MarketplaceWorkflowDetail() {
             />
 
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 4, flexWrap: 'wrap', mb: 3 }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap', mb: 1.5 }}
             >
                 <Box
                     component="span"
@@ -280,20 +278,20 @@ export function MarketplaceWorkflowDetail() {
                     aria-hidden="true"
                     sx={{
                         fontSize: 32,
-                        p: 1.5,
+                        p: 0.75,
                         borderRadius: 2,
-                        color: ATLAS_PALETTE.accentFg,
-                        background: ATLAS_PALETTE.accentSoft,
+                        color: COLOR.brand.text,
+                        background: COLOR.brand.bg,
                     }}
                 >
                     account_tree
                 </Box>
                 {/* Real basis so the actions wrap below on a phone. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 1 }}>
+                    <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mb: 0.5 }} component='h1'>
                         {view.name}
                     </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                         <Chip size="small" label={INPUT_KIND_LABEL[view.delivery.input_kind]} />
                         <Chip
                             size="small"
@@ -314,7 +312,7 @@ export function MarketplaceWorkflowDetail() {
                         )}
                     </Box>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                     <Button
                         startIcon={<DownloadRounded sx={{ fontSize: 18 }} />}
                         href={view.exportHref}
@@ -343,7 +341,7 @@ export function MarketplaceWorkflowDetail() {
             </Box>
 
             {view.description && (
-                <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70, maxWidth: 820 }}>
+                <Typography sx={{ fontSize: 14, color: COLOR.text.secondary, maxWidth: 820 }}>
                     {view.description}
                 </Typography>
             )}
@@ -352,8 +350,8 @@ export function MarketplaceWorkflowDetail() {
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '2fr 1fr' },
-                    gap: 4,
-                    mt: 5,
+                    gap: 2,
+                    mt: 2.5,
                 }}
             >
                 <Box sx={{ height: { xs: 420, md: 560 } }}>
@@ -377,7 +375,7 @@ export function MarketplaceWorkflowDetail() {
                 <Box>
                     <Typography sx={SECTION_LABEL_SX}>Agents</Typography>
                     {missingCliAgents.length > 0 && missingCliAgents[0] && (
-                        <Alert severity="warning" sx={{ mb: 3 }}>
+                        <Alert severity="warning" sx={{ mb: 1.5 }}>
                             {missingCliAgents.length === 1
                                 ? `${agentLabel(missingCliAgents[0].id, namesById)} runs on ${missingCliAgents[0].cli}. `
                                 : `${missingCliAgents.length} of these agents run on a CLI that isn't installed. `}
@@ -395,14 +393,14 @@ export function MarketplaceWorkflowDetail() {
                             m: 0,
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 2,
+                            gap: 1,
                         }}
                     >
                         {view.agentIds.map((id) => (
                             <Box
                                 component="li"
                                 key={id}
-                                sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
+                                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
                             >
                                 <Box
                                     component="span"
@@ -413,20 +411,20 @@ export function MarketplaceWorkflowDetail() {
                                         flexShrink: 0,
                                         background:
                                             namesById.get(id)?.accent_color ??
-                                            ATLAS_PALETTE.slate30,
+                                            COLOR.border.control,
                                     }}
                                 />
                                 <Typography
                                     sx={{
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         flex: 1,
                                         minWidth: 0,
                                     }}
                                 >
                                     {agentLabel(id, namesById)}
                                 </Typography>
-                                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
                                     {installedById.has(id)
                                         ? 'Installed'
                                         : publishedId
@@ -437,7 +435,7 @@ export function MarketplaceWorkflowDetail() {
                         ))}
                     </Box>
                     {view.subs.length > 0 && (
-                        <Box sx={{ mt: 5 }}>
+                        <Box sx={{ mt: 2.5 }}>
                             <Typography sx={SECTION_LABEL_SX}>Sub-workflows</Typography>
                             {view.subs.map((s) =>
                                 s.to ? (
@@ -451,13 +449,13 @@ export function MarketplaceWorkflowDetail() {
                                 ) : (
                                     <Typography
                                         key={s.ref}
-                                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, py: 0.5 }}
+                                        sx={{ fontSize: 13, color: COLOR.text.primary, py: 0.25 }}
                                     >
                                         {s.name}
                                     </Typography>
                                 )
                             )}
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                                 {publishedId
                                     ? 'Created with this workflow.'
                                     : 'Created with this workflow unless the project already has them.'}

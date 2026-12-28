@@ -27,7 +27,8 @@ import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines }
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 
@@ -51,7 +52,7 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
         <Dialog open onClose={onClose} fullWidth maxWidth="xs">
             <DialogTitle>Edit runner {r.name}</DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
                     {update.error && <Alert severity="error">{update.error.message}</Alert>}
                     <TextField
                         label="Labels"
@@ -102,9 +103,9 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                 <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover" sx={{ fontSize: 13, fontWeight: 500 }}>
                     {r.name}
                 </Link>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, overflowWrap: 'anywhere' }}>{r.hostname ?? '—'}</Typography>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, overflowWrap: 'anywhere' }}>{r.hostname ?? '—'}</Typography>
                 {r.labels.length > 0 && (
-                    <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', mt: 0.5 }}>
+                    <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap', mt: 0.25 }}>
                         {r.labels.map((l) => (
                             <Chip key={l} size="small" label={l} variant="outlined" />
                         ))}
@@ -117,34 +118,34 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
             <TableCell sx={{ fontSize: 13 }}>{r.os ?? '—'}</TableCell>
             <TableCell>
                 {caps ? (
-                    <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
+                    <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap' }}>
                         {caps.simulated && <Chip size="small" label="simulated" variant="outlined" />}
                         {CLIS.filter((c) => caps[c]).map((c) => (
                             <Chip key={c} size="small" label={c} variant="outlined" />
                         ))}
                     </Stack>
                 ) : (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>Not connected yet</Typography>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Not connected yet</Typography>
                 )}
                 {caps?.gh && caps.logged_in.gh === false && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber, mt: 0.5 }}>Your runner isn’t logged into GitHub</Typography>
+                    <Typography sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>Your runner isn’t logged into GitHub</Typography>
                 )}
                 {caps?.glab && caps.logged_in.glab === false && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber, mt: 0.5 }}>Your runner isn’t logged into GitLab</Typography>
+                    <Typography sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>Your runner isn’t logged into GitLab</Typography>
                 )}
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>
                 {r.live_jobs.length === 0 ? (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>Idle</Typography>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Idle</Typography>
                 ) : (
                     r.live_jobs.map((j) => (
-                        <Typography key={j.id} sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                        <Typography key={j.id} sx={{ fontSize: 12, fontFamily: font.mono }}>
                             {j.type}
                         </Typography>
                     ))
                 )}
             </TableCell>
-            <TableCell sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell sx={{ fontSize: 12, fontFamily: font.mono }}>
                 {r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : 'Never'}
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
@@ -179,14 +180,14 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
 
 function AddRunner() {
     return (
-        <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add runner</Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1.5 }}>
+        <Paper variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.5 }}>Add runner</Typography>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.75 }}>
                 A runner runs your Tasks on your machine with your own git, GitHub and AI CLI logins. Configure it once, then
                 start it whenever you want Atlas to work for you. Each name is one runner. Needs Node 22 or newer.
             </Typography>
             <RunnerInstallCommands />
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                 Configure asks for the rest, checks git, gh and your AI CLI, then prints a code: open the link it shows and approve it
                 as yourself while signed in here. It offers to start the runner; later, start it with{' '}
                 <Box component="code">atlas-runner run --name &lt;name&gt;</Box>. Agent steps run your real AI CLIs;
@@ -200,9 +201,9 @@ const ADD_SHARED_RUNNER_ID = 'add-shared-runner';
 
 function AddSharedRunner() {
     return (
-        <Paper id={ADD_SHARED_RUNNER_ID} variant="outlined" sx={{ p: 2.5, mb: 3 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>Add a shared runner</Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+        <Paper id={ADD_SHARED_RUNNER_ID} variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.5 }}>Add a shared runner</Typography>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                 A shared runner keeps Tasks moving when their owner’s machine is off. Install it on an always-on machine (Docker or systemd:
                 see the install guide, section 6), then open the link it prints and tick “Shared runner”. Turn it on per project under
                 Project → Members.
@@ -257,14 +258,14 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
     if (scope === 'all' && me && me.org_role !== 'admin') return <NotFound />;
     if (isLoading || !runners) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />}
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />}
             </Box>
         );
     }
     const online = runners.some((r) => r.status === 'online' && !r.revoked_at);
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="dns"
                 title={scope === 'all' ? 'All runners' : 'My runners'}
@@ -276,7 +277,7 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
             />
             {scope === 'mine' ? <AddRunner /> : <AddSharedRunner />}
             {scope === 'mine' && !online && runners.length > 0 && (
-                <Alert severity="info" sx={{ mb: 2 }}>
+                <Alert severity="info" sx={{ mb: 1 }}>
                     No runner online. Start <Box component="code">atlas-runner run</Box> on your machine.
                 </Alert>
             )}

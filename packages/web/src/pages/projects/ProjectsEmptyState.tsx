@@ -6,7 +6,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { HeroActionCard } from '../../components/HeroActionCard.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 
 interface IProjectsEmptyStateProps {
@@ -26,7 +26,7 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
         <HeroEmptyState
             titleComponent="h1"
             icon={
-                <FolderOpenRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }} />
+                <FolderOpenRounded sx={{ color: COLOR.brand.fg, fontSize: 28 }} />
             }
             title="No projects yet."
             description={
@@ -37,7 +37,7 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
             }
             primaryAction={
                 <HeroActionCard
-                    icon={<AddRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />}
+                    icon={<AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />}
                     title="Add your first project"
                     description={
                         <>
@@ -55,10 +55,10 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
             supplemental={
                 noCredentials ? (
                     <Alert
-                        icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                        icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                         sx={{
-                            bgcolor: ATLAS_PALETTE.cloud,
-                            color: ATLAS_PALETTE.slate,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
                             textAlign: 'left',
                             '& .MuiAlert-message': { fontSize: 13, lineHeight: 1.6 },
                         }}
@@ -71,7 +71,7 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
                             component={RouterLink}
                             to="/admin/credentials"
                             sx={{
-                                color: ATLAS_PALETTE.brandBlue,
+                                color: COLOR.brand.fg,
                                 fontWeight: 500,
                             }}
                         >

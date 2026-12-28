@@ -15,7 +15,8 @@ import { Toast } from './components/Toast.js';
 import { ToastProvider } from './hooks/useToast.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { DraftGuardProvider } from './hooks/useDraftGuard.js';
-import { MOBILE_SHELL, ATLAS_PALETTE } from './theme/tokens.js';
+import { MOBILE_SHELL } from './theme/tokens.js';
+import { COLOR } from './theme/colors.js';
 import { AuthGate } from './components/AuthGate.js';
 import { useCurrentUser } from './hooks/useAuth.js';
 import { useSSE } from './hooks/useSSE.js';
@@ -158,7 +159,7 @@ function AppShell() {
                         display: 'flex',
                         height: '100vh',
                         overflow: 'hidden',
-                        background: ATLAS_PALETTE.pageBg,
+                        background: COLOR.bg.surface,
                     }}
                 >
                     {!isMobile && <Sidenav />}

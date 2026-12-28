@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IssueType } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
 import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
@@ -48,7 +48,7 @@ function relativeDuration(updatedAt: string): string {
 
 export function InMotionRow({ row, agent }: IInMotionRowProps) {
     const navigate = useNavigate();
-    const accent = agent?.accent_color ?? row.accent_color ?? ATLAS_PALETTE.slate;
+    const accent = agent?.accent_color ?? row.accent_color ?? COLOR.text.primary;
     const glyph = agent ? (GLYPH_BY_AGENT_NAME[agent.name] ?? 'smart_toy') : 'smart_toy';
     const duration = relativeDuration(row.updated_at);
 
@@ -60,18 +60,18 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 3,
-                py: 2.5,
-                px: 3,
-                mx: -3,
+                gap: 1.5,
+                py: 1.25,
+                px: 1.5,
+                mx: -1.5,
                 minHeight: 72,
                 cursor: 'pointer',
                 transition: 'background 150ms ease',
-                '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
-                '&:not(:last-of-type)': { borderBottom: `1px solid ${ATLAS_PALETTE.slate06}` },
+                '&:hover': { bgcolor: COLOR.neutral.bg },
+                '&:not(:last-of-type)': { borderBottom: `1px solid ${COLOR.border.base}` },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, minWidth: 0, flex: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0, flex: 1 }}>
                 <Box
                     sx={{
                         width: 24,
@@ -81,7 +81,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: ATLAS_PALETTE.white,
+                        color: COLOR.brand.onFill,
                         flexShrink: 0,
                         mt: '2px',
                     }}
@@ -100,7 +100,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
+                            gap: 0.5,
                             minWidth: 0,
                             overflow: 'hidden',
                         }}
@@ -109,7 +109,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                             sx={{
                                 fontSize: 14,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 whiteSpace: 'nowrap',
                                 flexShrink: 0,
                             }}
@@ -119,7 +119,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                         <Box
                             component="span"
                             sx={{
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                                 fontSize: 12,
                                 lineHeight: 1,
                                 flexShrink: 0,
@@ -131,7 +131,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                             sx={{
                                 fontFamily: MONO_FONT,
                                 fontSize: '0.6875rem',
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -143,11 +143,11 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                     <Typography
                         sx={{
                             fontSize: 14,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
-                            mt: 1,
+                            mt: 0.5,
                         }}
                     >
                         {row.title}
@@ -159,18 +159,18 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'flex-end',
-                    gap: 1,
+                    gap: 0.5,
                     flexShrink: 0,
                 }}
             >
                 <StatusPill status={row.status} />
                 {duration && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Box
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 14, color: ATLAS_PALETTE.green }}
+                            sx={{ fontSize: 14, color: COLOR.brand.fg }}
                         >
                             schedule
                         </Box>
@@ -178,7 +178,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                             sx={{
                                 fontFamily: MONO_FONT,
                                 fontSize: '0.6875rem',
-                                color: ATLAS_PALETTE.green,
+                                color: COLOR.brand.fg,
                             }}
                         >
                             {duration}

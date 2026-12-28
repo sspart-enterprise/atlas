@@ -29,7 +29,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
@@ -92,28 +92,28 @@ export function ProjectReposCard({ project, displayId }: Props) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
+                p: 2,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
                         sx={{
                             fontSize: 16,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
+                            gap: 0.5,
                         }}
                     >
-                        <SourceRounded sx={{ fontSize: 20, color: ATLAS_PALETTE.brandBlue }} />
+                        <SourceRounded sx={{ fontSize: 20, color: COLOR.brand.fg }} />
                         Repositories
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         A Task works on the repos it picks; each gets its own checkout on the
                         Task&apos;s branch. Every repo carries its own branch, credential and setup
                         scripts — the scripts live on the Setup tab.
@@ -144,11 +144,11 @@ export function ProjectReposCard({ project, displayId }: Props) {
             )}
 
             {repos?.length === 0 && (
-                <Box sx={{ py: 5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ py: 2.5, textAlign: 'center' }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                         No repos yet
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         Add a repo to give this project&apos;s Tasks something to check out.
                     </Typography>
                 </Box>
@@ -161,22 +161,22 @@ export function ProjectReposCard({ project, displayId }: Props) {
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box
-                            sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}
                         >
                             <Typography
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 13,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {repo.name}
@@ -191,7 +191,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     up to {repo.max_concurrent_tasks} Tasks at once
@@ -209,7 +209,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                     textDecoration: 'none',
                                     '&:hover': { textDecoration: 'underline' },
                                 }}
@@ -374,11 +374,11 @@ function EditRepoDialog({
                     label="Default branch"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    sx={{ mt: 1 }}
+                    sx={{ mt: 0.5 }}
                 />
-                <Box sx={{ mt: 2 }}>
+                <Box sx={{ mt: 1 }}>
                     {mismatch && (
-                        <Alert severity="warning" sx={{ mb: 2 }}>
+                        <Alert severity="warning" sx={{ mb: 1 }}>
                             {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential,
                             but this is a {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull
                             requests stop until you pick a {GIT_PROVIDER_LABELS[repo.provider]}{' '}
@@ -413,7 +413,7 @@ function EditRepoDialog({
                         placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
                         helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
                         slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
-                        sx={{ mt: 2 }}
+                        sx={{ mt: 1 }}
                     />
                 )}
                 <TextField
@@ -429,21 +429,21 @@ function EditRepoDialog({
                             ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
                             : 'Enter a whole number from 1 to 10.'
                     }
-                    sx={{ mt: 2 }}
+                    sx={{ mt: 1 }}
                     slotProps={{
                         htmlInput: { min: 1, max: 10, step: 1 },
                     }}
                 />
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 2 }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 1 }}>
                     This repo&apos;s setup scripts live on the Setup tab.
                 </Typography>
                 {update.isError && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    <Alert severity="error" sx={{ mt: 1 }}>
                         {update.error instanceof Error ? update.error.message : 'Could not save'}
                     </Alert>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
                 <Button
                     onClick={onClose}
                     disabled={update.isPending}

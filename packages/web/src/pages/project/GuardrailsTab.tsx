@@ -20,7 +20,7 @@ export function GuardrailsTab({ project }: Props) {
     return (
         <Suspense
             fallback={
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '12px' }} />
                     <Skeleton variant="rectangular" height={300} sx={{ borderRadius: '12px' }} />
                 </Box>

@@ -5,9 +5,10 @@ import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
 import type { LottieComponentProps, LottieRefCurrentProps } from 'lottie-react';
 import { useActiveRuns } from '../hooks/useActiveRuns.js';
-import { useThemeModeContext } from '../hooks/useThemeModeContext.js';
-import { ATLAS_PALETTE, MOTION } from '../theme/tokens.js';
-import type { ThemeMode } from '../hooks/useThemeMode.js';
+import { useSspartMode } from '@sspart/ui/theme';
+import { MOTION } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import type { Mode as ThemeMode } from '@sspart/core/tokens';
 
 // 2026-06-12 — lottie-web is ~116 KB gzipped; the mascot is decorative.
 // Defer the import so the shell paints immediately with the fallback
@@ -206,7 +207,7 @@ function whenQuietThenIdle(isQuiet: () => boolean, run: () => void): () => void 
 
 export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
     const { hasActiveRuns, count } = useActiveRuns();
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const [idleData, setIdleData] = useState<MascotData | null>(null);
     const [workingData, setWorkingData] = useState<MascotData | null>(null);
     const [LottieComponent, setLottieComponent] = useState<LottieDefault | null>(null);
@@ -281,8 +282,8 @@ export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
     // light mode and warm amber `warning` in dark — both stay brand-distinct
     // and visible against their canvas (the previous brand-blue collapsed to
     // monochrome in Mercury and disappeared in dark). Muted slate for idle.
-    const activeRingColor = mode === 'light' ? ATLAS_PALETTE.success : ATLAS_PALETTE.warning;
-    const ringColor = hasActiveRuns ? activeRingColor : ATLAS_PALETTE.slate30;
+    const activeRingColor = mode === 'light' ? COLOR.success.mark : COLOR.warning.mark;
+    const ringColor = hasActiveRuns ? activeRingColor : COLOR.border.control;
     const ringGlow = hasActiveRuns
         ? `0 0 0 2px color-mix(in srgb, ${activeRingColor} 22%, transparent), 0 0 12px color-mix(in srgb, ${activeRingColor} 42%, transparent)`
         : 'none';
@@ -303,7 +304,7 @@ export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
                     flexShrink: 0,
                     border: `1.5px solid ${ringColor}`,
                     boxShadow: ringGlow,
-                    background: ATLAS_PALETTE.white,
+                    background: COLOR.bg.elevated,
                     transition: `border-color ${MOTION.hover}ms ease, box-shadow ${MOTION.hover}ms ease`,
                 }}
             >

@@ -15,7 +15,7 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
 import { TerminalXterm } from '../components/TerminalXterm.js';
 import { TerminalSessionControls } from '../components/TerminalSessionControls.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { isTerminalStatus } from '../utils/cliSessionRouting.js';
@@ -49,7 +49,7 @@ export function TerminalSession() {
 
     if (!id) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <Alert severity="error">Missing session id.</Alert>
             </Box>
         );
@@ -57,7 +57,7 @@ export function TerminalSession() {
 
     if (isLoading) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                 <CircularProgress />
             </Box>
         );
@@ -65,7 +65,7 @@ export function TerminalSession() {
 
     if (isError || !session) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <Alert severity="error">
                     Session not found or no longer accessible.{' '}
                     <RouterLink to="/terminal">Back to sessions.</RouterLink>
@@ -98,9 +98,9 @@ export function TerminalSession() {
                 display: 'flex',
                 flexDirection: 'column',
                 height: 'calc(100vh - 64px)',
-                px: { xs: 3, md: 8 },
-                py: 4,
-                gap: 2,
+                px: { xs: 1.5, md: 4 },
+                py: 2,
+                gap: 1,
             }}
         >
             <Box>
@@ -109,12 +109,16 @@ export function TerminalSession() {
                 />
                 <Stack
                     direction="row"
-                    spacing={1.5}
+                    spacing={0.75}
                     sx={{
                         alignItems: 'center',
                     }}
                 >
-                    <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }} noWrap>
+                    <Typography
+                        variant='h3'
+                        sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }}
+                        noWrap
+                        component='h1'>
                         {session.title}
                     </Typography>
                     <Chip
@@ -144,14 +148,14 @@ export function TerminalSession() {
 
             <Stack
                 direction="row"
-                spacing={3}
+                spacing={1.5}
                 sx={{
                     alignItems: 'center',
-                    px: 2,
-                    py: 1.5,
+                    px: 1,
+                    py: 0.75,
                     borderRadius: 1,
-                    background: ATLAS_PALETTE.surfaceRaised,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     flexWrap: 'wrap',
                 }}
             >
@@ -193,7 +197,7 @@ function HeaderField({
     return (
         <Stack spacing={0} sx={{ minWidth: 0, maxWidth: 260 }}>
             <Typography
-                variant="caption"
+                variant='caption2'
                 sx={{
                     color: 'text.secondary',
                 }}
@@ -202,13 +206,13 @@ function HeaderField({
             </Typography>
             <Stack
                 direction="row"
-                spacing={0.5}
+                spacing={0.25}
                 sx={{
                     alignItems: 'center',
                 }}
             >
                 <Typography
-                    variant="body2"
+                    variant='caption'
                     noWrap
                     sx={{
                         fontFamily: monospace
@@ -216,7 +220,7 @@ function HeaderField({
                             : undefined,
                         fontWeight: 500,
                     }}
-                >
+                    component='p'>
                     {value}
                 </Typography>
                 {onCopy && (

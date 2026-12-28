@@ -17,7 +17,7 @@ import { isExternalChannelConnected } from '../../hooks/usePreferences.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { KindIcon } from '../../components/KindIcon.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { timeOfDay, relativeDay } from './timeFormat.js';
@@ -80,8 +80,8 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                     minWidth: 0,
                     '& > :first-of-type': { maxWidth: '100%' },
                 }}
@@ -124,21 +124,21 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                             fontSize: 12,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         <Box component="span" sx={{ fontWeight: 600 }}>
                             channel
                         </Box>
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                        <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                             ·
                         </Box>
-                        <Box component="span" sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}>
+                        <Box component="span" sx={{ fontFamily: MONO, color: COLOR.text.primary }}>
                             {prefs.notify_endpoint_label}
                         </Box>
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                        <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                             ·
                         </Box>
                         <Box
@@ -146,10 +146,10 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                                 width: 6,
                                 height: 6,
                                 borderRadius: '50%',
-                                bgcolor: ATLAS_PALETTE.success,
+                                bgcolor: COLOR.success.fill,
                             }}
                         />
-                        <Box component="span" sx={{ fontSize: 11, color: ATLAS_PALETTE.success }}>
+                        <Box component="span" sx={{ fontSize: 11, color: COLOR.success.fg }}>
                             online
                         </Box>
                     </Box>
@@ -162,24 +162,22 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         sx={{
                             fontSize: 11,
                             fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 2,
+                            color: COLOR.text.secondary,
+                            mb: 1
                         }}
                     >
                         Notification Outbox
                     </Typography>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {visible.length === 0 ? (
                             <Box
                                 sx={{
-                                    p: 6,
+                                    p: 3,
                                     textAlign: 'center',
-                                    bgcolor: ATLAS_PALETTE.white,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    bgcolor: COLOR.bg.elevated,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '12px',
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 <Typography sx={{ fontSize: 13 }}>
@@ -196,8 +194,8 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
             ) : (
                 <Box
                     sx={{
-                        bgcolor: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        bgcolor: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         overflow: 'hidden',
                         // Single outer grid + subgrid rows so the auto columns
@@ -215,11 +213,11 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                             display: 'grid',
                             gridTemplateColumns: 'subgrid',
                             alignItems: 'center',
-                            gap: 3,
-                            px: 4,
-                            py: 2.5,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            bgcolor: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {['Timestamp', 'Event Type', 'Item', 'Status', 'Action'].map((h) => (
@@ -228,10 +226,8 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                                 sx={{
                                     fontSize: 10,
                                     fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    textAlign: h === 'Status' || h === 'Action' ? 'center' : 'left',
+                                    color: COLOR.text.secondary,
+                                    textAlign: h === 'Status' || h === 'Action' ? 'center' : 'left'
                                 }}
                             >
                                 {h}
@@ -250,9 +246,9 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         <Box
                             sx={{
                                 gridColumn: '1 / -1',
-                                p: 6,
+                                p: 3,
                                 textAlign: 'center',
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             <Typography sx={{ fontSize: 13 }}>
@@ -300,7 +296,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                   icon: <RefreshRounded />,
                   onClick: a.resend,
                   busy: a.resendPending,
-                  color: ATLAS_PALETTE.slate60,
+                  color: COLOR.text.secondary,
               }
             : row.external_status === 'failed'
               ? {
@@ -308,7 +304,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                     icon: <RefreshRounded />,
                     onClick: a.resend,
                     busy: a.resendPending,
-                    color: ATLAS_PALETTE.brandBlue,
+                    color: COLOR.brand.fg,
                 }
               : row.external_status === 'pending'
                 ? {
@@ -316,7 +312,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                       icon: <CloseRounded />,
                       onClick: a.cancel,
                       busy: a.cancelPending,
-                      color: ATLAS_PALETTE.slate60,
+                      color: COLOR.text.secondary,
                   }
                 : isSkipped(row)
                   ? {
@@ -324,7 +320,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                         icon: <SendRounded />,
                         onClick: a.resend,
                         busy: a.resendPending,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                     }
                   : null;
     if (!spec) return null;
@@ -367,7 +363,7 @@ function NotificationLogCard({ row, heldUntil }: { row: INotification; heldUntil
             meta={
                 <>
                     {row.issue_id && (
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.brandBlue }}>
+                        <Box component="span" sx={{ color: COLOR.brand.fg }}>
                             {row.issue_id.slice(0, 12)}
                             {' · '}
                         </Box>
@@ -403,11 +399,11 @@ function NotificationLogRow({
                 display: 'grid',
                 gridTemplateColumns: 'subgrid',
                 alignItems: 'center',
-                gap: 3,
-                px: 4,
-                py: 3,
-                borderBottom: isLast ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
-                '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                gap: 1.5,
+                px: 2,
+                py: 1.5,
+                borderBottom: isLast ? 'none' : `1px solid ${COLOR.border.base}`,
+                '&:hover': { bgcolor: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
@@ -416,23 +412,23 @@ function NotificationLogRow({
                     sx={{
                         fontFamily: MONO,
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         lineHeight: 1.2,
                     }}
                 >
                     {timeOfDay(row.created_at)}
                 </Typography>
-                <Typography sx={{ fontSize: 10, color: ATLAS_PALETTE.slate60, mt: 0.25 }}>
+                <Typography sx={{ fontSize: 10, color: COLOR.text.secondary, mt: 0.125 }}>
                     {relativeDay(row.created_at)}
                 </Typography>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <EventTypeIcon eventType={row.event_type} size={28} />
                 <Typography
                     sx={{
                         fontSize: 13,
                         fontWeight: 500,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -448,8 +444,8 @@ function NotificationLogRow({
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
-                            mb: 0.5,
+                            gap: 0.5,
+                            mb: 0.25,
                             minWidth: 0,
                         }}
                     >
@@ -459,7 +455,7 @@ function NotificationLogRow({
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                     fontWeight: 600,
                                     minWidth: 0,
                                     overflow: 'hidden',
@@ -476,7 +472,7 @@ function NotificationLogRow({
                 <Typography
                     sx={{
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate70,
+                        color: COLOR.text.secondary,
                         lineHeight: 1.4,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -490,8 +486,8 @@ function NotificationLogRow({
                         sx={{
                             fontFamily: MONO,
                             fontSize: 11,
-                            color: isSkipped(row) ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.error,
-                            mt: 0.5,
+                            color: isSkipped(row) ? COLOR.text.secondary : COLOR.error.fg,
+                            mt: 0.25,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -502,11 +498,11 @@ function NotificationLogRow({
                     </Typography>
                 )}
             </Box>
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.25 }}>
                 <StatusChip status={row.external_status} held={held} skipped={isSkipped(row)} cancelled={isCancelled(row)} />
                 {held && heldUntil && (
                     <Typography
-                        sx={{ fontFamily: MONO, fontSize: 10, color: ATLAS_PALETTE.slate60 }}
+                        sx={{ fontFamily: MONO, fontSize: 10, color: COLOR.text.secondary }}
                     >
                         sends {heldUntil}
                     </Typography>
@@ -531,28 +527,28 @@ function StatusChip({
     cancelled?: boolean;
 }) {
     const style = held
-        ? { label: 'Held · quiet hours', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
+        ? { label: 'Held · quiet hours', bg: COLOR.warning.bg, fg: COLOR.warning.text }
         : skipped
-          ? { label: cancelled ? 'Cancelled' : 'Skipped', bg: ATLAS_PALETTE.slate08, fg: ATLAS_PALETTE.slate60 }
+          ? { label: cancelled ? 'Cancelled' : 'Skipped', bg: COLOR.neutral.bg, fg: COLOR.text.secondary }
           : status === 'sent'
-          ? { label: 'Sent', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg }
+          ? { label: 'Sent', bg: COLOR.success.bg, fg: COLOR.success.text }
           : status === 'failed'
-            ? { label: 'Failed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg }
+            ? { label: 'Failed', bg: COLOR.error.bg, fg: COLOR.error.text }
             : status === 'pending'
-              ? { label: 'Pending', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
-              : { label: '—', bg: ATLAS_PALETTE.slate08, fg: ATLAS_PALETTE.slate60 };
+              ? { label: 'Pending', bg: COLOR.warning.bg, fg: COLOR.warning.text }
+              : { label: '—', bg: COLOR.neutral.bg, fg: COLOR.text.secondary };
     return (
         <Box
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1,
+                gap: 0.5,
                 bgcolor: style.bg,
                 color: style.fg,
                 fontSize: 11,
                 fontWeight: 600,
                 lineHeight: 1.6,
-                px: 1.5,
+                px: 0.75,
                 borderRadius: '9999px',
                 whiteSpace: 'nowrap',
             }}
@@ -604,7 +600,7 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
 
     return (
         <HeroEmptyState
-            icon={<SendRounded sx={{ fontSize: 28, color: ATLAS_PALETTE.brandBlue }} />}
+            icon={<SendRounded sx={{ fontSize: 28, color: COLOR.brand.fg }} />}
             title={
                 connected ? 'External Channel Is Configured but Quiet' : 'No External Channel Yet'
             }
@@ -615,15 +611,15 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
             }
             primaryAction={
                 <Box
-                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}
+                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}
                 >
-                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                         {endpointLabel && (
                             <Typography
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.success,
+                                    color: COLOR.success.fg,
                                 }}
                             >
                                 {endpointLabel}
@@ -631,14 +627,14 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                         )}
                         {chatId && (
                             <>
-                                <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                                <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                                     ·
                                 </Box>
                                 <Typography
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     chat_id {chatId}

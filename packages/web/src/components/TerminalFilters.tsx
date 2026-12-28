@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { FilterPill, DropdownChip, SearchPillTextField } from './filterPrimitives.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { AgentCli, CliSessionStatus, IProject } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
 
@@ -25,25 +25,25 @@ const STATUS_CHIPS: StatusChip[] = [
         key: 'active',
         label: 'Active',
         icon: 'play_arrow',
-        accent: { bg: ATLAS_PALETTE.success, fg: ATLAS_PALETTE.white },
+        accent: { bg: COLOR.success.fill, fg: COLOR.success.onFill },
     },
     {
         key: 'paused',
         label: 'Paused',
         icon: 'pause',
-        accent: { bg: ATLAS_PALETTE.warning, fg: ATLAS_PALETTE.white },
+        accent: { bg: COLOR.warning.fill, fg: COLOR.warning.onFill },
     },
     {
         key: 'closed',
         label: 'Closed',
         icon: 'check_circle',
-        accent: { bg: ATLAS_PALETTE.slate12, fg: ATLAS_PALETTE.slate },
+        accent: { bg: COLOR.neutral.bg, fg: COLOR.text.primary },
     },
     {
         key: 'errored',
         label: 'Errored',
         icon: 'error',
-        accent: { bg: ATLAS_PALETTE.error, fg: ATLAS_PALETTE.white },
+        accent: { bg: COLOR.error.fill, fg: COLOR.error.onFill },
     },
 ];
 
@@ -73,17 +73,17 @@ export function TerminalFilters({
     onSearchChange,
 }: TerminalFiltersProps) {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             {/* Status chip row */}
             <Box
                 sx={{
                     display: 'flex',
-                    gap: 2,
+                    gap: 1,
                     flexWrap: { xs: 'nowrap', md: 'wrap' },
                     overflowX: { xs: 'auto', md: 'visible' },
-                    pb: { xs: 1, md: 0 },
-                    mx: { xs: -3, md: 0 },
-                    px: { xs: 3, md: 0 },
+                    pb: { xs: 0.5, md: 0 },
+                    mx: { xs: -1.5, md: 0 },
+                    px: { xs: 1.5, md: 0 },
                     '&::-webkit-scrollbar': { display: 'none' },
                     msOverflowStyle: 'none',
                     scrollbarWidth: 'none',
@@ -107,8 +107,8 @@ export function TerminalFilters({
                                     fontSize: 16,
                                     color:
                                         status === c.key
-                                            ? (c.accent?.fg ?? ATLAS_PALETTE.onAccent)
-                                            : (c.accent?.bg ?? ATLAS_PALETTE.slate60),
+                                            ? (c.accent?.fg ?? COLOR.brand.onFill)
+                                            : (c.accent?.bg ?? COLOR.text.secondary),
                                 }}
                             >
                                 {c.icon}
@@ -122,7 +122,7 @@ export function TerminalFilters({
             <Box
                 sx={{
                     display: 'flex',
-                    gap: 2,
+                    gap: 1,
                     flexWrap: 'wrap',
                     alignItems: 'center',
                 }}

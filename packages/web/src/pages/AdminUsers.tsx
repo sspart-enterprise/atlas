@@ -22,7 +22,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 
@@ -54,7 +55,7 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
         <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
             <DialogTitle>Add user</DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
                     <TextField
                         label="Email"
                         type="email"
@@ -123,10 +124,10 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     helperText="At least 12 characters. They are signed out everywhere and sign in with this."
-                    sx={{ mt: 1 }}
+                    sx={{ mt: 0.5 }}
                 />
                 {update.error && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    <Alert severity="error" sx={{ mt: 1 }}>
                         {update.error.message}
                     </Alert>
                 )}
@@ -154,7 +155,7 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
         <TableRow data-testid={`user-row-${u.email}`}>
             <TableCell>
                 <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{u.display_name}</Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     {u.email}
                 </Typography>
             </TableCell>
@@ -200,7 +201,7 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>{u.has_password ? 'Local' : 'SSO'}</TableCell>
             <TableCell sx={{ fontSize: 13 }}>{active ? 'Active' : 'Deactivated'}</TableCell>
-            <TableCell sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <TableCell sx={{ fontSize: 12, fontFamily: font.mono }}>
                 {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
@@ -237,7 +238,7 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                     </Button>
                 )}
                 {update.error && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.red }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>
                         {update.error.message}
                     </Typography>
                 )}
@@ -256,13 +257,13 @@ export function AdminUsers() {
     if (me && me.org_role !== 'admin') return <NotFound />;
     if (!me || isLoading || !users) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="group"
                 title="Users"

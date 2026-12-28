@@ -14,7 +14,8 @@ import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
 import { EmptyState } from '../../components/EmptyState.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { durationLabel } from './labels.js';
@@ -23,14 +24,12 @@ import { safeHref } from '../../utils/safeHref.js';
 const HEAD_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
+    color: COLOR.text.secondary
 } as const;
 const MONO_SX = {
-    fontFamily: TYPOGRAPHY.fontFamilyMono,
+    fontFamily: font.mono,
     fontSize: 12,
-    color: ATLAS_PALETTE.slate70,
+    color: COLOR.text.secondary,
 } as const;
 
 /** The empty state offers only what fits the workflow's kind (review M8). */
@@ -64,9 +63,9 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
         <Box
             sx={{
                 overflowX: 'auto',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
             }}
         >
             <Table size="small" sx={{ minWidth: 640 }}>
@@ -91,7 +90,7 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
                                 <Typography
                                     sx={{
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         fontWeight: 500,
                                     }}
                                 >

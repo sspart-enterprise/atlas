@@ -68,8 +68,8 @@ test.describe('state transitions — non-destructive', () => {
         await page.goto('/settings?tab=profile');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
 
-        const darkBtn = page.getByRole('radio', { name: /Dark/i });
-        const lightBtn = page.getByRole('radio', { name: /Light/i });
+        const darkBtn = page.getByRole('button', { name: 'Dark', exact: true });
+        const lightBtn = page.getByRole('button', { name: 'Light', exact: true });
 
         await darkBtn.click();
         const themeAfterDark = await page

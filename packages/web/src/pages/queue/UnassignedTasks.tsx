@@ -5,7 +5,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import type { ITask, IWorkflow } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 
@@ -23,14 +24,14 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
     const paged = usePaged(tasks);
     if (tasks.length === 0) return null;
     return (
-        <Box component="section" aria-label="Needs a workflow" sx={{ mt: 8 }}>
-            <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate }}>
+        <Box component="section" aria-label="Needs a workflow" sx={{ mt: 4 }}>
+            <Typography variant='caption' sx={{ color: COLOR.text.primary }}>
                 Needs a workflow{' '}
-                <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                <Box component="span" sx={{ fontFamily: font.mono }}>
                     {tasks.length}
                 </Box>
             </Typography>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1 }}>
                 No workflow will pick these Tasks up. Pick one to queue each — a draft is queued at
                 the same time.
             </Typography>
@@ -40,8 +41,8 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                     listStyle: 'none',
                     m: 0,
                     p: 0,
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
                 }}
             >
@@ -55,10 +56,10 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                 display: 'flex',
                                 alignItems: 'center',
                                 flexWrap: 'wrap',
-                                gap: 2,
-                                px: 3,
-                                py: 2,
-                                borderTop: i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                gap: 1,
+                                px: 1.5,
+                                py: 1,
+                                borderTop: i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                             }}
                         >
                             <Link
@@ -67,18 +68,18 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                 underline="hover"
                                 sx={{
                                     display: 'flex',
-                                    gap: 1.5,
+                                    gap: 0.75,
                                     minWidth: 0,
                                     flex: 1,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 <Box
                                     component="span"
                                     sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                        fontFamily: font.mono,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         flexShrink: 0,
                                     }}
                                 >
@@ -96,7 +97,7 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                     {t.title}
                                 </Box>
                             </Link>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {projectName(t.project_id)}
                                 {/* A Jira source with no workflow imports its Task as a
                                     draft (ADR 0016). Say so, or the row looks queued. */}

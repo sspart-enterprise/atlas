@@ -12,7 +12,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { SamlForm } from './admin-sso/SamlForm.js';
 import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
@@ -43,7 +43,7 @@ function OidcForm({ org }: { org: IOrgSettings }) {
     return (
         <Stack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -131,7 +131,7 @@ function OidcForm({ org }: { org: IOrgSettings }) {
 function SsoBody({ org }: { org: IOrgSettings }) {
     const [protocol, setProtocol] = useState<SsoProtocol>(org.sso_protocol);
     return (
-        <Stack spacing={3}>
+        <Stack spacing={1.5}>
             <ToggleButtonGroup
                 exclusive
                 color="primary"
@@ -163,15 +163,15 @@ export function AdminSso() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="security"
                 title="SSO"
                 subtitle="The identity provider people sign in with. One protocol is active at a time. Changes are audited."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
                 </Box>
             ) : (
                 <SettingsSection>

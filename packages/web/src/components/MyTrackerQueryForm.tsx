@@ -5,7 +5,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -64,8 +64,8 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
     }
 
     return (
-        <Box data-testid={testId} sx={{ mt: 2, p: 2, borderRadius: '8px', background: ATLAS_PALETTE.slate06 }}>
-            <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 1 }}>My query</Typography>
+        <Box data-testid={testId} sx={{ mt: 1, p: 1, borderRadius: '8px', background: COLOR.neutral.bg }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}>My query</Typography>
             {editor?.(query, setQuery)}
             {!editor && (
                 <TextField
@@ -85,7 +85,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                 />
             )}
             {presets?.map((p) => (
-                <Button key={p.label} size="small" sx={{ mt: 0.5, textTransform: 'none' }} onClick={() => setQuery(p.query)}>
+                <Button key={p.label} size="small" sx={{ mt: 0.25, textTransform: 'none' }} onClick={() => setQuery(p.query)}>
                     {p.label}
                 </Button>
             ))}
@@ -96,7 +96,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                 onChange={(e) => setWorkflowId(e.target.value)}
                 size="small"
                 fullWidth
-                sx={{ mt: 1.5 }}
+                sx={{ mt: 0.75 }}
                 // Shows "Team workflow (…)" for the empty value instead of a blank box.
                 slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
                 helperText="The workflow that works what your query finds."
@@ -108,7 +108,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                     </MenuItem>
                 ))}
             </TextField>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.5, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
                 <Button
                     size="small"
                     variant="contained"
@@ -142,7 +142,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                     </Button>
                 )}
                 {tested && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         <Box component="span" sx={{ fontFamily: MONO }}>
                             {tested.count}
                             {tested.capped ? '+' : ''}

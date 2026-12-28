@@ -11,7 +11,7 @@ interface Props {
 function PromptTabSkeleton() {
     return (
         <Box>
-            <Skeleton variant="rectangular" height={56} sx={{ borderRadius: '8px', mb: 3 }} />
+            <Skeleton variant="rectangular" height={56} sx={{ borderRadius: '8px', mb: 1.5 }} />
             <Skeleton variant="rectangular" height={480} sx={{ borderRadius: '8px' }} />
         </Box>
     );

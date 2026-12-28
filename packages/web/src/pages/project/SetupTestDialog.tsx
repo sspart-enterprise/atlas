@@ -13,7 +13,8 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { RunnerPicker } from '../../components/RunnerPicker.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { useSetupTestStream } from '../../hooks/useSetupTestStream.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 /** "Test on my runner": the repo's saved setup script in a scratch checkout on my runner, streamed. */
 export function SetupTestDialog({ projectId, repo, onClose }: { projectId: string; repo: IProjectRepo; onClose: () => void }) {
@@ -39,11 +40,11 @@ export function SetupTestDialog({ projectId, repo, onClose }: { projectId: strin
         <Dialog open onClose={onClose} fullWidth maxWidth="md" aria-labelledby="setup-test-title">
             <DialogTitle id="setup-test-title">Test {repo.name} setup on my runner</DialogTitle>
             <DialogContent dividers>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                     Runs in a scratch checkout on your machine. Nothing is committed and no Task is created. Secrets are masked.
                 </Typography>
                 <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={running} requiredTools={project?.required_tools ?? []} />
-                {start.error && <ApiErrorAlert error={start.error} sx={{ mb: 2 }} />}
+                {start.error && <ApiErrorAlert error={start.error} sx={{ mb: 1 }} />}
                 {testId && (
                     <Box
                         component="pre"
@@ -52,13 +53,13 @@ export function SetupTestDialog({ projectId, repo, onClose }: { projectId: strin
                         aria-label="Setup test output"
                         sx={{
                             m: 0,
-                            p: 1.5,
+                            p: 0.75,
                             minHeight: 120,
                             maxHeight: 400,
                             overflow: 'auto',
                             bgcolor: 'action.hover',
                             borderRadius: 1,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontSize: 12,
                             whiteSpace: 'pre-wrap',
                             overflowWrap: 'anywhere',

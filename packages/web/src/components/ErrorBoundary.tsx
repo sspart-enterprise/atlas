@@ -3,7 +3,7 @@ import type { ReactNode, ErrorInfo } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     children: ReactNode;
@@ -29,16 +29,16 @@ export class ErrorBoundary extends Component<Props, State> {
     override render() {
         if (this.state.error) {
             return (
-                <Box sx={{ p: 8, textAlign: 'center' }}>
+                <Box sx={{ p: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 48, color: ATLAS_PALETTE.error, display: 'block', mb: 3 }}
+                        sx={{ fontSize: 48, color: COLOR.error.fg, display: 'block', mb: 1.5 }}
                     >
                         error
                     </Box>
-                    <Typography sx={{ fontSize: 18, fontWeight: 600, color: '#E2E8F0', mb: 2 }}>
+                    <Typography sx={{ fontSize: 18, fontWeight: 600, color: '#E2E8F0', mb: 1 }}>
                         {this.props.pageName
                             ? `${this.props.pageName} failed to load`
                             : 'Something went wrong'}
@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
                         sx={{
                             fontSize: 13,
                             color: 'rgba(226,232,240,0.45)',
-                            mb: 5,
+                            mb: 2.5,
                             fontFamily: '"JetBrains Mono", monospace',
                         }}
                     >

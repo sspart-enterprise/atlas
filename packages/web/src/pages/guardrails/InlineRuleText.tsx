@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     text: string;
@@ -22,12 +22,12 @@ export function InlineRuleText({ text }: Props) {
                         sx={{
                             fontFamily: '"JetBrains Mono", monospace',
                             fontSize: '0.85em',
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate,
-                            px: 0.75,
-                            py: 0.125,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
+                            px: 0.375,
+                            py: 0.0625,
                             borderRadius: '4px',
-                            mx: 0.25,
+                            mx: 0.125,
                         }}
                     >
                         {part}

@@ -35,7 +35,7 @@ export function TeamsAppSection() {
         >
             <Stack
                 component="form"
-                spacing={3}
+                spacing={1.5}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
@@ -86,7 +86,7 @@ export function TeamsAppSection() {
                     slotProps={{ htmlInput: { placeholder: data?.tenant_id ?? '' } }}
                 />
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
-                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Teams bot'}
                     </Button>
@@ -104,11 +104,11 @@ export function TeamsAppSection() {
                         </Button>
                     )}
                     <Typography
-                        variant="body2"
+                        variant='caption'
                         sx={{
                             color: 'text.secondary',
                         }}
-                    >
+                        component='p'>
                         Save checks the secret with Microsoft.
                     </Typography>
                 </Stack>

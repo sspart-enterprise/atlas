@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { useThemeModeContext } from '../hooks/useThemeModeContext.js';
+import { useSspartMode } from '@sspart/ui/theme';
 
 // 2026-06-10 — Theme-aware Atlas logo.
 //
@@ -20,7 +20,7 @@ interface AtlasLogoProps {
 }
 
 export function AtlasLogo({ size = 32, sx, alt = 'Atlas' }: AtlasLogoProps) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const src = mode === 'dark' ? '/atlas.png' : '/atlas_dark.png';
 
     return (

@@ -11,7 +11,7 @@ import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { InitialAvatar } from '../../components/InitialAvatar.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
 
@@ -101,7 +101,7 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
             elevation={0}
             sx={{
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 overflow: 'hidden',
                 bgcolor: 'background.paper',
             }}
@@ -109,7 +109,7 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
             <Box sx={{ overflowX: 'auto' }}>
                 <Table sx={{ minWidth: 980 }}>
                     <TableHead>
-                        <TableRow sx={{ bgcolor: ATLAS_PALETTE.white }}>
+                        <TableRow sx={{ bgcolor: COLOR.bg.elevated }}>
                             {COLUMNS.map((col) => {
                                 const isSortable = col.sortable !== false;
                                 const isActive = isSortable && sortKey === col.key;
@@ -126,13 +126,11 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                               }
                                             : {})}
                                         sx={{
-                                            textTransform: 'uppercase',
                                             fontSize: '0.6875rem',
                                             fontWeight: 600,
-                                            letterSpacing: '0.08em',
-                                            color: ATLAS_PALETTE.slate60,
-                                            p: 4,
-                                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                            color: COLOR.text.secondary,
+                                            p: 2,
+                                            borderBottom: `1px solid ${COLOR.border.base}`
                                         }}
                                     >
                                         {isSortable ? (
@@ -144,10 +142,10 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                                     color: 'inherit !important',
                                                     '& .MuiTableSortLabel-icon': {
                                                         opacity: 1,
-                                                        color: ATLAS_PALETTE.slate40,
+                                                        color: COLOR.text.secondary,
                                                     },
                                                     '&.Mui-active .MuiTableSortLabel-icon': {
-                                                        color: ATLAS_PALETTE.slate,
+                                                        color: COLOR.text.primary,
                                                     },
                                                 }}
                                             >
@@ -170,34 +168,34 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                 sx={{
                                     cursor: 'pointer',
                                     transition: 'background 150ms ease',
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                                    '&:hover': { bgcolor: COLOR.neutral.bg },
                                     '&:not(:last-of-type) td': {
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                                        borderBottom: `1px solid ${COLOR.border.base}`,
                                     },
                                     '&:last-of-type td': { borderBottom: 'none' },
                                 }}
                             >
                                 <TableCell
                                     sx={{
-                                        p: 4,
+                                        p: 2,
                                         fontFamily: MONO_FONT,
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {row.displayId}
                                 </TableCell>
                                 <TableCell
                                     sx={{
-                                        p: 4,
+                                        p: 2,
                                         fontSize: 14,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                     }}
                                 >
                                     <Stack
                                         direction="row"
-                                        spacing={1}
+                                        spacing={0.5}
                                         sx={{
                                             alignItems: 'center',
                                         }}
@@ -217,8 +215,8 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                                 label={row.team}
                                                 aria-label={`Team ${row.team}`}
                                                 sx={{
-                                                    bgcolor: ATLAS_PALETTE.slate08,
-                                                    color: ATLAS_PALETTE.slate70,
+                                                    bgcolor: COLOR.neutral.bg,
+                                                    color: COLOR.text.secondary,
                                                     height: 22,
                                                 }}
                                             />
@@ -227,10 +225,10 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                 </TableCell>
                                 <TableCell
                                     sx={{
-                                        p: 4,
+                                        p: 2,
                                         fontFamily: MONO_FONT,
                                         fontSize: 13,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         maxWidth: 280,
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
@@ -239,41 +237,41 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                 >
                                     {row.gitPath || 'No repos'}
                                 </TableCell>
-                                <TableCell sx={{ p: 4, fontSize: 14, color: ATLAS_PALETTE.slate }}>
+                                <TableCell sx={{ p: 2, fontSize: 14, color: COLOR.text.primary }}>
                                     {row.tasks}
                                 </TableCell>
-                                <TableCell sx={{ p: 4, fontSize: 14, color: ATLAS_PALETTE.slate }}>
+                                <TableCell sx={{ p: 2, fontSize: 14, color: COLOR.text.primary }}>
                                     {row.subTasks}
                                 </TableCell>
                                 <TableCell
-                                    sx={{ p: 4, fontSize: 12, color: ATLAS_PALETTE.slate60 }}
+                                    sx={{ p: 2, fontSize: 12, color: COLOR.text.secondary }}
                                 >
                                     {row.lastActivity}
                                 </TableCell>
-                                <TableCell sx={{ p: 4 }}>
+                                <TableCell sx={{ p: 2 }}>
                                     <Stack
                                         direction="row"
-                                        spacing={1.5}
+                                        spacing={0.75}
                                         sx={{
                                             alignItems: 'center',
                                         }}
                                     >
                                         <InitialAvatar
                                             name={ownerName}
-                                            color={ATLAS_PALETTE.slate}
+                                            color={COLOR.text.primary}
                                             size={20}
                                             fontSize={11}
                                             fontWeight={600}
                                         />
                                         <Typography
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate }}
+                                            sx={{ fontSize: 12, color: COLOR.text.primary }}
                                         >
                                             {ownerName}
                                         </Typography>
                                     </Stack>
                                 </TableCell>
                                 <TableCell
-                                    sx={{ p: 4, width: 56 }}
+                                    sx={{ p: 2, width: 56 }}
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <ProjectRowMenu
@@ -287,7 +285,7 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                 </Table>
             </Box>
             {sorted.length === 0 && (
-                <Box sx={{ p: 8, textAlign: 'center', color: ATLAS_PALETTE.slate40 }}>
+                <Box sx={{ p: 4, textAlign: 'center', color: COLOR.text.secondary }}>
                     No projects match this filter.
                 </Box>
             )}

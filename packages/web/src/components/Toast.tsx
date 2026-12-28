@@ -4,7 +4,7 @@ import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -13,10 +13,10 @@ const FAILURE = /\b(couldn'?t|could not|cannot|can'?t|failed|blocked|error)\b/i;
 
 function iconForMessage(message: string) {
     if (FAILURE.test(message))
-        return <ErrorOutlineRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.error }} />;
+        return <ErrorOutlineRounded sx={{ fontSize: 16, color: COLOR.error.fg }} />;
     if (/copied/i.test(message))
-        return <LinkRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.success }} />;
-    return <FolderOpenRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.success }} />;
+        return <LinkRounded sx={{ fontSize: 16, color: COLOR.success.fg }} />;
+    return <FolderOpenRounded sx={{ fontSize: 16, color: COLOR.success.fg }} />;
 }
 
 export function Toast() {
@@ -36,7 +36,7 @@ export function Toast() {
                 zIndex: (t) => t.zIndex.snackbar,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 1.5,
+                gap: 0.75,
                 pointerEvents: 'none',
             }}
         >
@@ -47,22 +47,22 @@ export function Toast() {
                         pointerEvents: 'auto',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
+                        gap: 1,
                         minWidth: 360,
                         maxWidth: 560,
-                        px: 3,
-                        py: 2,
-                        bgcolor: ATLAS_PALETTE.surfaceRaised,
-                        color: ATLAS_PALETTE.slate,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        px: 1.5,
+                        py: 1,
+                        bgcolor: COLOR.bg.elevated,
+                        color: COLOR.text.primary,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '999px',
-                        boxShadow: 'var(--atlas-elevation-overlay)',
+                        boxShadow: 'var(--ss-shadow-xl)',
                     }}
                 >
                     {iconForMessage(t.message)}
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             {t.message}
                         </Typography>
@@ -71,7 +71,7 @@ export function Toast() {
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
                                     whiteSpace: 'nowrap',
@@ -91,12 +91,12 @@ export function Toast() {
                             sx={{
                                 background: 'none',
                                 border: 'none',
-                                color: ATLAS_PALETTE.brandBlue,
+                                color: COLOR.brand.fg,
                                 fontSize: 12,
                                 fontWeight: 600,
                                 cursor: 'pointer',
-                                px: 1,
-                                '&:hover': { color: ATLAS_PALETTE.slate60 },
+                                px: 0.5,
+                                '&:hover': { color: COLOR.text.secondary },
                             }}
                         >
                             {t.action.label}

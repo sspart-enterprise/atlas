@@ -995,10 +995,10 @@ describe('fitFontToHost — edges', () => {
         };
     }
     const host = (w: number) =>
-        ({
+        (({
             clientWidth: w,
-            clientHeight: 0,
-        }) as HTMLElement;
+            clientHeight: 0
+        }) as HTMLElement);
 
     it('starts from the default size when none is set', () => {
         const t = term({}, { w: 13 * 50 });

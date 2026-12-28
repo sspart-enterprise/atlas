@@ -19,7 +19,7 @@ import {
     useCreateWorkflowFromTemplate,
     useWorkflowTemplates,
 } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { AgentChips } from './AgentChips.js';
 import {
     INPUT_KIND_LABEL,
@@ -52,14 +52,14 @@ function OptionCard({ title, description, meta, selected, onClick, children }: O
                 if (e.key === 'Enter' || e.key === ' ') onClick();
             }}
             sx={{
-                p: 3,
+                p: 1.5,
                 borderRadius: '12px',
                 cursor: 'pointer',
-                border: `1.5px solid ${selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                background: selected ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.white,
+                border: `1.5px solid ${selected ? COLOR.brand.mark : COLOR.border.base}`,
+                background: selected ? COLOR.brand.bg : COLOR.bg.elevated,
                 transition: 'border-color 120ms ease, background 120ms ease',
                 '&:hover': {
-                    borderColor: selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate30,
+                    borderColor: selected ? COLOR.brand.mark : COLOR.border.control,
                 },
             }}
         >
@@ -68,19 +68,19 @@ function OptionCard({ title, description, meta, selected, onClick, children }: O
                     display: 'flex',
                     alignItems: 'baseline',
                     justifyContent: 'space-between',
-                    gap: 2,
+                    gap: 1,
                 }}
             >
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {title}
                 </Typography>
                 <Typography
-                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, whiteSpace: 'nowrap' }}
+                    sx={{ fontSize: 11, color: COLOR.text.secondary, whiteSpace: 'nowrap' }}
                 >
                     {meta}
                 </Typography>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                 {description}
             </Typography>
             {children}
@@ -156,9 +156,9 @@ export function NewWorkflowDialog({
 
     return (
         <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>New workflow</DialogTitle>
+            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>New workflow</DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
             >
                 <TextField
                     select
@@ -181,7 +181,7 @@ export function NewWorkflowDialog({
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     <OptionCard
@@ -230,14 +230,14 @@ export function NewWorkflowDialog({
                 )}
 
                 {missing.length > 0 && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         Installs from the marketplace:{' '}
                         {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
                     </Typography>
                 )}
                 {error && <Alert severity="error">{error.message}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={pending}>
                     Cancel
                 </Button>
@@ -246,9 +246,9 @@ export function NewWorkflowDialog({
                     onClick={() => void handleCreate().catch(() => undefined)}
                     disabled={!projectId || pending}
                     sx={{
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {pending ? 'Creating…' : 'Create workflow'}

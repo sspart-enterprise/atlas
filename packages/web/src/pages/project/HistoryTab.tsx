@@ -1,20 +1,20 @@
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { HistoryTabContent } from './HistoryTabContent.js';
 
 function HistoryTabSkeleton() {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
+                p: 2.5,
             }}
         >
-            <Box sx={{ display: 'flex', gap: 1.5, mb: 4 }}>
+            <Box sx={{ display: 'flex', gap: 0.75, mb: 2 }}>
                 <Skeleton
                     variant="rectangular"
                     width={120}

@@ -43,7 +43,7 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
@@ -121,23 +121,23 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
         <Box
             data-testid="project-azdo-card"
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 3,
+                p: 2,
+                mb: 1.5,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>Azure DevOps</Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>Azure DevOps</Typography>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                         Open work items of a source&apos;s types under its area path become Tasks. Atlas comments as the
                         Task moves and sets the work item&apos;s done state.
                     </Typography>
                 </Box>
                 {canAdmin && configured && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
                         <Button
                             variant="outlined"
                             size="small"
@@ -162,8 +162,8 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
             </Box>
 
             {conn && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, overflowWrap: 'anywhere' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, flexWrap: 'wrap' }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary, overflowWrap: 'anywhere' }}>
                         {configured ? connectedLine : 'Not connected'}
                     </Typography>
                     {orgAdmin && (
@@ -186,13 +186,13 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                 </Box>
             )}
             {canWrite && !azdoConnected && shown?.some((s) => s.personal) && (
-                <Alert severity="info" sx={{ mb: 3 }}>
+                <Alert severity="info" sx={{ mb: 1.5 }}>
                     Connect Azure DevOps in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to
                     sync your own query: it runs as you.
                 </Alert>
             )}
             {conn && !configured && !orgAdmin && (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                     An org admin has to connect Azure DevOps first.
                 </Typography>
             )}
@@ -200,7 +200,7 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
             {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
             {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
             {shown?.length === 0 && (
-                <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
                     No Azure DevOps sources yet.
                 </Typography>
             )}
@@ -212,14 +212,14 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             <Chip label={s.azdo_project_name} size="small" sx={{ fontSize: 11 }} />
                             <Typography component="span" sx={{ fontSize: 13, fontFamily: MONO, overflowWrap: 'anywhere' }}>
                                 {s.area_path}
@@ -231,12 +231,12 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                                 <Chip key={id} label={repoName(id)} size="small" sx={{ fontSize: 11 }} />
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Done sets {s.done_state} ·{' '}
                             {s.personal ? 'Personal: each member adds their own query' : `Syncs as ${s.owner_name ?? 'nobody'}`}
                         </Typography>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.25 }}>
                                 {s.last_sync_message}
                             </Typography>
                         )}
@@ -320,7 +320,7 @@ function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; tea
             }}
             footer={
                 saved?.last_sync_ok === false && saved.last_sync_message ? (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                    <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.5 }}>{saved.last_sync_message}</Typography>
                 ) : null
             }
         />
@@ -348,7 +348,7 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
     return (
         <Dialog open onClose={setKey.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Azure DevOps</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 <TextField
                     label="Organization URL"
                     value={orgUrl}
@@ -357,7 +357,7 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
                     helperText="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
                     fullWidth
                     autoFocus
-                    sx={{ mt: 1 }}
+                    sx={{ mt: 0.5 }}
                 />
                 <TextField
                     label="Personal access token"
@@ -370,7 +370,7 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
                 />
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={setKey.isPending}>
                     Cancel
                 </Button>
@@ -449,7 +449,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
                 {source ? 'Edit Azure DevOps source' : 'Add Azure DevOps source'}
             </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {!source && (
                     <TextField
                         select
@@ -464,7 +464,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         disabled={projects.isLoading}
                         error={Boolean(projects.error)}
                         helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                        sx={{ mt: 1 }}
+                        sx={{ mt: 0.5 }}
                     >
                         {(projects.data ?? []).map((p) => (
                             <MenuItem key={p.id} value={p.id}>
@@ -577,7 +577,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                 />
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={busy}>
                     Cancel
                 </Button>

@@ -13,7 +13,8 @@ import MenuItem from '@mui/material/MenuItem';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { ATLAS_PALETTE, CHART_PALETTE } from '../theme/tokens.js';
+import { CHART_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import {
     Card,
@@ -78,8 +79,8 @@ export function AnalyticsProject() {
 
     if (!safeProjectId) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <Typography sx={{ color: COLOR.text.secondary }}>
                     No project id in the URL.
                 </Typography>
             </Box>
@@ -88,9 +89,9 @@ export function AnalyticsProject() {
 
     if (summary.isPending) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Skeleton variant="rounded" height={180} sx={{ mb: 4 }} />
-                <Skeleton variant="rounded" height={320} sx={{ mb: 4 }} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <Skeleton variant="rounded" height={180} sx={{ mb: 2 }} />
+                <Skeleton variant="rounded" height={320} sx={{ mb: 2 }} />
                 <Skeleton variant="rounded" height={420} />
             </Box>
         );
@@ -98,8 +99,8 @@ export function AnalyticsProject() {
 
     if (summary.isError || !summary.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <Typography sx={{ color: COLOR.error.fg }}>
                     Failed to load project analytics:{' '}
                     {(summary.error as Error)?.message ?? 'unknown error'}
                 </Typography>
@@ -139,9 +140,9 @@ export function AnalyticsProject() {
     const avgCostPerActivity = totalActivity > 0 ? combinedCost / totalActivity : 0;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
             <Breadcrumb items={[{ label: 'Analytics', to: '/analytics' }, { label: data.project.name }]} />
-            <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 3 }}>
+            <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mb: 1.5 }} component='h1'>
                 <PageTitleIcon name="analytics" />
                 {data.project.name}
             </Typography>
@@ -172,7 +173,7 @@ export function AnalyticsProject() {
 
             {/* byKind donut */}
             {byKindPie.length > 0 && (
-                <Card sx={{ mb: 4 }}>
+                <Card sx={{ mb: 2 }}>
                     <ChartTitle
                         eyebrow="Spend mix"
                         title="Cost by item type"
@@ -182,7 +183,7 @@ export function AnalyticsProject() {
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                            gap: 4,
+                            gap: 2,
                             alignItems: 'center',
                         }}
                     >
@@ -204,7 +205,7 @@ export function AnalyticsProject() {
                                                 fill={
                                                     ITEM_TYPE_COLORS[
                                                         k.type as keyof typeof ITEM_TYPE_COLORS
-                                                    ] ?? ATLAS_PALETTE.slate40
+                                                    ] ?? COLOR.text.secondary
                                                 }
                                             />
                                         ))}
@@ -233,7 +234,7 @@ export function AnalyticsProject() {
                                 </PieChart>
                             </ResponsiveContainer>
                         </Box>
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                             {byKindPie.map((k) => (
                                 <Box
                                     key={k.type}
@@ -247,11 +248,11 @@ export function AnalyticsProject() {
                                             xs: `"dot label cost" ".   items items"`,
                                             sm: 'unset',
                                         },
-                                        columnGap: { xs: 1.5, sm: 2 },
-                                        rowGap: { xs: 0.5, sm: 0 },
+                                        columnGap: { xs: 0.75, sm: 1 },
+                                        rowGap: { xs: 0.25, sm: 0 },
                                         alignItems: 'center',
-                                        py: 1,
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                        py: 0.5,
+                                        borderBottom: `1px solid ${COLOR.border.base}`,
                                     }}
                                 >
                                     <Box
@@ -263,14 +264,14 @@ export function AnalyticsProject() {
                                             background:
                                                 ITEM_TYPE_COLORS[
                                                     k.type as keyof typeof ITEM_TYPE_COLORS
-                                                ] ?? ATLAS_PALETTE.slate40,
+                                                ] ?? COLOR.neutral.mark,
                                         }}
                                     />
                                     <Typography
                                         sx={{
                                             gridArea: { xs: 'label', sm: 'auto' },
                                             fontSize: 13,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             fontWeight: 600,
                                             minWidth: 0,
                                             overflow: 'hidden',
@@ -289,7 +290,7 @@ export function AnalyticsProject() {
                                             fontWeight: 700,
                                             textAlign: 'right',
                                             fontVariantNumeric: 'tabular-nums',
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                         }}
                                     >
                                         {formatCostUsd(k.total_cost_usd)}
@@ -299,7 +300,7 @@ export function AnalyticsProject() {
                                             gridArea: { xs: 'items', sm: 'auto' },
                                             fontFamily: MONO,
                                             fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                             textAlign: 'right',
                                         }}
                                     >
@@ -316,7 +317,7 @@ export function AnalyticsProject() {
                 own empty state when no sessions exist for this project,
                 so the section is always visible (consistent with the
                 page-level /analytics surface). */}
-            <Box sx={{ mb: 4 }}>
+            <Box sx={{ mb: 2 }}>
                 <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
                     <TerminalSessionsCard
                         summary={terminalSummary}
@@ -328,7 +329,7 @@ export function AnalyticsProject() {
             </Box>
 
             {/* Top tasks ladder */}
-            <Card sx={{ mb: 4 }}>
+            <Card sx={{ mb: 2 }}>
                 <ChartTitle
                     eyebrow="Spend by task"
                     title="Top tasks by total cost"
@@ -338,7 +339,7 @@ export function AnalyticsProject() {
                             : `${data.task_count} task${data.task_count === 1 ? '' : 's'} total. Click any row to drill into the sub-tasks.`
                     }
                 />
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     {/* All-zero bars would read as a ranking of nothing. */}
                     {topMax > 0 && data.topTasks.map((task) => {
                         const pct = topMax > 0 ? (task.totals.total_cost_usd / topMax) * 100 : 0;
@@ -358,17 +359,17 @@ export function AnalyticsProject() {
                                         sm: 'unset',
                                     },
                                     alignItems: 'center',
-                                    columnGap: { xs: 1.5, sm: 3 },
-                                    rowGap: { xs: 0.75, sm: 0 },
-                                    py: 1.5,
-                                    px: 2,
+                                    columnGap: { xs: 0.75, sm: 1.5 },
+                                    rowGap: { xs: 0.375, sm: 0 },
+                                    py: 0.75,
+                                    px: 1,
                                     borderRadius: '10px',
                                     textDecoration: 'none',
                                     color: 'inherit',
                                     border: `1px solid transparent`,
                                     transition: 'background 160ms ease, border-color 160ms ease',
                                     '&:hover': {
-                                        background: ATLAS_PALETTE.cloud,
+                                        background: COLOR.neutral.bg,
                                         borderColor: `color-mix(in srgb, ${CHART_PALETTE.cost} 18%, transparent)`,
                                     },
                                 }}
@@ -378,7 +379,7 @@ export function AnalyticsProject() {
                                         sx={{
                                             fontSize: 13,
                                             fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
@@ -391,8 +392,8 @@ export function AnalyticsProject() {
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 10.5,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.125,
                                         }}
                                     >
                                         {task.id}
@@ -404,7 +405,7 @@ export function AnalyticsProject() {
                                         position: 'relative',
                                         height: 8,
                                         borderRadius: '999px',
-                                        background: ATLAS_PALETTE.slate06,
+                                        background: COLOR.neutral.bg,
                                         overflow: 'hidden',
                                     }}
                                 >
@@ -413,7 +414,7 @@ export function AnalyticsProject() {
                                             position: 'absolute',
                                             inset: 0,
                                             width: `${Math.max(2, pct)}%`,
-                                            background: ATLAS_PALETTE.brandBlue,
+                                            background: COLOR.brand.fill,
                                             borderRadius: '999px',
                                         }}
                                     />
@@ -425,7 +426,7 @@ export function AnalyticsProject() {
                                         fontSize: 13,
                                         fontWeight: 700,
                                         textAlign: 'right',
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
                                 >
@@ -436,7 +437,7 @@ export function AnalyticsProject() {
                                         gridArea: { xs: 'runs', sm: 'auto' },
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         textAlign: 'right',
                                     }}
                                 >
@@ -447,7 +448,7 @@ export function AnalyticsProject() {
                                         gridArea: { xs: 'descendant', sm: 'auto' },
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         textAlign: 'right',
                                     }}
                                 >
@@ -457,29 +458,29 @@ export function AnalyticsProject() {
                         );
                     })}
                     {topMax === 0 && (
-                        <Typography sx={{ color: ATLAS_PALETTE.slate60, fontSize: 13, py: 2 }}>
+                        <Typography sx={{ color: COLOR.text.secondary, fontSize: 13, py: 1 }}>
                             No tasks with cost data yet.
                         </Typography>
                     )}
                 </Box>
                 {remainingTasks > 0 && !showAll && (
-                    <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
                         <Box
                             component="button"
                             onClick={() => setShowAll(true)}
                             sx={{
                                 background: 'transparent',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '8px',
-                                px: 2.5,
-                                py: 1,
+                                px: 1.25,
+                                py: 0.5,
                                 color: CHART_PALETTE.cost,
                                 fontFamily: MONO,
                                 fontSize: 11.5,
                                 letterSpacing: '0.04em',
                                 cursor: 'pointer',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.cloud,
+                                    background: COLOR.neutral.bg,
                                     borderColor: `color-mix(in srgb, ${CHART_PALETTE.cost} 22%, transparent)`,
                                 },
                             }}
@@ -503,10 +504,10 @@ export function AnalyticsProject() {
                             sx={{
                                 display: 'grid',
                                 ...TASK_COLUMNS_SX,
-                                gap: 2,
-                                py: 1,
-                                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                mb: 1,
+                                gap: 1,
+                                py: 0.5,
+                                borderBottom: `1px solid ${COLOR.border.base}`,
+                                mb: 0.5,
                             }}
                         >
                             {['Title', 'Descendants', 'Runs', 'Total cost', 'Last run'].map(
@@ -521,7 +522,7 @@ export function AnalyticsProject() {
                             sx={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 0.5,
+                                gap: 0.25,
                             }}
                         >
                             {paged.data?.rows.map((row) => (
@@ -532,14 +533,14 @@ export function AnalyticsProject() {
                                     sx={{
                                         display: 'grid',
                                         ...TASK_COLUMNS_SX,
-                                        gap: 2,
-                                        py: 1.25,
-                                        px: 1.5,
+                                        gap: 1,
+                                        py: 0.625,
+                                        px: 0.75,
                                         alignItems: 'center',
                                         borderRadius: '8px',
                                         textDecoration: 'none',
                                         color: 'inherit',
-                                        '&:hover': { background: ATLAS_PALETTE.cloud },
+                                        '&:hover': { background: COLOR.neutral.bg },
                                     }}
                                 >
                                     <Box sx={{ minWidth: 0 }}>
@@ -547,7 +548,7 @@ export function AnalyticsProject() {
                                             sx={{
                                                 fontSize: 13,
                                                 fontWeight: 600,
-                                                color: ATLAS_PALETTE.slate,
+                                                color: COLOR.text.primary,
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
                                                 whiteSpace: 'nowrap',
@@ -560,7 +561,7 @@ export function AnalyticsProject() {
                                             sx={{
                                                 fontFamily: MONO,
                                                 fontSize: 10.5,
-                                                color: ATLAS_PALETTE.slate60,
+                                                color: COLOR.text.secondary,
                                             }}
                                         >
                                             {row.id}
@@ -570,7 +571,7 @@ export function AnalyticsProject() {
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                             textAlign: 'right',
                                             ...PHONE_HIDDEN,
                                         }}
@@ -581,7 +582,7 @@ export function AnalyticsProject() {
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                             textAlign: 'right',
                                         }}
                                     >
@@ -593,7 +594,7 @@ export function AnalyticsProject() {
                                             fontSize: 13,
                                             fontWeight: 700,
                                             textAlign: 'right',
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             fontVariantNumeric: 'tabular-nums',
                                         }}
                                     >
@@ -603,7 +604,7 @@ export function AnalyticsProject() {
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                             textAlign: 'right',
                                             ...PHONE_HIDDEN,
                                         }}
@@ -613,22 +614,22 @@ export function AnalyticsProject() {
                                 </Box>
                             ))}
                             {paged.isPending && (
-                                <Skeleton variant="rounded" height={48} sx={{ my: 0.5 }} />
+                                <Skeleton variant="rounded" height={48} sx={{ my: 0.25 }} />
                             )}
                         </Box>
                     </Box>
                     <Box
                         sx={{
-                            mt: 3,
+                            mt: 1.5,
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             flexWrap: 'wrap',
-                            gap: 2,
+                            gap: 1,
                         }}
                     >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography id="analytics-project-rows-label" sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <Typography id="analytics-project-rows-label" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 Rows per page
                             </Typography>
                             <Select

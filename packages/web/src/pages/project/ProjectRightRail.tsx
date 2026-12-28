@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { InfoPanel, InfoRow, AgentChip } from '../../components/index.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { useProjectHealth } from '../../hooks/useProjects.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
@@ -25,7 +25,7 @@ function MonoValue({ children }: { children: React.ReactNode }) {
         <Typography
             sx={{
                 fontSize: 12.5,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
                 fontFamily: MONO,
                 fontWeight: 500,
             }}
@@ -73,7 +73,7 @@ function HealthPanel({ projectId }: { projectId: string }) {
             </InfoRow>
             {caption && (
                 <Typography
-                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40, mt: 1.5, lineHeight: 1.5 }}
+                    sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75, lineHeight: 1.5 }}
                 >
                     {caption}
                 </Typography>
@@ -94,7 +94,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
     const { agentIds: runningAgentIds } = useActiveRuns();
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <HealthPanel projectId={projectId} />
 
             <InfoPanel
@@ -105,7 +105,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                         to="/agents"
                         sx={{
                             fontSize: 12,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             textDecoration: 'none',
                             '&:hover': { textDecoration: 'underline' },
                         }}
@@ -115,18 +115,18 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                 }
             >
                 {activeAgents.length === 0 ? (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                         No agents assigned to this project yet.
                     </Typography>
                 ) : (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {activeAgents.map((w) => (
                             <Box
                                 key={w.id}
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 2,
+                                    gap: 1,
                                     // minWidth: 0 lets the AgentChip's inner
                                     // ellipsis fire when name + designation
                                     // would otherwise push the row past the
@@ -143,8 +143,8 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                                     sx={{
                                         fontSize: 11,
                                         color: runningAgentIds.has(w.id)
-                                            ? ATLAS_PALETTE.successFg
-                                            : ATLAS_PALETTE.slate40,
+                                            ? COLOR.success.text
+                                            : COLOR.text.secondary,
                                         fontFamily: MONO,
                                         flexShrink: 0,
                                     }}
@@ -166,7 +166,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                         onClick={onEditGuardrails}
                         sx={{
                             fontSize: 12,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             background: 'none',
                             border: 'none',
                             padding: 0,
@@ -174,7 +174,7 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                             fontFamily: 'inherit',
                             '&:hover': { textDecoration: 'underline' },
                             '&:focus-visible': {
-                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                outline: `2px solid ${COLOR.brand.mark}`,
                                 outlineOffset: 2,
                             },
                         }}
@@ -184,13 +184,13 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                 }
             >
                 <Typography
-                    sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate80, lineHeight: 1.6, mb: 1.5 }}
+                    sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.6, mb: 0.75 }}
                 >
                     Rules every agent must respect inside this project.
                 </Typography>
                 {activeRuleTitles.length === 0 ? (
                     <Typography
-                        sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40, fontStyle: 'italic' }}
+                        sx={{ fontSize: 12, color: COLOR.text.secondary, fontStyle: 'italic' }}
                     >
                         No active rules.
                     </Typography>
@@ -198,11 +198,11 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                     <Typography
                         sx={{
                             fontSize: 11.5,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontFamily: MONO,
-                            background: ATLAS_PALETTE.slate06,
+                            background: COLOR.neutral.bg,
                             borderRadius: '6px',
-                            p: 2,
+                            p: 1,
                             whiteSpace: 'pre-wrap',
                             lineHeight: 1.6,
                         }}

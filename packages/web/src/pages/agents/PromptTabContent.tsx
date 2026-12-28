@@ -10,7 +10,8 @@ import {
 } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
 import { keyActivate } from '../../utils/keyActivate.js';
@@ -21,7 +22,7 @@ interface Props {
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
-const MONO = TYPOGRAPHY.fontFamilyMono;
+const MONO = font.mono;
 
 function ViewModeChip({
     mode,
@@ -41,19 +42,19 @@ function ViewModeChip({
             {...keyActivate(onClick)}
             aria-pressed={active}
             sx={{
-                px: 1.5,
+                px: 0.75,
                 height: 26,
                 display: 'inline-flex',
                 alignItems: 'center',
                 fontSize: 12,
                 fontWeight: active ? 600 : 500,
-                color: active ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate60,
-                background: active ? ATLAS_PALETTE.white : 'transparent',
+                color: active ? COLOR.text.primary : COLOR.text.secondary,
+                background: active ? COLOR.bg.elevated : 'transparent',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 boxShadow: active ? '0 1px 2px rgba(0,0,14,.08)' : 'none',
                 transition: 'all 120ms ease',
-                '&:hover': { color: ATLAS_PALETTE.slate },
+                '&:hover': { color: COLOR.text.primary },
             }}
         >
             {label}
@@ -141,11 +142,11 @@ function PromptEditorCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box
@@ -153,27 +154,27 @@ function PromptEditorCard({
                     display: 'flex',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    px: 3,
-                    py: 2,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    gap: 1,
+                    px: 1.5,
+                    py: 1,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <Box
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
+                    sx={{ fontSize: 18, color: COLOR.brand.fg }}
                 >
                     {headerIcon}
                 </Box>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {headerLabel} · v{version}
                 </Typography>
                 <Typography
                     sx={{
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontFamily: MONO,
                         minWidth: 0,
                         overflow: 'hidden',
@@ -188,7 +189,7 @@ function PromptEditorCard({
                     <Typography
                         sx={{
                             fontSize: 11.5,
-                            color: dirty ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate40,
+                            color: dirty ? COLOR.warning.fg : COLOR.text.secondary,
                             fontFamily: MONO,
                         }}
                     >
@@ -200,10 +201,10 @@ function PromptEditorCard({
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            p: 0.5,
-                            gap: 0.25,
+                            p: 0.25,
+                            gap: 0.125,
                             borderRadius: '8px',
-                            background: ATLAS_PALETTE.slate08,
+                            background: COLOR.neutral.bg,
                         }}
                     >
                         <ViewModeChip
@@ -245,13 +246,13 @@ function PromptEditorCard({
                                 xs: 'none',
                                 md:
                                     mode === 'split'
-                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                        ? `1px solid ${COLOR.border.base}`
                                         : 'none',
                             },
                             borderBottom: {
                                 xs:
                                     mode === 'split'
-                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                        ? `1px solid ${COLOR.border.base}`
                                         : 'none',
                                 md: 'none',
                             },
@@ -273,19 +274,19 @@ function PromptEditorCard({
                                 border: 'none',
                                 outline: 'none',
                                 resize: 'none',
-                                p: 3,
+                                p: 1.5,
                                 fontFamily: MONO,
                                 fontSize: 12.5,
                                 lineHeight: 1.7,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 background: 'transparent',
-                                '&::placeholder': { color: ATLAS_PALETTE.slate40 },
+                                '&::placeholder': { color: COLOR.text.secondary },
                             }}
                         />
                     </Box>
                 )}
                 {(mode === 'preview' || mode === 'split') && (
-                    <Box sx={{ p: 3, overflow: 'auto' }}>
+                    <Box sx={{ p: 1.5, overflow: 'auto' }}>
                         <MarkdownPreview source={value} />
                     </Box>
                 )}
@@ -296,15 +297,15 @@ function PromptEditorCard({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        px: 3,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                        background: ATLAS_PALETTE.cloud,
+                        gap: 1,
+                        px: 1.5,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.neutral.bg,
                     }}
                 >
                     <Typography
-                        sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, fontFamily: MONO }}
+                        sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontFamily: MONO }}
                     >
                         {statusLabel} · {lineCount} {lineCount === 1 ? 'line' : 'lines'}
                     </Typography>
@@ -351,28 +352,28 @@ function VersionHistoryCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
-                    px: 3,
-                    py: 2,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    gap: 0.75,
+                    px: 1.5,
+                    py: 1,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <Box
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 18, color: COLOR.text.secondary }}
                 >
                     history
                 </Box>
@@ -380,9 +381,7 @@ function VersionHistoryCard({
                     sx={{
                         fontSize: 10.5,
                         fontWeight: 700,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary
                     }}
                 >
                     Version history ({versions.length})
@@ -395,12 +394,12 @@ function VersionHistoryCard({
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: '60px 1fr 140px 120px 100px',
-                            gap: 1.5,
+                            gap: 0.75,
                             alignItems: 'center',
-                            px: 3,
-                            py: 1.25,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
-                            background: ATLAS_PALETTE.cloud,
+                            px: 1.5,
+                            py: 0.625,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
+                            background: COLOR.neutral.bg,
                             position: 'sticky',
                             top: 0,
                             zIndex: 1,
@@ -412,14 +411,12 @@ function VersionHistoryCard({
                                 key={h}
                                 sx={{
                                     fontSize: 10.5,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     fontWeight: 600,
-                                    letterSpacing: '0.04em',
-                                    textTransform: 'uppercase',
                                     textAlign: i === 4 ? 'right' : 'left',
                                     whiteSpace: 'nowrap',
                                     overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
+                                    textOverflow: 'ellipsis'
                                 }}
                             >
                                 {h}
@@ -428,8 +425,8 @@ function VersionHistoryCard({
                     </Box>
 
                     {versions.length === 0 ? (
-                        <Box sx={{ p: 4, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ p: 2, textAlign: 'center' }}>
+                            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                                 No prompt history yet. Saving a new version starts the trail.
                             </Typography>
                         </Box>
@@ -443,10 +440,10 @@ function VersionHistoryCard({
                                         display: 'grid',
                                         gridTemplateColumns: '60px 1fr 140px 120px 100px',
                                         alignItems: 'center',
-                                        gap: 1.5,
-                                        px: 3,
-                                        py: 1.5,
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        gap: 0.75,
+                                        px: 1.5,
+                                        py: 0.75,
+                                        borderBottom: `1px solid ${COLOR.border.base}`,
                                         '&:last-of-type': { borderBottom: 'none' },
                                         boxSizing: 'border-box',
                                     }}
@@ -456,7 +453,7 @@ function VersionHistoryCard({
                                             fontSize: 12.5,
                                             fontFamily: MONO,
                                             fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
@@ -472,7 +469,7 @@ function VersionHistoryCard({
                                         }
                                         sx={{
                                             fontSize: 12.5,
-                                            color: ATLAS_PALETTE.slate70,
+                                            color: COLOR.text.secondary,
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
@@ -484,10 +481,10 @@ function VersionHistoryCard({
                                             <Box
                                                 component="span"
                                                 sx={{
-                                                    ml: 1,
+                                                    ml: 0.5,
                                                     fontFamily: MONO,
                                                     fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    color: COLOR.text.secondary,
                                                 }}
                                             >
                                                 · rev v{row.reverted_from}
@@ -497,7 +494,7 @@ function VersionHistoryCard({
                                     <Typography
                                         sx={{
                                             fontSize: 12.5,
-                                            color: ATLAS_PALETTE.slate70,
+                                            color: COLOR.text.secondary,
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis',
@@ -509,7 +506,7 @@ function VersionHistoryCard({
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: 0.75,
+                                            gap: 0.375,
                                             minWidth: 0,
                                         }}
                                     >
@@ -520,8 +517,8 @@ function VersionHistoryCard({
                                                 borderRadius: '9999px',
                                                 flexShrink: 0,
                                                 background: isActive
-                                                    ? ATLAS_PALETTE.green
-                                                    : ATLAS_PALETTE.slate40,
+                                                    ? COLOR.brand.fill
+                                                    : COLOR.neutral.mark,
                                             }}
                                         />
                                         <Typography
@@ -529,8 +526,8 @@ function VersionHistoryCard({
                                                 fontSize: 12,
                                                 fontWeight: 500,
                                                 color: isActive
-                                                    ? ATLAS_PALETTE.green
-                                                    : ATLAS_PALETTE.slate60,
+                                                    ? COLOR.brand.fg
+                                                    : COLOR.text.secondary,
                                                 whiteSpace: 'nowrap',
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
@@ -549,9 +546,9 @@ function VersionHistoryCard({
                                                     sx={{
                                                         display: 'inline-flex',
                                                         alignItems: 'center',
-                                                        gap: 0.5,
+                                                        gap: 0.25,
                                                         fontSize: 12,
-                                                        color: ATLAS_PALETTE.brandBlue,
+                                                        color: COLOR.brand.fg,
                                                         cursor: isReverting ? 'wait' : 'pointer',
                                                         pointerEvents: isReverting
                                                             ? 'none'
@@ -581,7 +578,7 @@ function VersionHistoryCard({
                                             <Typography
                                                 sx={{
                                                     fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    color: COLOR.text.secondary,
                                                     fontStyle: 'italic',
                                                 }}
                                             >
@@ -621,19 +618,19 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.cloud,
-                border: `1px dashed ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.neutral.bg,
+                border: `1px dashed ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 2.5,
-                mb: 2,
+                p: 1.25,
+                mb: 1,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
                 <Box
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
                 >
                     auto_awesome
                 </Box>
@@ -641,9 +638,7 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
                     sx={{
                         fontSize: 10.5,
                         fontWeight: 700,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary
                     }}
                 >
                     Auto-prepended at run time — you don't need to add this
@@ -656,7 +651,7 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
                     fontFamily: MONO,
                     fontSize: 12,
                     lineHeight: 1.65,
-                    color: ATLAS_PALETTE.slate70,
+                    color: COLOR.text.secondary,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
                 }}

@@ -32,7 +32,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { useSettings } from '../../hooks/useSettings.js';
 import { gitProviderOf, githubRepoUrlRe, repoUrlRe } from '../../utils/githubUrls.js';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import {
@@ -253,31 +254,31 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 paper: {
                     sx: {
                         borderRadius: '14px',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, p: 4, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 0 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <FormHeading id="add-repo-title">Add repo</FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         Tasks in this project can then pick it alongside the others.
                     </Typography>
                 </Box>
                 <IconButton onClick={onClose} size="small" disabled={busy} aria-label="Close">
-                    <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
+                    <CloseRounded sx={{ color: COLOR.text.secondary }} />
                 </IconButton>
             </Box>
 
-            <Box sx={{ p: 4 }}>
+            <Box sx={{ p: 2 }}>
                 {connectError ? (
                     <ConnectErrorDetails error={connectError} folder={folder} repoUrl={repoUrl} />
                 ) : cloneId ? (
                     <>
                         {job.status === 'error' ? (
-                            <Alert severity="error" sx={{ mb: 2 }}>
+                            <Alert severity="error" sx={{ mb: 1 }}>
                                 {job.errorDetail}
                             </Alert>
                         ) : (
@@ -285,17 +286,15 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 {...(percent !== null && job.status === 'cloning'
                                     ? { variant: 'determinate', value: percent }
                                     : {})}
-                                sx={{ mb: 2 }}
+                                sx={{ mb: 1 }}
                             />
                         )}
                         <Typography
                             sx={{
                                 fontSize: 11,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             git · live output
@@ -304,13 +303,13 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             ref={terminalRef}
                             data-testid="clone-log"
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgOk,
                                 fontFamily: MONO,
                                 fontSize: 12,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 height: { xs: 240, sm: 320 },
                                 overflow: 'auto',
                                 // One git line per row; scroll sideways rather than wrap.
@@ -337,7 +336,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                         {mode === 'connect' && (
                             <>
                                 <Typography sx={LABEL_SX}>Existing folder</Typography>
-                                <Box sx={{ mb: 3 }}>
+                                <Box sx={{ mb: 1.5 }}>
                                     <FolderPicker
                                         ariaLabel="Existing folder"
                                         value={folder}
@@ -367,11 +366,11 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                               ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
                                               : "We verify this matches the folder's remote."
                                     }
-                                    sx={{ mb: urlValid ? 1 : 3 }}
+                                    sx={{ mb: urlValid ? 0.5 : 1.5 }}
                                 />
                                 {urlValid && (
                                     <Typography
-                                        sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}
+                                        sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}
                                     >
                                         {provider === 'generic'
                                             ? 'Generic git: push only (no pull requests)'
@@ -387,7 +386,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                             setPasteUrl(false);
                                             setRepoUrl('');
                                         }}
-                                        sx={{ fontSize: 12, mb: 3, display: 'block' }}
+                                        sx={{ fontSize: 12, mb: 1.5, display: 'block' }}
                                     >
                                         Pick from the list instead
                                     </Link>
@@ -407,8 +406,8 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                         <Typography
                                             sx={{
                                                 fontSize: 12,
-                                                color: ATLAS_PALETTE.slate60,
-                                                mb: 3,
+                                                color: COLOR.text.secondary,
+                                                mb: 1.5,
                                                 fontFamily: MONO,
                                             }}
                                         >
@@ -426,8 +425,8 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     xs: '1fr',
                                     md: mode === 'connect' ? '1fr' : '1fr 1fr',
                                 },
-                                gap: 3,
-                                mb: 3,
+                                gap: 1.5,
+                                mb: 1.5,
                             }}
                         >
                             <TextField
@@ -461,7 +460,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             elevation={0}
                             defaultExpanded={false}
                             sx={{
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '8px',
                                 '&:before': { display: 'none' },
                             }}
@@ -477,7 +476,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     value={mode}
                                     onChange={(_, next: Mode | null) => next && setMode(next)}
                                     sx={{
-                                        mb: 1,
+                                        mb: 0.5,
                                         '& .MuiToggleButton-root': { textTransform: 'none' },
                                     }}
                                 >
@@ -489,7 +488,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                         </ToggleButton>
                                     )}
                                 </ToggleButtonGroup>
-                                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                     {mode === 'link'
                                         ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
                                         : mode === 'clone'
@@ -502,16 +501,16 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 )}
 
                 {submitError && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    <Alert severity="error" sx={{ mt: 1 }}>
                         {submitError}
                     </Alert>
                 )}
 
-                <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                     <Button
                         onClick={onClose}
                         disabled={busy}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                     >
                         Cancel
                     </Button>
@@ -540,10 +539,10 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.green,
+                                    bgcolor: COLOR.brand.fill,
                                     boxShadow: 'none',
                                     '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.greenDark,
+                                        bgcolor: COLOR.brand.fillHover,
                                         boxShadow: 'none',
                                     },
                                 }}

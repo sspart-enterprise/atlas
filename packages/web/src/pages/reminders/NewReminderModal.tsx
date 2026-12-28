@@ -24,7 +24,7 @@ import { useCreateReminder, useUpdateReminder } from '../../hooks/useReminders.j
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { fromZonedInput, resolveZone, toZonedInput } from './snooze.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     open: boolean;
@@ -183,7 +183,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                 {isEdit ? 'Edit reminder' : 'New reminder'}
             </DialogTitle>
             <DialogContent dividers>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <TextField
                         label="Label"
                         value={label}
@@ -225,7 +225,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                     />
 
                     <Box>
-                        <FormLabel sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <FormLabel sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Schedule
                         </FormLabel>
                         <RadioGroup
@@ -234,7 +234,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                             onChange={(_, v) => setKind(v as ReminderScheduleKind)}
                             // Two by two on a phone: four in a row left "Cron" alone on a second line.
                             sx={{
-                                mt: 1,
+                                mt: 0.5,
                                 display: 'grid',
                                 gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' },
                                 justifyContent: 'start',
@@ -270,7 +270,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 onChange={(e) => setOnce(e.target.value)}
                                 size="small"
                                 helperText={`In ${zone}`}
-                                sx={{ mt: 2, width: 280, maxWidth: '100%' }}
+                                sx={{ mt: 1, width: 280, maxWidth: '100%' }}
                                 slotProps={{
                                     inputLabel: { shrink: true },
                                 }}
@@ -283,14 +283,14 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 value={daily}
                                 onChange={(e) => setDaily(e.target.value)}
                                 size="small"
-                                sx={{ mt: 2, width: 160 }}
+                                sx={{ mt: 1, width: 160 }}
                                 slotProps={{
                                     inputLabel: { shrink: true },
                                 }}
                             />
                         )}
                         {kind === 'weekly' && (
-                            <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
                                 <TextField
                                     label="Time"
                                     type="time"
@@ -302,7 +302,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                         inputLabel: { shrink: true },
                                     }}
                                 />
-                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                     {WEEKDAYS.map((w) => (
                                         <FormControlLabel
                                             key={w.value}
@@ -333,13 +333,13 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 size="small"
                                 fullWidth
                                 helperText="e.g. 0 9 * * 1-5 (Mon–Fri 9 AM)"
-                                sx={{ mt: 2 }}
+                                sx={{ mt: 1 }}
                             />
                         )}
                     </Box>
 
                     <Box sx={{ display: askAssistant ? 'none' : undefined }}>
-                        <FormLabel sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <FormLabel sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Channel
                         </FormLabel>
                         <RadioGroup
@@ -348,7 +348,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                             onChange={(_, v) => setChannel(v as ReminderChannel)}
                             // A column on a phone, so "Both" never sits alone on a second line.
                             sx={{
-                                mt: 1,
+                                mt: 0.5,
                                 display: 'grid',
                                 gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, auto)' },
                                 justifyContent: 'start',
@@ -373,7 +373,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                     </Box>
 
                     {error && (
-                        <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.error }}>
+                        <Typography role="alert" sx={{ fontSize: 13, color: COLOR.error.fg }}>
                             {error}
                         </Typography>
                     )}

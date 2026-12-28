@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Line, LineChart } from 'recharts';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface TrendSparklineProps {
     /** Oldest first. A null is a week with nothing measurable, drawn as a gap. */
@@ -23,14 +23,14 @@ interface TrendSparklineProps {
 export function TrendSparkline({
     values,
     label,
-    color = ATLAS_PALETTE.brandBlue,
+    color = COLOR.brand.fg,
     width = 96,
     height = 24,
 }: TrendSparklineProps) {
     const summary = `${label}: ${values.map((v) => (v === null ? 'none' : String(v))).join(', ')}`;
     if (values.length < 2) {
         return (
-            <Typography title={summary} sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+            <Typography title={summary} sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                 {values.length === 0 ? 'no weeks yet' : 'one week so far'}
             </Typography>
         );

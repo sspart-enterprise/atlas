@@ -5,7 +5,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Checkbox from '@mui/material/Checkbox';
 import type { IProject } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import {
     type FilterState,
     type SearchType,
@@ -73,10 +73,10 @@ function PillContainer({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.5,
-                pl: 1.5,
-                pr: onRemove ? 0.75 : 1.5,
-                py: 0.75,
+                gap: 0.25,
+                pl: 0.75,
+                pr: onRemove ? 0.375 : 0.75,
+                py: 0.375,
                 borderRadius: '9999px',
                 background: `${color}10`,
                 border: `1px solid ${color}40`,
@@ -100,7 +100,7 @@ function PillContainer({
                         }
                     }}
                     sx={{
-                        ml: 0.5,
+                        ml: 0.25,
                         width: 18,
                         height: 18,
                         borderRadius: '9999px',
@@ -194,7 +194,7 @@ export function SearchFilterBuilder({
             key: 'type',
             label: 'Type',
             value: filters.types.map((t) => t.replace('_', '-')).join(', '),
-            color: ATLAS_PALETTE.brandBlue,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'type'),
             onRemove: () => setFilters({ ...filters, types: [] }),
         });
@@ -208,7 +208,7 @@ export function SearchFilterBuilder({
             key: 'project',
             label: 'Project',
             value: name,
-            color: ATLAS_PALETTE.emerald,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'project'),
             onRemove: () => setFilters({ ...filters, projectIds: [] }),
         });
@@ -220,7 +220,7 @@ export function SearchFilterBuilder({
             key: 'updated',
             label: 'Updated',
             value: label,
-            color: ATLAS_PALETTE.gold,
+            color: COLOR.warning.fg,
             onClick: (e) => openAdd(e.currentTarget, 'updated'),
             onRemove: () => setFilters({ ...filters, updated: 'any' }),
         });
@@ -232,7 +232,7 @@ export function SearchFilterBuilder({
             key: 'status',
             label: 'Status',
             value: label,
-            color: ATLAS_PALETTE.orange,
+            color: COLOR.warning.fg,
             onClick: (e) => openAdd(e.currentTarget, 'status'),
             onRemove: () => setFilters({ ...filters, status: 'any' }),
         });
@@ -242,7 +242,7 @@ export function SearchFilterBuilder({
             key: 'labels',
             label: 'Labels',
             value: filters.labels.join(', '),
-            color: ATLAS_PALETTE.purple,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'labels'),
             onRemove: () => setFilters({ ...filters, labels: [] }),
         });
@@ -252,11 +252,11 @@ export function SearchFilterBuilder({
         <Box
             ref={builderRef}
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 4,
+                p: 2,
+                mb: 2,
             }}
         >
             <Box
@@ -264,17 +264,17 @@ export function SearchFilterBuilder({
                     display: 'flex',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
                     <Box
                         sx={{
                             width: 28,
                             height: 28,
                             borderRadius: '6px',
-                            background: `${ATLAS_PALETTE.brandBlue}14`,
-                            border: `1px solid ${ATLAS_PALETTE.brandBlue}30`,
+                            background: COLOR.brand.bg,
+                            border: `1px solid ${COLOR.brand.muted}`,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -285,25 +285,25 @@ export function SearchFilterBuilder({
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }}
+                            sx={{ fontSize: 16, color: COLOR.brand.fg }}
                         >
                             tune
                         </Box>
                     </Box>
                     <Box>
                         <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             Pill builder
                         </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.25 }}>
+                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.125 }}>
                             Click any pill to edit · drag to reorder · X to remove
                         </Typography>
                     </Box>
                 </Box>
             </Box>
 
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
                 {activePills.map((p) => (
                     <Box
                         key={p.key}
@@ -335,8 +335,8 @@ export function SearchFilterBuilder({
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11.5,
-                                    color: ATLAS_PALETTE.slate,
-                                    ml: 0.5,
+                                    color: COLOR.text.primary,
+                                    ml: 0.25,
                                 }}
                             >
                                 {p.value}
@@ -355,20 +355,20 @@ export function SearchFilterBuilder({
                     sx={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 0.5,
-                        px: 1.5,
-                        py: 0.75,
+                        gap: 0.25,
+                        px: 0.75,
+                        py: 0.375,
                         borderRadius: '9999px',
-                        border: `1px dashed ${ATLAS_PALETTE.slate30}`,
-                        color: ATLAS_PALETTE.slate60,
+                        border: `1px dashed ${COLOR.border.control}`,
+                        color: COLOR.text.secondary,
                         fontFamily: MONO,
                         fontSize: 11.5,
                         cursor: 'pointer',
                         transition: 'background 150ms ease, border-color 150ms ease',
                         '&:hover': {
-                            background: ATLAS_PALETTE.cloud,
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            color: ATLAS_PALETTE.brandBlue,
+                            background: COLOR.neutral.bg,
+                            borderColor: COLOR.brand.mark,
+                            color: COLOR.brand.fg,
                         },
                     }}
                 >
@@ -413,11 +413,11 @@ export function SearchFilterBuilder({
                 slotProps={{ paper: { sx: { minWidth: 200 } } }}
             >
                 {TYPE_VALUES.map((t) => (
-                    <MenuItem key={t} onClick={() => toggleType(t)} sx={{ fontSize: 13, gap: 1 }}>
+                    <MenuItem key={t} onClick={() => toggleType(t)} sx={{ fontSize: 13, gap: 0.5 }}>
                         <Checkbox
                             checked={filters.types.includes(t)}
                             size="small"
-                            sx={{ p: 0.5 }}
+                            sx={{ p: 0.25 }}
                         />
                         {TYPE_LABEL[t]}
                     </MenuItem>
@@ -432,7 +432,7 @@ export function SearchFilterBuilder({
             >
                 <MenuItem
                     onClick={() => setProject(null)}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
                 >
                     (any project)
                 </MenuItem>
@@ -451,7 +451,7 @@ export function SearchFilterBuilder({
             >
                 <MenuItem
                     onClick={() => setUpdated('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
                 >
                     (any time)
                 </MenuItem>
@@ -474,7 +474,7 @@ export function SearchFilterBuilder({
             >
                 <MenuItem
                     onClick={() => setStatus('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
                 >
                     (any status)
                 </MenuItem>
@@ -498,7 +498,7 @@ export function SearchFilterBuilder({
                 {availableLabels.length === 0 ? (
                     <MenuItem
                         disabled
-                        sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
+                        sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
                     >
                         No labels exist yet
                     </MenuItem>
@@ -507,12 +507,12 @@ export function SearchFilterBuilder({
                         <MenuItem
                             key={l}
                             onClick={() => toggleLabel(l)}
-                            sx={{ fontSize: 13, gap: 1 }}
+                            sx={{ fontSize: 13, gap: 0.5 }}
                         >
                             <Checkbox
                                 checked={filters.labels.includes(l)}
                                 size="small"
-                                sx={{ p: 0.5 }}
+                                sx={{ p: 0.25 }}
                             />
                             {l}
                         </MenuItem>
@@ -523,12 +523,12 @@ export function SearchFilterBuilder({
             {/* Status row — count summary for the current filters */}
             <Box
                 sx={{
-                    mt: 3,
-                    pt: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     flexWrap: 'wrap',
                 }}
             >
@@ -536,17 +536,17 @@ export function SearchFilterBuilder({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}
+                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
                 >
                     visibility
                 </Box>
-                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
                     Showing{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultCount} result{resultCount === 1 ? '' : 's'}
                     </Box>{' '}
                     across{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultTypeCount} type{resultTypeCount === 1 ? '' : 's'}
                     </Box>
                 </Typography>

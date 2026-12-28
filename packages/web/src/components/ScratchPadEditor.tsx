@@ -9,7 +9,7 @@ import Typography from '@mui/material/Typography';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import type { IScratchPad } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad.js';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
 
@@ -178,10 +178,10 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 3,
-                        pt: 2.5,
-                        pb: 1.5,
+                        gap: 0.75,
+                        px: 1.5,
+                        pt: 1.25,
+                        pb: 0.75,
                     }}
                 >
                     <TextField
@@ -193,9 +193,9 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                                 sx: {
                                     fontSize: '1.25rem',
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     '& input::placeholder': {
-                                        color: ATLAS_PALETTE.slate40,
+                                        color: COLOR.text.secondary,
                                         opacity: 1,
                                         fontWeight: 500,
                                     },
@@ -216,8 +216,8 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                                 onClick={() => setShowDeleteModal(true)}
                                 disabled={!tile}
                                 sx={{
-                                    color: ATLAS_PALETTE.slate60,
-                                    '&:hover': { color: ATLAS_PALETTE.error },
+                                    color: COLOR.text.secondary,
+                                    '&:hover': { color: COLOR.error.fg },
                                 }}
                             >
                                 <DeleteOutlineRounded sx={{ fontSize: 20 }} />
@@ -229,7 +229,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                             size="small"
                             aria-label="Close"
                             onClick={flushAndClose}
-                            sx={{ color: ATLAS_PALETTE.slate60 }}
+                            sx={{ color: COLOR.text.secondary }}
                         >
                             <CloseRounded sx={{ fontSize: 20 }} />
                         </IconButton>
@@ -241,8 +241,8 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                         flex: 1,
                         display: 'flex',
                         flexDirection: 'column',
-                        px: 3,
-                        pb: 2,
+                        px: 1.5,
+                        pb: 1,
                         minHeight: 0,
                     }}
                 >
@@ -260,28 +260,28 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                             border: 'none',
                             outline: 'none',
                             resize: 'none',
-                            py: 2,
+                            py: 1,
                             px: 0,
                             fontFamily: 'inherit',
                             fontSize: 15,
                             lineHeight: 1.6,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             background: 'transparent',
-                            '&::placeholder': { color: ATLAS_PALETTE.slate40 },
+                            '&::placeholder': { color: COLOR.text.secondary },
                         }}
                     />
                 </Box>
 
                 <Box
                     sx={{
-                        px: 3,
-                        py: 1.5,
+                        px: 1.5,
+                        py: 0.75,
                         display: 'flex',
                         justifyContent: 'flex-end',
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                         {savedLabel}
                     </Typography>
                 </Box>

@@ -23,7 +23,8 @@ import { api } from '../../api/api.js';
 import { useDeleteJob } from '../../hooks/useDeleteJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -66,15 +67,15 @@ function deriveStepIndex(lines: string[], mode: Mode): number {
 }
 
 const ConfirmChips = ({ items }: { items: string[] }) => (
-    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
+    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.75 }}>
         {items.map((label) => (
             <Box
                 key={label}
                 sx={{
-                    px: 1.5,
-                    py: 0.5,
-                    bgcolor: ATLAS_PALETTE.slate08,
-                    color: ATLAS_PALETTE.slate70,
+                    px: 0.75,
+                    py: 0.25,
+                    bgcolor: COLOR.neutral.bg,
+                    color: COLOR.text.secondary,
                     fontSize: 11,
                     fontWeight: 500,
                     borderRadius: '4px',
@@ -100,17 +101,17 @@ function ProjectChip({
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 3,
-                p: 3,
+                gap: 1.5,
+                p: 1.5,
                 bgcolor: 'rgba(49,171,70,.06)',
                 border: `1px solid rgba(49,171,70,.18)`,
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.green, mt: '2px' }} />
+            <FolderOutlined sx={{ fontSize: 16, color: COLOR.brand.fg, mt: '2px' }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                         {project.name}
                     </Typography>
                     <Box
@@ -118,10 +119,10 @@ function ProjectChip({
                             fontFamily: MONO,
                             fontSize: 10,
                             fontWeight: 600,
-                            px: 1,
-                            py: 0.25,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate70,
+                            px: 0.5,
+                            py: 0.125,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.secondary,
                             borderRadius: '4px',
                         }}
                     >
@@ -133,8 +134,8 @@ function ProjectChip({
                         sx={{
                             fontFamily: MONO,
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate70,
-                            mt: 0.5,
+                            color: COLOR.text.secondary,
+                            mt: 0.25,
                         }}
                     >
                         No repos
@@ -146,8 +147,8 @@ function ProjectChip({
                             sx={{
                                 fontFamily: MONO,
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate70,
-                                mt: 0.5,
+                                color: COLOR.text.secondary,
+                                mt: 0.25,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
@@ -281,15 +282,15 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 paper: {
                     sx: {
                         borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                         boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
                 <Box
                     sx={{
                         width: 36,
@@ -309,13 +310,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
+                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 22 }} />
+                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
                     ) : view === 'deleting' ? (
-                        <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
+                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
                     ) : (
-                        <WarningAmberRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
+                        <WarningAmberRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -325,7 +326,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         {view === 'success' && 'Project deleted'}
                         {view === 'error' && 'Delete failed'}
                     </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         {view === 'confirm' && 'Choose what to remove. This cannot be undone.'}
                         {view === 'deleting' && 'Deleting in the background.'}
                         {view === 'success' &&
@@ -337,23 +338,23 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 </Box>
                 {view !== 'deleting' && (
                     <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
+                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
                     </IconButton>
                 )}
             </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
+            <Box sx={{ p: 2.5, pt: 2 }}>
                 <ProjectChip project={project} displayId={displayId} repos={repos} />
 
                 {view === 'confirm' && (
                     <>
                         <Alert
-                            icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.warning }} />}
+                            icon={<WarningAmberRounded sx={{ color: COLOR.warning.fg }} />}
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 bgcolor: 'rgba(199,83,47,.08)',
                                 border: `1px solid rgba(199,83,47,.22)`,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 12, lineHeight: 1.55 },
                             }}
                         >
@@ -368,13 +369,11 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                         <Typography
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
+                                color: COLOR.text.secondary,
+                                mb: 1
                             }}
                         >
                             What should we delete?
@@ -383,15 +382,15 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         <Box
                             onClick={() => setMode('unregister')}
                             sx={{
-                                p: 3,
-                                border: `2px solid ${mode === 'unregister' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
+                                p: 1.5,
+                                border: `2px solid ${mode === 'unregister' ? COLOR.brand.mark : COLOR.border.base}`,
                                 bgcolor:
                                     mode === 'unregister' ? 'rgba(0,122,201,.04)' : 'transparent',
                                 borderRadius: '10px',
                                 display: 'flex',
-                                gap: 2,
+                                gap: 1,
                                 cursor: 'pointer',
-                                mb: 2,
+                                mb: 1,
                             }}
                         >
                             <Radio
@@ -400,14 +399,14 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 name="delete-mode"
                                 size="small"
                                 slotProps={{ input: { 'aria-label': 'Remove from Atlas only' } }}
-                                sx={{ p: 0, mt: 0.5 }}
+                                sx={{ p: 0, mt: 0.25 }}
                             />
                             <Box sx={{ flex: 1 }}>
                                 <Typography
                                     sx={{
                                         fontSize: 13,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                     }}
                                 >
                                     Remove from Atlas only
@@ -415,8 +414,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 <Typography
                                     sx={{
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 0.5,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -438,12 +437,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         <Box
                             onClick={() => setMode('purge')}
                             sx={{
-                                p: 3,
-                                border: `2px solid ${mode === 'purge' ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate10}`,
+                                p: 1.5,
+                                border: `2px solid ${mode === 'purge' ? COLOR.error.mark : COLOR.border.base}`,
                                 bgcolor: mode === 'purge' ? 'rgba(220,38,38,.04)' : 'transparent',
                                 borderRadius: '10px',
                                 display: 'flex',
-                                gap: 2,
+                                gap: 1,
                                 cursor: 'pointer',
                             }}
                         >
@@ -455,15 +454,15 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 slotProps={{
                                     input: { 'aria-label': 'Delete project and content' },
                                 }}
-                                sx={{ p: 0, mt: 0.5 }}
+                                sx={{ p: 0, mt: 0.25 }}
                             />
                             <Box sx={{ flex: 1 }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <Typography
                                         sx={{
                                             fontSize: 13,
                                             fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                         }}
                                     >
                                         Delete project and content
@@ -473,10 +472,10 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                             fontFamily: MONO,
                                             fontSize: 9,
                                             fontWeight: 700,
-                                            px: 1,
-                                            py: 0.25,
+                                            px: 0.5,
+                                            py: 0.125,
                                             bgcolor: 'rgba(220,38,38,.12)',
-                                            color: ATLAS_PALETTE.error,
+                                            color: COLOR.error.fg,
                                             borderRadius: '4px',
                                             letterSpacing: '0.05em',
                                         }}
@@ -487,8 +486,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 <Typography
                                     sx={{
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 0.5,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -504,18 +503,18 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     ]}
                                 />
                                 {mode === 'purge' && (
-                                    <Box sx={{ mt: 2 }}>
+                                    <Box sx={{ mt: 1 }}>
                                         <Alert
                                             icon={
                                                 <WarningAmberRounded
-                                                    sx={{ color: ATLAS_PALETTE.error }}
+                                                    sx={{ color: COLOR.error.fg }}
                                                 />
                                             }
                                             sx={{
                                                 bgcolor: 'rgba(220,38,38,.06)',
                                                 border: `1px solid rgba(220,38,38,.18)`,
-                                                color: ATLAS_PALETTE.slate,
-                                                mb: 2,
+                                                color: COLOR.text.primary,
+                                                mb: 1,
                                                 '& .MuiAlert-message': { fontSize: 12 },
                                             }}
                                         >
@@ -555,7 +554,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             <Alert
                                 severity="error"
                                 sx={{
-                                    mt: 3,
+                                    mt: 1.5,
                                     fontSize: 12,
                                     '& .MuiAlert-message': { fontSize: 12 },
                                 }}
@@ -564,10 +563,10 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             </Alert>
                         )}
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Cancel
                             </Button>
@@ -579,8 +578,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     sx={{
                                         textTransform: 'none',
                                         fontWeight: 600,
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                        bgcolor: COLOR.brand.fill,
+                                        '&:hover': { bgcolor: COLOR.brand.fill },
                                     }}
                                 >
                                     Remove from Atlas
@@ -602,15 +601,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                 {view === 'deleting' && (
                     <>
-                        <Box sx={{ mt: 4, mb: 4 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                        <Box sx={{ mt: 2, mb: 2 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                                 <Typography
                                     sx={{
                                         fontSize: 10,
                                         fontWeight: 600,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary
                                     }}
                                 >
                                     Step {Math.min(stepIndex + 1, steps.length)} of {steps.length} ·{' '}
@@ -620,7 +617,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {Math.floor(elapsedMs / 1000)}s
@@ -632,13 +629,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 sx={{
                                     height: 6,
                                     borderRadius: 3,
-                                    bgcolor: ATLAS_PALETTE.slate08,
-                                    '& .MuiLinearProgress-bar': { bgcolor: ATLAS_PALETTE.error },
+                                    bgcolor: COLOR.neutral.bg,
+                                    '& .MuiLinearProgress-bar': { bgcolor: COLOR.error.fill },
                                 }}
                             />
                         </Box>
 
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
                             {steps.map((s, i) => {
                                 const done = i < stepIndex;
                                 const active = i === stepIndex;
@@ -648,25 +645,25 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: 2,
-                                            p: 2,
-                                            border: `1px solid ${active ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate10}`,
+                                            gap: 1,
+                                            p: 1,
+                                            border: `1px solid ${active ? COLOR.error.mark : COLOR.border.base}`,
                                             bgcolor: active ? 'rgba(220,38,38,.04)' : 'transparent',
                                             borderRadius: '8px',
                                         }}
                                     >
                                         {done ? (
                                             <CheckCircleOutline
-                                                sx={{ color: ATLAS_PALETTE.green, fontSize: 18 }}
+                                                sx={{ color: COLOR.brand.fg, fontSize: 18 }}
                                             />
                                         ) : active ? (
                                             <CircularProgress
                                                 size={16}
-                                                sx={{ color: ATLAS_PALETTE.error }}
+                                                sx={{ color: COLOR.error.fg }}
                                             />
                                         ) : (
                                             <RadioButtonUnchecked
-                                                sx={{ color: ATLAS_PALETTE.slate30, fontSize: 18 }}
+                                                sx={{ color: COLOR.text.tertiary, fontSize: 18 }}
                                             />
                                         )}
                                         <Typography
@@ -674,8 +671,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                                 fontSize: 13,
                                                 color:
                                                     done || active
-                                                        ? ATLAS_PALETTE.slate
-                                                        : ATLAS_PALETTE.slate60,
+                                                        ? COLOR.text.primary
+                                                        : COLOR.text.secondary,
                                                 fontWeight: active ? 600 : 400,
                                             }}
                                         >
@@ -690,10 +687,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             sx={{
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             Live output
@@ -701,13 +696,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         <Box
                             ref={terminalRef}
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgOk,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 height: 160,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -719,13 +714,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                         <Box
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                             }}
                         >
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 Closing disabled — deletion in progress
                             </Typography>
                             <Button
@@ -744,11 +739,11 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 {view === 'success' && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
+                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
@@ -760,8 +755,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     <Box
                                         sx={{
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate70,
-                                            mt: 0.5,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.25,
                                         }}
                                     >
                                         Repo folders inside the workspace deleted, project
@@ -778,8 +773,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     <Box
                                         sx={{
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate70,
-                                            mt: 0.5,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.25,
                                         }}
                                     >
                                         All issues, runs, comments, and notifications for this
@@ -792,26 +787,24 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                         <Typography
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             Transcript
                         </Typography>
                         <Box
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgOk,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 maxHeight: 160,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -822,10 +815,10 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Close
                             </Button>
@@ -845,42 +838,40 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     <>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
+                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 bgcolor: 'rgba(220,38,38,.06)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 13 },
                             }}
                         >
                             <strong>Delete failed</strong>
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 See the output below.
                             </Box>
                         </Alert>
 
                         <Typography
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 fontSize: 10,
                                 fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
+                                color: COLOR.text.secondary,
+                                mb: 0.5
                             }}
                         >
                             Error output
                         </Typography>
                         <Box
                             sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgErr,
+                                bgcolor: CODE_COLOR.terminalBg,
+                                color: CODE_COLOR.terminalFgErr,
                                 fontFamily: MONO,
                                 fontSize: 11,
                                 lineHeight: 1.6,
                                 borderRadius: '8px',
-                                p: 3,
+                                p: 1.5,
                                 maxHeight: 200,
                                 overflowY: 'auto',
                                 whiteSpace: 'pre-wrap',
@@ -893,21 +884,19 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </Box>
 
                         <Box
-                            sx={{ mt: 3, p: 3, bgcolor: ATLAS_PALETTE.cloud, borderRadius: '8px' }}
+                            sx={{ mt: 1.5, p: 1.5, bgcolor: COLOR.neutral.bg, borderRadius: '8px' }}
                         >
                             <Typography
                                 sx={{
                                     fontSize: 10,
                                     fontWeight: 600,
-                                    letterSpacing: '0.06em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    mb: 1.5,
+                                    color: COLOR.text.secondary,
+                                    mb: 0.75
                                 }}
                             >
                                 Try
                             </Typography>
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                                 {(mode === 'purge'
                                     ? [
                                           'Close any editor or terminal that has the workspace folder open',
@@ -921,13 +910,13 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 ).map((t) => (
                                     <Box
                                         key={t}
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+                                        sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                     >
                                         <RadioButtonUnchecked
-                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
+                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
                                         />
                                         <Typography
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}
+                                            sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                         >
                                             {t}
                                         </Typography>
@@ -936,10 +925,10 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             </Box>
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Close
                             </Button>

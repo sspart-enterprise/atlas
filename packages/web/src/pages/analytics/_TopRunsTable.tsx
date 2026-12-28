@@ -2,7 +2,7 @@ import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { Card, ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL, MONO } from './_chrome.js';
@@ -55,10 +55,10 @@ export function TopRunsTable({
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: grid,
-                            gap: 2,
-                            pb: 1.5,
-                            mb: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            gap: 1,
+                            pb: 0.75,
+                            mb: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {['#', 'Agent / Item', 'Cost', 'Input', 'Output', 'Cached', 'Time'].map(
@@ -69,9 +69,7 @@ export function TopRunsTable({
                                         fontFamily: MONO,
                                         fontSize: 10.5,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate60,
-                                        letterSpacing: '0.14em',
-                                        textTransform: 'uppercase',
+                                        color: COLOR.text.secondary
                                     }}
                                 >
                                     {h}
@@ -91,9 +89,9 @@ export function TopRunsTable({
                                     position: 'relative',
                                     display: 'grid',
                                     gridTemplateColumns: grid,
-                                    gap: 2,
-                                    py: 1.5,
-                                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                    gap: 1,
+                                    py: 0.75,
+                                    borderBottom: `1px solid ${COLOR.border.base}`,
                                     '&:last-of-type': { borderBottom: 'none' },
                                     '&::before': {
                                         content: '""',
@@ -109,7 +107,7 @@ export function TopRunsTable({
                                         transition: 'opacity 200ms ease',
                                     },
                                     '&:hover': {
-                                        background: ATLAS_PALETTE.cloud,
+                                        background: COLOR.neutral.bg,
                                         '&::before': { opacity: 0.5 },
                                     },
                                     transition: 'background 120ms ease',
@@ -120,7 +118,7 @@ export function TopRunsTable({
                                         fontFamily: MONO,
                                         fontSize: 12.5,
                                         fontWeight: 700,
-                                        color: isPodium ? CHART_COLORS.cost : ATLAS_PALETTE.slate40,
+                                        color: isPodium ? CHART_COLORS.cost : COLOR.text.secondary,
                                         letterSpacing: '0.05em',
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
@@ -149,9 +147,9 @@ export function TopRunsTable({
                                         <Typography
                                             sx={{
                                                 fontSize: 11,
-                                                color: ATLAS_PALETTE.slate40,
+                                                color: COLOR.text.secondary,
                                                 fontFamily: MONO,
-                                                mt: 0.25,
+                                                mt: 0.125,
                                             }}
                                         >
                                             {ITEM_TYPE_LABEL[run.issue_type as IssueType] ??
@@ -164,7 +162,7 @@ export function TopRunsTable({
                                     sx={{
                                         fontSize: 13,
                                         fontFamily: MONO,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         fontWeight: 700,
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
@@ -175,7 +173,7 @@ export function TopRunsTable({
                                     sx={{
                                         fontSize: 12,
                                         fontFamily: MONO,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
                                 >
@@ -185,7 +183,7 @@ export function TopRunsTable({
                                     sx={{
                                         fontSize: 12,
                                         fontFamily: MONO,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
                                 >
@@ -195,7 +193,7 @@ export function TopRunsTable({
                                     sx={{
                                         fontSize: 12,
                                         fontFamily: MONO,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         fontVariantNumeric: 'tabular-nums',
                                     }}
                                 >
@@ -204,7 +202,7 @@ export function TopRunsTable({
                                 <Typography
                                     sx={{
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate40,
+                                        color: COLOR.text.secondary,
                                         fontFamily: MONO,
                                     }}
                                 >

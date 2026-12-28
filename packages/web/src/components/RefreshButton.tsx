@@ -1,7 +1,7 @@
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     onRefresh: () => void;
@@ -31,8 +31,8 @@ export function RefreshButton({
                     onClick={onRefresh}
                     disabled={isFetching}
                     sx={{
-                        color: ATLAS_PALETTE.slate60,
-                        '&:hover': { color: ATLAS_PALETTE.slate, bgcolor: ATLAS_PALETTE.slate08 },
+                        color: COLOR.text.secondary,
+                        '&:hover': { color: COLOR.text.primary, bgcolor: COLOR.neutral.bg },
                     }}
                 >
                     <Box

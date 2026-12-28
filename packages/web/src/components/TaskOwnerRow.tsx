@@ -4,7 +4,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { useProjectMembers, useUsers } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { AgentChip } from './AgentChip.js';
 import { InfoRow } from './InfoPanel.js';
 
@@ -43,7 +43,7 @@ export function TaskOwnerRow({ projectId, ownerUserId, onChange }: Props) {
                         layout="stacked"
                     />
                 ) : (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>
+                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                         No owner
                     </Typography>
                 )}
@@ -52,7 +52,7 @@ export function TaskOwnerRow({ projectId, ownerUserId, onChange }: Props) {
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
                     >
                         arrow_drop_down
                     </Box>

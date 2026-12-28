@@ -1,17 +1,17 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { GUARDRAIL_SEVERITIES, GUARDRAIL_SEVERITY_META } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
 export function GuardrailRightRail() {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <RailCard title="How rules apply">
                 <Typography
-                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.55 }}
+                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1, lineHeight: 1.55 }}
                 >
                     Each rule is merged into the agent prompt as a numbered checklist. Agents must
                     check off violations before producing output.
@@ -30,7 +30,7 @@ export function GuardrailRightRail() {
                         fontFamily: MONO,
                         fontSize: 10.5,
                         lineHeight: 1.65,
-                        p: 2,
+                        p: 1,
                         borderRadius: '6px',
                         border: '1px solid rgba(255,255,255,.06)',
                         whiteSpace: 'pre-wrap',
@@ -51,14 +51,14 @@ export function GuardrailRightRail() {
             </RailCard>
 
             <RailCard title="Severity">
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     {GUARDRAIL_SEVERITIES.map((sev) => (
                         <Box
                             key={sev}
                             sx={{
                                 display: 'grid',
                                 gridTemplateColumns: 'auto 1fr',
-                                gap: 1.5,
+                                gap: 0.75,
                                 alignItems: 'center',
                             }}
                         >
@@ -66,7 +66,7 @@ export function GuardrailRightRail() {
                             <Typography
                                 sx={{
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     lineHeight: 1.5,
                                 }}
                             >
@@ -89,20 +89,18 @@ function RailCard({ title, children }: { title: string; children: React.ReactNod
     return (
         <Box
             sx={{
-                bgcolor: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                bgcolor: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '10px',
-                p: 3,
+                p: 1.5,
             }}
         >
             <Typography
                 sx={{
                     fontSize: 10,
                     fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 2,
+                    color: COLOR.text.secondary,
+                    mb: 1
                 }}
             >
                 {title}
@@ -119,8 +117,8 @@ function Row({ label, value }: { label: string; value: string }) {
                 display: 'grid',
                 gridTemplateColumns: '88px 1fr',
                 alignItems: 'baseline',
-                columnGap: 1.5,
-                mb: 0.75,
+                columnGap: 0.75,
+                mb: 0.375,
             }}
         >
             <Typography
@@ -128,14 +126,12 @@ function Row({ label, value }: { label: string; value: string }) {
                     fontFamily: MONO,
                     fontSize: 10.5,
                     fontWeight: 600,
-                    letterSpacing: '0.04em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary
                 }}
             >
                 {label}
             </Typography>
-            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: ATLAS_PALETTE.slate }}>
+            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.primary }}>
                 {value}
             </Typography>
         </Box>

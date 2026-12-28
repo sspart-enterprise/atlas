@@ -6,7 +6,7 @@ import TextField from '@mui/material/TextField';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -27,10 +27,10 @@ export function FilterPill({
     icon,
     accentColor,
 }: FilterPillProps) {
-    const selectedBg = accentColor?.bg ?? ATLAS_PALETTE.slate;
+    const selectedBg = accentColor?.bg ?? COLOR.text.primary;
     // onAccent is white in light mode and dark-slate in dark mode so the
     // selected pill text stays legible against the (theme-flipping) accent bg.
-    const selectedFg = accentColor?.fg ?? ATLAS_PALETTE.onAccent;
+    const selectedFg = accentColor?.fg ?? COLOR.brand.onFill;
     return (
         <Box
             role="button"
@@ -45,7 +45,7 @@ export function FilterPill({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: icon ? 0.75 : 1.5,
+                gap: icon ? 0.375 : 0.75,
                 padding: '4px 12px',
                 borderRadius: '9999px',
                 cursor: 'pointer',
@@ -53,11 +53,11 @@ export function FilterPill({
                 transition: 'all 150ms ease',
                 fontSize: 13,
                 fontWeight: 500,
-                bgcolor: selected ? selectedBg : ATLAS_PALETTE.white,
-                color: selected ? selectedFg : ATLAS_PALETTE.slate,
-                border: selected ? '1px solid transparent' : `1px solid ${ATLAS_PALETTE.slate10}`,
+                bgcolor: selected ? selectedBg : COLOR.bg.elevated,
+                color: selected ? selectedFg : COLOR.text.primary,
+                border: selected ? '1px solid transparent' : `1px solid ${COLOR.border.base}`,
                 '&:hover': {
-                    bgcolor: selected ? selectedBg : ATLAS_PALETTE.cloud,
+                    bgcolor: selected ? selectedBg : COLOR.neutral.bg,
                 },
             }}
         >
@@ -77,9 +77,9 @@ export function FilterPill({
                         fontSize: 11,
                         fontWeight: 600,
                         bgcolor: selected
-                            ? `color-mix(in srgb, ${ATLAS_PALETTE.onAccent} 18%, transparent)`
-                            : ATLAS_PALETTE.slate08,
-                        color: selected ? selectedFg : ATLAS_PALETTE.slate60,
+                            ? `color-mix(in srgb, ${COLOR.brand.onFill} 18%, transparent)`
+                            : COLOR.neutral.bg,
+                        color: selected ? selectedFg : COLOR.text.secondary,
                     }}
                 >
                     {count}
@@ -123,7 +123,7 @@ export function DropdownChip<T extends string | null>({
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                     padding: '4px 10px 4px 12px',
                     borderRadius: '9999px',
                     cursor: 'pointer',
@@ -131,18 +131,18 @@ export function DropdownChip<T extends string | null>({
                     transition: 'all 150ms ease',
                     fontSize: 13,
                     fontWeight: 500,
-                    bgcolor: ATLAS_PALETTE.white,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                    bgcolor: COLOR.bg.elevated,
+                    color: COLOR.text.primary,
+                    border: `1px solid ${COLOR.border.base}`,
+                    '&:hover': { bgcolor: COLOR.neutral.bg },
                 }}
             >
-                <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     {label}:
                 </Typography>
                 <Typography
                     component="span"
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
+                    sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
                 >
                     {current?.label ?? 'any'}
                 </Typography>
@@ -150,7 +150,7 @@ export function DropdownChip<T extends string | null>({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
                 >
                     arrow_drop_down
                 </Box>
@@ -163,7 +163,7 @@ export function DropdownChip<T extends string | null>({
                     paper: {
                         sx: {
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             minWidth: 180,
                         },
                     },
@@ -176,7 +176,7 @@ export function DropdownChip<T extends string | null>({
                             onChange(o.value);
                             setAnchor(null);
                         }}
-                        sx={{ fontSize: 13, py: 1.25 }}
+                        sx={{ fontSize: 13, py: 0.625 }}
                     >
                         {o.label}
                         {o.value === value && (
@@ -184,7 +184,7 @@ export function DropdownChip<T extends string | null>({
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue, ml: 'auto' }}
+                                sx={{ fontSize: 16, color: COLOR.brand.fg, ml: 'auto' }}
                             >
                                 check
                             </Box>
@@ -248,7 +248,7 @@ export function SearchPillTextField({
                                 component="span"
                                 className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
+                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
                             >
                                 search
                             </Box>
@@ -261,11 +261,11 @@ export function SearchPillTextField({
                                 sx={{
                                     fontFamily: '"JetBrains Mono", monospace',
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate40,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    color: COLOR.text.secondary,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '4px',
-                                    px: 0.75,
-                                    py: 0.25,
+                                    px: 0.375,
+                                    py: 0.125,
                                     lineHeight: 1.2,
                                     display: { xs: 'none', md: 'inline-flex' },
                                 }}
@@ -315,20 +315,18 @@ export function SortableHeader<K extends string>({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.5,
+                gap: 0.25,
                 cursor: sortKey ? 'pointer' : 'default',
                 userSelect: 'none',
                 justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
-                '&.Mui-focusVisible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}` },
+                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}` },
             }}
         >
             <Typography
                 sx={{
                     fontSize: 11,
                     fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary
                 }}
             >
                 {label}
@@ -340,7 +338,7 @@ export function SortableHeader<K extends string>({
                     aria-hidden="true"
                     sx={{
                         fontSize: 14,
-                        color: active ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.slate30,
+                        color: active ? COLOR.text.secondary : COLOR.text.tertiary,
                     }}
                 >
                     {active && dir === 'asc' ? 'arrow_drop_up' : 'arrow_drop_down'}

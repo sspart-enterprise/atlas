@@ -33,7 +33,7 @@ import {
     useSetTeamMember,
     useUpdateTeam,
 } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
@@ -60,7 +60,7 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
         <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
             <DialogTitle>{team ? 'Edit team' : 'New team'}</DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
                     <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
                     <TextField
                         label="IdP group"
@@ -93,14 +93,14 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
     const error = setMember.error ?? removeMember.error ?? del.error;
 
     return (
-        <Paper variant="outlined" sx={{ p: 3 }} data-testid={`team-${team.name}`}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+        <Paper variant="outlined" sx={{ p: 1.5 }} data-testid={`team-${team.name}`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                 <Box sx={{ flex: 1 }}>
                     <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
                         {team.name}
                     </Typography>
                     {team.idp_group && (
-                        <Typography data-testid="team-idp-group" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography data-testid="team-idp-group" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Synced from IdP group {team.idp_group}
                         </Typography>
                     )}
@@ -113,22 +113,22 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </Button>
             </Box>
             {error && (
-                <Alert severity="error" sx={{ mb: 2 }}>
+                <Alert severity="error" sx={{ mb: 1 }}>
                     {error.message}
                 </Alert>
             )}
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>People</Typography>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>People</Typography>
             {team.members.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1 }}>No one on this team yet.</Typography>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>No one on this team yet.</Typography>
             ) : (
-                <Table size="small" aria-label={`${team.name} people`} sx={{ mb: 2 }}>
+                <Table size="small" aria-label={`${team.name} people`} sx={{ mb: 1 }}>
                     <TableBody>
                         {team.members.map((m) => (
                             <TableRow key={m.user_id}>
                                 <TableCell>
                                     <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{m.email}</Typography>
+                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
                                 </TableCell>
                                 <TableCell>
                                     <TextField
@@ -162,7 +162,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                     </TableBody>
                 </Table>
             )}
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 3 }}>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
                 <TextField
                     select
                     size="small"
@@ -205,13 +205,13 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </Button>
             </Box>
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Projects</Typography>
+            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Projects</Typography>
             {team.projects.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     No projects yet. Pick this team on a project's Members tab.
                 </Typography>
             ) : (
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {team.projects.map((p) => (
                         <Chip key={p.id} label={p.name} component={RouterLink} to={`/projects/${p.id}?tab=members`} clickable size="small" />
                     ))}
@@ -244,13 +244,13 @@ export function AdminTeams() {
     if (me && me.org_role !== 'admin') return <NotFound />;
     if (!me || isLoading || !teams) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="category"
                 title="Teams"
@@ -273,7 +273,7 @@ export function AdminTeams() {
                     }
                 />
             ) : (
-                <Stack spacing={3}>
+                <Stack spacing={1.5}>
                     {teams.map((t) => (
                         <TeamCard key={t.id} team={t} users={users} />
                     ))}

@@ -52,7 +52,7 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowHeader } from './WorkflowHeader.js';
 import { WorkflowInspector } from './WorkflowInspector.js';
@@ -145,9 +145,9 @@ function graphErrorsOf(err: unknown): IWorkflowGraphError[] {
 function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
     if (errors.length === 0) return null;
     return (
-        <Alert severity="error" sx={{ mb: 3 }} data-testid="graph-errors">
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Fix before saving</Typography>
-            <Box component="ul" sx={{ m: 0, pl: 4 }}>
+        <Alert severity="error" sx={{ mb: 1.5 }} data-testid="graph-errors">
+            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Fix before saving</Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2 }}>
                 {errors.map((e, i) => (
                     <Box component="li" key={`${e.node_id ?? 'graph'}-${i}`} sx={{ fontSize: 13 }}>
                         {e.message}
@@ -408,7 +408,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                   : null;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <WorkflowHeader
                 workflow={draft}
                 projectName={projectName}
@@ -425,14 +425,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 onDelete={() => setDeleteOpen(true)}
             />
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 3 }}>
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 1.5 }}>
                 <Tabs
                     value={tab}
                     onChange={(_, v: TabKey) => setTab(v)}
                     sx={{
                         minHeight: 42,
                         '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.brandBlue,
+                            backgroundColor: COLOR.brand.fill,
                             height: 2,
                         },
                         '& .MuiTab-root': {
@@ -440,8 +440,8 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                             textTransform: 'none',
                             fontWeight: 500,
                             fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate60,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.brandBlue, fontWeight: 600 },
+                            color: COLOR.text.secondary,
+                            '&.Mui-selected': { color: COLOR.brand.fg, fontWeight: 600 },
                         },
                     }}
                 >
@@ -467,7 +467,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 <>
                     <GraphErrors errors={errors} />
                     {phone && (
-                        <Alert severity="info" sx={{ mb: 3 }}>
+                        <Alert severity="info" sx={{ mb: 1.5 }}>
                             The canvas is read-only on a phone. Open this workflow on a tablet or
                             desktop to edit it.
                         </Alert>
@@ -475,7 +475,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                     <Box
                         sx={{
                             display: 'grid',
-                            gap: 3,
+                            gap: 1.5,
                             // Read-only: no palette or inspector, the canvas takes the row.
                             gridTemplateColumns: readOnly
                                 ? 'minmax(0, 1fr)'
@@ -525,7 +525,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                                             variant="outlined"
                                             onClick={preTidy ? undoTidy : tidy}
                                             sx={{
-                                                background: ATLAS_PALETTE.white,
+                                                background: COLOR.bg.elevated,
                                                 textTransform: 'none',
                                             }}
                                         >
@@ -585,15 +585,15 @@ export function WorkflowBuilder() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
     if (!workflow) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Typography sx={{ fontSize: 16, color: COLOR.text.secondary }}>
                     {error instanceof AtlasApiError && error.status !== 404
                         ? error.message
                         : 'Workflow not found.'}

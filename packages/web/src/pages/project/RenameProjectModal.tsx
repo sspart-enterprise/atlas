@@ -11,7 +11,7 @@ import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOu
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -69,7 +69,7 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                         // Stay a centered dialog on phones (matches NewProjectModal /
                         // ConfirmDeleteModal); fullScreen on mobile produced a
                         // page-like sheet that broke continuity with the parent UI.
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
@@ -80,10 +80,10 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2.5,
-                        px: 4,
-                        pt: 4,
-                        pb: 3,
+                        gap: 1.25,
+                        px: 2,
+                        pt: 2,
+                        pb: 1.5,
                     }}
                 >
                     <Box
@@ -91,23 +91,23 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                             width: 36,
                             height: 36,
                             borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            bgcolor: COLOR.neutral.bg,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         <DriveFileRenameOutlineRounded sx={{ fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                             <Typography
                                 id="rename-project-title"
                                 sx={{
                                     fontSize: 16,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 Rename project
@@ -116,17 +116,17 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 1,
-                                    py: 0.25,
+                                    color: COLOR.text.secondary,
+                                    px: 0.5,
+                                    py: 0.125,
                                     borderRadius: '4px',
-                                    bgcolor: ATLAS_PALETTE.slate06,
+                                    bgcolor: COLOR.neutral.bg,
                                 }}
                             >
                                 {displayId}
                             </Box>
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
                             Display label only. The workspace folder on disk and all git operations
                             are unaffected.
                         </Typography>
@@ -141,7 +141,7 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     </IconButton>
                 </Box>
 
-                <Box sx={{ px: 4, pb: 4 }}>
+                <Box sx={{ px: 2, pb: 2 }}>
                     <TextField
                         fullWidth
                         autoFocus
@@ -164,9 +164,9 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                         <Alert
                             severity="error"
                             sx={{
-                                mt: 2,
-                                py: 0.5,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
+                                mt: 1,
+                                py: 0.25,
+                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
                             }}
                         >
                             {error}
@@ -178,10 +178,10 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     sx={{
                         display: 'flex',
                         justifyContent: 'flex-end',
-                        gap: 1.5,
-                        px: 4,
-                        py: 3,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        gap: 0.75,
+                        px: 2,
+                        py: 1.5,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
                     <Button
@@ -198,9 +198,9 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                         sx={{
                             textTransform: 'none',
                             fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
+                            bgcolor: COLOR.brand.fill,
                             boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                         }}
                     >
                         {updateProject.isPending ? 'Saving…' : 'Save'}

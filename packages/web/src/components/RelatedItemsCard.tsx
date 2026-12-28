@@ -27,7 +27,8 @@ import { useToast } from '../hooks/useToast.js';
 import { WorkItemTable, type WorkItemTableRow } from './WorkItemTable.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
@@ -70,17 +71,17 @@ interface Props {
 }
 
 const PR_STATE_CHIP: Record<ExternalPrState, { label: string; bg: string; fg: string }> = {
-    open: { label: 'Open', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    merged: { label: 'Merged', bg: ATLAS_PALETTE.accentSoft, fg: ATLAS_PALETTE.accentFg },
-    closed: { label: 'Closed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+    open: { label: 'Open', bg: COLOR.success.bg, fg: COLOR.success.text },
+    merged: { label: 'Merged', bg: COLOR.brand.bg, fg: COLOR.brand.text },
+    closed: { label: 'Closed', bg: COLOR.error.bg, fg: COLOR.error.text },
 };
 
 // CI on the PR's head commit (migration 023). No chip at all when the API saw
 // no CI — a repo without checks must not read as green.
 const CI_CHIP: Record<ExternalCiState, { label: string; bg: string; fg: string }> = {
-    success: { label: 'CI passed', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    pending: { label: 'CI running', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    failure: { label: 'CI failed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+    success: { label: 'CI passed', bg: COLOR.success.bg, fg: COLOR.success.text },
+    pending: { label: 'CI running', bg: COLOR.warning.bg, fg: COLOR.warning.text },
+    failure: { label: 'CI failed', bg: COLOR.error.bg, fg: COLOR.error.text },
 };
 
 function ciTooltip(l: IItemExternalLink): string {
@@ -150,7 +151,7 @@ export function RelatedItemsCard({
     const currentUser = useCurrentUser();
 
     const ownerName = pageOwnerName ?? currentUser?.display_name ?? '';
-    const ownerAccent = pageOwnerAccent ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = pageOwnerAccent ?? currentUser?.accent_color ?? COLOR.text.primary;
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w] as const)), [agents]);
 
@@ -247,8 +248,8 @@ export function RelatedItemsCard({
                     aria-label={`Unlink ${row.shortId}`}
                     onClick={() => void handleUnlink()}
                     sx={{
-                        color: ATLAS_PALETTE.slate40,
-                        '&:hover': { color: ATLAS_PALETTE.error },
+                        color: COLOR.text.secondary,
+                        '&:hover': { color: COLOR.error.fg },
                     }}
                 >
                     <LinkOffRounded sx={{ fontSize: 16 }} />
@@ -267,8 +268,8 @@ export function RelatedItemsCard({
                 height: 26,
                 textTransform: 'none',
                 fontSize: 12,
-                color: ATLAS_PALETTE.orange,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                color: COLOR.warning.fg,
+                '&:hover': { background: COLOR.neutral.bg },
             }}
         >
             Add dependency
@@ -285,8 +286,8 @@ export function RelatedItemsCard({
                 height: 26,
                 textTransform: 'none',
                 fontSize: 12,
-                color: ATLAS_PALETTE.brandBlue,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                color: COLOR.brand.fg,
+                '&:hover': { background: COLOR.neutral.bg },
             }}
         >
             Link an item
@@ -303,8 +304,8 @@ export function RelatedItemsCard({
                 height: 26,
                 textTransform: 'none',
                 fontSize: 12,
-                color: ATLAS_PALETTE.slate,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                color: COLOR.text.primary,
+                '&:hover': { background: COLOR.neutral.bg },
             }}
         >
             Add test link
@@ -320,23 +321,21 @@ export function RelatedItemsCard({
     let testedBySection: ReactNode = null;
     if (allowAddTestLink && onOpenPicker && testedByRows.length === 0) {
         testedBySection = (
-            <Box sx={{ pt: 1 }}>
+            <Box sx={{ pt: 0.5 }}>
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 1.5,
-                        pb: 0.5,
+                        gap: 0.75,
+                        pb: 0.25,
                     }}
                 >
                     <Typography
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
+                            color: COLOR.text.secondary
                         }}
                     >
                         Tested by
@@ -346,7 +345,7 @@ export function RelatedItemsCard({
                 <Typography
                     sx={{
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                     }}
                 >
@@ -393,17 +392,15 @@ export function RelatedItemsCard({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 1.5,
-                    pb: 0.5,
+                    gap: 0.75,
+                    pb: 0.25,
                 }}
             >
                 <Typography
                     sx={{
                         fontSize: 12,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate60,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
+                        color: COLOR.text.secondary
                     }}
                 >
                     Pull Requests
@@ -418,8 +415,8 @@ export function RelatedItemsCard({
                             height: 26,
                             textTransform: 'none',
                             fontSize: 12,
-                            color: ATLAS_PALETTE.brandBlue,
-                            '&:hover': { background: ATLAS_PALETTE.cloud },
+                            color: COLOR.brand.fg,
+                            '&:hover': { background: COLOR.neutral.bg },
                         }}
                     >
                         Add PR link
@@ -430,25 +427,25 @@ export function RelatedItemsCard({
                 <Typography
                     sx={{
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                     }}
                 >
                     No pull requests linked yet.
                 </Typography>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                     {extLinks.map((l) => (
                         <Box
                             key={l.id}
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                py: 0.5,
-                                px: 1,
+                                gap: 0.5,
+                                py: 0.25,
+                                px: 0.5,
                                 borderRadius: 1,
-                                '&:hover': { background: ATLAS_PALETTE.cloud },
+                                '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
                             <Typography
@@ -456,7 +453,7 @@ export function RelatedItemsCard({
                                 sx={{
                                     fontSize: 12,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                     minWidth: 48,
                                 }}
                             >
@@ -472,9 +469,9 @@ export function RelatedItemsCard({
                                     minWidth: 0,
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 0.5,
+                                    gap: 0.25,
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                     textDecoration: 'none',
                                     '&:hover': { textDecoration: 'underline' },
                                     overflow: 'hidden',
@@ -528,8 +525,8 @@ export function RelatedItemsCard({
                                     aria-label="Remove PR link"
                                     onClick={() => setUnlinkingPr(l)}
                                     sx={{
-                                        color: ATLAS_PALETTE.slate40,
-                                        '&:hover': { color: ATLAS_PALETTE.error },
+                                        color: COLOR.text.secondary,
+                                        '&:hover': { color: COLOR.error.fg },
                                     }}
                                 >
                                     <LinkOffRounded sx={{ fontSize: 16 }} />
@@ -545,15 +542,13 @@ export function RelatedItemsCard({
     return (
         <>
             {trackerSections.map(({ label, links: trackerLinks }) => (
-                <Box key={label} sx={{ mb: 3 }}>
+                <Box key={label} sx={{ mb: 1.5 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                            pb: 0.5,
+                            color: COLOR.text.secondary,
+                            pb: 0.25
                         }}
                     >
                         {label}
@@ -568,15 +563,15 @@ export function RelatedItemsCard({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                py: 0.5,
-                                px: 1,
+                                gap: 0.5,
+                                py: 0.25,
+                                px: 0.5,
                                 borderRadius: 1,
                                 fontSize: 13,
-                                color: ATLAS_PALETTE.brandBlue,
+                                color: COLOR.brand.fg,
                                 textDecoration: 'none',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.cloud,
+                                    background: COLOR.neutral.bg,
                                     textDecoration: 'underline',
                                 },
                             }}
@@ -584,10 +579,10 @@ export function RelatedItemsCard({
                             <Box
                                 component="span"
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 12,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {l.external_ref}
@@ -609,7 +604,7 @@ export function RelatedItemsCard({
                     ))}
                 </Box>
             ))}
-            <Box sx={{ mb: 3 }}>{prSection}</Box>
+            <Box sx={{ mb: 1.5 }}>{prSection}</Box>
 
             <WorkItemTable
                 title="Blocked by"
@@ -626,13 +621,13 @@ export function RelatedItemsCard({
 
             {testedBySection &&
                 (dependsRows.length > 0 ? (
-                    <Box sx={{ mt: 3 }}>{testedBySection}</Box>
+                    <Box sx={{ mt: 1.5 }}>{testedBySection}</Box>
                 ) : (
                     testedBySection
                 ))}
 
             {(dependsRows.length > 0 || testedByRows.length > 0) && relatesRows.length > 0 ? (
-                <Box sx={{ mt: 3 }}>
+                <Box sx={{ mt: 1.5 }}>
                     <WorkItemTable
                         title="Relates to"
                         rows={relatesRows}

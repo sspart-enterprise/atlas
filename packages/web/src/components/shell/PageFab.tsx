@@ -1,7 +1,8 @@
 import Box from '@mui/material/Box';
 import Fab from '@mui/material/Fab';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, MOBILE_SHELL, ELEVATION } from '../../theme/tokens.js';
+import { MOBILE_SHELL } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 
 interface Props {
@@ -27,19 +28,19 @@ export function PageFab({ onClick, label, icon = 'add' }: Props) {
                 variant="extended"
                 aria-label={label}
                 sx={{
-                    background: ATLAS_PALETTE.green,
+                    background: COLOR.brand.fill,
                     // `green` is the Mercury accent — near-black in light, near-white
                     // in dark. The foreground must flip with it, so use the `onAccent`
                     // slot (white in light, dark-slate in dark) instead of hardcoding
                     // white, which renders invisible white-on-white in dark mode.
-                    color: ATLAS_PALETTE.onAccent,
-                    boxShadow: ELEVATION.high,
+                    color: COLOR.brand.onFill,
+                    boxShadow: COLOR.shadow.lg,
                     textTransform: 'none',
                     fontWeight: 600,
                     height: 48,
-                    px: 4,
-                    gap: 2,
-                    '&:hover': { background: ATLAS_PALETTE.greenDark },
+                    px: 2,
+                    gap: 1,
+                    '&:hover': { background: COLOR.brand.fillHover },
                 }}
             >
                 <Box

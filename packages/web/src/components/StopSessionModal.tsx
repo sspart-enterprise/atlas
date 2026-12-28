@@ -24,7 +24,8 @@ import {
     useStopCliSession,
 } from '../hooks/useCliSessions.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     loadDiffPrefs,
@@ -195,19 +196,19 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    pb: 1,
+                    gap: 1,
+                    pb: 0.5,
                 }}
             >
                 {/* `component="span"`: MuiDialogTitle already renders the
                     heading element, so a nested h3 is invalid HTML and React
                     warns about it. We only want the h3 type scale here. */}
-                <Typography variant="h3" component="span">
+                <Typography variant='h6' component="span">
                     Stop session — review &amp; finalize
                 </Typography>
                 <Stack
                     direction="row"
-                    spacing={1}
+                    spacing={0.5}
                     sx={{
                         alignItems: 'center',
                     }}
@@ -217,11 +218,11 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                             size="small"
                             variant="outlined"
                             label={branch}
-                            sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}
+                            sx={{ fontFamily: font.mono }}
                         />
                     )}
                     {ahead > 0 && (
-                        <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                        <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
                             {ahead} commit{ahead === 1 ? '' : 's'} ahead of origin
                         </Typography>
                     )}
@@ -235,24 +236,24 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 {isLoading ? (
                     <Stack
                         direction="row"
-                        spacing={1}
+                        spacing={0.5}
                         sx={{
                             alignItems: 'center',
-                            p: 4,
+                            p: 2,
                         }}
                     >
                         <CircularProgress size={18} />
-                        <Typography variant="body2">Inspecting worktree…</Typography>
+                        <Typography variant='caption' component='p'>Inspecting worktree…</Typography>
                     </Stack>
                 ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
-                    <Box sx={{ p: 3, width: '100%' }}>
+                    <Box sx={{ p: 1.5, width: '100%' }}>
                         <Alert severity="info">
                             No changes to review, so nothing will be pushed. The local worktree is
                             removed.
                         </Alert>
                     </Box>
                 ) : (
-                    <Suspense fallback={<Skeleton variant="rectangular" sx={{ flex: 1, m: 2 }} />}>
+                    <Suspense fallback={<Skeleton variant="rectangular" sx={{ flex: 1, m: 1 }} />}>
                         <StopSessionReviewPanel
                             sessionId={sessionId}
                             summary={diff.data}
@@ -275,7 +276,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
             </DialogContent>
 
             <DialogActions
-                sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 1.5, px: 3, py: 2 }}
+                sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 0.75, px: 1.5, py: 1 }}
             >
                 {unstaged.length > 0 && (
                     <TextField
@@ -296,7 +297,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
-                        gap: 1,
+                        gap: 0.5,
                     }}
                 >
                     {/* Deliberately NOT wrapped in a Tooltip. MUI pushes the
@@ -320,13 +321,13 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                                 />
                             }
                             label={
-                                <Typography variant="body2">
+                                <Typography variant='caption' component='p'>
                                     Open a pull request for this branch
                                 </Typography>
                             }
                         />
                     )}
-                    <Stack direction="row" spacing={1}>
+                    <Stack direction="row" spacing={0.5}>
                         <Button
                             onClick={handleClose}
                             disabled={stop.isPending}
@@ -358,7 +359,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         </Button>
                     </Stack>
                 </Stack>
-                <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
                     {pushOnly && prPossible
                         ? 'The branch is pushed and the worktree is deleted on close. This git host has no pull-request support in Atlas: open the PR on the host.'
                         : prPossible

@@ -26,7 +26,7 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
@@ -417,7 +417,7 @@ export function NotificationsTab() {
                                                                 ? 'Hide token'
                                                                 : 'Reveal token'
                                                         }
-                                                        sx={{ color: ATLAS_PALETTE.slate60 }}
+                                                        sx={{ color: COLOR.text.secondary }}
                                                     >
                                                         {showToken || revealedToken !== null ? (
                                                             <VisibilityOffOutlined
@@ -463,7 +463,7 @@ export function NotificationsTab() {
                             </Row>
                             <Divider />
                             <Typography
-                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
+                                sx={{ fontSize: 12, color: COLOR.text.secondary, px: 1, py: 0.5 }}
                             >
                                 Message this bot to chat with the Atlas Assistant (when your admin
                                 has set it up). It only answers this chat ID.
@@ -479,7 +479,7 @@ export function NotificationsTab() {
                                 </Typography>
                             </Row>
                             <Typography
-                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
+                                sx={{ fontSize: 12, color: COLOR.text.secondary, px: 1, py: 0.5 }}
                             >
                                 Uses the mail server your admin set under Admin → Email. Send a test
                                 to confirm it works.
@@ -541,7 +541,7 @@ export function NotificationsTab() {
                                                                 ? 'Hide webhook URL'
                                                                 : 'Reveal webhook URL'
                                                         }
-                                                        sx={{ color: ATLAS_PALETTE.slate60 }}
+                                                        sx={{ color: COLOR.text.secondary }}
                                                     >
                                                         {showWebhook || revealedWebhook !== null ? (
                                                             <VisibilityOffOutlined
@@ -586,7 +586,7 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 flexDirection: { xs: 'column', sm: 'row' },
                                 alignItems: { xs: 'flex-start', sm: 'center' },
-                                gap: 2,
+                                gap: 1,
                                 flexWrap: 'wrap',
                             }}
                         >
@@ -594,23 +594,23 @@ export function NotificationsTab() {
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 1,
+                                    gap: 0.5,
                                     bgcolor:
                                         connection === 'ok'
                                             ? 'rgba(49,171,70,.12)'
                                             : connection === 'bad'
                                               ? 'rgba(220,38,38,.10)'
-                                              : ATLAS_PALETTE.slate08,
+                                              : COLOR.neutral.bg,
                                     color:
                                         connection === 'ok'
-                                            ? ATLAS_PALETTE.success
+                                            ? COLOR.success.fg
                                             : connection === 'bad'
-                                              ? ATLAS_PALETTE.error
-                                              : ATLAS_PALETTE.slate60,
+                                              ? COLOR.error.fg
+                                              : COLOR.text.secondary,
                                     fontSize: 12,
                                     fontWeight: 600,
-                                    px: 2,
-                                    py: 0.5,
+                                    px: 1,
+                                    py: 0.25,
                                     borderRadius: '9999px',
                                 }}
                             >
@@ -621,10 +621,10 @@ export function NotificationsTab() {
                                         borderRadius: '50%',
                                         bgcolor:
                                             connection === 'ok'
-                                                ? ATLAS_PALETTE.success
+                                                ? COLOR.success.fill
                                                 : connection === 'bad'
-                                                  ? ATLAS_PALETTE.error
-                                                  : ATLAS_PALETTE.slate40,
+                                                  ? COLOR.error.fill
+                                                  : COLOR.neutral.mark,
                                     }}
                                 />
                                 {connection === 'ok'
@@ -668,10 +668,10 @@ export function NotificationsTab() {
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
-                                    gap: 3,
-                                    py: 2,
+                                    gap: 1.5,
+                                    py: 1,
                                     borderTop:
-                                        i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                                 }}
                             >
                                 <Box>
@@ -679,7 +679,7 @@ export function NotificationsTab() {
                                         sx={{
                                             fontSize: 13,
                                             fontWeight: 500,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                         }}
                                     >
                                         {meta.title}
@@ -688,8 +688,8 @@ export function NotificationsTab() {
                                         sx={{
                                             fontFamily: MONO,
                                             fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.125,
                                         }}
                                     >
                                         {meta.sub}
@@ -718,10 +718,10 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {!quietEnabled
                                     ? 'Off — external notifications deliver at any hour.'
                                     : quietFrom === quietTo
@@ -779,22 +779,22 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 flexWrap: 'wrap',
-                                gap: 2,
+                                gap: 1,
                             }}
                         >
                             <Typography
                                 data-testid="owner-timezone"
-                                sx={{ fontFamily: MONO, fontSize: 13, color: ATLAS_PALETTE.slate }}
+                                sx={{ fontFamily: MONO, fontSize: 13, color: COLOR.text.primary }}
                             >
                                 {savedZone}
                             </Typography>
                             {savedZone === detectedTimezone ? (
-                                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                     (this device&apos;s zone)
                                 </Typography>
                             ) : (
                                 <>
-                                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                         (this device is in {detectedTimezone})
                                     </Typography>
                                     <Button
@@ -828,7 +828,7 @@ export function NotificationsTab() {
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Threshold (minutes)">
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                             <TextField
                                 size="small"
                                 type="number"
@@ -845,7 +845,7 @@ export function NotificationsTab() {
                                     },
                                 }}
                             />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 Valid range 1&ndash;60 min. Default 5 min.
                             </Typography>
                         </Box>
@@ -866,15 +866,15 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
             sx={{
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', md: '180px 1fr' },
-                gap: { xs: 1, md: 4 },
+                gap: { xs: 0.5, md: 2 },
                 alignItems: { xs: 'stretch', md: 'center' },
-                py: 2,
+                py: 1,
             }}
         >
             <Typography
                 sx={{
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     fontWeight: 500,
                 }}
             >
@@ -886,7 +886,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function Divider() {
-    return <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }} />;
+    return <Box sx={{ borderTop: `1px solid ${COLOR.border.base}` }} />;
 }
 
 function providerLabel(p: ExternalNotificationProvider): string {

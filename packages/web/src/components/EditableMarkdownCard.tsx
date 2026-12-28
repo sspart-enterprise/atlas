@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { keyActivate } from '../utils/keyActivate.js';
 
@@ -61,10 +61,10 @@ export function EditableMarkdownCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
+                p: 2.5,
             }}
         >
             <Box
@@ -72,7 +72,7 @@ export function EditableMarkdownCard({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: meta ? 1 : 2,
+                    mb: meta ? 0.5 : 1,
                 }}
             >
                 <Typography
@@ -80,9 +80,7 @@ export function EditableMarkdownCard({
                     sx={{
                         fontSize: 11,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate60,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
+                        color: COLOR.text.secondary
                     }}
                 >
                     {title}
@@ -104,14 +102,14 @@ export function EditableMarkdownCard({
                         sx={{
                             height: 26,
                             minWidth: 0,
-                            px: 1.5,
+                            px: 0.75,
                             textTransform: 'none',
                             fontFamily: '"Inter", system-ui, sans-serif',
                             fontSize: 12,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             '&:hover': {
-                                color: ATLAS_PALETTE.slate,
-                                background: ATLAS_PALETTE.slate06,
+                                color: COLOR.text.primary,
+                                background: COLOR.neutral.bg,
                             },
                         }}
                     >
@@ -120,10 +118,10 @@ export function EditableMarkdownCard({
                 )}
             </Box>
 
-            {meta && !editing ? <Box sx={{ mb: 2 }}>{meta}</Box> : null}
+            {meta && !editing ? <Box sx={{ mb: 1 }}>{meta}</Box> : null}
 
             {editing ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <TextField
                         multiline
                         minRows={minRows}
@@ -138,13 +136,13 @@ export function EditableMarkdownCard({
                                 sx: {
                                     fontSize: 14,
                                     lineHeight: 1.7,
-                                    color: ATLAS_PALETTE.slate80,
+                                    color: COLOR.text.secondary,
                                     fontFamily: '"Inter", system-ui, sans-serif',
                                 },
                             },
                         }}
                     />
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                         <Button
                             variant="outlined"
                             onClick={cancelEdit}
@@ -176,17 +174,17 @@ export function EditableMarkdownCard({
             ) : body ? (
                 <MarkdownPreview source={body} />
             ) : !onSave ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>—</Typography>
             ) : (
                 <Typography
                     onClick={startEdit}
                     {...keyActivate(startEdit)}
                     sx={{
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                         cursor: 'pointer',
-                        '&:hover': { color: ATLAS_PALETTE.slate60 },
+                        '&:hover': { color: COLOR.text.secondary },
                     }}
                 >
                     {emptyHint ?? 'Click to add…'}

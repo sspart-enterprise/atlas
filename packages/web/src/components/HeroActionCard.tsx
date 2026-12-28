@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface HeroActionCardProps {
     icon: ReactNode;
@@ -18,14 +18,14 @@ export function HeroActionCard({ icon, title, description, cta }: HeroActionCard
     return (
         <Box
             sx={{
-                p: 5,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                p: 2.5,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 4,
+                gap: 2,
                 textAlign: 'left',
-                bgcolor: ATLAS_PALETTE.white,
+                bgcolor: COLOR.bg.elevated,
             }}
         >
             <Box
@@ -33,7 +33,7 @@ export function HeroActionCard({ icon, title, description, cta }: HeroActionCard
                     width: 36,
                     height: 36,
                     borderRadius: '10px',
-                    bgcolor: ATLAS_PALETTE.cloud,
+                    bgcolor: COLOR.neutral.bg,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -47,13 +47,13 @@ export function HeroActionCard({ icon, title, description, cta }: HeroActionCard
                     sx={{
                         fontSize: 14,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
-                        mb: 0.5,
+                        color: COLOR.text.primary,
+                        mb: 0.25,
                     }}
                 >
                     {title}
                 </Typography>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     {description}
                 </Typography>
             </Box>

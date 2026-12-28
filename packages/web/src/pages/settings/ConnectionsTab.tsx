@@ -9,7 +9,7 @@ import type { IUserConnection, OAuthProvider } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useConnections, useDisconnect } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 
 const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
@@ -51,12 +51,12 @@ export function ConnectionsTab() {
     return (
         <Box>
             {err && (
-                <Alert severity="error" sx={{ mb: 4 }}>
+                <Alert severity="error" sx={{ mb: 2 }}>
                     {ERRORS[err] ?? ERRORS['oauth_failed']}
                 </Alert>
             )}
             {done && !err && (
-                <Alert severity="success" sx={{ mb: 4 }}>
+                <Alert severity="success" sx={{ mb: 2 }}>
                     {COPY[done as OAuthProvider]?.title ?? 'Account'} connected.
                 </Alert>
             )}
@@ -72,8 +72,8 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
     const copy = COPY[c.provider];
     return (
         <SettingsSection title={copy.title} subtitle={copy.subtitle}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                <Typography sx={{ flex: '1 1 240px', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography sx={{ flex: '1 1 240px', fontSize: 13, color: COLOR.text.secondary }}>
                     {c.connected
                         ? `Connected as ${c.account_name ?? c.account_id ?? 'your account'}${c.site_url ? ` · ${c.site_url}` : ''}`
                         : c.configured

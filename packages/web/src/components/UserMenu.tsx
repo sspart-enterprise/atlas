@@ -5,7 +5,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useCurrentUser, useLogout } from '../hooks/useAuth.js';
 import { InitialAvatar } from './InitialAvatar.js';
 
@@ -41,18 +41,18 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
                     alignItems: 'center',
                     justifyContent: compact ? 'center' : 'flex-start',
                     gap: '10px',
-                    px: 2,
-                    py: 1.5,
+                    px: 1,
+                    py: 0.75,
                     width: '100%',
                     borderRadius: '8px',
                     textAlign: 'left',
                     transition: 'all 150ms ease',
-                    '&:hover': { background: ATLAS_PALETTE.slate08 },
+                    '&:hover': { background: COLOR.neutral.bg },
                 }}
             >
                 <InitialAvatar
                     name={name}
-                    color={user?.accent_color || ATLAS_PALETTE.sideTextStrong}
+                    color={user?.accent_color || COLOR.text.primary}
                     size={28}
                     fontSize={13}
                     fontWeight={600}
@@ -63,7 +63,7 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
                             sx={{
                                 fontSize: 13,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.sideTextStrong,
+                                color: COLOR.text.primary,
                                 display: 'block',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -73,7 +73,7 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
                             {name}
                         </Typography>
                         <Typography
-                            sx={{ fontSize: 11, color: ATLAS_PALETTE.sideMuted, display: 'block' }}
+                            sx={{ fontSize: 11, color: COLOR.text.tertiary, display: 'block' }}
                         >
                             {user?.org_role === 'admin' ? 'Admin' : 'Member'}
                         </Typography>

@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface EmptyStateProps {
     /** A node, or a Material Symbols name. */
@@ -23,21 +23,21 @@ export function EmptyState({
 }: EmptyStateProps) {
     const border =
         variant === 'dashed'
-            ? `1.5px dashed ${ATLAS_PALETTE.slate12}`
-            : `1px solid ${ATLAS_PALETTE.slate10}`;
+            ? `1.5px dashed ${COLOR.border.base}`
+            : `1px solid ${COLOR.border.base}`;
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
                 border,
                 borderRadius: '16px',
-                px: 6,
-                py: 8,
+                px: 3,
+                py: 4,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 textAlign: 'center',
-                gap: 3,
+                gap: 1.5,
             }}
         >
             <Box
@@ -45,11 +45,11 @@ export function EmptyState({
                     width: 56,
                     height: 56,
                     borderRadius: '50%',
-                    background: ATLAS_PALETTE.slate06,
+                    background: COLOR.neutral.bg,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                 }}
             >
                 {typeof icon === 'string' ? (
@@ -65,8 +65,8 @@ export function EmptyState({
                     sx={{
                         fontSize: 18,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
-                        mb: 1,
+                        color: COLOR.text.primary,
+                        mb: 0.5,
                     }}
                 >
                     {title}
@@ -75,7 +75,7 @@ export function EmptyState({
                     <Typography
                         sx={{
                             fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             maxWidth: 480,
                             mx: 'auto',
                             lineHeight: 1.6,
@@ -86,7 +86,7 @@ export function EmptyState({
                 )}
             </Box>
             {actions && (
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', justifyContent: 'center' }}>
                     {actions}
                 </Box>
             )}

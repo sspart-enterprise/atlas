@@ -8,7 +8,7 @@ import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     project: IProject;
@@ -53,11 +53,11 @@ export function DefaultWorkflowCard({ project }: Props) {
     }
 
     return (
-        <Box sx={{ mb: 5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 0.5 }}>
+        <Box sx={{ mb: 2.5 }}>
+            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}>
                 Default workflow
             </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}>
                 New Tasks for this project start on this workflow when you submit them. You can
                 still pick another, or none, on the form. Jira imports use their source&apos;s
                 workflow instead.

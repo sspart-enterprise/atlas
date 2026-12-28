@@ -21,7 +21,8 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
-import { MOBILE_SHELL, ATLAS_PALETTE } from '../theme/tokens.js';
+import { MOBILE_SHELL } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -189,11 +190,11 @@ export function TaskNew() {
     return (
         <Box
             sx={{
-                px: { xs: 3, md: 8 },
-                py: 4,
+                px: { xs: 1.5, md: 4 },
+                py: 2,
                 pb: {
                     xs: `calc(${MOBILE_SHELL.bottomNavHeight + 72}px + env(safe-area-inset-bottom))`,
-                    md: 4,
+                    md: 2,
                 },
             }}
         >
@@ -210,19 +211,19 @@ export function TaskNew() {
 
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    p: 5,
+                    p: 2.5,
                 }}
             >
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        p: 2.5,
-                        mb: 4,
+                        gap: 1,
+                        p: 1.25,
+                        mb: 2,
                         background: 'rgba(0,185,255,.08)',
                         border: `1px solid rgba(0,185,255,.18)`,
                         borderRadius: '10px',
@@ -232,24 +233,24 @@ export function TaskNew() {
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, mt: 0.25 }}
+                        sx={{ fontSize: 18, color: COLOR.brand.fg, mt: 0.125 }}
                     >
                         tips_and_updates
                     </Box>
                     <Typography
-                        sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate80, lineHeight: 1.6 }}
+                        sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.6 }}
                     >
                         {taskNewBannerCopy(workflow?.name ?? null)}
                     </Typography>
                 </Box>
 
-                <Box sx={{ mb: 4 }}>
+                <Box sx={{ mb: 2 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
+                            color: COLOR.text.secondary,
+                            mb: 0.75,
                         }}
                     >
                         Title
@@ -273,25 +274,25 @@ export function TaskNew() {
                         sx={{
                             '& .MuiOutlinedInput-root': {
                                 fontSize: 14,
-                                background: ATLAS_PALETTE.white,
+                                background: COLOR.bg.elevated,
                             },
                         }}
                     />
                 </Box>
 
-                <Box sx={{ mb: 4 }}>
+                <Box sx={{ mb: 2 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
+                            color: COLOR.text.secondary,
+                            mb: 0.75,
                         }}
                     >
                         Description{' '}
                         <Box
                             component="span"
-                            sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                            sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                         >
                             — what you're trying to do, why it matters, anything the work needs to
                             know
@@ -313,7 +314,7 @@ export function TaskNew() {
                         sx={{
                             '& .MuiOutlinedInput-root': {
                                 fontSize: 13,
-                                background: ATLAS_PALETTE.white,
+                                background: COLOR.bg.elevated,
                             },
                         }}
                     />
@@ -323,8 +324,8 @@ export function TaskNew() {
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        gap: 4,
-                        mb: 4,
+                        gap: 2,
+                        mb: 2,
                     }}
                 >
                     <Box>
@@ -332,8 +333,8 @@ export function TaskNew() {
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75,
                             }}
                         >
                             Project
@@ -357,10 +358,10 @@ export function TaskNew() {
                                 }}
                                 onBlur={() => touch('project')}
                                 displayEmpty
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
+                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
                             >
                                 <MenuItem value="" disabled>
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>
+                                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                                         Choose a project…
                                     </Typography>
                                 </MenuItem>
@@ -372,13 +373,13 @@ export function TaskNew() {
                             </Select>
                             {showError('project') && (
                                 <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.error, mt: 0.5 }}
+                                    sx={{ fontSize: 11, color: COLOR.error.fg, mt: 0.25 }}
                                 >
                                     {showError('project')}
                                 </Typography>
                             )}
                             {readOnlyEverywhere && (
-                                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                     You can read your projects but not add Tasks to them. Ask a project
                                     admin for the member role.
                                 </Typography>
@@ -390,8 +391,8 @@ export function TaskNew() {
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75,
                             }}
                         >
                             Priority
@@ -404,7 +405,7 @@ export function TaskNew() {
                                 inputProps={{ 'aria-label': 'Priority' }}
                                 value={priority}
                                 onChange={(e) => setPriority(e.target.value as IssuePriority)}
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
+                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
                             >
                                 {PRIORITY_OPTIONS.map((p) => (
                                     <MenuItem key={p.value} value={p.value} sx={{ fontSize: 13 }}>
@@ -417,19 +418,19 @@ export function TaskNew() {
                 </Box>
 
                 {repos.length > 0 && (
-                    <Box sx={{ mb: 4 }}>
+                    <Box sx={{ mb: 2 }}>
                         <Typography
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75,
                             }}
                         >
                             Repos{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — what this Task changes
                             </Box>
@@ -439,25 +440,25 @@ export function TaskNew() {
                 )}
 
                 {projectId && repos.length === 0 && (
-                    <Alert severity="info" sx={{ mb: 4 }}>
+                    <Alert severity="info" sx={{ mb: 2 }}>
                         This project has no repos yet. Add one on the project&apos;s Repos tab
                         before creating a Task for it.
                     </Alert>
                 )}
 
-                <Box sx={{ mb: 4 }}>
+                <Box sx={{ mb: 2 }}>
                     <Typography
                         sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
+                            color: COLOR.text.secondary,
+                            mb: 0.75,
                         }}
                     >
                         Workflow{' '}
                         <Box
                             component="span"
-                            sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                            sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                         >
                             — starts on Submit; Save as draft never starts it
                         </Box>
@@ -468,7 +469,7 @@ export function TaskNew() {
                             value={workflowId}
                             onChange={(e) => setWorkflowChoice(e.target.value)}
                             displayEmpty
-                            sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
+                            sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
                         >
                             <MenuItem value="" sx={{ fontSize: 13 }}>
                                 None — save for later
@@ -486,8 +487,8 @@ export function TaskNew() {
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        gap: 4,
-                        mb: 4,
+                        gap: 2,
+                        mb: 2,
                     }}
                 >
                     <Box>
@@ -495,14 +496,14 @@ export function TaskNew() {
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75,
                             }}
                         >
                             Reporter{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — defaults to you
                             </Box>
@@ -512,7 +513,7 @@ export function TaskNew() {
                                 inputProps={{ 'aria-label': 'Reporter' }}
                                 value={reporterId}
                                 onChange={(e) => setReporterId(e.target.value)}
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
+                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
                             >
                                 <MenuItem value="OWNER" sx={{ fontSize: 13 }}>
                                     {ownerName} (Owner)
@@ -530,14 +531,14 @@ export function TaskNew() {
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
+                                color: COLOR.text.secondary,
+                                mb: 0.75,
                             }}
                         >
                             Assignee{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — who works it first
                             </Box>
@@ -555,7 +556,7 @@ export function TaskNew() {
                 </Box>
 
                 {!isMobile && (
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                         <Button
                             variant="outlined"
                             onClick={() => void submit('draft')}
@@ -573,7 +574,7 @@ export function TaskNew() {
                             sx={{
                                 textTransform: 'none',
                                 fontFamily: '"Inter", system-ui, sans-serif',
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                             }}
                         >
                             Cancel
@@ -609,13 +610,13 @@ export function TaskNew() {
                         left: 0,
                         right: 0,
                         bottom: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
-                        bgcolor: ATLAS_PALETTE.white,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        px: 3,
-                        py: 2,
+                        bgcolor: COLOR.bg.elevated,
+                        borderTop: `1px solid ${COLOR.border.base}`,
+                        px: 1.5,
+                        py: 1,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
+                        gap: 1,
                         zIndex: 10,
                     }}
                 >
@@ -637,7 +638,7 @@ export function TaskNew() {
                         sx={{
                             textTransform: 'none',
                             fontFamily: '"Inter", system-ui, sans-serif',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         Cancel
@@ -660,8 +661,8 @@ export function TaskNew() {
                             textTransform: 'none',
                             fontFamily: '"Inter", system-ui, sans-serif',
                             flex: 1,
-                            bgcolor: ATLAS_PALETTE.green,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                            bgcolor: COLOR.brand.fill,
+                            '&:hover': { bgcolor: COLOR.brand.fillHover },
                         }}
                     >
                         Submit

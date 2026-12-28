@@ -22,7 +22,8 @@ import {
 import type { AnalyticsWindow, IAnalyticsDelivery, IssuePriority } from '@atlas/shared';
 import { getStatusLabel } from '@atlas/shared';
 import { useAnalyticsDelivery } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatSpan } from '../../utils/time.js';
 import {
@@ -53,10 +54,10 @@ const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 
 const HEAD_SX = {
     fontSize: 11.5,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary,
     whiteSpace: 'nowrap' as const,
 };
-const NUM_SX = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
+const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
 function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }) {
     const u = d.period.bucket;
@@ -124,8 +125,8 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
                 />
             </TileGrid>
 
-            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gap: { xs: 1.5, md: 2 } }}>
-                <Typography id="delivery-flow-quality" component="h3" sx={{ fontSize: 14, fontWeight: 700, color: ATLAS_PALETTE.slate }}>
+            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gap: { xs: 0.75, md: 1 } }}>
+                <Typography id="delivery-flow-quality" component="h3" sx={{ fontSize: 14, fontWeight: 700, color: COLOR.text.primary }}>
                     Flow and quality
                 </Typography>
                 <TileGrid cols={5}>
@@ -188,7 +189,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const sourceTotal = d.source_mix.jira + d.source_mix.native;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
             <Tiles d={d} window={window} />
 
             <CardGrid>
@@ -205,8 +206,8 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                 <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
                                 <Tooltip {...TOOLTIP_STYLE} />
                                 <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="tasks" name="Tasks" stackId="k" fill={CHART_COLORS.task} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="sub_tasks" name="Sub-tasks" stackId="k" fill={CHART_COLORS.subTask} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                                <Bar dataKey="tasks" name="Tasks" stackId="k" fill={CHART_COLORS.task} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
+                                <Bar dataKey="sub_tasks" name="Sub-tasks" stackId="k" fill={CHART_COLORS.subTask} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
                             </BarChart>
                         </ResponsiveContainer>
                     ) : (
@@ -226,7 +227,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                 <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
                                 <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={hourTick} />
                                 <Tooltip {...TOOLTIP_STYLE} cursor={{ stroke: CHART_COLORS.rail }} formatter={hoursTooltip} />
-                                <Line type="linear" dataKey="cycle_h" name="Median cycle time" stroke={CHART_COLORS.task} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: ATLAS_PALETTE.white, fill: CHART_COLORS.task }} activeDot={{ r: 6, strokeWidth: 2, stroke: ATLAS_PALETTE.white, fill: CHART_COLORS.task }} connectNulls={false} />
+                                <Line type="linear" dataKey="cycle_h" name="Median cycle time" stroke={CHART_COLORS.task} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: COLOR.bg.elevated, fill: CHART_COLORS.task }} activeDot={{ r: 6, strokeWidth: 2, stroke: COLOR.bg.elevated, fill: CHART_COLORS.task }} connectNulls={false} />
                             </LineChart>
                         </ResponsiveContainer>
                     ) : (
@@ -323,7 +324,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     sub={`Tasks open now, oldest first, aged from their first In progress. Past ${formatSpan(d.wip.aging_after_s)} counts as aging.`}
                 />
                 {d.wip.oldest.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No Tasks are in progress, waiting or in review right now.</Typography>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No Tasks are in progress, waiting or in review right now.</Typography>
                 ) : (
                     <Box component="ul" aria-label="Oldest work in progress" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {d.wip.oldest.map((w) => {
@@ -335,23 +336,23 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: { xs: '1fr auto', sm: '88px 1fr auto auto' },
-                                        gap: { xs: 0.5, sm: 2 },
+                                        gap: { xs: 0.25, sm: 1 },
                                         alignItems: 'baseline',
-                                        py: 1.25,
-                                        borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
+                                        py: 0.625,
+                                        borderTop: `1px solid ${COLOR.border.base}`,
                                         '&:first-of-type': { borderTop: 'none' },
                                     }}
                                 >
-                                    <Box component={RouterLink} to={itemPath('task', w.id)} sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, color: ATLAS_PALETTE.brandBlue, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                    <Box component={RouterLink} to={itemPath('task', w.id)} sx={{ fontFamily: font.mono, fontSize: 12.5, color: COLOR.brand.fg, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                         {w.id}
                                     </Box>
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, gridColumn: { xs: '1 / -1', sm: 'auto' }, gridRow: { xs: 2, sm: 'auto' }, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary, gridColumn: { xs: '1 / -1', sm: 'auto' }, gridRow: { xs: 2, sm: 'auto' }, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         {w.title}
                                     </Typography>
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, display: { xs: 'none', sm: 'block' } }}>
+                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, display: { xs: 'none', sm: 'block' } }}>
                                         {getStatusLabel(w.status)}
                                     </Typography>
-                                    <Typography sx={{ ...NUM_SX, color: aging ? ATLAS_PALETTE.warnFg : ATLAS_PALETTE.slate80, fontWeight: aging ? 600 : 400 }}>
+                                    <Typography sx={{ ...NUM_SX, color: aging ? COLOR.warning.text : COLOR.text.secondary, fontWeight: aging ? 600 : 400 }}>
                                         {formatSpan(w.age_s)}
                                         {aging ? ' · aging' : ''}
                                     </Typography>
@@ -365,7 +366,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
             <Card>
                 <ChartTitle title="By project" sub="Tasks shipped in this window per project, with their median cycle and lead time. Open a project for its cost breakdown." />
                 {d.by_project.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No project shipped a Task in this window.</Typography>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No project shipped a Task in this window.</Typography>
                 ) : (
                     <TableScroll label="Delivery by project">
                         <Table size="small" aria-label="Delivery by project" sx={{ minWidth: 420 }}>
@@ -381,7 +382,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                 {d.by_project.map((p) => (
                                     <TableRow key={p.project_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/analytics/project/${p.project_id}`)}>
                                         <TableCell>
-                                            <Box component={RouterLink} to={`/analytics/project/${p.project_id}`} onClick={stopRowClick} sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                            <Box component={RouterLink} to={`/analytics/project/${p.project_id}`} onClick={stopRowClick} sx={{ color: COLOR.text.primary, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                                 {p.project_name}
                                             </Box>
                                         </TableCell>

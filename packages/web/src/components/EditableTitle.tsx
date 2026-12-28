@@ -6,7 +6,7 @@ import IconButton from '@mui/material/IconButton';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { PAGE_TITLE_SX } from './PageHeader.js';
 
 interface Props {
@@ -57,7 +57,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
 
     if (editing) {
         return (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}>
                 <TextField
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -71,7 +71,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                             sx: {
                                 fontSize: PAGE_TITLE_SX.fontSize,
                                 fontWeight: 700,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 lineHeight: 1.2,
                                 fontFamily: '"Inter", system-ui, sans-serif',
                             },
@@ -83,7 +83,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                     onClick={() => void save()}
                     disabled={saving || !draft.trim()}
                     aria-label="Save title"
-                    sx={{ color: ATLAS_PALETTE.brandBlue }}
+                    sx={{ color: COLOR.brand.fg }}
                 >
                     <CheckRounded sx={{ fontSize: 22 }} />
                 </IconButton>
@@ -92,7 +92,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                     onClick={cancel}
                     disabled={saving}
                     aria-label="Cancel title edit"
-                    sx={{ color: ATLAS_PALETTE.slate60 }}
+                    sx={{ color: COLOR.text.secondary }}
                 >
                     <CloseRounded sx={{ fontSize: 22 }} />
                 </IconButton>
@@ -105,7 +105,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.5,
+                gap: 0.75,
                 minWidth: 0,
                 flex: 1,
                 '&:hover .edit-affordance, & .edit-affordance:focus-visible': { opacity: 1 },
@@ -130,8 +130,8 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                 sx={{
                     opacity: 0,
                     transition: 'opacity 120ms ease',
-                    color: ATLAS_PALETTE.slate40,
-                    '&:hover': { color: ATLAS_PALETTE.slate },
+                    color: COLOR.text.secondary,
+                    '&:hover': { color: COLOR.text.primary },
                 }}
                 aria-label="Edit title"
             >

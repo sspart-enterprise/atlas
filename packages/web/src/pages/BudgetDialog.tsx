@@ -43,7 +43,7 @@ export function BudgetDialog({ budget, onClose }: { budget: IBudget | null; onCl
         <Dialog open onClose={onClose} fullWidth maxWidth="xs">
             <DialogTitle>{budget ? 'Edit budget' : 'Add budget'}</DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
                     <TextField
                         select
                         label="For"

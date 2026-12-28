@@ -29,7 +29,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
@@ -47,8 +48,8 @@ type View = 'kind' | 'form' | 'saved';
 const SECTION_LABEL_SX = {
     fontSize: 12,
     fontWeight: 500,
-    color: ATLAS_PALETTE.slate,
-    mb: 1.5,
+    color: COLOR.text.primary,
+    mb: 0.75,
     display: 'block',
 };
 
@@ -393,28 +394,28 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                     tabIndex: -1,
                     sx: {
                         borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
+                        bgcolor: COLOR.bg.elevated,
                         boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: 2,
+                        m: 1,
                     },
                 },
             }}
         >
             {/* Header */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
                 {view !== 'saved' ? (
                     <Box
                         sx={{
                             width: 36,
                             height: 36,
                             borderRadius: '10px',
-                            bgcolor: ATLAS_PALETTE.cloud,
+                            bgcolor: COLOR.neutral.bg,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                         }}
                     >
-                        <VpnKeyOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 18 }} />
+                        <VpnKeyOutlined sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
                     </Box>
                 ) : (
                     <Box
@@ -428,7 +429,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             justifyContent: 'center',
                         }}
                     >
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
+                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
                     </Box>
                 )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -444,7 +445,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                   : 'Add Personal Access Token')}
                         {view === 'saved' && 'Credential saved'}
                     </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                         {view === 'kind' && 'Pick the credential type your git host supports.'}
                         {view === 'form' &&
                             (chosenKind === 'app'
@@ -455,7 +456,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 </Box>
             </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
+            <Box sx={{ p: 2.5, pt: 2 }}>
                 {view === 'kind' && (
                     <>
                         <Typography sx={SECTION_LABEL_SX}>Credential type</Typography>
@@ -467,70 +468,70 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 sx={{
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    gap: 2,
+                                    gap: 1,
                                 }}
                             >
                                 <FormControlLabel
                                     value="pat"
-                                    control={<Radio sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                                    control={<Radio sx={{ color: COLOR.brand.fg }} />}
                                     label={
                                         <Box>
                                             <Typography
                                                 sx={{
                                                     fontSize: 13,
                                                     fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                 }}
                                             >
                                                 Personal Access Token
                                             </Typography>
                                             <Typography
-                                                sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}
+                                                sx={{ fontSize: 11, color: COLOR.text.secondary }}
                                             >
                                                 GitHub · GitLab · any git host
                                             </Typography>
                                         </Box>
                                     }
                                     sx={{
-                                        border: `1px solid ${chosenKind === 'pat' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
+                                        border: `1px solid ${chosenKind === 'pat' ? COLOR.brand.mark : COLOR.border.base}`,
                                         borderRadius: '10px',
                                         m: 0,
-                                        p: 2.5,
+                                        p: 1.25,
                                         bgcolor:
                                             chosenKind === 'pat'
-                                                ? ATLAS_PALETTE.slate06
+                                                ? COLOR.neutral.bg
                                                 : 'transparent',
                                     }}
                                 />
                                 <FormControlLabel
                                     value="app"
-                                    control={<Radio sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                                    control={<Radio sx={{ color: COLOR.brand.fg }} />}
                                     label={
                                         <Box>
                                             <Typography
                                                 sx={{
                                                     fontSize: 13,
                                                     fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    color: COLOR.text.primary,
                                                 }}
                                             >
                                                 GitHub App
                                             </Typography>
                                             <Typography
-                                                sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}
+                                                sx={{ fontSize: 11, color: COLOR.text.secondary }}
                                             >
                                                 Commits &amp; PRs authored as a bot identity
                                             </Typography>
                                         </Box>
                                     }
                                     sx={{
-                                        border: `1px solid ${chosenKind === 'app' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
+                                        border: `1px solid ${chosenKind === 'app' ? COLOR.brand.mark : COLOR.border.base}`,
                                         borderRadius: '10px',
                                         m: 0,
-                                        p: 2.5,
+                                        p: 1.25,
                                         bgcolor:
                                             chosenKind === 'app'
-                                                ? ATLAS_PALETTE.slate06
+                                                ? COLOR.neutral.bg
                                                 : 'transparent',
                                     }}
                                 />
@@ -538,11 +539,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                         </RadioGroup>
 
                         <Alert
-                            icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                            icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                             sx={{
-                                mt: 4,
-                                bgcolor: ATLAS_PALETTE.cloud,
-                                color: ATLAS_PALETTE.slate,
+                                mt: 2,
+                                bgcolor: COLOR.neutral.bg,
+                                color: COLOR.text.primary,
                                 fontSize: 12,
                                 '& .MuiAlert-message': { fontSize: 12 },
                             }}
@@ -551,10 +552,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             scope.
                         </Alert>
 
-                        <Box sx={{ mt: 5, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <Button
                                 onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                             >
                                 Cancel
                             </Button>
@@ -578,8 +579,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             sx={{
                                 display: 'grid',
                                 gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                gap: { xs: 4, md: 3 },
-                                mb: 3,
+                                gap: { xs: 2, md: 1.5 },
+                                mb: 1.5,
                             }}
                         >
                             <FormControl fullWidth size="small">
@@ -593,7 +594,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 >
                                     <MenuItem value="github">
                                         <Box
-                                            sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+                                            sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                         >
                                             <GitHubIcon sx={{ fontSize: 16 }} />
                                             GitHub
@@ -635,7 +636,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
                                 helperText="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
-                                sx={{ mb: 3 }}
+                                sx={{ mb: 1.5 }}
                             />
                         )}
 
@@ -663,7 +664,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                           ? `An HTTP access token from ${settings.bitbucket_dc_host} (personal, project or repository) with Repository write permission.`
                                           : TOKEN_COPY[host].helper
                                 }
-                                sx={{ mb: 3 }}
+                                sx={{ mb: 1.5 }}
                                 slotProps={{
                                     input: {
                                         // Read-only while showing a freshly-revealed
@@ -699,20 +700,20 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                         {chosenKind === 'app' && (
                             <>
-                                <Box sx={{ mb: 3 }}>
+                                <Box sx={{ mb: 1.5 }}>
                                     <Typography
-                                        variant="caption"
+                                        variant='caption2'
                                         sx={{
                                             display: 'block',
-                                            color: ATLAS_PALETTE.slate60,
-                                            mb: 1,
+                                            color: COLOR.text.secondary,
+                                            mb: 0.5,
                                         }}
                                     >
                                         App files{mode.kind === 'edit' ? '' : ' *'}
                                     </Typography>
                                     <Stack
                                         direction="row"
-                                        spacing={2}
+                                        spacing={1}
                                         sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                                     >
                                         <Button
@@ -750,8 +751,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             <Typography
                                                 sx={{
                                                     fontSize: 12,
-                                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                                    color: ATLAS_PALETTE.slate,
+                                                    fontFamily: font.mono,
+                                                    color: COLOR.text.primary,
                                                 }}
                                             >
                                                 {botInfo.names.join(' · ')}
@@ -761,7 +762,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     {botInfoError && (
                                         <Typography
                                             role="alert"
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}
+                                            sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.5 }}
                                         >
                                             {botInfoError}
                                         </Typography>
@@ -769,8 +770,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     <Typography
                                         sx={{
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 1,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.5,
                                         }}
                                     >
                                         Select both files from the bot info folder (app-config.json
@@ -789,13 +790,13 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     onChange={(e) => setInstallOwner(e.target.value)}
                                     placeholder="sspartorg"
                                     helperText="GitHub user or org the App is installed on."
-                                    sx={{ mb: 3 }}
+                                    sx={{ mb: 1.5 }}
                                 />
-                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 2, mb: 1 }}>
+                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 1, mb: 0.5 }}>
                                     Human attribution (optional)
                                 </Typography>
                                 <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 2 }}
+                                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1 }}
                                 >
                                     When set, commits get a Co-Authored-By trailer and PRs are
                                     assigned to you. Bot stays as the primary author.
@@ -804,8 +805,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                        gap: { xs: 3, md: 2 },
-                                        mb: 3,
+                                        gap: { xs: 1.5, md: 1 },
+                                        mb: 1.5,
                                     }}
                                 >
                                     <TextField
@@ -836,18 +837,18 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     onChange={(e) => setHumanGhLogin(e.target.value)}
                                     placeholder="sspartorg"
                                     helperText="Used for --assignee and Requested-By: @<login> in the PR body."
-                                    sx={{ mb: 3 }}
+                                    sx={{ mb: 1.5 }}
                                 />
                             </>
                         )}
 
                         {chosenKind === 'pat' && (
                             <>
-                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 2, mb: 1 }}>
+                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 1, mb: 0.5 }}>
                                     Commit identity (optional)
                                 </Typography>
                                 <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 2 }}
+                                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1 }}
                                 >
                                     Set both to author commits made under this credential as you.
                                     Leave blank and commits fall back to this machine&apos;s git
@@ -857,8 +858,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                        gap: { xs: 3, md: 2 },
-                                        mb: 3,
+                                        gap: { xs: 1.5, md: 1 },
+                                        mb: 1.5,
                                     }}
                                 >
                                     <TextField
@@ -892,14 +893,14 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             onChange={(e) => setScope(e.target.value)}
                             placeholder="acme/*, mantra-*"
                             helperText="Comma-separated — used for the project picker."
-                            sx={{ mb: 3 }}
+                            sx={{ mb: 1.5 }}
                         />
 
                         <Alert
-                            icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                            icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
                             sx={{
-                                bgcolor: ATLAS_PALETTE.cloud,
-                                color: ATLAS_PALETTE.slate,
+                                bgcolor: COLOR.neutral.bg,
+                                color: COLOR.text.primary,
                                 fontSize: 12,
                                 '& .MuiAlert-message': { fontSize: 12 },
                             }}
@@ -910,10 +911,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     <Box
                                         component="code"
                                         sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
+                                            bgcolor: COLOR.bg.elevated,
+                                            border: `1px solid ${COLOR.border.base}`,
+                                            px: 0.375,
+                                            py: 0.125,
                                             borderRadius: '4px',
                                             fontFamily: '"JetBrains Mono", monospace',
                                             fontSize: 11,
@@ -932,10 +933,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     <Box
                                         component="code"
                                         sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
+                                            bgcolor: COLOR.bg.elevated,
+                                            border: `1px solid ${COLOR.border.base}`,
+                                            px: 0.375,
+                                            py: 0.125,
                                             borderRadius: '4px',
                                             fontFamily: '"JetBrains Mono", monospace',
                                             fontSize: 11,
@@ -946,10 +947,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     <Box
                                         component="code"
                                         sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
+                                            bgcolor: COLOR.bg.elevated,
+                                            border: `1px solid ${COLOR.border.base}`,
+                                            px: 0.375,
+                                            py: 0.125,
                                             borderRadius: '4px',
                                             fontFamily: '"JetBrains Mono", monospace',
                                             fontSize: 11,
@@ -963,7 +964,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                         </Alert>
 
                         {error != null && error !== '' && (
-                            <Box sx={{ mt: 3 }}>
+                            <Box sx={{ mt: 1.5 }}>
                                 <ApiErrorAlert
                                     error={error}
                                     contextLabel="Couldn't save credential"
@@ -973,20 +974,20 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                         <Box
                             sx={{
-                                mt: 4,
+                                mt: 2,
                                 display: 'flex',
                                 flexDirection: { xs: 'column', sm: 'row' },
                                 alignItems: { xs: 'stretch', sm: 'center' },
                                 justifyContent: 'space-between',
-                                gap: 2,
+                                gap: 1,
                             }}
                         >
                             <Box
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 1,
-                                    color: ATLAS_PALETTE.slate60,
+                                    gap: 0.5,
+                                    color: COLOR.text.secondary,
                                     fontSize: 11,
                                 }}
                             >
@@ -996,7 +997,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             <Box
                                 sx={{
                                     display: 'flex',
-                                    gap: 2,
+                                    gap: 1,
                                     justifyContent: { xs: 'flex-end', sm: 'flex-start' },
                                 }}
                             >
@@ -1007,7 +1008,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         onClick={handleClose}
                                         sx={{
                                             textTransform: 'none',
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                         }}
                                         disabled={isPending}
                                     >
@@ -1019,11 +1020,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         onClick={() => setView('kind')}
                                         sx={{
                                             textTransform: 'none',
-                                            color: ATLAS_PALETTE.slate60,
+                                            color: COLOR.text.secondary,
                                         }}
                                         disabled={isPending}
                                     >
-                                        <ArrowBack sx={{ fontSize: 16, mr: 1 }} />
+                                        <ArrowBack sx={{ fontSize: 16, mr: 0.5 }} />
                                         Back
                                     </Button>
                                 )}
@@ -1055,10 +1056,10 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 {view === 'saved' && savedCred && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
+                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
                             sx={{
                                 bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 '& .MuiAlert-message': { fontSize: 12 },
                             }}
                         >
@@ -1068,8 +1069,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                         <Box
                             sx={{
-                                mt: 4,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                mt: 2,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '10px',
                                 overflow: 'hidden',
                             }}
@@ -1104,19 +1105,19 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: '160px 1fr',
-                                        px: 3,
-                                        py: 2,
+                                        px: 1.5,
+                                        py: 1,
                                         borderBottom:
                                             i < arr.length - 1
-                                                ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                                ? `1px solid ${COLOR.border.base}`
                                                 : 'none',
                                         bgcolor:
                                             i % 2 === 0
-                                                ? ATLAS_PALETTE.white
-                                                : ATLAS_PALETTE.slate08,
+                                                ? COLOR.bg.elevated
+                                                : COLOR.neutral.bg,
                                     }}
                                 >
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                         {k}
                                     </Typography>
                                     <Typography
@@ -1126,7 +1127,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                                     ? '"JetBrains Mono", monospace'
                                                     : 'inherit',
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                         }}
                                     >
                                         {v}
@@ -1135,11 +1136,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             ))}
                         </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             {mode.kind === 'add' && (
                                 <Button
                                     onClick={resetForAddAnother}
-                                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                                 >
                                     Add another
                                 </Button>

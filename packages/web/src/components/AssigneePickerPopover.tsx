@@ -6,7 +6,7 @@ import ListSubheader from '@mui/material/ListSubheader';
 import type { SdlcRole } from '@atlas/shared';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { agentSubtitle } from '../pages/agents/agentViewModel.js';
 import { InitialAvatar } from './InitialAvatar.js';
 import type { AgentSummary } from '../api/types.js';
@@ -36,7 +36,7 @@ export function AssigneePickerPopover({
     const { data: agents = [] } = useAgents();
     const currentUser = useCurrentUser();
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
     const activeAgents = agents.filter((w: AgentSummary) => w.status === 'active');
     const suggested = suggestedRole ? activeAgents.filter((w) => w.role_id === suggestedRole) : [];
@@ -49,7 +49,7 @@ export function AssigneePickerPopover({
                 onAssign(w.id);
                 onClose();
             }}
-            sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.5 }}
+            sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75 }}
         >
             <Initial name={w.name} color={w.accent_color} />
             <Box sx={{ flex: 1 }}>
@@ -63,7 +63,7 @@ export function AssigneePickerPopover({
                 >
                     {w.name}
                 </Typography>
-                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, lineHeight: 1.3 }}>
+                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, lineHeight: 1.3 }}>
                     AI · {agentSubtitle(w)}
                 </Typography>
             </Box>
@@ -72,14 +72,14 @@ export function AssigneePickerPopover({
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
+                    sx={{ fontSize: 18, color: COLOR.brand.fg }}
                 >
                     check
                 </Box>
             )}
         </MenuItem>
     );
-    const subheaderSx = { fontSize: 11, lineHeight: 2.5, color: ATLAS_PALETTE.slate60 };
+    const subheaderSx = { fontSize: 11, lineHeight: 2.5, color: COLOR.text.secondary };
 
     return (
         <Menu
@@ -91,12 +91,12 @@ export function AssigneePickerPopover({
             slotProps={{
                 paper: {
                     sx: {
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '10px',
                         boxShadow: '0 12px 32px rgba(0,0,14,.12)',
                         minWidth: 220,
-                        mt: 1,
+                        mt: 0.5,
                     },
                 },
             }}
@@ -112,10 +112,10 @@ export function AssigneePickerPopover({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 2,
-                    py: 1.5,
+                    gap: 1,
+                    py: 0.75,
                     fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                 }}
             >
                 <Initial name={ownerName} color={ownerAccent} />
@@ -131,7 +131,7 @@ export function AssigneePickerPopover({
                         {ownerName}
                     </Typography>
                     <Typography
-                        sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, lineHeight: 1.3 }}
+                        sx={{ fontSize: 11, color: COLOR.text.secondary, lineHeight: 1.3 }}
                     >
                         Owner
                     </Typography>
@@ -141,7 +141,7 @@ export function AssigneePickerPopover({
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
+                        sx={{ fontSize: 18, color: COLOR.brand.fg }}
                     >
                         check
                     </Box>

@@ -18,7 +18,7 @@ import Check from '@mui/icons-material/Check';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import type { api, FsListResponse } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -195,14 +195,14 @@ export function FolderPicker(props: Props) {
                 <CircularProgress
                     size={14}
                     aria-label="Checking folder"
-                    sx={{ color: ATLAS_PALETTE.slate40 }}
+                    sx={{ color: COLOR.text.secondary }}
                 />
             );
         }
         if (stat === 'exists') {
             return (
                 <Tooltip title="Folder exists">
-                    <Check sx={{ fontSize: 18, color: ATLAS_PALETTE.success }} />
+                    <Check sx={{ fontSize: 18, color: COLOR.success.fg }} />
                 </Tooltip>
             );
         }
@@ -211,7 +211,7 @@ export function FolderPicker(props: Props) {
                 <Tooltip
                     title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}
                 >
-                    <ErrorOutline sx={{ fontSize: 18, color: ATLAS_PALETTE.orange }} />
+                    <ErrorOutline sx={{ fontSize: 18, color: COLOR.warning.fg }} />
                 </Tooltip>
             );
         }
@@ -226,7 +226,7 @@ export function FolderPicker(props: Props) {
                 display: 'flex',
                 flexDirection: { xs: 'column', sm: 'row' },
                 alignItems: { xs: 'stretch', sm: 'stretch' },
-                gap: 1.5,
+                gap: 0.75,
                 flex: fullWidth ? 1 : undefined,
             }}
         >
@@ -245,7 +245,7 @@ export function FolderPicker(props: Props) {
                 slotProps={{
                     input: {
                         endAdornment: statAdornment ? (
-                            <Box sx={{ display: 'flex', alignItems: 'center', mr: 0.5 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', mr: 0.25 }}>
                                 {statAdornment}
                             </Box>
                         ) : null,
@@ -265,12 +265,12 @@ export function FolderPicker(props: Props) {
                     sx={{
                         textTransform: 'none',
                         fontWeight: 500,
-                        color: ATLAS_PALETTE.brandBlue,
-                        borderColor: ATLAS_PALETTE.brandBlue,
+                        color: COLOR.brand.fg,
+                        borderColor: COLOR.brand.mark,
                         whiteSpace: 'nowrap',
                         '&:hover': {
                             bgcolor: 'rgba(0,122,201,.06)',
-                            borderColor: ATLAS_PALETTE.brandBlue,
+                            borderColor: COLOR.brand.mark,
                         },
                     }}
                 >
@@ -291,21 +291,21 @@ export function FolderPicker(props: Props) {
                                 maxHeight: 480,
                                 display: 'flex',
                                 flexDirection: 'column',
-                                mt: 1,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                mt: 0.5,
+                                border: `1px solid ${COLOR.border.base}`,
                             },
                         },
                     }}
                 >
                     <Box
                         sx={{
-                            px: 2,
-                            py: 1.5,
+                            px: 1,
+                            py: 0.75,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            gap: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
+                            bgcolor: COLOR.neutral.bg,
                         }}
                     >
                         <Tooltip title="Up">
@@ -335,7 +335,7 @@ export function FolderPicker(props: Props) {
                                 flex: 1,
                                 fontFamily: MONO,
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate70,
+                                color: COLOR.text.secondary,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
@@ -361,11 +361,11 @@ export function FolderPicker(props: Props) {
                         ) : listError ? (
                             <Box
                                 sx={{
-                                    p: 3,
-                                    color: ATLAS_PALETTE.orange,
+                                    p: 1.5,
+                                    color: COLOR.warning.fg,
                                     fontSize: 13,
                                     display: 'flex',
-                                    gap: 1,
+                                    gap: 0.5,
                                     alignItems: 'center',
                                 }}
                             >
@@ -375,8 +375,8 @@ export function FolderPicker(props: Props) {
                         ) : listing && listing.entries.length === 0 ? (
                             <Box
                                 sx={{
-                                    p: 3,
-                                    color: ATLAS_PALETTE.slate60,
+                                    p: 1.5,
+                                    color: COLOR.text.secondary,
                                     fontSize: 13,
                                     textAlign: 'center',
                                 }}
@@ -390,8 +390,8 @@ export function FolderPicker(props: Props) {
                                         key={entry.name}
                                         onClick={() => void descendInto(entry.name)}
                                         sx={{
-                                            py: 0.75,
-                                            '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                                            py: 0.375,
+                                            '&:hover': { bgcolor: COLOR.neutral.bg },
                                         }}
                                     >
                                         <ListItemIcon sx={{ minWidth: 32 }}>
@@ -399,14 +399,14 @@ export function FolderPicker(props: Props) {
                                                 <StorageOutlined
                                                     sx={{
                                                         fontSize: 18,
-                                                        color: ATLAS_PALETTE.slate60,
+                                                        color: COLOR.text.secondary,
                                                     }}
                                                 />
                                             ) : (
                                                 <FolderOutlined
                                                     sx={{
                                                         fontSize: 18,
-                                                        color: ATLAS_PALETTE.brandBlue,
+                                                        color: COLOR.brand.fg,
                                                     }}
                                                 />
                                             )}
@@ -418,7 +418,7 @@ export function FolderPicker(props: Props) {
                                                     sx: {
                                                         fontFamily: MONO,
                                                         fontSize: 13,
-                                                        color: ATLAS_PALETTE.slate,
+                                                        color: COLOR.text.primary,
                                                     },
                                                 },
                                             }}
@@ -431,19 +431,19 @@ export function FolderPicker(props: Props) {
 
                     <Box
                         sx={{
-                            px: 2,
-                            py: 1.5,
+                            px: 1,
+                            py: 0.75,
                             display: 'flex',
                             justifyContent: 'flex-end',
-                            gap: 1,
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            gap: 0.5,
+                            borderTop: `1px solid ${COLOR.border.base}`,
+                            bgcolor: COLOR.neutral.bg,
                         }}
                     >
                         <Button
                             size="small"
                             onClick={handleClose}
-                            sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate70 }}
+                            sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                         >
                             Cancel
                         </Button>
@@ -454,9 +454,9 @@ export function FolderPicker(props: Props) {
                             onClick={useThisFolder}
                             sx={{
                                 textTransform: 'none',
-                                bgcolor: ATLAS_PALETTE.brandBlue,
+                                bgcolor: COLOR.brand.fill,
                                 '&:hover': {
-                                    bgcolor: ATLAS_PALETTE.brandBlue,
+                                    bgcolor: COLOR.brand.fill,
                                     filter: 'brightness(.95)',
                                 },
                             }}

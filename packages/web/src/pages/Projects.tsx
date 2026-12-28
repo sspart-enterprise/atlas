@@ -11,7 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import AddRounded from '@mui/icons-material/AddRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -238,7 +238,7 @@ export function Projects() {
     // A failed load is not "No projects yet."
     if (paged.isError && !paged.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <ApiErrorAlert
                     error={paged.error}
                     contextLabel="Could not load projects"
@@ -284,7 +284,7 @@ export function Projects() {
             {totalProjects === 0 && allProjectsForEmpty.length === 0 ? (
                 <ProjectsEmptyState onNewProject={() => setNewProjectOpen(true)} />
             ) : (
-                <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+                <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                     {/* Header */}
                     <PageHeader
                         icon="folder_open"
@@ -314,7 +314,7 @@ export function Projects() {
                     />
 
                     {/* Filter chips */}
-                    <Box sx={{ mt: 5, display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+                    <Box sx={{ mt: 2.5, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                         <ProjectFilterChips value={filter} onChange={setFilter} counts={counts} />
                         {teamOptions.length > 0 && (
                             <FormControl size="small" sx={{ minWidth: 160 }}>
@@ -338,14 +338,14 @@ export function Projects() {
                     </Box>
 
                     {/* Cards or Table */}
-                    <Box sx={{ mt: 6 }}>
+                    <Box sx={{ mt: 3 }}>
                         {view === 'cards' || isMobileLayout ? (
                             filteredProjects.length === 0 ? (
                                 <Box
                                     sx={{
-                                        py: 16,
+                                        py: 8,
                                         textAlign: 'center',
-                                        color: ATLAS_PALETTE.slate40,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     No projects match this filter.
@@ -361,7 +361,7 @@ export function Projects() {
                                             sm: 'repeat(2, minmax(0, 1fr))',
                                             lg: 'repeat(3, minmax(0, 1fr))',
                                         },
-                                        gap: 6,
+                                        gap: 3,
                                     }}
                                 >
                                     {filteredProjects.map((p) => (
@@ -399,11 +399,11 @@ export function Projects() {
                     {totalProjects > limit && !categoryFilter && (
                         <Box
                             sx={{
-                                mt: 6,
+                                mt: 3,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                gap: 3,
+                                gap: 1.5,
                                 flexWrap: 'wrap',
                             }}
                         >
@@ -411,13 +411,13 @@ export function Projects() {
                                 sx={{
                                     fontFamily: MONO_FONT,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 Showing {(page - 1) * limit + 1}–
                                 {Math.min(page * limit, totalProjects)} of {totalProjects}
                             </Typography>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                                 <FormControl size="small" sx={{ minWidth: 110 }}>
                                     <InputLabel id="projects-rows-per-page">Rows</InputLabel>
                                     <Select

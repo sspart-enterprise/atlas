@@ -16,7 +16,7 @@ import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useImportWorkflow } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -69,11 +69,11 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
 
     return (
         <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>Import workflow</DialogTitle>
+            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>Import workflow</DialogTitle>
             <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
             >
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     Upload a workflow bundle exported from Atlas. Its sub-workflows are created with
                     it, and any agent it uses that you don&apos;t have is installed from the bundle.
                     Agents you already have are used as they are.
@@ -100,16 +100,16 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                         if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click();
                     }}
                     sx={{
-                        border: `2px dashed ${ATLAS_PALETTE.slate10}`,
+                        border: `2px dashed ${COLOR.border.base}`,
                         borderRadius: 2,
-                        p: 4,
+                        p: 2,
                         textAlign: 'center',
                         cursor: 'pointer',
-                        '&:hover': { borderColor: ATLAS_PALETTE.slate60 },
+                        '&:hover': { borderColor: COLOR.border.strong },
                     }}
                 >
-                    <FileUploadRounded sx={{ fontSize: 36, color: ATLAS_PALETTE.slate60, mb: 1 }} />
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>
+                    <FileUploadRounded sx={{ fontSize: 36, color: COLOR.text.secondary, mb: 0.5 }} />
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         {file ? file.name : 'Click to choose a .zip file'}
                     </Typography>
                 </Box>
@@ -125,7 +125,7 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                     <Alert severity="error">{importWorkflow.error.message}</Alert>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={pending}>
                     Cancel
                 </Button>
@@ -134,9 +134,9 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                     onClick={() => void handleImport().catch(() => undefined)}
                     disabled={!projectId || !file || pending}
                     sx={{
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {pending ? 'Importing…' : 'Import'}

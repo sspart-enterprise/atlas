@@ -11,7 +11,7 @@ import Tab from '@mui/material/Tab';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { MarketplaceAgentCard } from './marketplace/MarketplaceAgentCard.js';
 import { BulkInstallBar } from './marketplace/BulkInstallBar.js';
 import { runBulkInstall } from './marketplace/bulkInstall.js';
@@ -144,21 +144,21 @@ export function Marketplace() {
                 : `${totalCount} available`;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="storefront"
                 title={tab === 'workflows' ? 'Workflow Marketplace' : 'Agent Marketplace'}
                 subtitle={subtitle}
             />
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
                 <Tabs
                     value={tab}
                     onChange={(_, v: (typeof TABS)[number]) => setTab(v)}
                     sx={{
                         minHeight: 42,
                         '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.brandBlue,
+                            backgroundColor: COLOR.brand.fill,
                             height: 2,
                         },
                         '& .MuiTab-root': {
@@ -166,8 +166,8 @@ export function Marketplace() {
                             textTransform: 'none',
                             fontWeight: 500,
                             fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate60,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.brandBlue, fontWeight: 600 },
+                            color: COLOR.text.secondary,
+                            '&.Mui-selected': { color: COLOR.brand.fg, fontWeight: 600 },
                         },
                     }}
                 >
@@ -184,8 +184,8 @@ export function Marketplace() {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 3,
-                            mb: 5,
+                            gap: 1.5,
+                            mb: 2.5,
                             flexWrap: 'wrap',
                         }}
                     >
@@ -198,8 +198,8 @@ export function Marketplace() {
                                         <SearchRounded
                                             sx={{
                                                 fontSize: 18,
-                                                mr: 1,
-                                                color: ATLAS_PALETTE.slate60,
+                                                mr: 0.5,
+                                                color: COLOR.text.secondary,
                                             }}
                                         />
                                     ),
@@ -211,7 +211,7 @@ export function Marketplace() {
                             onChange={(e) => setQuery(e.target.value)}
                             sx={{ minWidth: 280, flex: '0 0 auto' }}
                         />
-                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                             {CATEGORIES.map((c) => (
                                 <Chip
                                     key={c.key}
@@ -237,7 +237,7 @@ export function Marketplace() {
                                     md: 'repeat(3, minmax(0, 1fr))',
                                     xl: 'repeat(4, minmax(0, 1fr))',
                                 },
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
                             {Array.from({ length: 6 }).map((_, i) => (
@@ -250,24 +250,22 @@ export function Marketplace() {
                             ))}
                         </Box>
                     ) : marketplace.isError ? (
-                        <Typography sx={{ color: ATLAS_PALETTE.error }}>
+                        <Typography sx={{ color: COLOR.error.fg }}>
                             Failed to load marketplace.
                         </Typography>
                     ) : (marketplace.data?.length ?? 0) === 0 ? (
-                        <Typography sx={{ color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ color: COLOR.text.secondary }}>
                             No marketplace agents match the current filters.
                         </Typography>
                     ) : (
                         Array.from(grouped.entries()).map(([cat, agents]) => (
-                            <Box key={cat} sx={{ mb: 6 }}>
+                            <Box key={cat} sx={{ mb: 3 }}>
                                 <Typography
                                     sx={{
                                         fontSize: 11,
                                         fontWeight: 600,
-                                        letterSpacing: '0.08em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                        mb: 3,
+                                        color: COLOR.text.secondary,
+                                        mb: 1.5
                                     }}
                                 >
                                     {cat}
@@ -281,7 +279,7 @@ export function Marketplace() {
                                             md: 'repeat(3, minmax(0, 1fr))',
                                             xl: 'repeat(4, minmax(0, 1fr))',
                                         },
-                                        gap: 3,
+                                        gap: 1.5,
                                     }}
                                 >
                                     {agents.map((a) => (

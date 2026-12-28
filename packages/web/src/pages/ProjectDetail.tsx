@@ -17,7 +17,7 @@ import { useProjectRole } from '../hooks/useTeam.js';
 import { useProjectCounts } from '../hooks/useProjectCounts.js';
 import { useProjectGuardrails } from '../hooks/useProjectGuardrails.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { RefreshButton } from '../components/index.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { AtlasApiError } from '../api/api.js';
@@ -185,7 +185,7 @@ export function ProjectDetail() {
     }, [queryClient, id]);
 
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
     useSetPageTitle(project?.name ?? 'Project', project ? 'Project' : undefined);
 
@@ -224,9 +224,9 @@ export function ProjectDetail() {
 
     if (projectsLoading) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="text" width={200} height={20} sx={{ mb: 3 }} />
-                <Skeleton variant="rectangular" height={80} sx={{ borderRadius: '12px', mb: 5 }} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Skeleton variant="text" width={200} height={20} sx={{ mb: 1.5 }} />
+                <Skeleton variant="rectangular" height={80} sx={{ borderRadius: '12px', mb: 2.5 }} />
                 <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
             </Box>
         );
@@ -240,7 +240,7 @@ export function ProjectDetail() {
         !(projectError instanceof AtlasApiError && projectError.status === 404)
     ) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <ApiErrorAlert
                     error={projectError}
                     contextLabel="Could not load this project"
@@ -256,8 +256,8 @@ export function ProjectDetail() {
 
     if (!project) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
                     Project not found
                 </Typography>
                 <Button onClick={() => navigate('/projects')}>Back to Projects</Button>
@@ -268,8 +268,8 @@ export function ProjectDetail() {
     const showRail = currentTab !== 'guardrails';
 
     return withDelete(
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: -3 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: -1.5 }}>
                 <RefreshButton
                     onRefresh={handleRefresh}
                     isFetching={projectFetching > 0}
@@ -298,19 +298,19 @@ export function ProjectDetail() {
                 variant="scrollable"
                 scrollButtons={false}
                 sx={{
-                    mb: 5,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    mb: 2.5,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     minHeight: 40,
                     '& .MuiTab-root': {
                         textTransform: 'none',
                         fontFamily: '"Inter", system-ui, sans-serif',
                         fontSize: 13,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         minHeight: 40,
-                        px: 2,
-                        '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
+                        px: 1,
+                        '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
                     },
-                    '& .MuiTabs-indicator': { background: ATLAS_PALETTE.slate },
+                    '& .MuiTabs-indicator': { background: COLOR.text.primary },
                 }}
             >
                 <Tab
@@ -443,7 +443,7 @@ export function ProjectDetail() {
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: showRail ? { xs: '1fr', md: '1fr 320px' } : '1fr',
-                    gap: 4,
+                    gap: 2,
                     alignItems: 'flex-start',
                 }}
             >

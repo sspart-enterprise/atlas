@@ -8,7 +8,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
 import ListSubheader from '@mui/material/ListSubheader';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     onRename: () => void;
@@ -114,8 +114,8 @@ export function ProjectActionsMenu({
                     aria-label="Project actions"
                     onClick={(e: MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget)}
                     sx={{
-                        color: ATLAS_PALETTE.slate60,
-                        '&:hover': { color: ATLAS_PALETTE.slate },
+                        color: COLOR.text.secondary,
+                        '&:hover': { color: COLOR.text.primary },
                     }}
                 >
                     <Box
@@ -134,7 +134,7 @@ export function ProjectActionsMenu({
                 onClose={close}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                slotProps={{ paper: { sx: { minWidth: 248, borderRadius: '10px', mt: 1 } } }}
+                slotProps={{ paper: { sx: { minWidth: 248, borderRadius: '10px', mt: 0.5 } } }}
             >
                 {/* Flat children: MenuList's arrow-key focus walks its direct
                     children, so wrapping items in a Box left ArrowUp/Down dead. */}
@@ -143,22 +143,20 @@ export function ProjectActionsMenu({
                     lastGroup = it.group;
                     const out: ReactElement[] = [];
                     if (showGroupHeader) {
-                        if (it.group !== 'EDIT') out.push(<Divider key={`${it.key}-div`} sx={{ my: 1 }} />);
+                        if (it.group !== 'EDIT') out.push(<Divider key={`${it.key}-div`} sx={{ my: 0.5 }} />);
                         out.push(
                             <ListSubheader
                                 key={`${it.key}-head`}
                                 disableSticky
                                 sx={{
-                                    px: 2,
-                                    pt: 1,
-                                    pb: 0.5,
+                                    px: 1,
+                                    pt: 0.5,
+                                    pb: 0.25,
                                     lineHeight: 1.5,
                                     fontSize: 10,
                                     fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate40,
-                                    bgcolor: 'transparent',
+                                    color: COLOR.text.secondary,
+                                    bgcolor: 'transparent'
                                 }}
                             >
                                 {it.group === 'EDIT' ? 'Edit' : 'Workspace'}
@@ -174,19 +172,19 @@ export function ProjectActionsMenu({
                             }}
                             disabled={Boolean(it.disabled)}
                             sx={{
-                                py: 1.5,
-                                color: it.danger ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate,
+                                py: 0.75,
+                                color: it.danger ? COLOR.error.fg : COLOR.text.primary,
                                 '&:hover': {
                                     background: it.danger
                                         ? 'rgba(220,38,38,.08)'
-                                        : ATLAS_PALETTE.cloud,
+                                        : COLOR.neutral.bg,
                                 },
                             }}
                         >
                             <ListItemIcon
                                 sx={{
                                     minWidth: 28,
-                                    color: it.danger ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate60,
+                                    color: it.danger ? COLOR.error.fg : COLOR.text.secondary,
                                 }}
                             >
                                 <Box

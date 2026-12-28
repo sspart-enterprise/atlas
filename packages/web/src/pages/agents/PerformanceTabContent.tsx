@@ -10,7 +10,8 @@ import type { AgentPerformance, FirstPass, TrendBucket } from '../../api/types.j
 import { EmptyState } from '../../components/EmptyState.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { TrendSparkline } from '../../components/TrendSparkline.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 
 // Agent performance (ADR 0023 phase 2, ATL-140).
@@ -41,7 +42,7 @@ export const OUTCOMES = [
     {
         key: 'applied' as const,
         label: 'Applied',
-        color: ATLAS_PALETTE.success,
+        color: COLOR.success.fg,
         hint: 'Routed onward first time.',
     },
     {
@@ -49,13 +50,13 @@ export const OUTCOMES = [
         label: 'Sent back',
         // Deliberately not the error colour. A reviewer's rejections are its
         // product; on a delivery they are the defect it stopped.
-        color: ATLAS_PALETTE.brandBlue,
+        color: COLOR.brand.fg,
         hint: 'Sent the work back on the first attempt.',
     },
     {
         key: 'parked' as const,
         label: 'Asked you',
-        color: ATLAS_PALETTE.warning,
+        color: COLOR.warning.fg,
         hint: 'Stopped and asked, or produced no readable outcome.',
     },
 ];
@@ -71,7 +72,7 @@ export function OutcomeBar({ fp, height = 6 }: { fp: FirstPass; height?: number 
         <Box
             role="img"
             aria-label={OUTCOMES.map((o) => `${o.label} ${fp[o.key]}`).join(', ')}
-            sx={{ display: 'flex', height, borderRadius: `${height / 2}px`, overflow: 'hidden', background: ATLAS_PALETTE.slate10 }}
+            sx={{ display: 'flex', height, borderRadius: `${height / 2}px`, overflow: 'hidden', background: COLOR.neutral.bg }}
         >
             {OUTCOMES.map((o) =>
                 fp[o.key] === 0 ? null : (
@@ -111,8 +112,11 @@ function WeeklyOutcomes({ trend }: { trend: TrendBucket[] }) {
 
 function TrendCell({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <Box sx={{ display: 'grid', gap: 0.75, alignContent: 'start' }}>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+        <Box sx={{ display: 'grid', gap: 0.375, alignContent: 'start' }}>
+            <Typography sx={{
+                fontSize: 11,
+                color: COLOR.text.secondary
+            }}>
                 {label}
             </Typography>
             {children}
@@ -124,14 +128,13 @@ function TrendCell({ label, children }: { label: string; children: ReactNode }) 
 function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
     if (trend.length < 2) {
         return (
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                Only one week in this window so far. A trend needs at least two.
-            </Typography>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Only one week in this window so far. A trend needs at least two.
+                            </Typography>
         );
     }
     return (
         <>
-            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, max-content)' } }}>
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, max-content)' } }}>
                 <TrendCell label="steps">
                     <TrendSparkline label="Steps by week" values={trend.map((b) => b.steps)} />
                 </TrendCell>
@@ -145,7 +148,7 @@ function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
                     <TrendSparkline label="p95 seconds by week" values={trend.map((b) => b.p95_s)} />
                 </TrendCell>
             </Box>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75, fontFamily: font.mono }}>
                 {trend.length} weeks · {trend[0]?.bucket} to {trend.at(-1)?.bucket}
             </Typography>
         </>
@@ -155,11 +158,14 @@ function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
     const body = (
         <Box>
-            <Typography sx={{ fontSize: 20, fontWeight: 600, color: ATLAS_PALETTE.slate, lineHeight: 1.2 }}>
+            <Typography sx={{ fontSize: 20, fontWeight: 600, color: COLOR.text.primary, lineHeight: 1.2 }}>
                 {value}
             </Typography>
             <Typography
-                sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em' }}
+                sx={{
+                    fontSize: 11,
+                    color: COLOR.text.secondary
+                }}
             >
                 {label}
             </Typography>
@@ -178,11 +184,11 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 function FirstPassBar({ fp }: { fp: FirstPass }) {
     const n = total(fp);
     if (n === 0) {
-        return <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>No steps in this window.</Typography>;
+        return <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>No steps in this window.</Typography>;
     }
     return (
         <Box>
-            <Box sx={{ display: 'flex', height: 10, borderRadius: '5px', overflow: 'hidden', mb: 1.5 }}>
+            <Box sx={{ display: 'flex', height: 10, borderRadius: '5px', overflow: 'hidden', mb: 0.75 }}>
                 {OUTCOMES.map((o) =>
                     fp[o.key] === 0 ? null : (
                         <Tooltip key={o.key} title={`${o.label}: ${fp[o.key]} of ${n}`}>
@@ -191,15 +197,15 @@ function FirstPassBar({ fp }: { fp: FirstPass }) {
                     ),
                 )}
             </Box>
-            <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                 {OUTCOMES.map((o) => (
                     <Tooltip key={o.key} title={o.hint}>
-                        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.375 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
-                            <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                            <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                                 {fp[o.key]}
                             </Typography>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{o.label}</Typography>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{o.label}</Typography>
                         </Box>
                     </Tooltip>
                 ))}
@@ -218,7 +224,7 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
     if (isLoading) return <Skeleton variant="rounded" height={140} />;
     if (error) {
         return (
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.error }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.error.fg }}>
                 {(error as Error).message}
             </Typography>
         );
@@ -247,10 +253,10 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
     }
 
     return (
-        <Box sx={{ display: 'grid', gap: 2.5 }}>
+        <Box sx={{ display: 'grid', gap: 1.25 }}>
             <InfoPanel label="First attempt">
                 <FirstPassBar fp={perf.quality.first_pass} />
-                <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', mt: 2.5 }}>
+                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1.25 }}>
                     <Stat label="steps" value={String(perf.quality.steps)} hint="Distinct workflow steps it ran." />
                     <Stat
                         label="loops"
@@ -265,9 +271,9 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                 </Box>
             </InfoPanel>
 
-            <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+            <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
                 <InfoPanel label="Cost">
-                    <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                         <Stat label="total" value={formatCostUsd(perf.cost.total_usd)} />
                         <Stat
                             label="per step"
@@ -281,7 +287,7 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                     </Box>
                 </InfoPanel>
                 <InfoPanel label="Latency">
-                    <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                         <Stat label="median" value={secs(perf.latency.p50_s)} />
                         <Stat label="p95" value={secs(perf.latency.p95_s)} />
                         <Stat
@@ -299,21 +305,21 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
 
             <InfoPanel label="Tools">
                 {perf.tools.runs_with_trace === 0 ? (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         No trace on any of these {perf.tools.runs_total} runs, so there is no tool profile yet.
                     </Typography>
                 ) : (
                     <>
-                        <Box sx={{ display: 'grid', gap: 0.75, mb: 1.5 }}>
+                        <Box sx={{ display: 'grid', gap: 0.375, mb: 0.75 }}>
                             {perf.tools.top.map((t) => {
                                 const busiest = perf.tools.top[0]?.calls ?? 1;
                                 return (
-                                    <Box key={t.name} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                    <Box key={t.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                         <Typography
                                             sx={{
                                                 fontSize: 12,
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                                color: ATLAS_PALETTE.slate,
+                                                fontFamily: font.mono,
+                                                color: COLOR.text.primary,
                                                 minWidth: 180,
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
@@ -327,19 +333,19 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                                             sx={{
                                                 height: 6,
                                                 borderRadius: '3px',
-                                                background: ATLAS_PALETTE.brandBlue,
+                                                background: COLOR.brand.fill,
                                                 width: `${Math.max(4, (t.calls / busiest) * 100)}%`,
                                                 maxWidth: 320,
                                             }}
                                         />
-                                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{t.calls}</Typography>
+                                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{t.calls}</Typography>
                                     </Box>
                                 );
                             })}
                         </Box>
                         {/* The denominator, stated. A percentage over an unstated
                             one is the dishonest kind of number. */}
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                             From {perf.tools.runs_with_trace} of {perf.tools.runs_total} runs · {perf.tools.avg_turns}{' '}
                             turns and {perf.tools.avg_tool_calls} tool calls on average
                         </Typography>
@@ -351,19 +357,19 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                 that produced them, so a model or prompt change reads as a break
                 in the series rather than a smear across it. */}
             <InfoPanel label="By configuration">
-                <Box sx={{ display: 'grid', gap: 1 }}>
+                <Box sx={{ display: 'grid', gap: 0.5 }}>
                     {perf.by_config.map((c) => (
                         <Box
                             key={`${c.model}-${c.effort}-${c.cli}-${c.prompt_version}`}
-                            sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
                         >
                             <Typography
-                                sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate, minWidth: 320 }}
+                                sx={{ fontSize: 12, fontFamily: font.mono, color: COLOR.text.primary, minWidth: 320 }}
                             >
                                 {c.model ?? 'unrecorded'} · {c.effort ?? 'unrecorded'} · {c.cli ?? 'unrecorded'} ·{' '}
                                 {c.prompt_version === null ? 'prompt unrecorded' : `prompt v${c.prompt_version}`}
                             </Typography>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {c.steps} steps · {formatCostUsd(c.cost_usd)}
                             </Typography>
                             <Box sx={{ flex: 1, minWidth: 160, maxWidth: 260 }}>

@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import type { CloneStatus } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 // A repo's clone state is its OWN status domain — deliberately not routed
 // through `StatusChip`/`STATUS_PALETTE`, whose `ready` means "a Task is ready
@@ -14,10 +15,10 @@ import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 // from `cloning`.
 const CLONE_STATUS_CONFIG: Record<CloneStatus, { label: string; bg: string; color: string }> = {
     // successFg, not success: #46A56A on this fill is 2.6:1, under WCAG AA's 4.5:1.
-    ready: { label: 'Ready', bg: 'rgba(70,165,106,.16)', color: ATLAS_PALETTE.successFg },
-    cloning: { label: 'Cloning', bg: 'rgba(79,70,229,.12)', color: ATLAS_PALETTE.info },
-    pending: { label: 'Pending', bg: ATLAS_PALETTE.slate06, color: ATLAS_PALETTE.slate60 },
-    error: { label: 'Error', bg: 'rgba(179,58,48,.16)', color: ATLAS_PALETTE.error },
+    ready: { label: 'Ready', bg: 'rgba(70,165,106,.16)', color: COLOR.success.text },
+    cloning: { label: 'Cloning', bg: 'rgba(79,70,229,.12)', color: COLOR.brand.fg },
+    pending: { label: 'Pending', bg: COLOR.neutral.bg, color: COLOR.text.secondary },
+    error: { label: 'Error', bg: 'rgba(179,58,48,.16)', color: COLOR.error.fg },
 };
 
 interface Props {
@@ -41,7 +42,7 @@ export function CloneStatusChip({ status, size = 'sm' }: Props) {
                 color: cfg.color,
                 fontSize: 11,
                 fontWeight: 600,
-                fontFamily: TYPOGRAPHY.fontFamily,
+                fontFamily: font.family,
                 letterSpacing: '0.01em',
                 whiteSpace: 'nowrap',
                 flexShrink: 0,

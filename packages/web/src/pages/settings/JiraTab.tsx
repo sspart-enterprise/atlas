@@ -30,7 +30,8 @@ import {
 } from '../../hooks/useJira.js';
 import { useConnections } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { SettingsSection } from './SettingsSection.js';
 
 export function JiraTab() {
@@ -159,7 +160,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
 
     return (
         <Box>
-            <Alert severity={atlassian?.connected ? 'success' : 'info'} sx={{ mb: 4 }}>
+            <Alert severity={atlassian?.connected ? 'success' : 'info'} sx={{ mb: 2 }}>
                 {atlassian?.connected
                     ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
                     : 'Connect Atlassian with one click instead of pasting an API token. '}
@@ -261,7 +262,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                             }}
                         />
                     </FormRow>
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, pt: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 0.5 }}>
                         {(cfg.api_token_set || cfg.site_url || cfg.email) && (
                             <Button
                                 variant="text"
@@ -301,7 +302,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 }
             >
                 <FormRow label="Poll every">
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                         <TextField
                             size="small"
                             type="number"
@@ -315,7 +316,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         />
                         <Typography
                             component="span"
-                            sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}
+                            sx={{ fontSize: 13, color: COLOR.text.secondary }}
                         >
                             minutes
                         </Typography>
@@ -334,7 +335,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     />
                 </FormRow>
                 <Box
-                    sx={{ display: 'flex', alignItems: 'center', gap: 2, pt: 1, flexWrap: 'wrap' }}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.5, flexWrap: 'wrap' }}
                 >
                     <Typography
                         sx={{
@@ -344,8 +345,8 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                             fontSize: 12.5,
                             color:
                                 cfg.last_sync_ok === false
-                                    ? ATLAS_PALETTE.dangerFg
-                                    : ATLAS_PALETTE.slate60,
+                                    ? COLOR.error.text
+                                    : COLOR.text.secondary,
                         }}
                     >
                         {cfg.last_sync_at ? (
@@ -353,7 +354,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                 Last sync{' '}
                                 <Box
                                     component="span"
-                                    sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}
+                                    sx={{ fontFamily: font.mono }}
                                 >
                                     {new Date(cfg.last_sync_at).toLocaleString()}
                                 </Box>

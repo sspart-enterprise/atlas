@@ -29,7 +29,7 @@ export function AdminSettings({ section }: { section: keyof typeof SECTIONS }) {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader icon={icon} title={title} subtitle={subtitle} />
             <Body />
         </Box>

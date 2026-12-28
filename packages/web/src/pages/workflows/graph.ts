@@ -16,7 +16,7 @@ import type {
     WorkflowNodeType,
 } from '@atlas/shared';
 import type { GateResultRow } from '../../api/types.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // Conversions between the persisted workflow graph (`@atlas/shared`) and the
 // ReactFlow node/edge shapes the canvas renders. Every source handle is named
@@ -68,7 +68,7 @@ function flowEdge(e: IWorkflowEdge, targetHandle: TargetHandle): WfEdge {
         className: `wf-edge-${e.kind}`,
         markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: e.kind === 'pass' ? ATLAS_PALETTE.success : ATLAS_PALETTE.error,
+            color: e.kind === 'pass' ? COLOR.success.fg : COLOR.error.fg,
         },
     };
 }

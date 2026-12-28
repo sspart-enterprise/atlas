@@ -10,7 +10,7 @@ import Alert from '@mui/material/Alert';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
@@ -188,17 +188,17 @@ export function NewProjectModal({ open, onClose }: Props) {
             fullWidth
             slotProps={{ paper: { sx: { borderRadius: '12px' } } }}
         >
-            <Box sx={{ p: 6 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 4 }}>
+            <Box sx={{ p: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2 }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Typography
                             id="new-project-title"
                             component="h2"
-                            sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                            sx={{ fontSize: 18, fontWeight: 600, color: COLOR.text.primary }}
                         >
                             New project
                         </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                             A project holds your Tasks and its repos. You&apos;ll add repos next.
                         </Typography>
                     </Box>
@@ -206,13 +206,13 @@ export function NewProjectModal({ open, onClose }: Props) {
                         aria-label="Close"
                         onClick={onClose}
                         disabled={submitting}
-                        sx={{ color: ATLAS_PALETTE.slate60 }}
+                        sx={{ color: COLOR.text.secondary }}
                     >
                         <CloseRounded />
                     </IconButton>
                 </Box>
 
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <TextField
                         fullWidth
                         size="small"
@@ -245,7 +245,7 @@ export function NewProjectModal({ open, onClose }: Props) {
                                 style: { fontFamily: MONO, letterSpacing: '0.08em' },
                             },
                             ...(prefixStatus.kind === 'ok' && {
-                                formHelperText: { sx: { color: ATLAS_PALETTE.green } },
+                                formHelperText: { sx: { color: COLOR.brand.fg } },
                             }),
                         }}
                         error={helper.error}
@@ -263,7 +263,7 @@ export function NewProjectModal({ open, onClose }: Props) {
                     {submitError && <Alert severity="error">{submitError}</Alert>}
                 </Box>
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 5 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2.5 }}>
                     <Button variant="outlined" onClick={onClose} disabled={submitting}>
                         Cancel
                     </Button>
@@ -272,9 +272,9 @@ export function NewProjectModal({ open, onClose }: Props) {
                         onClick={() => void handleCreate()}
                         disabled={!canSubmit}
                         sx={{
-                            bgcolor: ATLAS_PALETTE.green,
+                            bgcolor: COLOR.brand.fill,
                             boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                         }}
                     >
                         {submitting ? 'Creating…' : 'Create project'}

@@ -12,16 +12,16 @@ import { cliIcon } from '../utils/cliIcons.js';
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { TerminalSessionControls, useTerminalStopModal } from './TerminalSessionControls.js';
 import { useNavigate } from 'react-router-dom';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 
 const STATUS_DOT_COLOR: Record<CliSessionStatus, string> = {
-    active: ATLAS_PALETTE.success,
-    paused: ATLAS_PALETTE.warning,
-    closed: ATLAS_PALETTE.slate30,
-    errored: ATLAS_PALETTE.error,
+    active: COLOR.success.fg,
+    paused: COLOR.warning.fg,
+    closed: COLOR.text.tertiary,
+    errored: COLOR.error.fg,
 };
 
 interface PaneChromeProps {
@@ -45,12 +45,12 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
         <Box
             sx={{
                 height: 32,
-                px: 1.25,
+                px: 0.625,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate12}`,
-                background: ATLAS_PALETTE.surfaceRaised,
+                gap: 0.5,
+                borderBottom: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
                 flexShrink: 0,
                 minWidth: 0,
             }}
@@ -65,13 +65,13 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                 }}
                 title={session.status}
             />
-            <CliIcon sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }} />
+            <CliIcon sx={{ fontSize: 14, color: COLOR.text.secondary }} />
             <Typography
                 noWrap
                 sx={{
                     fontSize: 12,
                     fontWeight: 500,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     flex: 1,
                     minWidth: 0,
                 }}
@@ -82,7 +82,7 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                 size="small"
                 aria-label="Session actions"
                 onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{ p: 0.25 }}
+                sx={{ p: 0.125 }}
             >
                 <MoreVertRounded sx={{ fontSize: 16 }} />
             </IconButton>

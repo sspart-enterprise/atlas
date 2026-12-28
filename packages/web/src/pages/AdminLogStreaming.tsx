@@ -40,11 +40,12 @@ import {
     useUpdateLogSink,
 } from '../hooks/useLogSinks.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
 
 const MAX_SINKS = 10;
-const mono = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 };
+const mono = { fontFamily: font.mono, fontSize: 12 };
 
 // The label carries the state, so colour is only a second cue.
 const HEALTH: Record<LogSinkHealth, { label: string; color: 'success' | 'error' | 'default' }> = {
@@ -141,7 +142,7 @@ function SinkDialog({
                 {turnOn ? 'Turn on sink' : sink ? 'Edit sink' : 'Add sink'}
             </DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
                     <TextField
                         label="Name"
                         value={name}
@@ -185,7 +186,7 @@ function SinkDialog({
                             />
                             {sink?.secret_set && (
                                 <Typography
-                                    variant="caption"
+                                    variant='caption2'
                                     sx={{
                                         color: 'text.secondary',
                                     }}
@@ -195,7 +196,7 @@ function SinkDialog({
                             )}
                         </>
                     ) : (
-                        <Stack direction="row" spacing={2}>
+                        <Stack direction="row" spacing={1}>
                             <TextField
                                 label="Host"
                                 value={host}
@@ -251,7 +252,7 @@ function SinkDialog({
                         )}
                         {sink && !sink.enabled && (
                             <Typography
-                                variant="caption"
+                                variant='caption2'
                                 sx={{
                                     color: 'text.secondary',
                                 }}
@@ -304,18 +305,18 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
             <DialogTitle id="dead-dialog-title">Dead letters: {sink.name}</DialogTitle>
             <DialogContent>
                 <Typography
-                    variant="body2"
+                    variant='caption'
                     sx={{
                         color: 'text.secondary',
-                        mb: 2,
+                        mb: 1,
                     }}
-                >
+                    component='p'>
                     Events the receiver rejected five times. Retry puts them back in the queue;
                     discard deletes them.
                 </Typography>
                 {error && <Alert severity="error">{error.message}</Alert>}
                 {!isLoading && data.length === 0 && (
-                    <Typography variant="body2">No dead letters.</Typography>
+                    <Typography variant='caption' component='p'>No dead letters.</Typography>
                 )}
                 {data.length > 0 && (
                     <Table size="small" aria-label="Dead letters">
@@ -348,11 +349,11 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                 {hasNextPage && (
                     <Stack
                         direction="row"
-                        spacing={2}
-                        sx={{ alignItems: 'center', justifyContent: 'center', mt: 2 }}
+                        spacing={1}
+                        sx={{ alignItems: 'center', justifyContent: 'center', mt: 1 }}
                     >
                         <Typography
-                            variant="caption"
+                            variant='caption2'
                             sx={[
                                 {
                                     color: 'text.secondary',
@@ -373,7 +374,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                     </Stack>
                 )}
                 {act.error && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    <Alert severity="error" sx={{ mt: 1 }}>
                         {act.error.message}
                     </Alert>
                 )}
@@ -424,21 +425,21 @@ export function AdminLogStreaming() {
         });
 
     return (
-        <Box component="section" aria-labelledby="log-streaming-title" sx={{ mb: 5 }}>
+        <Box component="section" aria-labelledby="log-streaming-title" sx={{ mb: 2.5 }}>
             <Box
                 sx={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
-                    gap: 2,
-                    mb: 2,
+                    gap: 1,
+                    mb: 1,
                 }}
             >
                 <Box>
-                    <Typography id="log-streaming-title" component="h2" variant="h4">
+                    <Typography id="log-streaming-title" component="h2" variant='subtitle2'>
                         Log streaming
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         Send every audit event to your SIEM as it happens: an HTTPS webhook or
                         syslog over TLS.
                     </Typography>
@@ -456,7 +457,7 @@ export function AdminLogStreaming() {
                 </Button>
             </Box>
             {sinks.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     No sinks yet. Events are kept in the audit log either way.
                 </Typography>
             ) : (
@@ -504,11 +505,11 @@ export function AdminLogStreaming() {
                                             />
                                             {s.health === 'failing' && s.last_error && (
                                                 <Typography
-                                                    variant="caption"
+                                                    variant='caption2'
                                                     sx={{
                                                         color: 'text.secondary',
                                                         display: 'block',
-                                                        mt: 0.5,
+                                                        mt: 0.25,
                                                     }}
                                                 >
                                                     {s.last_error}
@@ -587,7 +588,7 @@ export function AdminLogStreaming() {
                 </Box>
             )}
             {update.error && (
-                <Alert severity="error" sx={{ mt: 2 }}>
+                <Alert severity="error" sx={{ mt: 1 }}>
                     {update.error.message}
                 </Alert>
             )}

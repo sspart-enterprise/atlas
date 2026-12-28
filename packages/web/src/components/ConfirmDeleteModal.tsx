@@ -8,7 +8,7 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { FormHeading } from './FormHeading.js';
 
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
@@ -68,14 +68,14 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                 paper: {
                     sx: {
                         borderRadius: '12px',
-                        m: { xs: 2, sm: 4 },
+                        m: { xs: 1, sm: 2 },
                         maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
                     },
                 },
             }}
         >
-            <Box sx={{ p: 5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
+            <Box sx={{ p: 2.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
                     <Box
                         sx={{
                             width: 32,
@@ -88,13 +88,13 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                             flexShrink: 0,
                         }}
                     >
-                        <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
+                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <FormHeading id="confirm-delete-title">
                             Delete this {labels.lower}?
                         </FormHeading>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
                             {labels.singular} <strong>{entityTitle}</strong> {labels.describeImpact}
                         </Typography>
                     </Box>
@@ -104,12 +104,12 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                 </Box>
 
                 {error && (
-                    <Alert severity="error" sx={{ mb: 3, fontSize: 13 }}>
+                    <Alert severity="error" sx={{ mb: 1.5, fontSize: 13 }}>
                         {error}
                     </Alert>
                 )}
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                     <Button onClick={onClose} disabled={busy} sx={{ textTransform: 'none' }}>
                         Cancel
                     </Button>

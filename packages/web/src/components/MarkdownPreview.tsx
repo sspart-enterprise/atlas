@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { MarkdownBody as MarkdownBodyComponent } from './MarkdownBody.js';
 
 // The markdown parser (react-markdown + remark-gfm) is ~35 KB gz, so it lives
@@ -28,7 +28,7 @@ export function MarkdownPreview({
 
     if (!source.trim()) {
         return (
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40, fontStyle: 'italic' }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, fontStyle: 'italic' }}>
                 {emptyText}
             </Typography>
         );
@@ -40,7 +40,7 @@ export function MarkdownPreview({
         // long URL in `code`) has no break opportunity and runs off the right
         // edge of the comment column, past the viewport on narrow screens.
         // Code blocks and tables opt back out and scroll instead.
-        <Box sx={{ color: ATLAS_PALETTE.slate80, overflowWrap: 'anywhere' }}>
+        <Box sx={{ color: COLOR.text.secondary, overflowWrap: 'anywhere' }}>
             {Body ? (
                 <Body source={source} />
             ) : (

@@ -7,7 +7,7 @@ import {
     getRuntimeStats,
     resolveAgentStatusLabel,
 } from './agentViewModel.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import type { IAgentRun } from '@atlas/shared';
 
@@ -287,10 +287,10 @@ describe('resolveAgentStatusLabel', () => {
 
 describe('agentStatusTextColor', () => {
     it('uses the text tones for success and warning, the dot colour otherwise (WCAG 1.4.3)', () => {
-        expect(agentStatusTextColor('Idle')).toBe(ATLAS_PALETTE.successFg);
-        expect(agentStatusTextColor('Running')).toBe(ATLAS_PALETTE.successFg);
-        expect(agentStatusTextColor('Queued')).toBe(ATLAS_PALETTE.warnFg);
-        expect(agentStatusTextColor('Failed')).toBe(ATLAS_PALETTE.error);
-        expect(agentStatusTextColor('Paused')).toBe(ATLAS_PALETTE.slate60);
+        expect(agentStatusTextColor('Idle')).toBe(COLOR.success.text);
+        expect(agentStatusTextColor('Running')).toBe(COLOR.success.text);
+        expect(agentStatusTextColor('Queued')).toBe(COLOR.warning.text);
+        expect(agentStatusTextColor('Failed')).toBe(COLOR.error.fg);
+        expect(agentStatusTextColor('Paused')).toBe(COLOR.text.secondary);
     });
 });

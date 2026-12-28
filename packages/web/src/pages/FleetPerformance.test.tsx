@@ -117,7 +117,7 @@ describe('FleetPerformance', () => {
         const segments = container.querySelectorAll('[data-outcome="rejected"]');
         expect(segments.length).toBeGreaterThan(0);
         for (const el of segments) {
-            expect(getComputedStyle(el).background).toMatch(/brandblue/i);
+            expect(getComputedStyle(el).background).toMatch(/brand/);
             expect(getComputedStyle(el).background).not.toMatch(/error/i);
         }
     });

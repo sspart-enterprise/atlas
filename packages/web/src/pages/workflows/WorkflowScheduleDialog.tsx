@@ -27,14 +27,14 @@ export function WorkflowScheduleDialog({ open, workflow, onChange, onClose }: Pr
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Schedule</DialogTitle>
             <DialogContent>
-                <DialogContentText sx={{ fontSize: 13, mb: 3 }}>
+                <DialogContentText sx={{ fontSize: 13, mb: 1.5 }}>
                     A scheduled run takes the Tasks that were ready at its last fire, up to
                     its Tasks-in-parallel limit; later ones wait for the next fire. On item
                     ready starts a Task as soon as it becomes ready, if a slot is free.
                 </DialogContentText>
                 <WorkflowTriggerFields workflow={workflow} onChange={onChange} />
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4 }}>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button variant="contained" onClick={onClose}>
                     Done
                 </Button>

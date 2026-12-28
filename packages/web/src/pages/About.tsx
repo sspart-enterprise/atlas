@@ -12,7 +12,7 @@ import { useAbout } from '../hooks/useAbout.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 
 const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
@@ -20,7 +20,7 @@ const REPO_URL = 'https://github.com/sspartorg/atlas';
 const DOCS_URL = 'https://github.com/sspartorg/atlas/tree/main/docs';
 
 const LINK_SX = {
-    color: ATLAS_PALETTE.brandBlue,
+    color: COLOR.brand.fg,
     textDecoration: 'none',
     wordBreak: 'break-all',
     '&:hover': { textDecoration: 'underline' },
@@ -29,8 +29,8 @@ const LINK_SX = {
 function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
-            <Box sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, minWidth: 0 }}>{children}</Box>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{label}</Typography>
+            <Box sx={{ fontSize: 13, color: COLOR.text.primary, minWidth: 0 }}>{children}</Box>
         </>
     );
 }
@@ -45,7 +45,7 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 
 function Plain({ children }: { children: React.ReactNode }) {
     return (
-        <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
+        <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.primary }}>
             {children}
         </Typography>
     );
@@ -66,7 +66,7 @@ function Mono({ children }: { children: React.ReactNode }) {
             sx={{
                 fontSize: 13,
                 fontFamily: '"JetBrains Mono", monospace',
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
             }}
         >
             {children}
@@ -86,7 +86,7 @@ export function About() {
     const navigate = useNavigate();
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="help"
                 title="Help & About"
@@ -97,7 +97,7 @@ export function About() {
                 <ApiErrorAlert
                     error={error}
                     contextLabel="Couldn't load the server build"
-                    sx={{ mb: 4 }}
+                    sx={{ mb: 2 }}
                 />
             )}
 
@@ -142,7 +142,7 @@ export function About() {
                 <Box sx={GRID_SX}>
                     <FactRow label="Documentation">
                         <ExternalLink href={DOCS_URL}>Docs on GitHub</ExternalLink>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                             Root overview, section pages, and per-page walkthroughs for every route
                             in Atlas.
                         </Typography>
@@ -151,7 +151,7 @@ export function About() {
                         <ExternalLink href={REPO_URL}>github.com/sspartorg/atlas</ExternalLink>
                     </FactRow>
                 </Box>
-                <Box sx={{ mt: 4, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     <Button
                         variant="outlined"
                         startIcon={<GitHubIcon />}
@@ -208,7 +208,7 @@ export function About() {
                     <FactRow label="Made by">
                         <Typography
                             component="span"
-                            sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
+                            sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
                         >
                             sspart
                         </Typography>

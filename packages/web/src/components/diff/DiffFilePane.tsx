@@ -10,7 +10,8 @@ import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
 import { useWorkflowRunFilePatch } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { parseUnifiedDiff } from './parseUnifiedDiff.js';
 import { buildSplitRows, buildUnifiedRows } from './diffRows.js';
 import { SplitDiffView, UnifiedDiffView, MAX_ROWS_PER_FILE } from './DiffViews.js';
@@ -90,12 +91,12 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     const header = (
         <Stack
             direction="row"
-            spacing={1}
+            spacing={0.5}
             sx={{
                 alignItems: 'center',
-                px: 1.5,
-                py: 0.75,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                px: 0.75,
+                py: 0.375,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 flexShrink: 0,
                 minHeight: 36,
             }}
@@ -106,9 +107,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                 </IconButton>
             )}
             <Typography
-                variant="caption"
+                variant='caption2'
                 sx={{
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    fontFamily: font.mono,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
@@ -126,10 +127,10 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                     alignItems: 'center',
                     justifyContent: 'center',
                     height: '100%',
-                    p: 4,
+                    p: 2,
                 }}
             >
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
                     Select a file to see its changes.
                 </Typography>
             </Stack>
@@ -139,13 +140,13 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     let body: React.ReactNode;
     if (file.binary) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="info">Binary file — no text diff to show.</Alert>
             </Box>
         );
     } else if (file.too_large) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="warning">
                     File is too large to diff. Review it in your editor.
                 </Alert>
@@ -154,15 +155,15 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     } else if (gated) {
         body = (
             <Stack
-                spacing={1.5}
+                spacing={0.75}
                 sx={{
                     alignItems: 'center',
                     justifyContent: 'center',
                     height: '100%',
-                    p: 4,
+                    p: 2,
                 }}
             >
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
                     Large diff — {file.additions + file.deletions} changed lines.
                 </Typography>
                 <Button
@@ -177,15 +178,15 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
         );
     } else if (query.isPending) {
         body = (
-            <Box sx={{ p: 1.5 }}>
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.5 }} />
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.5 }} />
+            <Box sx={{ p: 0.75 }}>
+                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.25 }} />
+                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.25 }} />
                 <Skeleton variant="rectangular" height={16} width="70%" />
             </Box>
         );
     } else if (query.isError) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="error">
                     Could not load this diff. {(query.error as Error)?.message ?? ''}
                 </Alert>
@@ -193,7 +194,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
         );
     } else if (query.data?.truncated) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="warning">
                     Diff truncated by the server ({query.data.byte_size} bytes).
                 </Alert>
@@ -201,15 +202,15 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
         );
     } else if (!rows || rows.length === 0) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ p: 1 }}>
+                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
                     No textual changes (mode or rename only).
                 </Typography>
             </Box>
         );
     } else if (rows.length > MAX_ROWS_PER_FILE) {
         body = (
-            <Box sx={{ p: 2 }}>
+            <Box sx={{ p: 1 }}>
                 <Alert severity="warning">
                     Diff truncated at {MAX_ROWS_PER_FILE.toLocaleString()} lines.
                 </Alert>

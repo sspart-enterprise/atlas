@@ -29,7 +29,8 @@ import {
     LAYOUT_PANE_COUNT,
     type LayoutKind,
 } from '../components/LayoutPickerMenu.js';
-import { ATLAS_PALETTE, VISUALLY_HIDDEN } from '../theme/tokens.js';
+import { VISUALLY_HIDDEN } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { keyActivate } from '../utils/keyActivate.js';
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
@@ -238,12 +239,12 @@ export function TerminalLayout() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontSize: 13,
                         }}
                     >
                         Session not found — it may have been deleted.{' '}
-                        <Button size="small" onClick={() => setPane(idx, null)} sx={{ ml: 1 }}>
+                        <Button size="small" onClick={() => setPane(idx, null)} sx={{ ml: 0.5 }}>
                             Clear
                         </Button>
                     </Box>
@@ -269,9 +270,9 @@ export function TerminalLayout() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 fontSize: 13,
-                                px: 2,
+                                px: 1,
                                 textAlign: 'center',
                             }}
                         >
@@ -283,7 +284,7 @@ export function TerminalLayout() {
         );
     }
 
-    const handleStyle = { background: ATLAS_PALETTE.slate12 };
+    const handleStyle = { background: COLOR.neutral.bg };
 
     function renderTree(kind: LayoutKind) {
         switch (kind) {
@@ -434,7 +435,7 @@ export function TerminalLayout() {
                 display: 'flex',
                 flexDirection: 'column',
                 height: 'calc(100vh - 64px)',
-                background: ATLAS_PALETTE.pageBg,
+                background: COLOR.bg.surface,
                 overflow: 'hidden',
             }}
         >
@@ -447,12 +448,12 @@ export function TerminalLayout() {
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 2,
+                        gap: 0.75,
+                        px: 1,
                         height: 44,
                         flexShrink: 0,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate12}`,
-                        background: ATLAS_PALETTE.surfaceRaised,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                     }}
                 >
                     <Tooltip title="Back to sessions">
@@ -461,7 +462,7 @@ export function TerminalLayout() {
                         </IconButton>
                     </Tooltip>
                     <LayoutPickerMenu value={state.kind} onChange={changeKind} />
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         {state.panes.filter((p) => p.sessionId).length} / {state.panes.length}{' '}
                         attached
                     </Typography>
@@ -483,11 +484,11 @@ export function TerminalLayout() {
                         top: 64,
                         right: 16,
                         zIndex: 20,
-                        background: ATLAS_PALETTE.surfaceRaised,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '6px',
                         cursor: 'pointer',
-                        p: 0.5,
+                        p: 0.25,
                         opacity: 0.7,
                         '&:hover': { opacity: 1 },
                     }}
@@ -520,7 +521,7 @@ const paneShellSx = {
     width: '100%',
     minWidth: 0,
     minHeight: 0,
-    background: ATLAS_PALETTE.pageBg,
+    background: COLOR.bg.surface,
     overflow: 'hidden',
 } as const;
 
@@ -544,11 +545,11 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: `1px dashed ${ATLAS_PALETTE.slate12}`,
+                border: `1px dashed ${COLOR.border.base}`,
             }}
         >
-            <Box sx={{ textAlign: 'center', maxWidth: 320, px: 2 }}>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+            <Box sx={{ textAlign: 'center', maxWidth: 320, px: 1 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                     Empty pane — connect a session
                 </Typography>
                 <Button
@@ -557,8 +558,8 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                     onClick={(e) => setAnchor(e.currentTarget)}
                     sx={{
                         textTransform: 'none',
-                        background: ATLAS_PALETTE.green,
-                        '&:hover': { background: ATLAS_PALETTE.greenDark },
+                        background: COLOR.brand.fill,
+                        '&:hover': { background: COLOR.brand.fillHover },
                     }}
                 >
                     Connect ▾
@@ -573,7 +574,7 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                                 minWidth: 280,
                                 maxHeight: 400,
                                 borderRadius: '10px',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                border: `1px solid ${COLOR.border.base}`,
                             },
                         },
                     }}
@@ -593,11 +594,9 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                     <Typography
                         sx={{
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                            px: 2,
-                            py: 0.5,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
+                            color: COLOR.text.secondary,
+                            px: 1,
+                            py: 0.25
                         }}
                     >
                         Attach to existing
@@ -630,9 +629,9 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                                                     <Typography
                                                         component="span"
                                                         sx={{
-                                                            ml: 1,
+                                                            ml: 0.5,
                                                             fontSize: 11,
-                                                            color: ATLAS_PALETTE.slate40,
+                                                            color: COLOR.text.secondary,
                                                         }}
                                                     >
                                                         (in another pane)
@@ -651,11 +650,11 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                                             width: 6,
                                             height: 6,
                                             borderRadius: '50%',
-                                            ml: 1,
+                                            ml: 0.5,
                                             background:
                                                 s.status === 'active'
-                                                    ? ATLAS_PALETTE.success
-                                                    : ATLAS_PALETTE.warning,
+                                                    ? COLOR.success.fill
+                                                    : COLOR.warning.fill,
                                         }}
                                     />
                                 </MenuItem>

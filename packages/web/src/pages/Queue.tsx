@@ -30,7 +30,7 @@ import { PageHeader } from '../components/PageHeader.js';
 const GRID_SX = {
     display: 'grid',
     gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' },
-    gap: 3,
+    gap: 1.5,
 } as const;
 
 export function Queue() {
@@ -87,7 +87,7 @@ export function Queue() {
     });
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="schedule"
                 title="Queue"
@@ -114,9 +114,9 @@ export function Queue() {
             />
 
             {waitingOwners.length > 0 && (
-                <Alert severity="info" sx={{ mb: 3 }}>
+                <Alert severity="info" sx={{ mb: 1.5 }}>
                     {waitingOwners.map((w) => (
-                        <Box key={w.id} sx={{ mb: 1 }}>
+                        <Box key={w.id} sx={{ mb: 0.5 }}>
                             {w.text}
                             <FixHint hint={w.hint} />
                         </Box>

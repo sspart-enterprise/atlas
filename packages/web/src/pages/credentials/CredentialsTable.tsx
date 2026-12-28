@@ -5,7 +5,7 @@ import Tooltip from '@mui/material/Tooltip';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import GitHubIcon from '@mui/icons-material/GitHub';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import { CredentialRowMenu } from './CredentialRowMenu.js';
 import { relativeTime } from '../../utils/time.js';
@@ -52,23 +52,23 @@ function deriveStatus(c: ICredential): { kind: StatusKind; label: string } {
 
 function StatusChip({ status }: { status: { kind: StatusKind; label: string } }) {
     const palette = {
-        active: { bg: 'rgba(49,171,70,.12)', fg: ATLAS_PALETTE.green },
-        expiring: { bg: 'rgba(223,172,45,.14)', fg: ATLAS_PALETTE.gold },
-        unused: { bg: ATLAS_PALETTE.slate08, fg: ATLAS_PALETTE.slate60 },
+        active: { bg: 'rgba(49,171,70,.12)', fg: COLOR.brand.fg },
+        expiring: { bg: 'rgba(223,172,45,.14)', fg: COLOR.warning.fg },
+        unused: { bg: COLOR.neutral.bg, fg: COLOR.text.secondary },
     }[status.kind];
     return (
         <Box
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1,
+                gap: 0.5,
                 bgcolor: palette.bg,
                 color: palette.fg,
                 fontFamily: MONO,
                 fontSize: 11,
                 fontWeight: 600,
-                px: 2,
-                py: 0.5,
+                px: 1,
+                py: 0.25,
                 borderRadius: '9999px',
             }}
         >
@@ -83,18 +83,16 @@ const COLUMNS = '1.4fr 1fr 0.7fr 1.2fr 1.4fr 0.9fr 0.9fr 80px';
 const HEADER_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary
 };
 
 export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
     return (
         <Box
             sx={{
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                bgcolor: ATLAS_PALETTE.white,
+                bgcolor: COLOR.bg.elevated,
                 overflow: 'hidden',
             }}
         >
@@ -109,11 +107,11 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                             display: { xs: 'none', md: 'grid' },
                             gridTemplateColumns: COLUMNS,
                             alignItems: 'center',
-                            gap: 4,
-                            px: 4,
-                            py: 3,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            gap: 2,
+                            px: 2,
+                            py: 1.5,
+                            bgcolor: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         <Typography sx={HEADER_SX}>Label</Typography>
@@ -136,12 +134,12 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     flexWrap: 'wrap',
                                     gridTemplateColumns: COLUMNS,
                                     alignItems: 'center',
-                                    gap: { xs: 2, md: 4 },
-                                    px: 4,
-                                    py: 4,
-                                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                    gap: { xs: 1, md: 2 },
+                                    px: 2,
+                                    py: 2,
+                                    borderBottom: `1px solid ${COLOR.border.base}`,
                                     '&:last-of-type': { borderBottom: 'none' },
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                                    '&:hover': { bgcolor: COLOR.neutral.bg },
                                     transition: 'background 120ms ease',
                                 }}
                             >
@@ -149,7 +147,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     sx={{
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: 2,
+                                        gap: 1,
                                         minWidth: 0,
                                         order: { xs: -2, md: 0 },
                                         flex: { xs: '1 1 calc(100% - 96px)', md: 'initial' },
@@ -160,7 +158,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             width: 28,
                                             height: 28,
                                             borderRadius: '8px',
-                                            bgcolor: ATLAS_PALETTE.cloud,
+                                            bgcolor: COLOR.neutral.bg,
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
@@ -168,7 +166,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                         }}
                                     >
                                         <VpnKeyOutlined
-                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.brandBlue }}
+                                            sx={{ fontSize: 14, color: COLOR.brand.fg }}
                                         />
                                     </Box>
                                     <Box sx={{ minWidth: 0 }}>
@@ -176,7 +174,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             sx={{
                                                 fontSize: 13,
                                                 fontWeight: 500,
-                                                color: ATLAS_PALETTE.slate,
+                                                color: COLOR.text.primary,
                                                 overflow: 'hidden',
                                                 textOverflow: 'ellipsis',
                                                 whiteSpace: 'nowrap',
@@ -188,7 +186,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             sx={{
                                                 fontFamily: MONO,
                                                 fontSize: 11,
-                                                color: ATLAS_PALETTE.slate60,
+                                                color: COLOR.text.secondary,
                                             }}
                                         >
                                             cred-{c.id.slice(0, 4)}
@@ -196,13 +194,13 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     </Box>
                                 </Box>
 
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     {c.host === 'github' && (
                                         <GitHubIcon
-                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70 }}
+                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
                                         />
                                     )}
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
+                                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
                                         {GIT_PROVIDER_LABELS[c.host]}
                                     </Typography>
                                 </Box>
@@ -210,14 +208,14 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                 <Box
                                     sx={{
                                         display: 'inline-flex',
-                                        px: 1.5,
-                                        py: 0.5,
-                                        bgcolor: ATLAS_PALETTE.slate08,
+                                        px: 0.75,
+                                        py: 0.25,
+                                        bgcolor: COLOR.neutral.bg,
                                         borderRadius: '4px',
                                         fontFamily: MONO,
                                         fontSize: 10,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate70,
+                                        color: COLOR.text.secondary,
                                         letterSpacing: '0.04em',
                                         justifySelf: 'start',
                                     }}
@@ -225,7 +223,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     {c.kind === 'github_app' ? 'GitHub App' : 'PAT'}
                                 </Box>
 
-                                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                                     {(c.scope || 'repo')
                                         .split(',')
                                         .map((s) => s.trim())
@@ -234,10 +232,10 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             <Box
                                                 key={s}
                                                 sx={{
-                                                    px: 1.5,
-                                                    py: 0.25,
-                                                    bgcolor: ATLAS_PALETTE.cloud,
-                                                    color: ATLAS_PALETTE.slate70,
+                                                    px: 0.75,
+                                                    py: 0.125,
+                                                    bgcolor: COLOR.neutral.bg,
+                                                    color: COLOR.text.secondary,
                                                     fontFamily: MONO,
                                                     fontSize: 11,
                                                     borderRadius: '4px',
@@ -253,7 +251,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                         maxWidth: '100%',
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate70,
+                                        color: COLOR.text.secondary,
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
                                         whiteSpace: 'nowrap',
@@ -270,7 +268,7 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     {relativeTime(c.last_used_at)}
@@ -280,14 +278,14 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                     sx={{
                                         display: 'flex',
                                         justifyContent: 'flex-end',
-                                        gap: 0.5,
+                                        gap: 0.25,
                                         order: { xs: -1, md: 0 },
                                     }}
                                 >
                                     <Tooltip title="Edit">
                                         <IconButton size="small" onClick={() => onEdit(c.id)}>
                                             <EditOutlined
-                                                sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}
+                                                sx={{ fontSize: 16, color: COLOR.text.secondary }}
                                             />
                                         </IconButton>
                                     </Tooltip>

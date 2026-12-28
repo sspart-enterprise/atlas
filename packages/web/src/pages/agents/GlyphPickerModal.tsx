@@ -9,7 +9,7 @@ import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // Curated set covering the four agent categories. Avoids drowning the
 // Owner in the full Material Symbols catalog; new glyphs can be appended
@@ -82,21 +82,21 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                 sx={{
                     fontSize: 17,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    pb: 1,
+                    color: COLOR.text.primary,
+                    pb: 0.5,
                 }}
             >
                 Replace glyph
             </DialogTitle>
-            <DialogContent sx={{ pt: 1 }}>
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+            <DialogContent sx={{ pt: 0.5 }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
                     The glyph appears on this agent&apos;s avatar, card, and chip across the app.
                 </Typography>
                 <Box
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: 1.5,
+                        gap: 0.75,
                     }}
                 >
                     {GLYPHS.map((g) => {
@@ -113,22 +113,22 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                                     flexDirection: 'column',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    gap: 0.75,
+                                    gap: 0.375,
                                     height: 92,
-                                    px: 1,
+                                    px: 0.5,
                                     border: `2px solid ${
-                                        isSelected ? agent.accent_color : ATLAS_PALETTE.slate10
+                                        isSelected ? agent.accent_color : COLOR.border.base
                                     }`,
                                     background: isSelected
                                         ? hexToRgba(agent.accent_color, 0.06)
-                                        : ATLAS_PALETTE.white,
+                                        : COLOR.bg.elevated,
                                     borderRadius: '10px',
                                     cursor: 'pointer',
                                     transition: 'border-color 120ms ease, background 120ms ease',
                                     '&:hover': {
                                         borderColor: isSelected
                                             ? agent.accent_color
-                                            : ATLAS_PALETTE.slate30,
+                                            : COLOR.border.control,
                                         background: hexToRgba(agent.accent_color, 0.04),
                                     },
                                 }}
@@ -141,7 +141,7 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                                         fontSize: 26,
                                         color: isSelected
                                             ? agent.accent_color
-                                            : ATLAS_PALETTE.slate60,
+                                            : COLOR.text.secondary,
                                         fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0",
                                         flexShrink: 0,
                                     }}
@@ -151,7 +151,7 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                                 <Typography
                                     sx={{
                                         fontSize: 10.5,
-                                        color: ATLAS_PALETTE.slate60,
+                                        color: COLOR.text.secondary,
                                         textAlign: 'center',
                                         lineHeight: 1.2,
                                         display: '-webkit-box',
@@ -168,7 +168,7 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                     })}
                 </Box>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
                 <Button onClick={onClose} sx={{ textTransform: 'none' }}>
                     Cancel
                 </Button>
@@ -179,8 +179,8 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                        bgcolor: COLOR.brand.fill,
+                        '&:hover': { bgcolor: COLOR.brand.fillHover },
                     }}
                 >
                     {updateAgent.isPending ? 'Saving…' : 'Save'}

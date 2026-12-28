@@ -12,7 +12,8 @@ import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import type { AgentView } from './agentViewModel.js';
 import { ModelSelect, modelsForCli } from '../../components/ModelSelect.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
@@ -28,8 +29,8 @@ interface Props {
 
 const READ_ONLY_SX = {
     fontSize: 12.5,
-    fontFamily: TYPOGRAPHY.fontFamilyMono,
-    color: ATLAS_PALETTE.slate,
+    fontFamily: font.mono,
+    color: COLOR.text.primary,
 };
 
 export function OverviewTabContent({ agent, view }: Props) {
@@ -100,7 +101,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                             sx={{ '& .MuiOutlinedInput-root': { fontSize: 13.5 } }}
                         />
                         <Box
-                            sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', mt: 1.5 }}
+                            sx={{ display: 'flex', gap: 0.75, justifyContent: 'flex-end', mt: 0.75 }}
                         >
                             <Button
                                 variant="outlined"
@@ -123,12 +124,12 @@ export function OverviewTabContent({ agent, view }: Props) {
                         </Box>
                     </Box>
                 ) : (
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                         <Typography
                             sx={{
                                 flex: 1,
                                 fontSize: 13.5,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 lineHeight: 1.6,
                             }}
                         >
@@ -139,7 +140,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                                 size="small"
                                 aria-label="Edit description"
                                 onClick={() => setEditingDescription(true)}
-                                sx={{ color: ATLAS_PALETTE.slate60 }}
+                                sx={{ color: COLOR.text.secondary }}
                             >
                                 <Box
                                     component="span"
@@ -163,7 +164,7 @@ export function OverviewTabContent({ agent, view }: Props) {
 
             {isAdmin ? (
                 <FormSection label="Configuration">
-                    <CliUnavailableAlert cli={cli} sx={{ mb: 2 }} />
+                    <CliUnavailableAlert cli={cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
                         <Select
                             inputProps={{ 'aria-label': 'CLI' }}
@@ -174,9 +175,9 @@ export function OverviewTabContent({ agent, view }: Props) {
                             sx={{
                                 fontSize: 13.5,
                                 '& .MuiOutlinedInput-input': {
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 12.5,
-                                    py: 1,
+                                    py: 0.5,
                                 },
                             }}
                         >
@@ -206,9 +207,9 @@ export function OverviewTabContent({ agent, view }: Props) {
                             sx={{
                                 fontSize: 13.5,
                                 '& .MuiOutlinedInput-input': {
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 12.5,
-                                    py: 1,
+                                    py: 0.5,
                                 },
                             }}
                         >
@@ -226,18 +227,18 @@ export function OverviewTabContent({ agent, view }: Props) {
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'stretch',
-                            gap: 1.5,
-                            mt: 2,
+                            gap: 0.75,
+                            mt: 1,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             {isDirty ? 'Unsaved changes' : 'No changes'}
                         </Typography>
                         {isDirty ? (
                             <Box
                                 sx={{
                                     display: 'flex',
-                                    gap: 1.5,
+                                    gap: 0.75,
                                     justifyContent: { xs: 'stretch', sm: 'flex-end' },
                                     flexDirection: { xs: 'column', sm: 'row' },
                                 }}
@@ -257,8 +258,8 @@ export function OverviewTabContent({ agent, view }: Props) {
                                     disabled={updateAgent.isPending}
                                     sx={{
                                         textTransform: 'none',
-                                        bgcolor: ATLAS_PALETTE.green,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
+                                        bgcolor: COLOR.brand.fill,
+                                        '&:hover': { bgcolor: COLOR.brand.fillHover },
                                     }}
                                 >
                                     Save changes
@@ -269,7 +270,7 @@ export function OverviewTabContent({ agent, view }: Props) {
                 </FormSection>
             ) : (
                 <FormSection label="Configuration">
-                    <CliUnavailableAlert cli={agent.cli} sx={{ mb: 2 }} />
+                    <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
                         <Typography sx={READ_ONLY_SX}>{agent.cli}</Typography>
                     </FormRow>
@@ -289,7 +290,7 @@ function RoleReadOnly({ agent }: { agent: IAgent }) {
     return (
         <FormSection label="Role">
             <FormRow label="Designation">
-                <Typography sx={{ fontSize: 13.5, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 13.5, color: COLOR.text.primary }}>
                     {agent.designation || '—'}
                 </Typography>
             </FormRow>
@@ -347,7 +348,7 @@ function RoleSection({ agent }: { agent: IAgent }) {
                 />
             </FormRow>
 
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
                 <Button
                     variant="contained"
                     size="small"
@@ -373,7 +374,7 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
     if (data.length === 0) {
         return (
             <FormSection label="Commit discipline">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
                     No agent runs have been verified yet. The verifier audits commits every
                     issue-attached run completes.
                 </Typography>
@@ -381,14 +382,14 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
         );
     }
     const colorFor: Record<string, string> = {
-        compliant: ATLAS_PALETTE.green,
+        compliant: COLOR.brand.fg,
         partial: '#D97706',
         silent: '#dc2626',
-        clean: ATLAS_PALETTE.slate40,
+        clean: COLOR.text.secondary,
     };
     return (
         <FormSection label="Commit discipline">
-            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1 }}>
+            <Box sx={{ display: 'flex', gap: 0.375, flexWrap: 'wrap', mb: 0.5 }}>
                 {data.map((row) => {
                     const sha = row.problems[0]?.commit_sha ?? '';
                     const detail =
@@ -418,7 +419,7 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                     width: 14,
                                     height: 14,
                                     borderRadius: '50%',
-                                    bgcolor: colorFor[row.result] ?? ATLAS_PALETTE.slate40,
+                                    bgcolor: colorFor[row.result] ?? COLOR.neutral.mark,
                                     border: '1px solid rgba(0,0,0,0.08)',
                                 }}
                             />
@@ -426,7 +427,7 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                     );
                 })}
             </Box>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                 Newest first. Green = compliant, amber = partial (missing Refs or unconventional
                 subject), red = silent (files changed, no commit), grey = clean (no work to verify).
             </Typography>

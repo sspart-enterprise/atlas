@@ -19,7 +19,7 @@ import {
     useWorkflows,
 } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { LIVE_WORKFLOW_RUN_STATUSES } from '../../theme/workflowRunStatusPalette.js';
 import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
@@ -96,7 +96,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         <>
             <InfoRow label="Workflow">
                 {!canWrite ? (
-                    <Typography component="span" sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate }}>
+                    <Typography component="span" sx={{ fontSize: 12.5, color: COLOR.text.primary }}>
                         {assigned?.name ?? (workflowId ? 'Current workflow' : 'None')}
                     </Typography>
                 ) : options.length === 0 && !workflowId ? (
@@ -117,7 +117,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                                 { onError: onError('Could not change workflow') }
                             )
                         }
-                        sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, maxWidth: 180 }}
+                        sx={{ fontSize: 12.5, color: COLOR.text.primary, maxWidth: 180 }}
                     >
                         <MenuItem value="">None</MenuItem>
                         {workflowId && !options.some((w) => w.id === workflowId) && (
@@ -137,14 +137,14 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                         component={RouterLink}
                         to={`/workflows/${latest.workflow_id}/runs/${latest.id}`}
                         underline="none"
-                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
                     >
                         <WorkflowRunStatusChip status={latest.status} />
                         <Typography
                             component="span"
                             sx={{
                                 fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 whiteSpace: 'nowrap',
                             }}
                         >

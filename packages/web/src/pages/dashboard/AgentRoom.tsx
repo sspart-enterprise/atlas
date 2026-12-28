@@ -7,10 +7,11 @@ import Paper from '@mui/material/Paper';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { ATLAS_PALETTE, ELEVATION, LABEL_COLORS } from '../../theme/tokens.js';
+import { LABEL_COLORS } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
-import { useThemeModeContext } from '../../hooks/useThemeModeContext.js';
+import { useSspartMode } from '@sspart/ui/theme';
 import { CATEGORIES } from './categories.js';
 import type { AgentSummary } from '../../api/types.js';
 
@@ -571,7 +572,7 @@ export function coffeeQueue(n: number, hall: Hall2D): Spot[] {
  * off-screen, the tab hidden, or the user prefers reduced motion.
  */
 export function AgentRoom({ agents }: IAgentRoomProps) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const { agentIds: busy } = useActiveRuns();
     const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
     const roomRef = useRef<HTMLDivElement>(null);
@@ -736,13 +737,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
             sx={{
                 bgcolor: 'background.paper',
                 borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: { xs: 4, sm: 5 },
+                boxShadow: COLOR.shadow.xs,
+                p: { xs: 2, sm: 2.5 },
                 width: '100%',
             }}
         >
             {/* Title on the left, its two icon actions on the right; the count below. */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box id="roster-heading" sx={{ mr: 'auto' }}>
                     <FormHeading>Your agents</FormHeading>
                 </Box>
@@ -778,13 +779,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     </IconButton>
                 </Tooltip>
             </Box>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                 {busy.size > 0 ? `${busy.size} working, ` : ''}
                 {active.length} active
             </Typography>
 
             {active.length === 0 ? (
-                <Typography sx={{ mt: 4, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography sx={{ mt: 2, fontSize: 13, color: COLOR.text.secondary }}>
                     No active agents.{' '}
                     <Link component={RouterLink} to="/agents/marketplace" underline="hover">
                         Install agents from the Marketplace
@@ -798,7 +799,7 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     data-paused={visible ? undefined : ''}
                     sx={{
                         position: 'relative',
-                        mt: 4,
+                        mt: 2,
                         height: { xs: 360, md: 480 },
                         borderRadius: '8px',
                         overflow: 'hidden',
@@ -1038,14 +1039,14 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                         position: 'absolute',
                                         bottom: '100%',
                                         maxWidth: 160,
-                                        px: 1.5,
-                                        py: 0.5,
+                                        px: 0.75,
+                                        py: 0.25,
                                         borderRadius: '4px',
                                         bgcolor: 'background.paper',
-                                        boxShadow: ELEVATION.low,
+                                        boxShadow: COLOR.shadow.xs,
                                         fontSize: 11,
                                         fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        color: COLOR.text.primary,
                                         opacity: 0,
                                         transition: 'opacity 120ms',
                                         pointerEvents: 'none',
@@ -1066,9 +1067,9 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     underline="hover"
                     sx={{
                         display: 'inline-block',
-                        mt: 2,
+                        mt: 1,
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                     }}
                 >
                     +{active.length - MAX_ROBOTS} more

@@ -11,7 +11,9 @@ import {
     type IssueStatus,
     type IssueType,
 } from '@atlas/shared';
-import { ATLAS_PALETTE, STATUS_PALETTE } from '../theme/tokens.js';
+import { STATUS_PALETTE } from '../theme/tokens.js';
+
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     anchorEl: HTMLElement | null;
@@ -35,7 +37,7 @@ function StatusDot({ status }: { status: IssueStatus }) {
                 width: 10,
                 height: 10,
                 borderRadius: '9999px',
-                background: cfg?.dot ?? ATLAS_PALETTE.slate40,
+                background: cfg?.dot ?? COLOR.neutral.mark,
                 flexShrink: 0,
             }}
         />
@@ -57,15 +59,15 @@ function StatusRow({
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.5,
-                py: 1,
+                gap: 0.75,
+                py: 0.5,
                 fontSize: 13,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
             }}
         >
             <StatusDot status={status} />
             <Box sx={{ flex: 1 }}>{STATUS_LABELS[status]}</Box>
-            {isCurrent && <CheckRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }} />}
+            {isCurrent && <CheckRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />}
         </MenuItem>
     );
 }
@@ -96,12 +98,12 @@ export function StatusPickerPopover({
             slotProps={{
                 paper: {
                     sx: {
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '10px',
                         boxShadow: '0 12px 32px rgba(0,0,14,.12)',
                         minWidth: 240,
-                        mt: 1,
+                        mt: 0.5,
                     },
                 },
             }}
@@ -110,11 +112,9 @@ export function StatusPickerPopover({
                 sx={{
                     fontSize: 10,
                     fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    px: 2,
-                    py: 1,
+                    color: COLOR.text.secondary,
+                    px: 1,
+                    py: 0.5
                 }}
             >
                 Move to
@@ -132,17 +132,15 @@ export function StatusPickerPopover({
                 />
             ))}
 
-            {overrideOnly.length > 0 && <Divider sx={{ my: 0.5 }} />}
+            {overrideOnly.length > 0 && <Divider sx={{ my: 0.25 }} />}
             {overrideOnly.length > 0 && (
                 <Typography
                     sx={{
                         fontSize: 10,
                         fontWeight: 600,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                        px: 2,
-                        py: 1,
+                        color: COLOR.text.secondary,
+                        px: 1,
+                        py: 0.5
                     }}
                 >
                     Override

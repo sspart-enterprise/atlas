@@ -19,7 +19,7 @@ import { useCredentials } from '../hooks/useCredentials.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { StartStandaloneSessionDialog } from '../components/StartStandaloneSessionDialog.js';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { formatCostUsd } from '../utils/formatCost.js';
@@ -77,7 +77,7 @@ export function TerminalStandalone() {
     }, [sessions]);
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="folder_open"
                 title="Standalone"
@@ -96,8 +96,8 @@ export function TerminalStandalone() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 600,
-                                background: ATLAS_PALETTE.green,
-                                '&:hover': { background: ATLAS_PALETTE.greenDark },
+                                background: COLOR.brand.fill,
+                                '&:hover': { background: COLOR.brand.fillHover },
                             }}
                         >
                             Open folder
@@ -106,9 +106,9 @@ export function TerminalStandalone() {
                 }
             />
 
-            <Box sx={{ mt: 6 }}>
+            <Box sx={{ mt: 3 }}>
                 {isLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                         <CircularProgress />
                     </Box>
                 ) : sessions.length === 0 ? (
@@ -122,7 +122,7 @@ export function TerminalStandalone() {
                                 sm: '1fr 1fr',
                                 lg: 'repeat(3, 1fr)',
                             },
-                            gap: 6,
+                            gap: 3,
                         }}
                     >
                         {sessions.map((s) => (
@@ -200,12 +200,12 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         height: '100%',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 1.5,
+                        gap: 0.75,
                     }}
                 >
                     <Stack
                         direction="row"
-                        spacing={1.5}
+                        spacing={0.75}
                         sx={{
                             alignItems: 'center',
                             minWidth: 0,
@@ -216,8 +216,8 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                                 width: 28,
                                 height: 28,
                                 borderRadius: '6px',
-                                background: `${ATLAS_PALETTE.green}1A`,
-                                color: ATLAS_PALETTE.green,
+                                background: COLOR.brand.bg,
+                                color: COLOR.brand.fg,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -226,14 +226,14 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         >
                             <CliIcon sx={{ fontSize: 18 }} />
                         </Box>
-                        <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }} component='h6'>
                             {session.title}
                         </Typography>
                     </Stack>
 
                     <Stack
                         direction="row"
-                        spacing={1}
+                        spacing={0.5}
                         sx={{
                             alignItems: 'center',
                             flexWrap: 'wrap',
@@ -265,7 +265,7 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                             ellipsis goes on the left, not MUI's default right. */}
                         <Tooltip title={folder}>
                             <Typography
-                                variant="body2"
+                                variant='caption'
                                 noWrap
                                 sx={{
                                     color: 'text.secondary',
@@ -274,33 +274,33 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                                     direction: 'rtl',
                                     textAlign: 'left',
                                 }}
-                            >
+                                component='p'>
                                 {folder}
                             </Typography>
                         </Tooltip>
                         <Typography
-                            variant="body2"
+                            variant='caption'
                             noWrap
                             sx={{
                                 color: 'text.secondary',
                                 fontSize: 12,
-                                mt: 0.5,
+                                mt: 0.25,
                             }}
-                        >
+                            component='p'>
                             {session.model}
                             {session.total_cost_usd != null
                                 ? ` · ${formatCostUsd(session.total_cost_usd)}`
                                 : ''}
                         </Typography>
                         <Typography
-                            variant="body2"
+                            variant='caption'
                             noWrap
                             sx={{
                                 fontSize: 11,
-                                mt: 0.5,
-                                color: ATLAS_PALETTE.slate40,
+                                mt: 0.25,
+                                color: COLOR.text.secondary,
                             }}
-                        >
+                            component='p'>
                             last active {relativeAgo(session.last_active_at)}
                         </Typography>
                     </Box>

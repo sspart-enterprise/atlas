@@ -8,7 +8,8 @@ import { useProjectBudget, useSetProjectBudget } from '../../hooks/useBudgets.js
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 /** Project → Setup → Monthly budget. Only a project admin sees it, so no one else fetches it. */
 export function ProjectBudgetCard({ projectId }: { projectId: string }) {
@@ -41,17 +42,17 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
     }
 
     return (
-        <Box sx={{ mb: 5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 0.5 }}>Monthly budget</Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}>
+        <Box sx={{ mb: 2.5 }}>
+            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}>Monthly budget</Typography>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}>
                 New work in this project waits once its spend this month reaches this amount. Leave it empty for no cap.
             </Typography>
             {budget && (
-                <Typography sx={{ fontSize: 13, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate, mb: 2 }}>
+                <Typography sx={{ fontSize: 13, fontFamily: font.mono, color: COLOR.text.primary, mb: 1 }}>
                     Spent this month: ${budget.spent_usd.toFixed(2)}
                 </Typography>
             )}
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
                 <TextField
                     label="Monthly budget (USD)"
                     type="number"

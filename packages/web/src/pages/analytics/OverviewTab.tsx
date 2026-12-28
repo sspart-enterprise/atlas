@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow } from '@atlas/shared';
 import { useAnalyticsDelivery, useAnalyticsSpend, useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import {
@@ -69,11 +69,11 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const unit = d.period.bucket === 'week' ? 'week' : 'day';
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
             <Hero
                 titleComponent="h2"
                 breadcrumb={
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: ATLAS_PALETTE.accentFg }}>
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.brand.text }}>
                         {insight.label}
                     </Typography>
                 }
@@ -127,7 +127,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                     sub={`Two charts on one time axis, each on its own scale: Tasks first moved into Done, then what agent runs and terminal sessions cost in the same ${unit}.`}
                 />
                 <Box>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 0.5 }}>Tasks shipped</Typography>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.secondary, mb: 0.25 }}>Tasks shipped</Typography>
                     <ResponsiveContainer width="100%" height={150}>
                         <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
                             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
@@ -138,8 +138,8 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                         </BarChart>
                     </ResponsiveContainer>
                 </Box>
-                <Box sx={{ mt: 2 }}>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 0.5 }}>Spend</Typography>
+                <Box sx={{ mt: 1 }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.secondary, mb: 0.25 }}>Spend</Typography>
                     <ResponsiveContainer width="100%" height={190}>
                         <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
                             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
@@ -147,8 +147,8 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                             <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
                             <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
                             <Legend {...LEGEND_PROPS} />
-                            <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                            <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                            <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
+                            <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
                         </BarChart>
                     </ResponsiveContainer>
                 </Box>

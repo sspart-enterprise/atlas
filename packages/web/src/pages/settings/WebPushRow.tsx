@@ -5,7 +5,7 @@ import Alert from '@mui/material/Alert';
 import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import { usePushSubscription } from '../../hooks/usePushSubscription.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 export function WebPushRow() {
     const toast = useToast();
@@ -76,10 +76,10 @@ export function WebPushRow() {
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>{bodyText}</Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{bodyText}</Typography>
             {(primary || secondary) && (
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     {primary}
                     {secondary}
                 </Box>
@@ -88,11 +88,11 @@ export function WebPushRow() {
                 <Alert
                     severity="warning"
                     sx={{
-                        mt: 1,
+                        mt: 0.5,
                         fontSize: 12,
                         bgcolor: 'rgba(199,83,47,.06)',
                         border: `1px solid rgba(199,83,47,.18)`,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         '& .MuiAlert-message': { fontSize: 12 },
                     }}
                 >

@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../utils/formatCost.js';
 
 // Compact "AI Usage" card used by both the agent-run detail page and the
@@ -48,10 +49,10 @@ export function AiUsagePanel({
     return (
         <Box
             sx={{
-                mt: 2,
-                p: 2,
-                background: ATLAS_PALETTE.slate06,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mt: 1,
+                p: 1,
+                background: COLOR.neutral.bg,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '8px',
             }}
         >
@@ -59,25 +60,23 @@ export function AiUsagePanel({
                 sx={{
                     fontSize: 11,
                     fontWeight: 600,
-                    color: ATLAS_PALETTE.slate60,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    mb: 1.5,
+                    color: COLOR.text.secondary,
+                    mb: 0.75
                 }}
             >
                 AI Usage
             </Typography>
             {rows.map(({ label, value, sub }) => (
-                <Box key={label} sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.75 }}>
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40, minWidth: 90 }}>
+                <Box key={label} sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mb: 0.375 }}>
+                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, minWidth: 90 }}>
                         {label}
                     </Typography>
                     <Typography
                         sx={{
                             fontSize: 13,
                             fontWeight: 600,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate,
+                            fontFamily: font.mono,
+                            color: COLOR.text.primary,
                         }}
                     >
                         {value}
@@ -86,8 +85,8 @@ export function AiUsagePanel({
                         <Typography
                             sx={{
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate40,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                color: COLOR.text.secondary,
+                                fontFamily: font.mono,
                             }}
                         >
                             ({sub})

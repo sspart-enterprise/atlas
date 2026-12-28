@@ -41,7 +41,7 @@ export function WorkflowTriggerFields({ workflow: wf, onChange, columns = 2 }: P
                     );
                 }}
                 fullWidth
-                sx={{ mb: wf.trigger === 'schedule' ? 3 : 0 }}
+                sx={{ mb: wf.trigger === 'schedule' ? 1.5 : 0 }}
             >
                 {WORKFLOW_TRIGGERS.map((t) => (
                     <MenuItem key={t} value={t}>

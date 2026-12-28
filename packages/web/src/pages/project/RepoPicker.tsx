@@ -17,7 +17,7 @@ import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors REPO_LIST_CAP on the server.
@@ -68,21 +68,20 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
         return (
             <Alert
                 severity="info"
-                sx={{ mb: 3 }}
+                sx={{ mb: 1.5 }}
                 action={
                     <Button size="small" onClick={onPaste} sx={{ textTransform: 'none' }}>
                         Paste URL
                     </Button>
                 }
-            >
-                This credential&apos;s host has no repository list in Atlas. Paste the repository
-                URL instead.
-            </Alert>
+            >This credential's host has no repository list in Atlas. Paste the repository
+                                URL instead.
+                            </Alert>
         );
     }
 
     return (
-        <Box sx={{ mb: 3 }}>
+        <Box sx={{ mb: 1.5 }}>
             {githubConnected && (
                 <ToggleButtonGroup
                     exclusive
@@ -90,7 +89,7 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                     value={source}
                     onChange={(_, v: 'credential' | 'mine' | null) => v && setSource(v)}
                     aria-label="Browse repositories from"
-                    sx={{ mb: 1 }}
+                    sx={{ mb: 0.5 }}
                 >
                     <ToggleButton value="credential" sx={{ textTransform: 'none' }}>
                         This credential
@@ -106,30 +105,30 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                 label="Search repositories"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                sx={{ mb: 1 }}
+                sx={{ mb: 0.5 }}
             />
             <Box
                 sx={{
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '8px',
                     maxHeight: 280,
                     overflow: 'auto',
                 }}
             >
                 {list.isPending ? (
-                    <Box sx={{ p: 2 }}>
+                    <Box sx={{ p: 1 }}>
                         {[0, 1, 2].map((i) => (
                             <Skeleton key={i} height={28} />
                         ))}
                     </Box>
                 ) : list.isError ? (
-                    <Alert severity="error" sx={{ m: 1 }}>
+                    <Alert severity="error" sx={{ m: 0.5 }}>
                         {list.error instanceof Error
                             ? list.error.message
                             : 'Could not list repositories'}
                     </Alert>
                 ) : groups.length === 0 ? (
-                    <Typography sx={{ p: 2, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ p: 1, fontSize: 13, color: COLOR.text.secondary }}>
                         {q
                             ? 'No repositories match.'
                             : mine
@@ -147,12 +146,12 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                                     {isOpen(owner) ? (
                                         <ExpandMoreRounded
                                             fontSize="small"
-                                            sx={{ mr: 1, color: ATLAS_PALETTE.slate60 }}
+                                            sx={{ mr: 0.5, color: COLOR.text.secondary }}
                                         />
                                     ) : (
                                         <ChevronRightRounded
                                             fontSize="small"
-                                            sx={{ mr: 1, color: ATLAS_PALETTE.slate60 }}
+                                            sx={{ mr: 0.5, color: COLOR.text.secondary }}
                                         />
                                     )}
                                     <ListItemText
@@ -162,7 +161,7 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                                             primary: { sx: { fontWeight: 600, fontSize: 13 } },
                                             secondary: { sx: { fontFamily: MONO, fontSize: 11 } },
                                         }}
-                                        sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}
+                                        sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}
                                     />
                                 </ListItemButton>
                                 <Collapse in={isOpen(owner)} unmountOnExit>
@@ -172,7 +171,7 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                                                 key={r.full_name}
                                                 selected={r.clone_url === selectedUrl}
                                                 onClick={() => onPick(r)}
-                                                sx={{ pl: 6 }}
+                                                sx={{ pl: 3 }}
                                             >
                                                 <ListItemText
                                                     primary={r.name}
@@ -198,8 +197,8 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                     </List>
                 )}
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, mt: 1 }}>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                     {repos.length >= LIST_CAP
                         ? `Showing the first ${LIST_CAP}. Search to narrow the list.`
                         : ''}

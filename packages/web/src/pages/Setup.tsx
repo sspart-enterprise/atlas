@@ -83,14 +83,14 @@ export function Setup() {
 
     return (
         <AuthCard title="Set up Atlas" width={560}>
-            <Stepper activeStep={step} alternativeLabel sx={{ mb: 3 }}>
+            <Stepper activeStep={step} alternativeLabel sx={{ mb: 1.5 }}>
                 {STEPS.map((label) => (
                     <Step key={label}>
                         <StepLabel>{label}</StepLabel>
                     </Step>
                 ))}
             </Stepper>
-            <Stack component="form" spacing={2} onSubmit={onSubmit} noValidate>
+            <Stack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
                     <TextField
                         label="Setup token"
@@ -178,7 +178,7 @@ export function Setup() {
                     </Alert>
                 )}
 
-                <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
                     {step > 0 && <Button onClick={back}>Back</Button>}
                     <Button type="submit" variant="contained" disabled={!canAdvance}>
                         {step === 2 ? 'Finish setup' : 'Next'}

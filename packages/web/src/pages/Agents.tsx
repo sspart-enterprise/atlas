@@ -31,7 +31,7 @@ import {
     useCliAvailability,
 } from '../hooks/useCliAvailability.js';
 import { api } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { AgentListHeader } from './agents/AgentListHeader.js';
 import { ImportAgentZipModal } from './agents/ImportAgentZipModal.js';
 import {
@@ -322,7 +322,7 @@ export function Agents() {
     );
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <AgentListHeader
                 installedCount={installedCount}
                 categoryCount={categoryCount}
@@ -364,21 +364,21 @@ export function Agents() {
                             md: 'repeat(3, minmax(0, 1fr))',
                             xl: 'repeat(4, minmax(0, 1fr))',
                         },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     {Array.from({ length: 6 }).map((_, i) => (
                         <Box
                             key={i}
                             sx={{
-                                p: 3,
+                                p: 1.5,
                                 borderRadius: '12px',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                background: ATLAS_PALETTE.white,
+                                border: `1px solid ${COLOR.border.base}`,
+                                background: COLOR.bg.elevated,
                                 minHeight: 196,
                             }}
                         >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
                                 <Skeleton
                                     variant="rectangular"
                                     width={36}
@@ -388,7 +388,7 @@ export function Agents() {
                                 <Skeleton variant="text" width="40%" height={18} />
                             </Box>
                             <Skeleton variant="text" width="90%" height={14} />
-                            <Skeleton variant="text" width="60%" height={14} sx={{ mb: 2 }} />
+                            <Skeleton variant="text" width="60%" height={14} sx={{ mb: 1 }} />
                             <Skeleton
                                 variant="rectangular"
                                 width="100%"
@@ -401,19 +401,19 @@ export function Agents() {
             ) : isError ? (
                 <Box
                     sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '14px',
-                        p: 6,
+                        p: 3,
                         textAlign: 'center',
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                     }}
                 >
                     <Typography
-                        sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 1 }}
+                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}
                     >
                         Couldn&apos;t load agents
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
                         The API is unreachable. Check the server and try again.
                     </Typography>
                     <Button
@@ -433,13 +433,13 @@ export function Agents() {
             ) : filtered.length === 0 ? (
                 <Box
                     sx={{
-                        border: `1.5px dashed ${ATLAS_PALETTE.slate12}`,
+                        border: `1.5px dashed ${COLOR.border.base}`,
                         borderRadius: '12px',
-                        p: 6,
+                        p: 3,
                         textAlign: 'center',
                     }}
                 >
-                    <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}>
+                    <Typography sx={{ fontSize: 14, color: COLOR.text.secondary }}>
                         {filter === 'favorites'
                             ? 'No favorites yet — tap the star on any agent to add it here.'
                             : 'No agents in this category yet.'}
@@ -476,7 +476,7 @@ export function Agents() {
                             md: 'repeat(3, minmax(0, 1fr))',
                             xl: 'repeat(4, minmax(0, 1fr))',
                         },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     {filtered.map((w) => (
@@ -540,12 +540,12 @@ export function Agents() {
             )}
 
             <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>Add Agent</DialogTitle>
+                <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>Add Agent</DialogTitle>
                 <DialogContent
                     sx={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 4,
+                        gap: 2,
                     }}
                 >
                     <TextField
@@ -575,7 +575,7 @@ export function Agents() {
                             <MenuItem value="design">Design</MenuItem>
                         </Select>
                     </FormControl>
-                    <Box sx={{ display: 'flex', gap: 3 }}>
+                    <Box sx={{ display: 'flex', gap: 1.5 }}>
                         <FormControl fullWidth>
                             <InputLabel id="add-agent-cli">CLI</InputLabel>
                             <Select
@@ -610,8 +610,8 @@ export function Agents() {
                             sx={{
                                 fontSize: 12,
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
+                                color: COLOR.text.secondary,
+                                mb: 1,
                             }}
                         >
                             Accent color
@@ -622,7 +622,7 @@ export function Agents() {
                         />
                     </Box>
                 </DialogContent>
-                <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+                <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                     <Button variant="outlined" onClick={() => setAddOpen(false)}>
                         Cancel
                     </Button>

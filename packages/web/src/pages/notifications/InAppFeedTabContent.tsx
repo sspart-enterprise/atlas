@@ -7,7 +7,7 @@ import Button from '@mui/material/Button';
 import { notificationLinkUrl, type INotification, type NotificationKind } from '@atlas/shared';
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
 import { useNow } from '../../hooks/useNow.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
@@ -62,12 +62,12 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
         <Box>
             {needsYouCount > 0 && (
                 <Alert
-                    icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.warning }} />}
+                    icon={<WarningAmberRounded sx={{ color: COLOR.warning.fg }} />}
                     sx={{
-                        mb: 3,
-                        bgcolor: ATLAS_PALETTE.warnSoft,
-                        border: `1px solid ${ATLAS_PALETTE.warning}`,
-                        color: ATLAS_PALETTE.warnFg,
+                        mb: 1.5,
+                        bgcolor: COLOR.warning.bg,
+                        border: `1px solid ${COLOR.warning.mark}`,
+                        color: COLOR.warning.text,
                         '& .MuiAlert-message': { fontSize: 13 },
                     }}
                 >
@@ -80,7 +80,7 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
                 </Alert>
             )}
 
-            <Box sx={{ mb: 3 }}>
+            <Box sx={{ mb: 1.5 }}>
                 <PillRow label="Filter notifications">
                     <FilterPill
                         label="All"
@@ -121,7 +121,7 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
                     }
                 />
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {filtered.map((row) => (
                         <FeedItem
                             key={row.id}
@@ -165,7 +165,7 @@ function FeedItem({
             meta={
                 <>
                     {shortId && (
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.brandBlue }}>
+                        <Box component="span" sx={{ color: COLOR.brand.fg }}>
                             {shortId}
                             {' · '}
                         </Box>
@@ -174,7 +174,7 @@ function FeedItem({
                     {agentName && (
                         <Box
                             component="span"
-                            sx={{ color: agent?.accent_color ?? ATLAS_PALETTE.slate70 }}
+                            sx={{ color: agent?.accent_color ?? COLOR.text.secondary }}
                         >
                             {agentName}
                             {' · '}
@@ -195,7 +195,7 @@ function FeedItem({
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 20, color: ATLAS_PALETTE.slate40, mt: 1 }}
+                        sx={{ fontSize: 20, color: COLOR.text.secondary, mt: 0.5 }}
                     >
                         chevron_right
                     </Box>
@@ -217,14 +217,13 @@ function NeedsYouChip() {
                 fontSize: 11,
                 fontWeight: 600,
                 lineHeight: 1.6,
-                px: 1.5,
+                px: 0.75,
                 borderRadius: '9999px',
-                bgcolor: ATLAS_PALETTE.warnSoft,
-                color: ATLAS_PALETTE.warnFg,
+                bgcolor: COLOR.warning.bg,
+                color: COLOR.warning.text,
                 whiteSpace: 'nowrap',
             }}
-        >
-            Needs you
-        </Box>
+        >Needs you
+                    </Box>
     );
 }

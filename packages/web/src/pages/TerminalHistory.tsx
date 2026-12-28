@@ -14,7 +14,7 @@ import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.
 import { useSetPageTitle } from '../components/shell/index.js';
 import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { formatAbsolute } from '../utils/time.js';
@@ -52,7 +52,7 @@ export function TerminalHistory() {
 
     if (!id) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <Alert severity="error">Missing session id.</Alert>
             </Box>
         );
@@ -60,7 +60,7 @@ export function TerminalHistory() {
 
     if (sessionLoading) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                 <CircularProgress />
             </Box>
         );
@@ -68,7 +68,7 @@ export function TerminalHistory() {
 
     if (sessionError || !session) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <Alert severity="error">
                     Session not found. <RouterLink to="/terminal">Back to sessions.</RouterLink>
                 </Alert>
@@ -84,11 +84,11 @@ export function TerminalHistory() {
     return (
         <Box
             sx={{
-                px: { xs: 3, md: 8 },
-                py: 4,
+                px: { xs: 1.5, md: 4 },
+                py: 2,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 3,
+                gap: 1.5,
                 minHeight: 'calc(100vh - 64px)',
             }}
         >
@@ -98,13 +98,17 @@ export function TerminalHistory() {
                 />
                 <Stack
                     direction="row"
-                    spacing={1.5}
+                    spacing={0.75}
                     sx={{
                         alignItems: 'center',
                     }}
                 >
-                    <HistoryRounded sx={{ fontSize: 24, color: ATLAS_PALETTE.slate60 }} />
-                    <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }} noWrap>
+                    <HistoryRounded sx={{ fontSize: 24, color: COLOR.text.secondary }} />
+                    <Typography
+                        variant='h3'
+                        sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }}
+                        noWrap
+                        component='h1'>
                         {session.title}
                     </Typography>
                     <Chip
@@ -122,7 +126,7 @@ export function TerminalHistory() {
                         <Link
                             href={api.cli.sessions.transcriptDownloadUrl(id)}
                             download
-                            variant="body2"
+                            variant='caption'
                         >
                             Download
                         </Link>
@@ -132,14 +136,14 @@ export function TerminalHistory() {
 
             <Box
                 sx={{
-                    px: 2,
-                    py: 1.5,
+                    px: 1,
+                    py: 0.75,
                     borderRadius: 1,
-                    background: ATLAS_PALETTE.surfaceRaised,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     display: 'flex',
                     flexWrap: 'wrap',
-                    gap: 4,
+                    gap: 2,
                 }}
             >
                 <MetaField label="Branch" value={session.worktree_branch ?? '—'} />
@@ -172,7 +176,7 @@ export function TerminalHistory() {
             ) : null}
 
             {transcriptQuery.isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                     <CircularProgress />
                 </Box>
             ) : transcriptQuery.isError ? (
@@ -221,7 +225,7 @@ function MetaField({ label, value, mono }: { label: string; value: string; mono?
     return (
         <Stack spacing={0}>
             <Typography
-                variant="caption"
+                variant='caption2'
                 sx={{
                     color: 'text.secondary',
                 }}
@@ -229,9 +233,9 @@ function MetaField({ label, value, mono }: { label: string; value: string; mono?
                 {label}
             </Typography>
             <Typography
-                variant="body2"
+                variant='caption'
                 sx={{ fontFamily: mono ? MONO : undefined, fontWeight: 500 }}
-            >
+                component='p'>
                 {value}
             </Typography>
         </Stack>

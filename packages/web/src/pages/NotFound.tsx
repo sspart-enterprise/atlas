@@ -2,7 +2,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 // A mistyped or stale link used to land silently on the Dashboard, which read
 // as "the page I asked for is the Dashboard".
@@ -11,7 +11,7 @@ export function NotFound() {
     return (
         <HeroEmptyState
             titleComponent="h1"
-            icon={<SearchOffRounded sx={{ fontSize: 28, color: ATLAS_PALETTE.brandBlue }} />}
+            icon={<SearchOffRounded sx={{ fontSize: 28, color: COLOR.brand.fg }} />}
             title="Page not found"
             description={`Nothing lives at ${pathname}.`}
             primaryAction={

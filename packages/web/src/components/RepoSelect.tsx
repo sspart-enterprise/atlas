@@ -7,7 +7,7 @@ import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import type { IProjectRepo } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -33,7 +33,7 @@ export function RepoSelect({ repos, value, onChange }: Props) {
                     if (Array.isArray(next) && next.length > 0) onChange(next);
                 }}
                 renderValue={(ids) => (
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25 }}>
                         {ids.map((id) => (
                             <Chip
                                 key={id}
@@ -44,7 +44,7 @@ export function RepoSelect({ repos, value, onChange }: Props) {
                         ))}
                     </Box>
                 )}
-                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
+                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
             >
                 {repos.map((r) => (
                     <MenuItem key={r.id} value={r.id}>

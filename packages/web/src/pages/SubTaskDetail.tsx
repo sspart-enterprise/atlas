@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import BlockRounded from '@mui/icons-material/BlockRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
 import {
     AddRelatedMenu,
@@ -108,9 +108,9 @@ export function SubTaskDetail() {
     }
     if (!subTask) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40 }}>Sub-task not found</Typography>
-                <Button sx={{ mt: 4 }} onClick={() => navigate('/tasks')}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <Typography sx={{ color: COLOR.text.secondary }}>Sub-task not found</Typography>
+                <Button sx={{ mt: 2 }} onClick={() => navigate('/tasks')}>
                     Back to Tasks
                 </Button>
             </Box>
@@ -121,7 +121,7 @@ export function SubTaskDetail() {
     const ownerId = subTask.owner_user_id ?? parentTask?.owner_user_id;
     const owner = people?.find((u) => u.id === ownerId);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
-    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? COLOR.text.primary;
 
     const parents: ParentLink[] = parentTask
         ? [{ label: 'Task', text: parentTask.id, href: `/tasks/${parentTask.id}` }]
@@ -197,7 +197,7 @@ export function SubTaskDetail() {
                 titleSaving={updateSubTask.isPending}
                 issueType="sub_task"
                 headerExtras={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         {subTask.is_test && <TestItemTag />}
                         {canWrite && (
                             <AddRelatedMenu options={addOptions} label="Add related item" />

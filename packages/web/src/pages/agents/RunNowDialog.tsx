@@ -12,7 +12,7 @@ import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { toastFromError } from '../../utils/apiErrorToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { PromptPreviewDialog } from './PromptPreviewDialog.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
@@ -68,18 +68,18 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                 sx={{
                     fontSize: 18,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    pb: 1,
+                    color: COLOR.text.primary,
+                    pb: 0.5,
                 }}
             >
                 {`Run ${agent.name}`}
             </DialogTitle>
-            <DialogContent sx={{ pt: 1 }}>
+            <DialogContent sx={{ pt: 0.5 }}>
                 <Typography
                     sx={{
                         fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate60,
-                        mb: 3,
+                        color: COLOR.text.secondary,
+                        mb: 1.5,
                     }}
                 >
                     Starts a run with no item. It spawns immediately and streams output into the
@@ -87,17 +87,17 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                 </Typography>
 
                 {triggerRun.error && (
-                    <Box sx={{ mb: 2 }}>
+                    <Box sx={{ mb: 1 }}>
                         <ApiErrorAlert error={triggerRun.error} contextLabel="Couldn't start run" />
                     </Box>
                 )}
 
-                <CliUnavailableAlert cli={agent.cli} sx={{ mb: 2 }} />
+                <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3, gap: 1, flexWrap: 'wrap' }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.5, gap: 0.5, flexWrap: 'wrap' }}>
                 <Button
                     onClick={onClose}
-                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
                 >
                     Cancel
                 </Button>
@@ -118,12 +118,12 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                     }
                     sx={{
                         textTransform: 'none',
-                        color: ATLAS_PALETTE.brandBlue,
-                        borderColor: ATLAS_PALETTE.slate12,
-                        bgcolor: ATLAS_PALETTE.white,
+                        color: COLOR.brand.fg,
+                        borderColor: COLOR.border.base,
+                        bgcolor: COLOR.bg.elevated,
                         '&:hover': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            bgcolor: ATLAS_PALETTE.cloud,
+                            borderColor: COLOR.brand.mark,
+                            bgcolor: COLOR.neutral.bg,
                         },
                     }}
                 >
@@ -146,9 +146,9 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                     sx={{
                         textTransform: 'none',
                         fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {triggerRun.isPending ? 'Starting…' : 'Run now'}

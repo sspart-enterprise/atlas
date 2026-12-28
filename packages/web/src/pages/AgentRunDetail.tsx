@@ -27,7 +27,9 @@ import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.j
 import { RunTracePanel } from '../components/RunTracePanel.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
 import { api, downloadFile } from '../api/api.js';
-import { ATLAS_PALETTE, TYPOGRAPHY, MOBILE_SHELL } from '../theme/tokens.js';
+import { MOBILE_SHELL } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { runStatusPaletteEntry } from '../theme/runStatusPalette.js';
@@ -359,16 +361,16 @@ export function AgentRunDetail() {
 
     if (agentLoading || runLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
             </Box>
         );
     }
 
     if (!run || (!agent && id !== DELETED_AGENT_SEGMENT)) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Typography sx={{ fontSize: 16, color: COLOR.text.secondary }}>
                     Run not found.
                 </Typography>
             </Box>
@@ -383,7 +385,7 @@ export function AgentRunDetail() {
         : 0;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, pb: { xs: 18, md: 4 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, pb: { xs: 9, md: 2 } }}>
             <Breadcrumb
                 items={[
                     { label: 'Agents', to: '/agents' },
@@ -403,19 +405,19 @@ export function AgentRunDetail() {
                     flexWrap: 'wrap',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                 }}
             >
                 <Box>
                     <Typography
-                        variant="h1"
-                        sx={{ ...PAGE_TITLE_SX, fontFamily: TYPOGRAPHY.fontFamilyMono, mb: 1 }}
-                    >
+                        variant='h3'
+                        sx={{ ...PAGE_TITLE_SX, fontFamily: font.mono, mb: 0.5 }}
+                        component='h1'>
                         {runId.slice(0, 8)}
                     </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {/* Single mid-tone dot — see runStatusPalette
                                 comment for why we no longer paint pastel
                                 bg + tonal border at this size. */}
@@ -433,7 +435,7 @@ export function AgentRunDetail() {
                                     fontSize: 13,
                                     fontWeight: 500,
                                     // Body text: the pastel pill's fg fails contrast on the dark canvas.
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                 }}
                             >
                                 {statusLabel}
@@ -444,20 +446,20 @@ export function AgentRunDetail() {
                                 null,
                             aiEnabled
                         ) && <SimulatedBadge size="sm" trial={settings?.trial === true} />}
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             {agentName}
                         </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Started {run.started_at ? relativeTime(run.started_at) : '—'}
                         </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Duration {durationLabel(run)}
                         </Typography>
                     </Box>
                 </Box>
 
                 {!isMobile && (
-                    <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 0.5 }}>
                         {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
                             <Button
                                 variant="outlined"
@@ -476,12 +478,12 @@ export function AgentRunDetail() {
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.error,
-                                    borderColor: ATLAS_PALETTE.error,
-                                    bgcolor: ATLAS_PALETTE.white,
+                                    color: COLOR.error.fg,
+                                    borderColor: COLOR.error.mark,
+                                    bgcolor: COLOR.bg.elevated,
                                     '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.dangerSoft,
-                                        borderColor: ATLAS_PALETTE.error,
+                                        bgcolor: COLOR.error.bg,
+                                        borderColor: COLOR.error.mark,
                                     },
                                 }}
                             >
@@ -516,10 +518,10 @@ export function AgentRunDetail() {
                                 sx={{
                                     textTransform: 'none',
                                     fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.green,
+                                    bgcolor: COLOR.brand.fill,
                                     boxShadow: 'none',
                                     '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.greenDark,
+                                        bgcolor: COLOR.brand.fillHover,
                                         boxShadow: 'none',
                                     },
                                 }}
@@ -543,9 +545,9 @@ export function AgentRunDetail() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                borderColor: ATLAS_PALETTE.slate12,
-                                bgcolor: ATLAS_PALETTE.white,
+                                color: COLOR.text.primary,
+                                borderColor: COLOR.border.base,
+                                bgcolor: COLOR.bg.elevated,
                             }}
                         >
                             Copy log
@@ -566,9 +568,9 @@ export function AgentRunDetail() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                borderColor: ATLAS_PALETTE.slate12,
-                                bgcolor: ATLAS_PALETTE.white,
+                                color: COLOR.text.primary,
+                                borderColor: COLOR.border.base,
+                                bgcolor: COLOR.bg.elevated,
                             }}
                         >
                             Download log
@@ -585,17 +587,17 @@ export function AgentRunDetail() {
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        p: 2,
-                        mb: 3,
+                        gap: 0.75,
+                        p: 1,
+                        mb: 1.5,
                         borderRadius: '8px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        background: ATLAS_PALETTE.white,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                         textDecoration: 'none',
                         transition: 'border-color 120ms ease, background 120ms ease',
                         '&:hover': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            background: ATLAS_PALETTE.slate06,
+                            borderColor: COLOR.brand.mark,
+                            background: COLOR.neutral.bg,
                         },
                     }}
                 >
@@ -603,20 +605,20 @@ export function AgentRunDetail() {
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
+                        sx={{ fontSize: 18, color: COLOR.brand.fg }}
                     >
                         flag
                     </Box>
                     <Typography
                         sx={{
                             fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate60,
+                            fontFamily: font.mono,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         {run.issue_type} / {run.issue_id}
                     </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}>
                         Open issue
                     </Typography>
                     <Box sx={{ ml: 'auto' }}>
@@ -624,7 +626,7 @@ export function AgentRunDetail() {
                             component="span"
                             className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
+                            sx={{ fontSize: 18, color: COLOR.text.secondary }}
                         >
                             chevron_right
                         </Box>
@@ -642,7 +644,7 @@ export function AgentRunDetail() {
                 failure. Shown above the raw log so the Owner sees the
                 next-action copy before scrolling. */}
             {errorForAlert && (
-                <Box sx={{ mb: 2 }}>
+                <Box sx={{ mb: 1 }}>
                     <ApiErrorAlert error={errorForAlert} contextLabel="Run failed" />
                 </Box>
             )}
@@ -657,7 +659,7 @@ export function AgentRunDetail() {
                 run?.status === 'error' &&
                 !run?.output_text &&
                 run?.outcome_summary && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
+                    <Alert severity="error" sx={{ mb: 1 }}>
                         <AlertTitle>Run failed before the CLI started</AlertTitle>
                         <Box
                             component="pre"
@@ -679,12 +681,12 @@ export function AgentRunDetail() {
                 Timeline fills from the SSE tail while live and swaps to the
                 persisted `output_text` once the run ends, without a DOM swap. */}
             {isStreaming && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
                     <Typography
                         sx={{
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         {isLive ? 'live · agent_output' : 'final · no new lines'}
@@ -692,7 +694,7 @@ export function AgentRunDetail() {
                     {isLive && (
                         <LiveDot
                             size={7}
-                            hex={agent?.accent_color ?? ATLAS_PALETTE.cerulean}
+                            hex={agent?.accent_color ?? COLOR.brand.fg}
                             label="Live"
                         />
                     )}
@@ -708,13 +710,13 @@ export function AgentRunDetail() {
                 render — just the captured output and a hint pointing
                 at the project's Setup tab + Settings > Shared Secrets. */}
             {run.status === 'setup_failed' && (
-                <Box sx={{ mb: 1.5 }}>
+                <Box sx={{ mb: 0.75 }}>
                     <Alert
                         severity="warning"
                         sx={{
-                            mb: 1.5,
+                            mb: 0.75,
                             bgcolor: 'rgba(168,106,31,.08)',
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             border: `1px solid rgba(168,106,31,.20)`,
                         }}
                     >
@@ -728,11 +730,11 @@ export function AgentRunDetail() {
                             fontFamily: 'JetBrains Mono, monospace',
                             fontSize: 12,
                             lineHeight: 1.5,
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            color: ATLAS_PALETTE.slate,
-                            p: 2,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
+                            p: 1,
                             borderRadius: 1,
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word',
                             maxHeight: 480,
@@ -772,31 +774,29 @@ export function AgentRunDetail() {
             {summary && (run.status === 'completed' || run.status === 'error') && (
                 <Box
                     sx={{
-                        mt: 3,
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        mt: 1.5,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderLeft: `3px solid ${
-                            run.status === 'error' ? ATLAS_PALETTE.error : ATLAS_PALETTE.green
+                            run.status === 'error' ? COLOR.error.mark : COLOR.brand.mark
                         }`,
                         borderRadius: '10px',
-                        p: 3,
+                        p: 1.5,
                     }}
                 >
                     <Box
                         sx={{
                             display: 'flex',
                             alignItems: 'baseline',
-                            gap: 1.5,
-                            mb: 1.5,
+                            gap: 0.75,
+                            mb: 0.75,
                         }}
                     >
                         <Typography
                             sx={{
                                 fontSize: 11,
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
+                                color: COLOR.text.secondary
                             }}
                         >
                             {run.status === 'error' ? 'Error tail' : 'Summary'}
@@ -804,8 +804,8 @@ export function AgentRunDetail() {
                         <Typography
                             sx={{
                                 fontSize: 11,
-                                color: ATLAS_PALETTE.slate40,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                color: COLOR.text.secondary,
+                                fontFamily: font.mono,
                             }}
                         >
                             · from result event
@@ -815,10 +815,10 @@ export function AgentRunDetail() {
                         component="pre"
                         sx={{
                             m: 0,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontSize: 12.5,
                             lineHeight: 1.6,
-                            color: ATLAS_PALETTE.slate80,
+                            color: COLOR.text.secondary,
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word',
                         }}
@@ -847,10 +847,10 @@ export function AgentRunDetail() {
                         bottom: stickyBottom,
                         zIndex: (t) => t.zIndex.appBar - 1,
                         display: 'flex',
-                        gap: 1,
-                        p: 1.5,
-                        background: ATLAS_PALETTE.white,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        gap: 0.5,
+                        p: 0.75,
+                        background: COLOR.bg.elevated,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
                     {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
@@ -862,11 +862,11 @@ export function AgentRunDetail() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 600,
-                                color: ATLAS_PALETTE.error,
-                                borderColor: ATLAS_PALETTE.error,
+                                color: COLOR.error.fg,
+                                borderColor: COLOR.error.mark,
                                 '&:hover': {
-                                    bgcolor: ATLAS_PALETTE.dangerSoft,
-                                    borderColor: ATLAS_PALETTE.error,
+                                    bgcolor: COLOR.error.bg,
+                                    borderColor: COLOR.error.mark,
                                 },
                             }}
                         >
@@ -893,9 +893,9 @@ export function AgentRunDetail() {
                             sx={{
                                 textTransform: 'none',
                                 fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.green,
+                                bgcolor: COLOR.brand.fill,
                                 boxShadow: 'none',
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                                '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                             }}
                         >
                             Re-run
@@ -907,8 +907,8 @@ export function AgentRunDetail() {
                         onClick={handleCopyLog}
                         sx={{
                             textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
+                            color: COLOR.text.primary,
+                            borderColor: COLOR.border.base,
                         }}
                     >
                         Copy log

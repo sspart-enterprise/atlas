@@ -22,7 +22,8 @@ import {
 } from '@atlas/shared';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { SectionLabel, StartInspector } from './StartInspector.js';
 import type { IWfNodeData, WfNode } from './graph.js';
 import type { AgentSummary } from '../../api/types.js';
@@ -52,13 +53,13 @@ const TITLES = {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 1.5 }}>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.75 }}>
+            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{label}</Typography>
             <Typography
                 sx={{
                     fontSize: 12.5,
-                    color: ATLAS_PALETTE.slate,
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    color: COLOR.text.primary,
+                    fontFamily: font.mono,
                     textAlign: 'right',
                 }}
             >
@@ -85,17 +86,17 @@ function ToggleRow({
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
-                py: 1.5,
+                gap: 1,
+                py: 0.75,
                 cursor: 'pointer',
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                     {label}
                 </Typography>
-                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>{sub}</Typography>
+                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>{sub}</Typography>
             </Box>
             {/* G-010 — MUI 7 dropped `inputProps` on Switch; it is silently
                 ignored and the aria-label never reaches the input. Without
@@ -114,7 +115,7 @@ function ToggleRow({
 
 function Explain({ children }: { children: React.ReactNode }) {
     return (
-        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, lineHeight: 1.6 }}>
+        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}>
             {children}
         </Typography>
     );
@@ -127,7 +128,7 @@ function AgentPanel({
 }: Pick<Props, 'agents' | 'onNodeData'> & { node: WfNode }) {
     const agent = agents.find((a) => a.id === node.data.agent_id);
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 select
                 label="Agent"
@@ -182,7 +183,7 @@ function AgentPanel({
 function ScriptPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfNode }) {
     const empty = (node.data.command ?? '').trim() === '';
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 size="small"
                 label="Name"
@@ -233,7 +234,7 @@ function SubtasksPanel({
     // ("Workflow <id> does not exist") in sight of whoever can fix it.
     const dangling = node.data.sub_workflow_id != null && !picked;
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 select
                 label="Sub-workflow"
@@ -357,7 +358,7 @@ function ForeachPanel({
     const chosen = node.data.repo_ids ?? [];
     const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 select
                 label="Loop workflow"
@@ -444,7 +445,7 @@ function ConditionPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node
     const parsed = expression.trim() === '' ? null : parseConditionExpression(expression);
     const error = parsed && 'error' in parsed ? parsed.error : null;
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 size="small"
                 label="Expression"
@@ -506,9 +507,9 @@ function KeyValueList({
     return (
         <Box>
             <SectionLabel>{label}</SectionLabel>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {rows.map(([k, v], i) => (
-                    <Box key={i} sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+                    <Box key={i} sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
                         <TextField
                             size="small"
                             label={`${keyLabel} ${i + 1}`}
@@ -559,7 +560,7 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
     const req: IWorkflowHttp = node.data.http ?? { method: 'GET', url: '' };
     const set = (patch: Partial<IWorkflowHttp>) => onNodeData({ http: { ...req, ...patch } });
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 size="small"
                 label="Name"
@@ -642,7 +643,7 @@ function ExtractPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: 
     const ex: IWorkflowExtract = node.data.extract ?? { file: '', mode: 'regex', pattern: '', var: '' };
     const set = (patch: Partial<IWorkflowExtract>) => onNodeData({ extract: { ...ex, ...patch } });
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <TextField
                 size="small"
                 label="Name"
@@ -756,7 +757,7 @@ function EndPanel({
     }
     const mode = deliveryMode(workflow);
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             {skipBox}
             <ToggleRow
                 label="Use a worktree"
@@ -766,7 +767,7 @@ function EndPanel({
             />
             <Box>
                 <SectionLabel>Delivery</SectionLabel>
-                <Box sx={{ display: 'grid', gap: 1.5 }}>
+                <Box sx={{ display: 'grid', gap: 0.75 }}>
                     {DELIVERY_MODES.map((d) => (
                         <SelectableCard
                             key={d.mode}
@@ -789,10 +790,10 @@ export function WorkflowInspector(props: Props) {
             component="aside"
             aria-label="Inspector"
             sx={{
-                p: 4,
+                p: 2,
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
                 overflowY: 'auto',
                 minWidth: 0,
                 minHeight: 0,
@@ -800,9 +801,9 @@ export function WorkflowInspector(props: Props) {
             }}
         >
             <Typography
-                variant="h4"
-                sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 3 }}
-            >
+                variant='subtitle2'
+                sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary, mb: 1.5 }}
+                component='h4'>
                 {TITLES[type]}
             </Typography>
             {type === 'start' && (

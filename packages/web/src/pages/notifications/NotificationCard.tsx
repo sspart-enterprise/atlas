@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -17,14 +17,14 @@ export function PillRow({ children, label }: { children: ReactNode; label: strin
             sx={{
                 display: 'flex',
                 flexWrap: 'nowrap',
-                gap: 1,
+                gap: 0.5,
                 minWidth: 0,
                 overflowX: 'auto',
                 scrollSnapType: 'x proximity',
                 scrollbarWidth: 'none',
                 '&::-webkit-scrollbar': { display: 'none' },
                 // Room for the pills' focus ring inside the scroll clip.
-                py: 0.5,
+                py: 0.25,
                 '& > *': { flexShrink: 0, whiteSpace: 'nowrap', scrollSnapAlign: 'start' },
             }}
         >
@@ -96,24 +96,24 @@ export function NotificationCard({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: '32px minmax(0, 1fr) 40px',
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'start',
-                px: 3,
-                py: 3,
-                bgcolor: ATLAS_PALETTE.white,
+                px: 1.5,
+                py: 1.5,
+                bgcolor: COLOR.bg.elevated,
                 // State is an edge bar, not a fill: a tinted card swallowed
                 // icon tiles of the same tint. Gold = held, blue = unread.
                 boxShadow:
                     tone === 'held'
-                        ? `inset 3px 0 0 ${ATLAS_PALETTE.gold}`
+                        ? `inset 3px 0 0 ${COLOR.warning.mark}`
                         : tone === 'unread'
-                          ? `inset 3px 0 0 ${ATLAS_PALETTE.brandBlue}`
+                          ? `inset 3px 0 0 ${COLOR.brand.mark}`
                           : 'none',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: 1.5,
                 cursor: clickable ? 'pointer' : 'default',
                 '&:focus-visible': {
-                    outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                    outline: `2px solid ${COLOR.brand.mark}`,
                     outlineOffset: 2,
                 },
             }}
@@ -128,8 +128,8 @@ export function NotificationCard({
                         fontWeight: 600,
                         lineHeight: 1.4,
                         // Line up with the 32px icon tile's centre.
-                        pt: 0.25,
-                        color: ATLAS_PALETTE.slate,
+                        pt: 0.125,
+                        color: COLOR.text.primary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -139,10 +139,10 @@ export function NotificationCard({
                 </Typography>
                 <Typography
                     sx={{
-                        mt: 0.5,
+                        mt: 0.25,
                         fontSize: 13,
                         lineHeight: 1.45,
-                        color: ATLAS_PALETTE.slate70,
+                        color: COLOR.text.secondary,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -158,12 +158,12 @@ export function NotificationCard({
                     <Box
                         data-testid="notification-card-status"
                         sx={{
-                            mt: 1.5,
+                            mt: 0.75,
                             display: 'flex',
                             flexWrap: 'wrap',
                             alignItems: 'center',
-                            columnGap: 1.5,
-                            rowGap: 1,
+                            columnGap: 0.75,
+                            rowGap: 0.5,
                         }}
                     >
                         {chip}
@@ -173,7 +173,7 @@ export function NotificationCard({
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate70,
+                                    color: COLOR.text.secondary,
                                     whiteSpace: 'nowrap',
                                 }}
                             >
@@ -185,11 +185,11 @@ export function NotificationCard({
                 <Typography
                     component="div"
                     sx={{
-                        mt: 1,
+                        mt: 0.5,
                         fontFamily: MONO,
                         fontSize: 11,
                         lineHeight: 1.4,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -200,10 +200,10 @@ export function NotificationCard({
                 {alert && (
                     <Typography
                         sx={{
-                            mt: 0.5,
+                            mt: 0.25,
                             fontFamily: MONO,
                             fontSize: 11,
-                            color: alertMuted ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.error,
+                            color: alertMuted ? COLOR.text.secondary : COLOR.error.fg,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -213,7 +213,7 @@ export function NotificationCard({
                     </Typography>
                 )}
             </Box>
-            <Box sx={{ width: 40, display: 'flex', justifyContent: 'center', mt: -1 }}>
+            <Box sx={{ width: 40, display: 'flex', justifyContent: 'center', mt: -0.5 }}>
                 {action}
             </Box>
         </Box>

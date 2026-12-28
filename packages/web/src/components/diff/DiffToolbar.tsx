@@ -5,7 +5,8 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 // No icons on the toggle buttons, deliberately. `@mui/icons-material` lands
 // in the shared `mui-icons` chunk, which the bundle gate counts as INITIAL —
@@ -34,20 +35,20 @@ export function DiffToolbar({
     return (
         <Stack
             direction="row"
-            spacing={1.5}
+            spacing={0.75}
             sx={{
                 alignItems: 'center',
             }}
         >
             <Typography
-                variant="caption"
-                sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}
+                variant='caption2'
+                sx={{ fontFamily: font.mono, color: COLOR.text.secondary }}
             >
                 {stats.files} file{stats.files === 1 ? '' : 's'} ·{' '}
-                <Box component="span" sx={{ color: ATLAS_PALETTE.successFg }}>
+                <Box component="span" sx={{ color: COLOR.success.text }}>
                     +{stats.additions}
                 </Box>{' '}
-                <Box component="span" sx={{ color: ATLAS_PALETTE.dangerFg }}>
+                <Box component="span" sx={{ color: COLOR.error.text }}>
                     −{stats.deletions}
                 </Box>
             </Typography>
@@ -64,7 +65,7 @@ export function DiffToolbar({
                         slotProps={{ input: { 'aria-label': 'Wrap long lines' } }}
                     />
                 }
-                label={<Typography variant="caption">Wrap</Typography>}
+                label={<Typography variant='caption2'>Wrap</Typography>}
                 sx={{ mr: 0 }}
             />
 
@@ -88,17 +89,17 @@ export function DiffToolbar({
                     aria-label="Split"
                     disabled={splitDisabled}
                     title={splitDisabled ? 'Split view needs a wider window' : 'Side by side'}
-                    sx={{ textTransform: 'none', px: 1.25 }}
+                    sx={{ textTransform: 'none', px: 0.625 }}
                 >
-                    <Typography variant="caption">Split</Typography>
+                    <Typography variant='caption2'>Split</Typography>
                 </ToggleButton>
                 <ToggleButton
                     value="unified"
                     aria-label="Unified"
                     title="Unified"
-                    sx={{ textTransform: 'none', px: 1.25 }}
+                    sx={{ textTransform: 'none', px: 0.625 }}
                 >
-                    <Typography variant="caption">Unified</Typography>
+                    <Typography variant='caption2'>Unified</Typography>
                 </ToggleButton>
             </ToggleButtonGroup>
         </Stack>

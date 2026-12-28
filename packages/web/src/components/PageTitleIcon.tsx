@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 /**
  * The icon in front of a page's title — the same glyph the page has in the
@@ -18,7 +18,7 @@ export function PageTitleIcon({ name }: { name: string }) {
                 fontSize: '1em',
                 verticalAlign: '-0.14em',
                 mr: '0.25em',
-                color: ATLAS_PALETTE.green,
+                color: COLOR.brand.fg,
                 // The glyph is ligature text: keep it out of a copied title.
                 userSelect: 'none',
             }}

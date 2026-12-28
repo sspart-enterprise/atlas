@@ -4,7 +4,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface Props {
     open: boolean;
@@ -33,8 +33,8 @@ export function ConfirmActionModal({
     const confirmSx =
         tone === 'destructive'
             ? {
-                  bgcolor: ATLAS_PALETTE.error,
-                  '&:hover': { bgcolor: ATLAS_PALETTE.error, opacity: 0.9, boxShadow: 'none' },
+                  bgcolor: COLOR.error.fill,
+                  '&:hover': { bgcolor: COLOR.error.fill, opacity: 0.9, boxShadow: 'none' },
               }
             : tone === 'warning'
               ? {
@@ -42,8 +42,8 @@ export function ConfirmActionModal({
                     '&:hover': { bgcolor: '#B45309', boxShadow: 'none' },
                 }
               : {
-                    bgcolor: ATLAS_PALETTE.green,
-                    '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                    bgcolor: COLOR.brand.fill,
+                    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                 };
 
     return (
@@ -51,12 +51,12 @@ export function ConfirmActionModal({
             <DialogTitle sx={{ fontWeight: 600 }}>{title}</DialogTitle>
             <DialogContent>
                 <Typography
-                    sx={{ fontSize: 13.5, color: ATLAS_PALETTE.slate70, whiteSpace: 'pre-line' }}
+                    sx={{ fontSize: 13.5, color: COLOR.text.secondary, whiteSpace: 'pre-line' }}
                 >
                     {body}
                 </Typography>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
                 <Button onClick={onCancel} sx={{ textTransform: 'none' }} disabled={busy}>
                     Cancel
                 </Button>

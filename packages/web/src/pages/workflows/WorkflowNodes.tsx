@@ -3,7 +3,8 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
-import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { getAgentView } from '../agents/agentViewModel.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import type { INodeRunInfo, WfNode } from './graph.js';
@@ -30,11 +31,11 @@ export const CanvasContext = createContext<ICanvasContext>({
 });
 
 const STATE_BORDER: Record<INodeRunInfo['state'], string> = {
-    done: ATLAS_PALETTE.success,
-    current: ATLAS_PALETTE.brandBlue,
-    failed: ATLAS_PALETTE.error,
-    parked: ATLAS_PALETTE.warning,
-    cancelled: ATLAS_PALETTE.slate30,
+    done: COLOR.success.fg,
+    current: COLOR.brand.fg,
+    failed: COLOR.error.fg,
+    parked: COLOR.warning.fg,
+    cancelled: COLOR.text.tertiary,
 };
 
 function Glyph({ name, color, bg }: { name: string; color: string; bg: string }) {
@@ -83,19 +84,19 @@ function RunBadge({ info }: { info: INodeRunInfo }) {
                 right: -9,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1,
+                gap: 0.5,
             }}
         >
             {info.visits > 1 && (
                 <Box
                     data-testid="node-visits"
                     sx={{
-                        px: 1.5,
+                        px: 0.75,
                         height: 18,
                         borderRadius: '9px',
-                        background: ATLAS_PALETTE.slate,
-                        color: ATLAS_PALETTE.white,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                        background: COLOR.text.primary,
+                        color: COLOR.text.inverse,
+                        fontFamily: font.mono,
                         fontSize: 10,
                         fontWeight: 600,
                         display: 'inline-flex',
@@ -113,7 +114,7 @@ function RunBadge({ info }: { info: INodeRunInfo }) {
                     sx={{
                         fontSize: 20,
                         color: STATE_BORDER[info.state],
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                         borderRadius: '50%',
                         fontVariationSettings: "'FILL' 1",
                     }}
@@ -123,8 +124,8 @@ function RunBadge({ info }: { info: INodeRunInfo }) {
             ) : (
                 <Box
                     sx={{
-                        p: 1.5,
-                        background: ATLAS_PALETTE.white,
+                        p: 0.75,
+                        background: COLOR.bg.elevated,
                         borderRadius: '50%',
                         display: 'flex',
                     }}
@@ -150,10 +151,10 @@ function NodeShell({ id, selected, accent, children, handles, pill }: ShellProps
     const info = runStates?.get(id);
     const hasError = errorNodeIds.has(id);
     const borderColor = hasError
-        ? ATLAS_PALETTE.error
+        ? COLOR.error.mark
         : info
           ? STATE_BORDER[info.state]
-          : ATLAS_PALETTE.slate12;
+          : COLOR.border.base;
     return (
         <Box
             data-testid={`wf-node-${id}`}
@@ -163,17 +164,17 @@ function NodeShell({ id, selected, accent, children, handles, pill }: ShellProps
                 position: 'relative',
                 width: pill ? 168 : 216,
                 minHeight: 64,
-                px: 3,
-                py: 2.5,
+                px: 1.5,
+                py: 1.25,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2.5,
+                gap: 1.25,
                 borderRadius: pill ? '32px' : '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
                 border: `1.5px ${hasError ? 'dashed' : 'solid'} ${borderColor}`,
                 boxShadow: selected
-                    ? `0 0 0 3px ${ATLAS_PALETTE.accentSoft}, ${ELEVATION.mid}`
-                    : ELEVATION.low,
+                    ? `0 0 0 3px ${COLOR.brand.bg}, ${COLOR.shadow.md}`
+                    : COLOR.shadow.xs,
                 opacity: runStates && !info ? 0.55 : 1,
                 transition: 'box-shadow 150ms ease, border-color 150ms ease, opacity 150ms ease',
                 ...(accent && {
@@ -191,22 +192,22 @@ function NodeShell({ id, selected, accent, children, handles, pill }: ShellProps
                 ...(info?.state === 'current' && {
                     animation: 'wf-node-pulse 1.8s ease-in-out infinite',
                     '@keyframes wf-node-pulse': {
-                        '0%, 100%': { boxShadow: `0 0 0 0 ${ATLAS_PALETTE.accentSoft}` },
-                        '50%': { boxShadow: `0 0 0 8px ${ATLAS_PALETTE.accentSoft}` },
+                        '0%, 100%': { boxShadow: `0 0 0 0 ${COLOR.brand.bg}` },
+                        '50%': { boxShadow: `0 0 0 8px ${COLOR.brand.bg}` },
                     },
                 }),
                 '& .react-flow__handle': {
                     width: 12,
                     height: 12,
                     borderRadius: '50%',
-                    border: `2px solid ${ATLAS_PALETTE.white}`,
-                    background: ATLAS_PALETTE.slate60,
+                    border: `2px solid ${COLOR.bg.elevated}`,
+                    background: COLOR.neutral.mark,
                 },
-                '& .wf-handle-pass': { background: ATLAS_PALETTE.success },
-                '& .wf-handle-fail': { background: ATLAS_PALETTE.error, top: '66%' },
+                '& .wf-handle-pass': { background: COLOR.success.fill },
+                '& .wf-handle-fail': { background: COLOR.error.fill, top: '66%' },
                 // The side entry only matters for loops; keep it faint until hovered.
                 '& .wf-handle-loop': {
-                    background: ATLAS_PALETTE.slate40,
+                    background: COLOR.neutral.mark,
                     top: '30%',
                     opacity: 0.25,
                 },
@@ -226,7 +227,7 @@ function Title({ children }: { children: ReactNode }) {
             sx={{
                 fontSize: 13,
                 fontWeight: 600,
-                color: ATLAS_PALETTE.slate,
+                color: COLOR.text.primary,
                 lineHeight: 1.25,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -243,8 +244,8 @@ function Caption({ children, mono }: { children: ReactNode; mono?: boolean }) {
         <Typography
             sx={{
                 fontSize: 10.5,
-                color: ATLAS_PALETTE.slate60,
-                fontFamily: mono ? TYPOGRAPHY.fontFamilyMono : undefined,
+                color: COLOR.text.secondary,
+                fontFamily: mono ? font.mono : undefined,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -265,10 +266,8 @@ function FailLabel({ children = 'fail' }: { children?: string }) {
                 transform: 'translateY(-50%)',
                 fontSize: 9.5,
                 fontWeight: 600,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                color: ATLAS_PALETTE.dangerFg,
-                pointerEvents: 'none',
+                color: COLOR.error.text,
+                pointerEvents: 'none'
             }}
         >
             {children}
@@ -284,17 +283,14 @@ function TrueLabel() {
                 position: 'absolute',
                 left: '50%',
                 bottom: 2,
-                ml: 2.5,
+                ml: 1.25,
                 fontSize: 9.5,
                 fontWeight: 600,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                color: ATLAS_PALETTE.successFg,
-                pointerEvents: 'none',
+                color: COLOR.success.text,
+                pointerEvents: 'none'
             }}
-        >
-            true
-        </Typography>
+        >true
+                                </Typography>
     );
 }
 
@@ -324,7 +320,7 @@ function StartNode({ id, selected }: NodeProps<WfNode>) {
                 />
             }
         >
-            <Glyph name="play_arrow" color={ATLAS_PALETTE.onAccent} bg={ATLAS_PALETTE.slate} />
+            <Glyph name="play_arrow" color={COLOR.brand.onFill} bg={COLOR.text.primary} />
             <Box sx={{ minWidth: 0 }}>
                 <Title>Start</Title>
                 {delivery && (
@@ -340,7 +336,7 @@ function StartNode({ id, selected }: NodeProps<WfNode>) {
 function AgentNode({ id, data, selected }: NodeProps<WfNode>) {
     const { agentsById } = useContext(CanvasContext);
     const agent = data.agent_id ? agentsById.get(data.agent_id) : undefined;
-    const accent = agent?.accent_color ?? ATLAS_PALETTE.slate30;
+    const accent = agent?.accent_color ?? COLOR.text.tertiary;
     return (
         <NodeShell
             id={id}
@@ -370,7 +366,7 @@ function AgentNode({ id, data, selected }: NodeProps<WfNode>) {
                 color={accent}
                 bg={`color-mix(in srgb, ${accent} 14%, transparent)`}
             />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>{agent?.name ?? data.agent_id ?? 'Choose an agent'}</Title>
                 <Caption mono>
                     {agent ? `${agent.cli} · ${agent.model} · ${agent.effort}` : 'not installed'}
@@ -397,7 +393,7 @@ function OwnerNode({ id, selected }: NodeProps<WfNode>) {
                 </>
             }
         >
-            <Glyph name="person" color={ATLAS_PALETTE.warnFg} bg={ATLAS_PALETTE.warnSoft} />
+            <Glyph name="person" color={COLOR.warning.text} bg={COLOR.warning.bg} />
             <Box sx={{ minWidth: 0 }}>
                 <Title>Task owner</Title>
                 <Caption>Sent back to the Task owner</Caption>
@@ -414,7 +410,7 @@ function SubtasksNode({ id, data, selected }: NodeProps<WfNode>) {
         <NodeShell
             id={id}
             selected={selected}
-            accent={ATLAS_PALETTE.brandBlue}
+            accent={COLOR.brand.fg}
             handles={
                 <>
                     <TargetHandles />
@@ -427,7 +423,7 @@ function SubtasksNode({ id, data, selected }: NodeProps<WfNode>) {
                 </>
             }
         >
-            <Glyph name="checklist" color={ATLAS_PALETTE.accentFg} bg={ATLAS_PALETTE.accentSoft} />
+            <Glyph name="checklist" color={COLOR.brand.text} bg={COLOR.brand.bg} />
             <Box sx={{ minWidth: 0 }}>
                 <Title>{sub?.name ?? 'Sub-tasks'}</Title>
                 <Caption>
@@ -444,7 +440,7 @@ function ScriptNode({ id, data, selected }: NodeProps<WfNode>) {
     // A Script step runs the command the Owner typed on it, once per repo, with
     // no AI in the loop, and routes on the exit code. The fail handle is where
     // the fixer is dispatched with the step's full output.
-    const accent = ATLAS_PALETTE.warnFg;
+    const accent = COLOR.warning.text;
     const command = (data.command ?? '').trim();
     return (
         <NodeShell
@@ -475,7 +471,7 @@ function ScriptNode({ id, data, selected }: NodeProps<WfNode>) {
                 color={accent}
                 bg={`color-mix(in srgb, ${accent} 14%, transparent)`}
             />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>{data.label?.trim() || 'Script'}</Title>
                 <Caption>{command ? command.split('\n')[0] : 'Repo test command'}</Caption>
             </Box>
@@ -498,11 +494,11 @@ function ForeachNode({ id, data, selected }: NodeProps<WfNode>) {
     const { workflowsById, runStates } = useContext(CanvasContext);
     const loop = data.sub_workflow_id ? workflowsById.get(data.sub_workflow_id) : undefined;
     const progress = runStates?.get(id)?.foreach;
-    const accent = ATLAS_PALETTE.brandBlue;
+    const accent = COLOR.brand.fg;
     return (
         <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
-            <Glyph name="loop" color={ATLAS_PALETTE.accentFg} bg={ATLAS_PALETTE.accentSoft} />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Glyph name="loop" color={COLOR.brand.text} bg={COLOR.brand.bg} />
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>{loop?.name ?? 'Choose a loop workflow'}</Title>
                 <Caption>max {data.max_parallel ?? 5} at once</Caption>
             </Box>
@@ -513,12 +509,12 @@ function ForeachNode({ id, data, selected }: NodeProps<WfNode>) {
                         position: 'absolute',
                         bottom: -9,
                         left: 12,
-                        px: 1.5,
+                        px: 0.75,
                         height: 18,
                         borderRadius: '9px',
-                        background: ATLAS_PALETTE.slate,
-                        color: ATLAS_PALETTE.white,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                        background: COLOR.text.primary,
+                        color: COLOR.text.inverse,
+                        fontFamily: font.mono,
                         fontSize: 10,
                         fontWeight: 600,
                         display: 'inline-flex',
@@ -538,7 +534,7 @@ function ConditionNode({ id, data, selected }: NodeProps<WfNode>) {
         <NodeShell
             id={id}
             selected={selected}
-            accent={ATLAS_PALETTE.warning}
+            accent={COLOR.warning.fg}
             handles={
                 <>
                     <TargetHandles />
@@ -549,8 +545,8 @@ function ConditionNode({ id, data, selected }: NodeProps<WfNode>) {
                 </>
             }
         >
-            <Glyph name="fork_right" color={ATLAS_PALETTE.warnFg} bg={ATLAS_PALETTE.warnSoft} />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Glyph name="fork_right" color={COLOR.warning.text} bg={COLOR.warning.bg} />
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>Condition</Title>
                 <Caption mono>{expression || 'No expression yet'}</Caption>
             </Box>
@@ -569,12 +565,12 @@ function hostPath(url: string): string {
 }
 
 function HttpNode({ id, data, selected }: NodeProps<WfNode>) {
-    const accent = ATLAS_PALETTE.brandBlue;
+    const accent = COLOR.brand.fg;
     const req = data.http;
     return (
         <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
             <Glyph name="http" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>{data.label?.trim() || 'HTTP request'}</Title>
                 <Caption mono>{req?.url ? `${req.method} ${hostPath(req.url)}` : 'No URL yet'}</Caption>
             </Box>
@@ -583,12 +579,12 @@ function HttpNode({ id, data, selected }: NodeProps<WfNode>) {
 }
 
 function ExtractNode({ id, data, selected }: NodeProps<WfNode>) {
-    const accent = ATLAS_PALETTE.warnFg;
+    const accent = COLOR.warning.text;
     const ex = data.extract;
     return (
         <NodeShell id={id} selected={selected} accent={accent} handles={<PassFailHandles />}>
             <Glyph name="search" color={accent} bg={`color-mix(in srgb, ${accent} 14%, transparent)`} />
-            <Box sx={{ minWidth: 0, pr: 8 }}>
+            <Box sx={{ minWidth: 0, pr: 4 }}>
                 <Title>{data.label?.trim() || 'Extract'}</Title>
                 <Caption mono>{ex?.var && ex.file ? `${ex.var} ← ${ex.file}` : 'Not set up yet'}</Caption>
             </Box>
@@ -600,7 +596,7 @@ function EndNode({ id, data, selected }: NodeProps<WfNode>) {
     const { delivery } = useContext(CanvasContext);
     return (
         <NodeShell id={id} selected={selected} pill handles={<TargetHandles />}>
-            <Glyph name="flag" color={ATLAS_PALETTE.successFg} bg={ATLAS_PALETTE.successSoft} />
+            <Glyph name="flag" color={COLOR.success.text} bg={COLOR.success.bg} />
             <Box sx={{ minWidth: 0 }}>
                 <Title>End</Title>
                 <Caption>{data.result === 'skipped' ? 'Counts as skipped' : deliveryLabel(delivery)}</Caption>

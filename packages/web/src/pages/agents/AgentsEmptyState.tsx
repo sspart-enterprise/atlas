@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import { EmptyState } from '../../components/EmptyState.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 interface Props {
     onBrowse: () => void;
@@ -18,7 +18,7 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
                     component="span"
                     className="material-symbols-rounded"
                     aria-hidden="true"
-                    sx={{ fontSize: 32, color: ATLAS_PALETTE.slate40 }}
+                    sx={{ fontSize: 32, color: COLOR.text.secondary }}
                 >
                     smart_toy
                 </Box>
@@ -55,8 +55,8 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
                                 textTransform: 'none',
                                 fontWeight: 600,
                                 fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
+                                px: 1.5,
+                                py: 0.625,
                             }}
                         >
                             Create new
@@ -79,11 +79,11 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
                             textTransform: 'none',
                             fontWeight: 600,
                             fontSize: 13.5,
-                            px: 3,
-                            py: 1.25,
-                            bgcolor: ATLAS_PALETTE.green,
+                            px: 1.5,
+                            py: 0.625,
+                            bgcolor: COLOR.brand.fill,
                             boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                         }}
                     >
                         Browse marketplace

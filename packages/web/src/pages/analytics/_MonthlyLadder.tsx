@@ -9,7 +9,8 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { Card, ChartEmpty, ChartTitle, CHART_COLORS, LEGEND_PROPS, MONO, usdTooltip } from './_chrome.js';
 
 interface MomRow {
@@ -87,7 +88,7 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                         dataKey="month"
                         tick={{
                             fontSize: 11,
-                            fill: ATLAS_PALETTE.slate60,
+                            fill: COLOR.text.secondary,
                             fontFamily: MONO,
                             fontWeight: 600,
                         }}
@@ -96,7 +97,7 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                     />
                     <YAxis
                         yAxisId="cost"
-                        tick={{ fontSize: 11, fill: ATLAS_PALETTE.slate40, fontFamily: MONO }}
+                        tick={{ fontSize: 11, fill: COLOR.text.secondary, fontFamily: MONO }}
                         tickFormatter={(v: number) => `$${v.toFixed(0)}`}
                         width={64}
                         axisLine={false}
@@ -108,13 +109,13 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                         contentStyle={{
                             fontSize: 12,
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            boxShadow: 'var(--atlas-elevation-mid)',
-                            background: ATLAS_PALETTE.surfaceRaised,
-                            color: ATLAS_PALETTE.slate,
+                            border: `1px solid ${COLOR.border.base}`,
+                            boxShadow: 'var(--ss-shadow-md)',
+                            background: COLOR.bg.elevated,
+                            color: COLOR.text.primary,
                             fontFamily: MONO,
                         }}
-                        labelStyle={{ fontFamily: TYPOGRAPHY.fontFamily, fontWeight: 600 }}
+                        labelStyle={{ fontFamily: font.family, fontWeight: 600 }}
                     />
                     <Legend {...LEGEND_PROPS} />
                     <Bar

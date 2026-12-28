@@ -10,7 +10,8 @@ import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import type { ISubTask } from '@atlas/shared';
 import { useReorderSubTasks } from '../../hooks/useTasks.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 
 interface Props {
     taskId: string;
@@ -46,11 +47,11 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
 
     return (
         <Dialog open onClose={reorder.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
+            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 0.5 }}>
                 Reorder sub-tasks
             </DialogTitle>
             <DialogContent>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                     The Task&apos;s workflow runs its sub-tasks top to bottom, one at a time,
                     skipping any that are in review or done.
                 </Typography>
@@ -66,16 +67,16 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 2,
-                                py: 1.5,
-                                borderTop: i === 0 ? 0 : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                gap: 1,
+                                py: 0.75,
+                                borderTop: i === 0 ? 0 : `1px solid ${COLOR.border.base}`,
                             }}
                         >
                             <Typography
                                 sx={{
                                     fontSize: 11.5,
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    color: ATLAS_PALETTE.slate60,
+                                    fontFamily: font.mono,
+                                    color: COLOR.text.secondary,
                                     minWidth: 64,
                                 }}
                             >
@@ -84,7 +85,7 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                             <Typography
                                 sx={{
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
+                                    color: COLOR.text.primary,
                                     flex: 1,
                                     minWidth: 0,
                                 }}
@@ -112,12 +113,12 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                     ))}
                 </Box>
                 {reorder.error && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    <Alert severity="error" sx={{ mt: 1 }}>
                         {reorder.error.message}
                     </Alert>
                 )}
             </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
+            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <Button variant="outlined" onClick={onClose} disabled={reorder.isPending}>
                     Cancel
                 </Button>
@@ -131,9 +132,9 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                         )
                     }
                     sx={{
-                        bgcolor: ATLAS_PALETTE.green,
+                        bgcolor: COLOR.brand.fill,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
                     }}
                 >
                     {reorder.isPending ? 'Saving…' : 'Save order'}

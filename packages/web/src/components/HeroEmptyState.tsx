@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 interface HeroEmptyStateProps {
     icon: ReactNode;
@@ -26,14 +26,14 @@ export function HeroEmptyState({
             sx={{
                 maxWidth: 720,
                 mx: 'auto',
-                mt: 16,
-                pb: 16,
+                mt: 8,
+                pb: 8,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 textAlign: 'center',
-                gap: 4,
-                px: 4,
+                gap: 2,
+                px: 2,
             }}
         >
             <Box
@@ -41,7 +41,7 @@ export function HeroEmptyState({
                     width: 56,
                     height: 56,
                     borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.cloud,
+                    bgcolor: COLOR.neutral.bg,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -51,12 +51,12 @@ export function HeroEmptyState({
             </Box>
 
             <Typography
-                variant="h2"
+                variant='h4'
                 component={titleComponent}
                 sx={{
                     fontSize: 28,
                     fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     letterSpacing: '-0.01em',
                 }}
             >
@@ -68,7 +68,7 @@ export function HeroEmptyState({
                     sx={{
                         fontSize: 14,
                         lineHeight: 1.6,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                         maxWidth: 540,
                     }}
                 >

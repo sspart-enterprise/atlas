@@ -18,7 +18,8 @@ import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
 
@@ -120,7 +121,7 @@ export function AdminAudit() {
 
     if (me && me.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="history"
                 title="Audit log"
@@ -131,9 +132,9 @@ export function AdminAudit() {
                 sx={{
                     display: 'flex',
                     flexWrap: 'wrap',
-                    gap: 2,
+                    gap: 1,
                     alignItems: 'flex-start',
-                    mb: 3,
+                    mb: 1.5,
                     // The theme makes text fields full width: here they share the row and wrap when it is narrow.
                     '& > .MuiFormControl-root': { width: 'auto', flex: '1 1 180px', maxWidth: 260 },
                 }}
@@ -204,16 +205,16 @@ export function AdminAudit() {
                 </Menu>
             </Box>
             {badRange ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography role="alert" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     Pick a To date on or after the From date.
                 </Typography>
             ) : error ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Typography role="alert" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     {error.message}
                 </Typography>
             ) : isLoading || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
                 </Box>
             ) : entries.length === 0 && (action || fromDay || toDay) ? (
                 <EmptyState
@@ -234,7 +235,7 @@ export function AdminAudit() {
                     }
                 />
             ) : entries.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No audit entries.</Typography>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No audit entries.</Typography>
             ) : (
                 <>
                     <Table size="small" aria-label="Audit log">
@@ -250,15 +251,15 @@ export function AdminAudit() {
                         <TableBody>
                             {entries.map((e) => (
                                 <TableRow key={e.id}>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, whiteSpace: 'nowrap' }}>
+                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12, whiteSpace: 'nowrap' }}>
                                         {new Date(e.created_at).toLocaleString()}
                                     </TableCell>
                                     <TableCell sx={{ fontSize: 13 }}>{nameOf(e.user_id)}</TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>{e.action}</TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>
+                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12 }}>{e.action}</TableCell>
+                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12 }}>
                                         {e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''}
                                     </TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, wordBreak: 'break-all' }}>
+                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12, wordBreak: 'break-all' }}>
                                         {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
                                     </TableCell>
                                 </TableRow>
@@ -266,7 +267,7 @@ export function AdminAudit() {
                         </TableBody>
                     </Table>
                     {hasNextPage && (
-                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
                             <Button variant="outlined" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
                                 Load more
                             </Button>

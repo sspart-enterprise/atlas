@@ -271,11 +271,11 @@ describe('WorkflowRunDetail', () => {
 
     describe('for-each panel and variables', () => {
         const kid = (o: Partial<IWorkflowRunDetail> & { repo_id: string }) =>
-            ({
+            (({
                 ...makeRunDetail({ id: `k-${o.repo_id}`, workflow_id: 'wf-kid' }),
                 parent_workflow_run_id: 'wfr-1',
-                ...o,
-            }) as IWorkflowRunDetail;
+                ...o
+            }) as IWorkflowRunDetail);
         const withForeach = (extra: Partial<IWorkflowRunDetail> = {}) =>
             makeRunDetail({
                 current_node_id: 'fe',

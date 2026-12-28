@@ -7,7 +7,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { InfoRow } from './InfoPanel.js';
 import { RepoSelect } from './RepoSelect.js';
 
@@ -55,7 +55,7 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                     sx={{
                         display: 'flex',
                         flexWrap: 'wrap',
-                        gap: 0.5,
+                        gap: 0.25,
                         justifyContent: { xs: 'flex-start', md: 'flex-end' },
                     }}
                 >
@@ -73,7 +73,7 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                         component="span"
                         className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
                     >
                         arrow_drop_down
                     </Box>
@@ -82,12 +82,12 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
             {draft && (
                 <Dialog open onClose={() => setDraft(null)} maxWidth="xs" fullWidth>
                     <DialogTitle sx={{ fontWeight: 600 }}>Repos</DialogTitle>
-                    <DialogContent sx={{ pt: 1 }}>
-                        <Box sx={{ pt: 1 }}>
+                    <DialogContent sx={{ pt: 0.5 }}>
+                        <Box sx={{ pt: 0.5 }}>
                             <RepoSelect repos={repos} value={draft} onChange={setDraft} />
                         </Box>
                     </DialogContent>
-                    <DialogActions sx={{ px: 3, pb: 2.5 }}>
+                    <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
                         <Button
                             onClick={() => setDraft(null)}
                             disabled={saving}

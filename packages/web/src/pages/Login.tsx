@@ -41,7 +41,7 @@ export function Login() {
 
     return (
         <AuthCard title={config ? `Sign in to ${config.org_name}` : 'Sign in'}>
-            <Stack spacing={2}>
+            <Stack spacing={1}>
                 {urlError && <Alert severity="error">{urlError}</Alert>}
                 {loginError && <Alert severity="error">{loginError}</Alert>}
                 {sso && (
@@ -51,7 +51,7 @@ export function Login() {
                 )}
                 {sso && config?.local_login_enabled && <Divider>or</Divider>}
                 {config?.local_login_enabled && (
-                    <Stack component="form" spacing={2} onSubmit={submit} noValidate>
+                    <Stack component="form" spacing={1} onSubmit={submit} noValidate>
                         <TextField
                             label="Email"
                             type="email"
