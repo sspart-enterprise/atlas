@@ -1,21 +1,20 @@
 import type { ComponentProps } from 'react';
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useAgentPerformance } from '../../hooks/useAgentTests.js';
 import type { AgentPerformance, FirstPass, TrendBucket } from '../../api/types.js';
-
 import { EmptyState } from '../../components/EmptyState.js';
+
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { TrendSparkline } from '../../components/TrendSparkline.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTooltip } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Agent performance (ADR 0023 phase 2, ATL-140).
 //
@@ -116,12 +115,9 @@ function WeeklyOutcomes({ trend }: { trend: TrendBucket[] }) {
 function TrendCell({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box sx={{ display: 'grid', gap: 0.375, alignContent: 'start' }}>
-            <Typography sx={{
-                fontSize: 11,
-                color: COLOR.text.secondary
-            }}>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {label}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -131,8 +127,8 @@ function TrendCell({ label, children }: { label: string; children: ReactNode }) 
 function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
     if (trend.length < 2) {
         return (
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Only one week in this window so far. A trend needs at least two.
-                            </Typography>
+            <SspartText variant='caption' tone='secondary' as='p'>Only one week in this window so far. A trend needs at least two.
+                                            </SspartText>
         );
     }
     return (
@@ -151,9 +147,16 @@ function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
                     <TrendSparkline label="p95 seconds by week" values={trend.map((b) => b.p95_s)} />
                 </TrendCell>
             </Box>
-            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75, fontFamily: font.mono }}>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                mono
+                as='p'
+                sx={{
+                    mt: 0.75
+                }}>
                 {trend.length} weeks · {trend[0]?.bucket} to {trend.at(-1)?.bucket}
-            </Typography>
+            </SspartText>
         </>
     );
 }
@@ -161,17 +164,12 @@ function WeeklyTrend({ trend }: { trend: TrendBucket[] }) {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
     const body = (
         <Box>
-            <Typography sx={{ fontSize: 20, fontWeight: 600, color: COLOR.text.primary, lineHeight: 1.2 }}>
+            <SspartText variant='h4' as='p'>
                 {value}
-            </Typography>
-            <Typography
-                sx={{
-                    fontSize: 11,
-                    color: COLOR.text.secondary
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {label}
-            </Typography>
+            </SspartText>
         </Box>
     );
     return hint ? (
@@ -187,7 +185,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 function FirstPassBar({ fp }: { fp: FirstPass }) {
     const n = total(fp);
     if (n === 0) {
-        return <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>No steps in this window.</Typography>;
+        return <SspartText variant='caption' tone='secondary' as='p'>No steps in this window.</SspartText>;
     }
     return (
         <Box>
@@ -205,10 +203,10 @@ function FirstPassBar({ fp }: { fp: FirstPass }) {
                     <SspartTooltip key={o.key} title={o.hint}>
                         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.375 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
-                            <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                            <SspartText variant='body3' weight={600}>
                                 {fp[o.key]}
-                            </Typography>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{o.label}</Typography>
+                            </SspartText>
+                            <SspartText variant='caption' tone='secondary' as='p'>{o.label}</SspartText>
                         </Box>
                     </SspartTooltip>
                 ))}
@@ -227,9 +225,9 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
     if (isLoading) return <SspartSkeleton variant='rect' height={140} />;
     if (error) {
         return (
-            <Typography sx={{ fontSize: 13, color: COLOR.error.fg }}>
+            <SspartText variant='body3' tone='error'>
                 {(error as Error).message}
-            </Typography>
+            </SspartText>
         );
     }
     if (!data) return null;
@@ -301,9 +299,9 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
 
             <InfoPanel label="Tools">
                 {perf.tools.runs_with_trace === 0 ? (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         No trace on any of these {perf.tools.runs_total} runs, so there is no tool profile yet.
-                    </Typography>
+                    </SspartText>
                 ) : (
                     <>
                         <Box sx={{ display: 'grid', gap: 0.375, mb: 0.75 }}>
@@ -311,19 +309,16 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                                 const busiest = perf.tools.top[0]?.calls ?? 1;
                                 return (
                                     <Box key={t.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        <Typography
+                                        <SspartText
+                                            variant='caption'
+                                            mono
+                                            truncate
+                                            as='p'
                                             sx={{
-                                                fontSize: 12,
-                                                fontFamily: font.mono,
-                                                color: COLOR.text.primary,
-                                                minWidth: 180,
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                        >
+                                                minWidth: 180
+                                            }}>
                                             {t.name}
-                                        </Typography>
+                                        </SspartText>
                                         <Box
                                             aria-hidden="true"
                                             sx={{
@@ -334,17 +329,17 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                                                 maxWidth: 320,
                                             }}
                                         />
-                                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{t.calls}</Typography>
+                                        <SspartText variant='caption' tone='secondary' as='p'>{t.calls}</SspartText>
                                     </Box>
                                 );
                             })}
                         </Box>
                         {/* The denominator, stated. A percentage over an unstated
                             one is the dishonest kind of number. */}
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             From {perf.tools.runs_with_trace} of {perf.tools.runs_total} runs · {perf.tools.avg_turns}{' '}
                             turns and {perf.tools.avg_tool_calls} tool calls on average
-                        </Typography>
+                        </SspartText>
                     </>
                 )}
             </InfoPanel>
@@ -359,15 +354,19 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                             key={`${c.model}-${c.effort}-${c.cli}-${c.prompt_version}`}
                             sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
                         >
-                            <Typography
-                                sx={{ fontSize: 12, fontFamily: font.mono, color: COLOR.text.primary, minWidth: 320 }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                mono
+                                as='p'
+                                sx={{
+                                    minWidth: 320
+                                }}>
                                 {c.model ?? 'unrecorded'} · {c.effort ?? 'unrecorded'} · {c.cli ?? 'unrecorded'} ·{' '}
                                 {c.prompt_version === null ? 'prompt unrecorded' : `prompt v${c.prompt_version}`}
-                            </Typography>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            </SspartText>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {c.steps} steps · {formatCostUsd(c.cost_usd)}
-                            </Typography>
+                            </SspartText>
                             <Box sx={{ flex: 1, minWidth: 160, maxWidth: 260 }}>
                                 <OutcomeBar fp={c.first_pass} />
                             </Box>
@@ -385,9 +384,15 @@ export function FirstAttempt({ fp }: { fp: ComponentProps<typeof OutcomeBar>['fp
         <SspartTooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
             <Box>
                 <OutcomeBar fp={fp} />
-                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25 }}>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     {`${fp.applied} · ${fp.rejected} · ${fp.parked}`}
-                </Typography>
+                </SspartText>
             </Box>
         </SspartTooltip>
     );

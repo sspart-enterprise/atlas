@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { LABEL_COLORS, type LabelColorKey } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { useSspartMode } from '@sspart/ui/theme';
 import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface AgentRow {
     agent_id: string;
@@ -129,38 +129,29 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                             pointerEvents: 'none',
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 9.5,
-                                color: COLOR.text.secondary,
-                                fontWeight: 600
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
                             Total
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='h4'
+                            weight={700}
+                            as='p'
                             sx={{
-                                fontSize: 22,
-                                fontWeight: 700,
-                                color: COLOR.text.primary,
-                                fontVariantNumeric: 'tabular-nums',
                                 lineHeight: 1.1,
-                                mt: 0.125,
-                            }}
-                        >
+                                mt: 0.125
+                            }}>
                             {formatCostUsd(totalAgentCost)}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            mono
+                            as='p'
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 10.5,
-                                color: COLOR.text.secondary,
-                                mt: 0.125,
-                            }}
-                        >
+                                mt: 0.125
+                            }}>
                             {byAgent.length} agent{byAgent.length === 1 ? '' : 's'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -190,31 +181,28 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                         flexShrink: 0,
                                     }}
                                 />
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    truncate
+                                    as='p'
                                     sx={{
                                         flex: 1,
-                                        fontSize: 12.5,
-                                        color: COLOR.text.primary,
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        minWidth: 0,
+                                        minWidth: 0
                                     }}
-                                    title={a.agent_name}
-                                >
+                                    title={a.agent_name}>
                                     {a.agent_name}
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                        minWidth: 36,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        minWidth: 36
+                                    }}>
                                     {pct.toFixed(1)}%
-                                </Typography>
+                                </SspartText>
                             </Box>
                         );
                     })}

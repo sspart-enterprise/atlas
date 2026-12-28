@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IGuardrailRule } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { InlineRuleText } from './InlineRuleText.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     rule: IGuardrailRule;
@@ -36,40 +36,32 @@ export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }:
         >
             {/* Row 1: title (1 line, ellipsis) + severity chip pinned right */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-                <Typography
-                    component="span"
+                <SspartText
+                    variant='body3'
+                    weight={500}
+                    truncate
+                    as='span'
                     sx={{
                         display: 'block',
                         flex: 1,
-                        minWidth: 0,
-                        fontSize: 13,
-                        fontWeight: 500,
-                        lineHeight: 1.4,
-                        color: COLOR.text.primary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        minWidth: 0
+                    }}>
                     <InlineRuleText text={rule.rule_text} />
-                </Typography>
+                </SspartText>
                 <Box sx={{ flexShrink: 0 }}>
                     <GuardrailSeverityChip severity={rule.severity} />
                 </Box>
             </Box>
             {/* Row 2: detail — unlimited lines, wraps naturally */}
             {rule.detail && (
-                <Typography
-                    component="span"
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
                     sx={{
-                        display: 'block',
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        lineHeight: 1.55,
-                    }}
-                >
+                        display: 'block'
+                    }}>
                     <InlineRuleText text={rule.detail} />
-                </Typography>
+                </SspartText>
             )}
         </ButtonBase>
     );

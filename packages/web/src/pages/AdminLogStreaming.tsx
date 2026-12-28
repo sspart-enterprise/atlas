@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type {
     CreateLogSinkInput,
     ILogSink,
@@ -20,18 +19,18 @@ import {
     useUpdateLogSink,
 } from '../hooks/useLogSinks.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
-
 import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
+
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -160,14 +159,12 @@ function SinkDialog({
                             minLength={16}
                         />
                         {sink?.secret_set && (
-                            <Typography
+                            <SspartText
                                 variant='caption2'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
+                                tone='secondary'
                             >
                                 Secret set
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 ) : (
@@ -218,16 +215,14 @@ function SinkDialog({
                             onChange={setWhen} />
                     )}
                     {sink && !sink.enabled && (
-                        <Typography
+                        <SspartText
                             variant='caption2'
-                            sx={{
-                                color: 'text.secondary',
-                            }}
+                            tone='secondary'
                         >
                             {turnOn
                                 ? 'Pick a date to also send the events from while it was off.'
                                 : 'This sink is off. Picking a date turns it on and sends the events from that date.'}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {mutation.error && <SspartAlert tone="error">{mutation.error.message}</SspartAlert>}
@@ -282,19 +277,19 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                     Retry all
                 </SspartButton>
             </>}>
-            <Typography
+            <SspartText
                 variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    color: 'text.secondary',
-                    mb: 1,
-                }}
-                component='p'>
+                    mb: 1
+                }}>
                 Events the receiver rejected five times. Retry puts them back in the queue;
                 discard deletes them.
-            </Typography>
+            </SspartText>
             {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             {!isLoading && data.length === 0 && (
-                <Typography variant='caption' component='p'>No dead letters.</Typography>
+                <SspartText variant='caption' as='p'>No dead letters.</SspartText>
             )}
             {data.length > 0 && (
                 <SspartSimpleTable
@@ -321,7 +316,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                     spacing={1}
                     sx={{ alignItems: 'center', justifyContent: 'center', mt: 1 }}
                 >
-                    <Typography
+                    <SspartText
                         variant='caption2'
                         sx={[
                             {
@@ -330,7 +325,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                             ...(Array.isArray(mono) ? mono : [mono]),
                         ]}
                     >
-                        {data.length.toLocaleString('en-US')}{' '}of{' '}{shownCount(sink.dead)}{' '}shown</Typography>
+                        {data.length.toLocaleString('en-US')}{' '}of{' '}{shownCount(sink.dead)}{' '}shown</SspartText>
                     <SspartButton
                         tone='neutral'
                         variant='outline'
@@ -391,13 +386,13 @@ export function AdminLogStreaming() {
                 }}
             >
                 <Box>
-                    <Typography id="log-streaming-title" component="h2" variant='subtitle2'>
+                    <SspartText variant='subtitle2' as='h2' id="log-streaming-title">
                         Log streaming
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='body3' tone='secondary'>
                         Send every audit event to your SIEM as it happens: an HTTPS webhook or
                         syslog over TLS.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <Box
                     sx={{
@@ -414,9 +409,9 @@ export function AdminLogStreaming() {
                 </Box>
             </Box>
             {sinks.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     No sinks yet. Events are kept in the audit log either way.
-                </Typography>
+                </SspartText>
             ) : (
                 <SspartSimpleTable
                     label="Log sinks"
@@ -437,9 +432,15 @@ export function AdminLogStreaming() {
                                 <>
                                     <SspartBadge tone={HEALTH[s.health].tone}>{HEALTH[s.health].label}</SspartBadge>
                                     {s.health === 'failing' && s.last_error && (
-                                        <Typography variant="caption2" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
+                                        <SspartText
+                                            variant='caption2'
+                                            tone='secondary'
+                                            sx={{
+                                                display: 'block',
+                                                mt: 0.25
+                                            }}>
                                             {s.last_error}
-                                        </Typography>
+                                        </SspartText>
                                     )}
                                 </>
                             ),

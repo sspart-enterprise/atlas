@@ -4,10 +4,10 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { useCurrentUser, useLogout } from '../hooks/useAuth.js';
 import { InitialAvatar } from './InitialAvatar.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     /** How Preferences navigates; the Sidenav passes its draft-guarded `go`. */
@@ -59,24 +59,24 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
                 />
                 {!compact && (
                     <Box sx={{ flex: 1, lineHeight: 1.2, minWidth: 0 }}>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            weight={500}
+                            truncate
                             sx={{
-                                fontSize: 13,
-                                fontWeight: 500,
-                                color: COLOR.text.primary,
-                                display: 'block',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                display: 'block'
+                            }}>
                             {name}
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 11, color: COLOR.text.tertiary, display: 'block' }}
-                        >
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='tertiary'
+                            as='p'
+                            sx={{
+                                display: 'block'
+                            }}>
                             {user?.org_role === 'admin' ? 'Admin' : 'Member'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </ButtonBase>

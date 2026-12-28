@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { SspartChipGroup, SspartTextField } from '@sspart/ui/inputs';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -19,7 +18,7 @@ import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 const TABS = ['agents', 'workflows'] as const;
 
@@ -210,26 +209,26 @@ export function Marketplace() {
                             ))}
                         </Box>
                     ) : marketplace.isError ? (
-                        <Typography sx={{ color: COLOR.error.fg }}>
+                        <SspartText tone='error'>
                             Failed to load marketplace.
-                        </Typography>
+                        </SspartText>
                     ) : (marketplace.data?.length ?? 0) === 0 ? (
-                        <Typography sx={{ color: COLOR.text.secondary }}>
+                        <SspartText tone='secondary'>
                             No marketplace agents match the current filters.
-                        </Typography>
+                        </SspartText>
                     ) : (
                         Array.from(grouped.entries()).map(([cat, agents]) => (
                             <Box key={cat} sx={{ mb: 3 }}>
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    weight={600}
+                                    as='p'
                                     sx={{
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        color: COLOR.text.secondary,
                                         mb: 1.5
-                                    }}
-                                >
+                                    }}>
                                     {cat}
-                                </Typography>
+                                </SspartText>
                                 <Box
                                     sx={{
                                         display: 'grid',

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IIssueLinkRow, IssueType } from '@atlas/shared';
 import { useIssueLinks, useCreateIssueLink } from '../hooks/useIssueLinks.js';
 import { useTasks } from '../hooks/useTasks.js';
@@ -9,14 +8,13 @@ import { useAllSubTasks } from '../hooks/useSubTasks.js';
 import { useToast } from '../hooks/useToast.js';
 import { KindIcon } from './KindIcon.js';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 export interface PickerCandidate {
     type: IssueType;
@@ -175,9 +173,15 @@ export function LinkPickerDialog({
             <SspartTextField label="Id or title" value={query} autoFocus onChange={setQuery} />
 
             {errorMsg && (
-                <Typography sx={{ mt: 1, fontSize: 12, color: COLOR.error.fg }}>
+                <SspartText
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        mt: 1
+                    }}>
                     {errorMsg}
-                </Typography>
+                </SspartText>
             )}
 
             <Box
@@ -191,29 +195,29 @@ export function LinkPickerDialog({
                 }}
             >
                 {query.trim().length === 0 ? (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        align='center'
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
                             fontStyle: 'italic',
-                            py: 2,
-                            textAlign: 'center',
-                        }}
-                    >
+                            py: 2
+                        }}>
                         Start typing to search.
-                    </Typography>
+                    </SspartText>
                 ) : matches.length === 0 ? (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        align='center'
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
                             fontStyle: 'italic',
-                            py: 2,
-                            textAlign: 'center',
-                        }}
-                    >
+                            py: 2
+                        }}>
                         No matches.
-                    </Typography>
+                    </SspartText>
                 ) : (
                     matches.map((m) => (
                         <ButtonBase
@@ -241,29 +245,12 @@ export function LinkPickerDialog({
                             }}
                         >
                             <KindIcon kind={m.type} size={14} />
-                            <Typography
-                                component="span"
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                            <SspartText variant='caption' tone='secondary' mono>
                                 {m.shortId}
-                            </Typography>
-                            <Typography
-                                component="span"
-                                sx={{
-                                    fontSize: 13,
-                                    color: COLOR.text.primary,
-                                    fontWeight: 500,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                            </SspartText>
+                            <SspartText variant='body3' weight={500} truncate as='span'>
                                 {m.title}
-                            </Typography>
+                            </SspartText>
                         </ButtonBase>
                     ))
                 )}

@@ -1,10 +1,10 @@
 import { useState, useEffect, type KeyboardEvent } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { PAGE_TITLE_SX } from './PageHeader.js';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     value: string;
@@ -90,18 +90,18 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                 '&:hover .edit-affordance, & .edit-affordance:focus-visible': { opacity: 1 },
             }}
         >
-            <Typography
-                component="h1"
-                onClick={startEdit}
+            <SspartText
+                as='h1'
                 sx={{
                     ...PAGE_TITLE_SX,
                     cursor: 'text',
                     minWidth: 0,
-                    overflowWrap: 'anywhere',
+                    overflowWrap: 'anywhere'
                 }}
+                onClick={startEdit}
             >
                 {value}
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     opacity: 0,

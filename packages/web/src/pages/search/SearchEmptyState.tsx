@@ -1,13 +1,11 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
 import type { FilterState } from './searchViewModel.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     filters: FilterState;
@@ -50,12 +48,9 @@ export function SearchEmptyState({
                             py: 0.75,
                         }}
                     >
-                        <Typography
-                            component="code"
-                            sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.primary }}
-                        >
+                        <SspartText variant='caption' mono as='code'>
                             {queryText}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ) : undefined
             }

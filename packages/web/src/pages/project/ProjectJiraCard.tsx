@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IJiraSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -24,18 +23,16 @@ import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-
-
 import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
 
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -112,17 +109,22 @@ export function ProjectJiraCard({ project }: Props) {
                 {/* A 240px basis wraps the buttons below on a phone instead of
                     crushing this text into a one-word column. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='h6' as='p'>
                         Jira sources
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Each source is one JQL, the workflow that works what it finds, and the repos
                         those Tasks touch. Every poll runs each one and turns new issues into Tasks.
                         A source with no workflow leaves its Tasks as drafts and notifies you. An
                         issue matching sources in two projects becomes one Task, under the source
                         that was created first. Scope each JQL narrowly on a board you share with
                         other people.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
@@ -200,14 +202,19 @@ export function ProjectJiraCard({ project }: Props) {
 
             {shown?.length === 0 && (
                 <Box sx={{ py: 2.5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText weight={600}>
                         No Jira sources yet
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         {canAdmin
                             ? 'Add a query and the workflow that should work what it finds.'
                             : 'A project admin adds a personal source, then you add your own query to it.'}
-                    </Typography>
+                    </SspartText>
                 </Box>
             )}
 
@@ -225,17 +232,15 @@ export function ProjectJiraCard({ project }: Props) {
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            mono
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 13,
-                                color: COLOR.text.primary,
                                 whiteSpace: 'pre-wrap',
-                                overflowWrap: 'anywhere',
-                            }}
-                        >
+                                overflowWrap: 'anywhere'
+                            }}>
                             {s.jql}
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 display: 'flex',
@@ -245,14 +250,14 @@ export function ProjectJiraCard({ project }: Props) {
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {workflowName(s.workflow_id) ?? 'No workflow — you pick one'}
-                            </Typography>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            </SspartText>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {s.personal
                                     ? '· Personal: each member adds their own query'
                                     : `· Syncs as ${s.owner_name ?? 'nobody'}`}
-                            </Typography>
+                            </SspartText>
                             {s.repo_ids.map((id) => (
                                 <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}

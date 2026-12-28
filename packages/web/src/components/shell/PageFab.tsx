@@ -1,12 +1,12 @@
 import Box from '@mui/material/Box';
 import Fab from '@mui/material/Fab';
-import Typography from '@mui/material/Typography';
 import { MOBILE_SHELL } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     onClick: () => void;
@@ -47,7 +47,11 @@ export function PageFab({ onClick, label, icon = 'add' }: Props) {
                 }}
             >
                 <SspartIcon name={iconFor(icon)} size={22} />
-                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
+                <SspartText
+                    weight={600}
+                    sx={{
+                        color: 'inherit'
+                    }}>{label}</SspartText>
             </Fab>
         </Box>
     );

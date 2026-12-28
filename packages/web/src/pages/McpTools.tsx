@@ -1,15 +1,14 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { Link as RouterLink } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText } from '@sspart/ui/layout';
 
 const GROUP_LABELS: Record<string, string> = {
     SEARCH: 'Search',
@@ -111,24 +110,12 @@ export function McpTools() {
                                     borderBottom: `1px solid ${COLOR.border.base}`,
                                 }}
                             >
-                                <Typography
-                                    sx={{
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        color: COLOR.text.secondary
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                                     {prettyGroupLabel(group.group_name)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: font.mono,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {group.tools.length}
-                                </Typography>
+                                </SspartText>
                             </Box>
 
                             <Box
@@ -160,26 +147,18 @@ export function McpTools() {
                                             '&:hover': { bgcolor: COLOR.neutral.bg },
                                         }}
                                     >
-                                        <Typography
+                                        <SspartText
+                                            variant='body3'
+                                            weight={500}
+                                            mono
                                             sx={{
-                                                fontFamily: font.mono,
-                                                fontSize: 13,
-                                                color: COLOR.text.primary,
-                                                fontWeight: 500,
-                                                wordBreak: 'break-word',
-                                            }}
-                                        >
+                                                wordBreak: 'break-word'
+                                            }}>
                                             {tool.tool_name}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                color: COLOR.text.secondary,
-                                                lineHeight: 1.6,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText variant='body3' tone='secondary'>
                                             {tool.description}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                 ))}
                             </Box>

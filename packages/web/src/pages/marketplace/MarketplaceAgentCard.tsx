@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -11,9 +10,10 @@ import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../../theme/icons.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IMarketplaceAgentSummary;
@@ -207,35 +207,33 @@ export function MarketplaceAgentCard({
                     <SspartIcon name={iconFor(agent.glyph, 'bot')} size={22} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='h6' as='p'>
                         {agent.name}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            fontFamily: '"JetBrains Mono", monospace',
-                            mt: 0.25,
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         v{agent.version} · {agent.kind_slug}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
 
-            <Typography
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
-                    fontSize: 13,
-                    color: COLOR.text.secondary,
-                    lineHeight: 1.5,
                     overflow: 'hidden',
                     display: '-webkit-box',
                     WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {agent.summary || 'No summary available.'}
-            </Typography>
+            </SspartText>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 1 }}>
                 {hasUpgrade ? (

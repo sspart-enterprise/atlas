@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -12,7 +11,6 @@ import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
@@ -20,6 +18,8 @@ import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback'
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -110,9 +110,9 @@ function ProjectChip({
                 }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='body3' weight={600}>
                         {project.name}
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             fontFamily: MONO,
@@ -129,32 +129,30 @@ function ProjectChip({
                     </Box>
                 </Box>
                 {repos.length === 0 ? (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            mt: 0.25,
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         No repos
-                    </Typography>
+                    </SspartText>
                 ) : (
                     repos.map((repo) => (
-                        <Typography
+                        <SspartText
                             key={repo.id}
+                            variant='caption2'
+                            tone='secondary'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: COLOR.text.secondary,
-                                mt: 0.25,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                mt: 0.25
+                            }}>
                             {repo.git_path}
-                        </Typography>
+                        </SspartText>
                     ))
                 )}
             </Box>
@@ -406,24 +404,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 <>
                     <Box sx={{ mt: 2, mb: 2 }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary
-                                }}
-                            >Step{' '}{Math.min(stepIndex + 1, steps.length)}{' '}of{' '}{steps.length}{' '}·{' '}
+                            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>Step{' '}{Math.min(stepIndex + 1, steps.length)}{' '}of{' '}{steps.length}{' '}·{' '}
                                 {steps[Math.min(stepIndex, steps.length - 1)]?.label}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' mono as='p'>
                                 {Math.floor(elapsedMs / 1000)}s
-                            </Typography>
+                            </SspartText>
                         </Box>
                         <SspartProgress
                             label="Delete progress"
@@ -467,33 +453,27 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                                 color: COLOR.text.tertiary
                                             }} />
                                     )}
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            color:
-                                                done || active
-                                                    ? COLOR.text.primary
-                                                    : COLOR.text.secondary,
-                                            fontWeight: active ? 600 : 400,
-                                        }}
-                                    >
+                                    <SspartText
+                                        variant='body3'
+                                        tone={done || active ? 'primary' : 'secondary'}
+                                        weight={active ? 600 : 400}>
                                         {s.label}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             );
                         })}
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         Live output
-                    </Typography>
+                    </SspartText>
                     <Box
                         ref={terminalRef}
                         sx={{
@@ -521,9 +501,9 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             justifyContent: 'space-between',
                         }}
                     >
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             Closing disabled — deletion in progress
-                        </Typography>
+                        </SspartText>
                         <SspartButton
                             tone='error'
                             disabled
@@ -578,17 +558,17 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </SspartAlert>
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
                             mt: 2,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         Transcript
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             bgcolor: CODE_COLOR.terminalBg,
@@ -612,7 +592,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
                             Close
                         </SspartButton>
-                        <SspartButton tone='success' onClick={backToProjects}>
+                        <SspartButton onClick={backToProjects}>
                             Back to projects →
                         </SspartButton>
                     </Box>
@@ -633,17 +613,17 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </SspartAlert>
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
                             mt: 2,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         Error output
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             bgcolor: CODE_COLOR.terminalBg,
@@ -667,16 +647,16 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     <Box
                         sx={{ mt: 1.5, p: 1.5, bgcolor: COLOR.neutral.bg, borderRadius: '8px' }}
                     >
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
                                 mb: 0.75
-                            }}
-                        >
+                            }}>
                             Try
-                        </Typography>
+                        </SspartText>
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                             {(mode === 'purge'
                                 ? [
@@ -699,11 +679,9 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         style={{
                                             color: COLOR.text.secondary
                                         }} />
-                                    <Typography
-                                        sx={{ fontSize: 12, color: COLOR.text.secondary }}
-                                    >
+                                    <SspartText variant='caption' tone='secondary' as='p'>
                                         {t}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             ))}
                         </Box>

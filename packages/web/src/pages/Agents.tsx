@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent, IAgentRun, AgentCategory, AgentCli } from '@atlas/shared';
 import { BRAND_SECONDARY_ACCENTS, DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -38,10 +37,11 @@ import { CATEGORY_LABEL, getRuntimeStats } from './agents/agentViewModel.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -398,14 +398,22 @@ export function Agents() {
                         background: COLOR.bg.elevated,
                     }}
                 >
-                    <Typography
-                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}
-                    >
+                    <SspartText
+                        variant='h6'
+                        as='p'
+                        sx={{
+                            mb: 0.5
+                        }}>
                         Couldn&apos;t load agents
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mb: 1.5
+                        }}>
                         The API is unreachable. Check the server and try again.
-                    </Typography>
+                    </SspartText>
                     <SspartButton
                         tone='neutral'
                         variant='outline'
@@ -429,11 +437,11 @@ export function Agents() {
                         textAlign: 'center',
                     }}
                 >
-                    <Typography sx={{ fontSize: 14, color: COLOR.text.secondary }}>
+                    <SspartText tone='secondary'>
                         {filter === 'favorites'
                             ? 'No favorites yet — tap the star on any agent to add it here.'
                             : 'No agents in this category yet.'}
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : grouped ? (
                 grouped.map(({ cat, list }) => (
@@ -598,16 +606,16 @@ export function Agents() {
                     />
                 </Box>
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={500}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 500,
-                            color: COLOR.text.secondary,
-                            mb: 1,
-                        }}
-                    >
+                            mb: 1
+                        }}>
                         Accent color
-                    </Typography>
+                    </SspartText>
                     <AccentColorPicker
                         value={newAgent.accent_color}
                         onChange={(hex) => setNewAgent((p) => ({ ...p, accent_color: hex }))}

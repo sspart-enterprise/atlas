@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import type { MarkdownBody as MarkdownBodyComponent } from './MarkdownBody.js';
+import { SspartText } from '@sspart/ui/layout';
 
 // The markdown parser (react-markdown + remark-gfm) is ~35 KB gz, so it lives
 // on its own chunk instead of every detail page's first-visit bundle. The
@@ -28,9 +28,14 @@ export function MarkdownPreview({
 
     if (!source.trim()) {
         return (
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, fontStyle: 'italic' }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    fontStyle: 'italic'
+                }}>
                 {emptyText}
-            </Typography>
+            </SspartText>
         );
     }
     return (
@@ -44,7 +49,12 @@ export function MarkdownPreview({
             {Body ? (
                 <Body source={source} />
             ) : (
-                <Typography sx={{ fontSize: 13.5, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{source}</Typography>
+                <SspartText
+                    variant='body3'
+                    sx={{
+                        whiteSpace: 'pre-wrap'
+                    }}
+                    tone='secondary'>{source}</SspartText>
             )}
         </Box>
     );

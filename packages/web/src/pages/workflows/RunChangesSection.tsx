@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { CliSessionDiffScopeName, WorkflowRunRepoDiff } from '@atlas/shared';
 import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
 import { StopSessionReviewPanel } from '../../components/StopSessionReviewPanel.js';
@@ -11,7 +10,7 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -40,12 +39,19 @@ function RepoBody({ runId, repo }: { runId: string; repo: WorkflowRunRepoDiff })
     }
     return (
         <>
-            <Typography variant='caption2' sx={{ display: 'block', px: 1, pt: 0.75, color: COLOR.text.secondary }}>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 1,
+                    pt: 0.75
+                }}>
                 {repo.source === 'branch'
                     ? "Read from the run's branch — its checkout was removed after delivery."
                     : "Read from the run's checkout."}
                 {repo.summary.base_ref ? ` Compared with ${repo.summary.base_ref}.` : ''}
-            </Typography>
+            </SspartText>
             <Box sx={{ height: { xs: 520, md: 640 }, display: 'flex' }}>
                 <StopSessionReviewPanel
                     sessionId=""
@@ -114,9 +120,14 @@ export function RunChangesSection({ runId }: { runId: string }) {
         );
     } else if (!active) {
         body = (
-            <Typography sx={{ p: 1, fontSize: 13, color: COLOR.text.secondary }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    p: 1
+                }}>
                 This run has no repository checkout, so there are no code changes to review.
-            </Typography>
+            </SspartText>
         );
     } else {
         body = (
@@ -156,9 +167,16 @@ export function RunChangesSection({ runId }: { runId: string }) {
                 overflow: 'hidden',
             }}
         >
-            <Typography variant='caption' sx={{ display: 'block', px: 1, pt: 0.75, color: COLOR.text.secondary }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 1,
+                    pt: 0.75
+                }}>
                 Changes
-            </Typography>
+            </SspartText>
             {body}
         </Box>
     );

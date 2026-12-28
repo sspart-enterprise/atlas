@@ -1,12 +1,11 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
-
 import type { DiffViewMode } from './diffViewPrefs.js';
 
 import { SspartSwitch, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     viewMode: DiffViewMode;
@@ -34,10 +33,7 @@ export function DiffToolbar({
                 alignItems: 'center',
             }}
         >
-            <Typography
-                variant='caption2'
-                sx={{ fontFamily: font.mono, color: COLOR.text.secondary }}
-            >
+            <SspartText variant='caption2' tone='secondary' mono>
                 {stats.files} file{stats.files === 1 ? '' : 's'} ·{' '}
                 <Box component="span" sx={{ color: COLOR.success.text }}>
                     +{stats.additions}
@@ -45,7 +41,7 @@ export function DiffToolbar({
                 <Box component="span" sx={{ color: COLOR.error.text }}>
                     −{stats.deletions}
                 </Box>
-            </Typography>
+            </SspartText>
 
             <SspartSwitch
                 size='small'

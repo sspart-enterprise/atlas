@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
@@ -23,13 +22,12 @@ import {
 } from '../components/TerminalFilters.js';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { PageHeader } from '../components/PageHeader.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
-import { SspartBadge } from '@sspart/ui/data';
 
-const MONO_FONT = '"JetBrains Mono", monospace';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -294,9 +292,12 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                         >
                             <SspartIcon name={cliGlyph} size={18} />
                         </Box>
-                        <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }} component='h6'>
+                        <SspartText variant='subtitle2' truncate as='h6' sx={{
+                            flex: 1,
+                            minWidth: 0
+                        }}>
                             {session.title}
-                        </Typography>
+                        </SspartText>
                     </Stack>
 
                     {/* Row 2 — status + cli + item chips */}
@@ -317,39 +318,29 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
 
                     {/* Row 3 — project + branch */}
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
-                        <Typography
-                            variant='caption'
-                            noWrap
-                            sx={{
-                                color: 'text.secondary',
-                                fontFamily: MONO_FONT,
-                                fontSize: 12,
-                            }}
-                            component='p'>
+                        <SspartText variant='caption' tone='secondary' mono truncate as='p'>
                             {projectName}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
                             variant='caption'
-                            noWrap
+                            tone='secondary'
+                            truncate
+                            as='p'
                             sx={{
-                                color: 'text.secondary',
-                                fontSize: 12,
-                                mt: 0.25,
-                            }}
-                            component='p'>
+                                mt: 0.25
+                            }}>
                             {session.worktree_branch ?? 'no branch'} · {session.model}
-                        </Typography>
-                        <Typography
-                            variant='caption'
-                            noWrap
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            truncate
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                mt: 0.25,
-                                color: COLOR.text.secondary,
-                            }}
-                            component='p'>
+                                mt: 0.25
+                            }}>
                             last active {relativeAgo(session.last_active_at)}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </CardContent>
             </CardActionArea>

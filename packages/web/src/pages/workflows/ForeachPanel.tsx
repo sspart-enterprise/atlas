@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import { foreachChildState, type ForeachChildState, type IForeachProgress, type IWorkflowGraph, type IWorkflowRunSummary } from '@atlas/shared';
 import { useForeachCancelWaiting, useForeachRetryFailed } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 /** The API's own classification, so a badge and a count never disagree. */
 type ChildState = ForeachChildState;
@@ -139,19 +137,19 @@ export function ForeachPanel({
                 }}
             >
                 <Box>
-                    <Typography variant='caption' sx={{ color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary'>
                         {label} · {progress.total} {progress.total === 1 ? 'repo' : 'repos'}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {progress.completed} completed · {progress.skipped} skipped · {progress.running}{' '}
                         running · {progress.needs_attention}{' '}
                         {progress.needs_attention === 1 ? 'needs' : 'need'} attention · {progress.pending} {pendingWord}
                         {progress.cancelled > 0 ? ` · ${progress.cancelled} cancelled` : ''}
-                    </Typography>
+                    </SspartText>
                     {progress.waiting_reason && (
-                        <Typography sx={{ fontSize: 12, color: COLOR.warning.fg }}>
+                        <SspartText variant='caption' tone='warning' as='p'>
                             {`Waiting: ${progress.waiting_reason}`}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {mayAct && atStep && (
@@ -208,12 +206,18 @@ export function ForeachPanel({
                             borderTop: `1px solid ${COLOR.border.base}`,
                         }}
                     >
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, fontFamily: font.mono }}>
+                        <SspartText variant='body3' weight={600} mono>
                             {r.repoName}
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, fontWeight: 700, color: STATE_COLOR[r.state] }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            weight={700}
+                            as='p'
+                            sx={{
+                                color: STATE_COLOR[r.state]
+                            }}>
                             {stateLabel(r.state)}
-                        </Typography>
+                        </SspartText>
                         {pr && isSafeHref(pr) ? (
                             <Link href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>
                                 PR

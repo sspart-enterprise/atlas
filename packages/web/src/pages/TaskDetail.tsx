@@ -2,7 +2,6 @@ import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Link from '@mui/material/Link';
 import {
@@ -43,10 +42,11 @@ import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -73,9 +73,9 @@ const CARD_TITLE_SX = {
 function ReadOnlyCard({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Box sx={CARD_SX}>
-            <Typography component="h2" sx={CARD_TITLE_SX}>
+            <SspartText as='h2' sx={CARD_TITLE_SX}>
                 {title}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -121,9 +121,12 @@ function AddSubTaskForm({
             }}
             sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 1.5 }}
         >
-            <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>
+            <SspartText as='h2' sx={{
+                ...CARD_TITLE_SX,
+                mb: 0
+            }}>
                 New sub-task
-            </Typography>
+            </SspartText>
             <SspartTextField label="Title" required autoFocus value={title} onChange={setTitle} />
             <SspartTextField
                 label="Description"
@@ -140,9 +143,9 @@ function AddSubTaskForm({
                 onChange={setAcceptanceCriteria} />
             <LabelsFormField labels={labels} onChange={setLabels} suggestions={labelSuggestions} />
             {createSubTask.error && (
-                <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>
+                <SspartText variant='caption' tone='error' as='p'>
                     {createSubTask.error.message}
-                </Typography>
+                </SspartText>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                 <SspartButton
@@ -221,7 +224,11 @@ export function TaskDetail() {
     if (!task) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
-                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>Task not found</Typography>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>Task not found</SspartText>
                 <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/tasks')}>Back to Tasks</SspartButton>
             </Box>
         );

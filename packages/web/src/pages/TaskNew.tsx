@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IssuePriority } from '@atlas/shared';
 import { AgentSelect } from '../components/AgentSelect.js';
 import { RepoSelect } from '../components/RepoSelect.js';
@@ -21,10 +20,11 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -235,24 +235,22 @@ export function TaskNew() {
                             color: COLOR.brand.fg,
                             marginTop: 1
                         }} />
-                    <Typography
-                        sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.6 }}
-                    >
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {taskNewBannerCopy(workflow?.name ?? null)}
-                    </Typography>
+                    </SspartText>
                 </Box>
 
                 <Box sx={{ mb: 2 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
-                            mb: 0.75,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Title
-                    </Typography>
+                    </SspartText>
                     <SspartTextField
                         required
                         value={title}
@@ -265,14 +263,14 @@ export function TaskNew() {
                 </Box>
 
                 <Box sx={{ mb: 2 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
-                            mb: 0.75,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Description{' '}
                         <Box
                             component="span"
@@ -281,7 +279,7 @@ export function TaskNew() {
                             — what you're trying to do, why it matters, anything the work needs to
                             know
                         </Box>
-                    </Typography>
+                    </SspartText>
                     <SspartTextField
                         required
                         multiline
@@ -304,16 +302,16 @@ export function TaskNew() {
                     }}
                 >
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Project
-                        </Typography>
+                        </SspartText>
                         <SspartSelect
                             aria-label="Project"
                             value={projectId}
@@ -332,23 +330,29 @@ export function TaskNew() {
                             ]}
                         />
                         {readOnlyEverywhere && (
-                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        mt: 0.25
+                                    }}>
                                     You can read your projects but not add Tasks to them. Ask a project
                                     admin for the member role.
-                                </Typography>
+                                </SspartText>
                             )}
                     </Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Priority
-                        </Typography>
+                        </SspartText>
                         <SspartSelect
                             aria-label='Priority'
                             value={priority}
@@ -364,14 +368,14 @@ export function TaskNew() {
 
                 {repos.length > 0 && (
                     <Box sx={{ mb: 2 }}>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Repos{' '}
                             <Box
                                 component="span"
@@ -379,7 +383,7 @@ export function TaskNew() {
                             >
                                 — what this Task changes
                             </Box>
-                        </Typography>
+                        </SspartText>
                         <RepoSelect repos={repos} value={repoIds} onChange={setRepoChoice} />
                     </Box>
                 )}
@@ -396,14 +400,14 @@ export function TaskNew() {
                 )}
 
                 <Box sx={{ mb: 2 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
-                            mb: 0.75,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Workflow{' '}
                         <Box
                             component="span"
@@ -411,7 +415,7 @@ export function TaskNew() {
                         >
                             — starts on Submit; Save as draft never starts it
                         </Box>
-                    </Typography>
+                    </SspartText>
                     <SspartSelect
                         aria-label='Workflow'
                         value={workflowId}
@@ -436,14 +440,14 @@ export function TaskNew() {
                     }}
                 >
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Reporter{' '}
                             <Box
                                 component="span"
@@ -451,7 +455,7 @@ export function TaskNew() {
                             >
                                 — defaults to you
                             </Box>
-                        </Typography>
+                        </SspartText>
                         <SspartSelect
                             aria-label='Reporter'
                             value={reporterId}
@@ -467,14 +471,14 @@ export function TaskNew() {
                             ))]} />
                     </Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Assignee{' '}
                             <Box
                                 component="span"
@@ -482,7 +486,7 @@ export function TaskNew() {
                             >
                                 — who works it first
                             </Box>
-                        </Typography>
+                        </SspartText>
                         <AgentSelect
                             agents={activeAgents}
                             value={assigneeId}

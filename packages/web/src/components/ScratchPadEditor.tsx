@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IScratchPad } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad.js';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -178,9 +178,9 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                 </Box>
                 }
                 actions={
-                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption2' tone='secondary' as='p'>
                         {savedLabel}
-                    </Typography>
+                    </SspartText>
                 }
             >
                 <Box

@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { ProjectTag, StatusChip } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -15,13 +14,12 @@ import {
 import { getAgentView } from '../agents/agentViewModel.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { keyActivate } from '../../utils/keyActivate.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartSelect } from '@sspart/ui/inputs';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 const TYPE_ORDER: SearchType[] = ['task', 'sub_task', 'prompt', 'run', 'terminal'];
 
@@ -156,25 +154,13 @@ export function SearchResults({
                                         style={{
                                             color: color
                                         }} />
-                                    <Typography
-                                        sx={{
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            color: COLOR.text.secondary
-                                        }}
-                                    >
+                                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                                         {TYPE_LABEL[t]}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {list.length}
-                                </Typography>
+                                </SspartText>
                             </Box>
 
                             {list.map((hit) => {
@@ -211,21 +197,14 @@ export function SearchResults({
                                                 flexWrap: 'wrap',
                                             }}
                                         >
-                                            <Typography
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 11.5,
-                                                    color: COLOR.brand.fg,
-                                                    fontWeight: 600,
-                                                }}
-                                            >
+                                            <SspartText variant='caption2' tone='brand' weight={600} mono as='p'>
                                                 {hit.displayId}
-                                            </Typography>
+                                            </SspartText>
                                             {hit.status &&
                                                 (hit.href ? (
-                                                    <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
+                                                    <SspartText variant='caption2' tone='secondary'>
                                                         {hit.status}
-                                                    </Typography>
+                                                    </SspartText>
                                                 ) : (
                                                     <StatusChip status={hit.status} size="sm" />
                                                 ))}
@@ -252,15 +231,9 @@ export function SearchResults({
                                                     >
                                                         <SspartIcon name={iconFor(view?.glyph ?? 'developer_board')} size={12} />
                                                     </Box>
-                                                    <Typography
-                                                        sx={{
-                                                            fontSize: 12,
-                                                            color: COLOR.text.primary,
-                                                            fontWeight: 500,
-                                                        }}
-                                                    >
+                                                    <SspartText variant='caption' weight={500} as='p'>
                                                         {agent.name}
-                                                    </Typography>
+                                                    </SspartText>
                                                 </Box>
                                             )}
                                         </Box>
@@ -273,20 +246,15 @@ export function SearchResults({
                                                 minWidth: 0,
                                             }}
                                         >
-                                            <Typography
+                                            <SspartText
+                                                weight={600}
+                                                truncate
                                                 sx={{
                                                     flex: 1,
-                                                    minWidth: 0,
-                                                    fontSize: 14,
-                                                    fontWeight: 600,
-                                                    color: COLOR.text.primary,
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                            >
+                                                    minWidth: 0
+                                                }}>
                                                 {highlightSubstring(hit.title, highlightText)}
-                                            </Typography>
+                                            </SspartText>
                                             {projectName && hit.project_id && (
                                                 <ProjectTag
                                                     projectId={hit.project_id}
@@ -297,19 +265,18 @@ export function SearchResults({
                                         </Box>
                                         {/* Row 3: description (optional, clamped to 2 lines) */}
                                         {hit.description && (
-                                            <Typography
+                                            <SspartText
+                                                variant='caption'
+                                                tone='secondary'
+                                                as='p'
                                                 sx={{
-                                                    fontSize: 12.5,
-                                                    color: COLOR.text.secondary,
-                                                    lineHeight: 1.5,
                                                     display: '-webkit-box',
                                                     WebkitLineClamp: 2,
                                                     WebkitBoxOrient: 'vertical',
-                                                    overflow: 'hidden',
-                                                }}
-                                            >
+                                                    overflow: 'hidden'
+                                                }}>
                                                 {highlightSubstring(hit.description, highlightText)}
-                                            </Typography>
+                                            </SspartText>
                                         )}
                                     </Box>
                                 );

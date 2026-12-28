@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
 import type { IProjectRepo } from '@atlas/shared';
 import { runnerEnvApi } from '../../api/runner-env.js';
@@ -8,11 +7,11 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { RunnerPicker } from '../../components/RunnerPicker.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { useSetupTestStream } from '../../hooks/useSetupTestStream.js';
-import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 /** "Test on my runner": the repo's saved setup script in a scratch checkout on my runner, streamed. */
 export function SetupTestDialog({ projectId, repo, onClose }: { projectId: string; repo: IProjectRepo; onClose: () => void }) {
@@ -48,9 +47,14 @@ export function SetupTestDialog({ projectId, repo, onClose }: { projectId: strin
                     Run test
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 Runs in a scratch checkout on your machine. Nothing is committed and no Task is created. Secrets are masked.
-            </Typography>
+            </SspartText>
             <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={running} requiredTools={project?.required_tools ?? []} />
             {start.error && <ApiErrorAlert error={start.error} sx={{ mb: 1 }} />}
             {testId && (

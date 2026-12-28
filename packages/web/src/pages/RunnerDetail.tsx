@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { RUNNER_PROBED_TOOLS, type IRunnerCapabilities } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
 import type { CliFixCommands, RunnerDetail as IRunnerDetailView } from '../api/runner-env.js';
@@ -24,9 +23,10 @@ import { RouterLink } from '../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
@@ -45,9 +45,14 @@ const CLIS: Array<{ id: keyof CliFixCommands; label: string }> = [
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
-            <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, mb: 0.75 }}>
+            <SspartText
+                variant='h6'
+                as='h2'
+                sx={{
+                    mb: 0.75
+                }}>
                 {title}
-            </Typography>
+            </SspartText>
             {children}
         </Paper>
     );
@@ -163,10 +168,13 @@ export function RunnerDetail() {
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb items={[isOwner ? { label: 'My runners', to: '/runners' } : { label: 'All runners', to: '/admin/runners' }, { label: r.name }]} />
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75, mb: 2 }}>
-                <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mr: 'auto' }} component='h1'>
+                <SspartText variant='h3' as='h1' sx={{
+                    ...PAGE_TITLE_SX,
+                    mr: 'auto'
+                }}>
                     <PageTitleIcon name="dns" />
                     {r.name}
-                </Typography>
+                </SspartText>
                 <SspartBadge tone={online ? 'success' : r.revoked_at ? 'error' : 'neutral'}>{status}</SspartBadge>
                 {online && (
                     <SspartButton
@@ -248,7 +256,7 @@ export function RunnerDetail() {
                         ]}
                     />
                 ) : (
-                    <Typography sx={MUTED}>Not connected yet.</Typography>
+                    <SspartText sx={MUTED}>Not connected yet.</SspartText>
                 )}
             </Section>
 
@@ -262,16 +270,25 @@ export function RunnerDetail() {
                         value: caps && Object.hasOwn(caps.tools, t) ? caps.tools[t] || 'Found' : 'Not found',
                     }))}
                 />
-                <Typography sx={{ ...MUTED, fontSize: 12, mt: 0.5 }}>
+                <SspartText
+                    variant='caption'
+                    as='p'
+                    sx={{
+                        ...MUTED,
+                        mt: 0.5
+                    }}>
                     Add more with <Box component="code" sx={MONO}>ATLAS_RUNNER_TOOLS=terraform,kubectl</Box> when you start the runner.
-                </Typography>
+                </SspartText>
             </Section>
 
             <Section title="Environment file">
                 {caps?.env_file && (
-                    <Typography sx={{ ...MONO, mb: 0.75 }} data-testid="runner-env-file">
+                    <SspartText sx={{
+                        ...MONO,
+                        mb: 0.75
+                    }} data-testid="runner-env-file">
                         {caps.env_file}
-                    </Typography>
+                    </SspartText>
                 )}
                 {caps && caps.env_keys.length > 0 ? (
                     <>
@@ -280,16 +297,21 @@ export function RunnerDetail() {
                                 <SspartBadge key={k} variant='outline'>{k}</SspartBadge>
                             ))}
                         </Stack>
-                        <Typography sx={{ ...MUTED, fontSize: 12 }}>Values stay on this machine. Atlas only sees the names.</Typography>
+                        <SspartText
+                            variant='caption'
+                            as='p'
+                            sx={{
+                                ...MUTED
+                            }}>Values stay on this machine. Atlas only sees the names.</SspartText>
                     </>
                 ) : (
-                    <Typography sx={MUTED}>
+                    <SspartText sx={MUTED}>
                         No variables yet. Add KEY=VALUE lines to{' '}
                         <Box component="code" sx={MONO}>
                             {caps?.env_file || '~/.atlas-runner/<name>/env'}
                         </Box>{' '}
                         (chmod 600), then press Re-check.
-                    </Typography>
+                    </SspartText>
                 )}
             </Section>
 
@@ -303,13 +325,13 @@ export function RunnerDetail() {
                         ))}
                     </Stack>
                 ) : (
-                    <Typography sx={MUTED}>No labels.</Typography>
+                    <SspartText sx={MUTED}>No labels.</SspartText>
                 )}
             </Section>
 
             <Section title="Checkouts">
                 {r.checkouts.length === 0 ? (
-                    <Typography sx={MUTED}>No checkouts on this runner yet.</Typography>
+                    <SspartText sx={MUTED}>No checkouts on this runner yet.</SspartText>
                 ) : (
                     <SspartSimpleTable
                         label="Checkouts"
@@ -340,7 +362,7 @@ export function RunnerDetail() {
 
             <Section title="Recent runs">
                 {r.recent_runs.length === 0 ? (
-                    <Typography sx={MUTED}>No runs on this runner yet.</Typography>
+                    <SspartText sx={MUTED}>No runs on this runner yet.</SspartText>
                 ) : (
                     <SspartSimpleTable
                         label="Recent runs"

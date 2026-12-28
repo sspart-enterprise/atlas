@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 
 // Batch-9 audit (enterprise-secrets read model). Small helper that pairs
@@ -156,14 +156,12 @@ export function SecretRevealButton({
                         tooltip={false}
                         size="small"
                         onClick={() => onExpireRef.current?.()} />
-                <Typography
+                <SspartText
                     variant='caption2'
-                    sx={{
-                        color: 'text.secondary',
-                    }}
+                    tone='secondary'
                 >
                     Auto-masks in {secondsLeft}s
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -171,17 +169,9 @@ export function SecretRevealButton({
     // Masked state: dots + Reveal button.
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Typography
-                component="span"
-                sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 12,
-                    color: 'text.secondary',
-                    letterSpacing: 1,
-                }}
-            >
+            <SspartText variant='caption' tone='secondary' mono>
                 ••••••••••••
-            </Typography>
+            </SspartText>
             <SspartButton
                 tone='neutral'
                 variant='outline'

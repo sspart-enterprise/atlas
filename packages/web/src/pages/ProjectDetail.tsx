@@ -4,7 +4,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -67,7 +66,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 type TabKey =
     'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
@@ -274,9 +273,13 @@ export function ProjectDetail() {
     if (!project) {
         return withDelete(
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
-                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     Project not found
-                </Typography>
+                </SspartText>
                 <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/projects')}>Back to Projects</SspartButton>
             </Box>
         );

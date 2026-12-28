@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
-import { COLOR } from '../theme/colors.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -82,9 +81,15 @@ export function Setup() {
 
     return (
         <AuthCard title="Set up Atlas" width={560}>
-            <Typography sx={{ mb: 1.5, fontSize: 13, color: COLOR.text.secondary, textAlign: 'center' }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                align='center'
+                sx={{
+                    mb: 1.5
+                }}>
                 Step {step + 1} of {STEPS.length}: {STEPS[step]}
-            </Typography>
+            </SspartText>
             <Stack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
                     <SspartTextField

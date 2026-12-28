@@ -4,7 +4,6 @@ import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { FormHeading } from '../components/FormHeading.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -14,13 +13,14 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../theme/icons.js';
-import { SspartButton } from '@sspart/ui/button';
 
+import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
 function ReplacesShared({ name }: { name: string }) {
@@ -70,18 +70,22 @@ function Fact({ icon, label, value, mono = false }: { icon: string; label: strin
     return (
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Glyph name={icon} />
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, width: 72, flexShrink: 0 }}>{label}</Typography>
-            <Typography
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
-                    fontSize: 13,
-                    color: COLOR.text.primary,
+                    width: 72,
+                    flexShrink: 0
+                }}>{label}</SspartText>
+            <SspartText
+                variant='body3'
+                sx={{
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    ...(mono ? { fontFamily: font.mono } : {}),
-                }}
-            >
+                    ...(mono ? { fontFamily: font.mono } : {})
+                }}>
                 {value}
-            </Typography>
+            </SspartText>
         </Stack>
     );
 }
@@ -146,11 +150,11 @@ export function RunnerConnect() {
                             <>
                                 <Divider />
                                 <StepTitle n={2} title="Check the machine and connect it" />
-                                <Typography sx={{ fontSize: 14, color: COLOR.text.primary }}>
+                                <SspartText>
                                     Connect runner <Box component="strong">“{found.name}”</Box>
                                     {found.hostname ? ` on ${found.hostname}` : ''}
                                     {shared ? ' as a shared runner?' : ` to ${me?.display_name ?? 'your account'}?`}
-                                </Typography>
+                                </SspartText>
                                 <Stack spacing={0.625} sx={{ p: 1.25, borderRadius: '10px', bgcolor: COLOR.neutral.bg }}>
                                     <Fact icon="dns" label="Runner" value={found.name} />
                                     <Fact icon="terminal" label="Machine" value={found.hostname ?? 'unknown'} mono={!!found.hostname} />
@@ -159,11 +163,11 @@ export function RunnerConnect() {
                                 </Stack>
                                 <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
                                     <Glyph name="shield" color={COLOR.warning.fg} />
-                                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                                    <SspartText variant='body3' tone='secondary'>
                                         {shared
                                             ? 'It will run Tasks from every project that allows shared runners, with this machine’s git, GitHub and AI logins. Pull requests it opens are authored by the account logged in there. Only approve a code you just saw in that machine’s log.'
                                             : 'It will run the Tasks you own with this machine’s git, GitHub and AI logins. Only approve a code you just saw in your own terminal.'}
-                                    </Typography>
+                                    </SspartText>
                                 </Stack>
                                 {me?.org_role === 'admin' && (
                                     <SspartCheckbox
@@ -200,7 +204,7 @@ export function RunnerConnect() {
                         {HOW_IT_WORKS.map(([icon, text]) => (
                             <Stack component="li" key={icon} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                                 <Glyph name={icon} />
-                                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{text}</Typography>
+                                <SspartText variant='body3' tone='secondary'>{text}</SspartText>
                             </Stack>
                         ))}
                     </Stack>

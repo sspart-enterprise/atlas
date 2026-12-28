@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -65,7 +65,13 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
 
     return (
         <Box data-testid={testId} sx={{ mt: 1, p: 1, borderRadius: '8px', background: COLOR.neutral.bg }}>
-            <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}>My query</Typography>
+            <SspartText
+                variant='caption'
+                weight={600}
+                as='p'
+                sx={{
+                    mb: 0.5
+                }}>My query</SspartText>
             {editor?.(query, setQuery)}
             {!editor && (
                 <SspartTextField
@@ -136,7 +142,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                     </SspartButton>
                 )}
                 {tested && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         <Box component="span" sx={{ fontFamily: MONO }}>
                             {tested.count}
                             {tested.capped ? '+' : ''}
@@ -145,7 +151,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                         {tested.matches.length > 0
                             ? `: ${tested.matches.map((m) => (m.owned_by ? `${m.label} (owned by ${m.owned_by})` : m.label)).join(', ')}`
                             : ''}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {footer}

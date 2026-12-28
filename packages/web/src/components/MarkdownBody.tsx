@@ -2,9 +2,9 @@ import { useMemo, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { isSafeHref } from '../utils/safeHref.js';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -26,41 +26,41 @@ const components: Components = {
     // Real headings, one level under the card title (h2): # → h3, ## → h4,
     // ### → h5, deeper → h6. Screen readers can jump between them.
     h1: ({ children }) => (
-        <Typography
-            component="h3"
+        <SspartText
+            variant='h4'
+            weight={700}
+            as='h3'
             sx={{
-                fontSize: 20,
-                fontWeight: 700,
-                color: COLOR.text.primary,
                 mt: 2,
                 mb: 1,
-                letterSpacing: '-0.01em',
-                '&:first-of-type': { mt: 0 },
-            }}
-        >
+                '&:first-of-type': { mt: 0 }
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     ),
     h2: ({ children }) => (
-        <Typography
-            component="h4"
+        <SspartText
+            variant='caption'
+            tone='brand'
+            weight={700}
+            as='h4'
             sx={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: COLOR.brand.fg,
                 mt: 2,
                 mb: 0.75,
                 '&:first-of-type': { mt: 0 }
-            }}
-        >
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     ),
     h3: ({ children }) => <Heading level="h5" size={14}>{children}</Heading>,
     h4: ({ children }) => <Heading level="h6" size={13.5}>{children}</Heading>,
     h5: ({ children }) => <Heading level="h6" size={13}>{children}</Heading>,
     h6: ({ children }) => <Heading level="h6" size={13}>{children}</Heading>,
-    p: ({ children }) => <Typography sx={{ ...body, mb: 1, '&:last-of-type': { mb: 0 } }}>{children}</Typography>,
+    p: ({ children }) => <SspartText sx={{
+        ...body,
+        mb: 1,
+        '&:last-of-type': { mb: 0 }
+    }}>{children}</SspartText>,
     ul: ({ children }) => <List component="ul">{children}</List>,
     ol: ({ children, start }) => (
         <List component="ol" {...(start !== undefined ? { start } : {})}>
@@ -209,9 +209,17 @@ const components: Components = {
 
 function Heading({ level, size, children }: { level: 'h5' | 'h6'; size: number; children: ReactNode }) {
     return (
-        <Typography component={level} sx={{ fontSize: size, fontWeight: 600, color: COLOR.text.primary, mt: 1.5, mb: 0.5, '&:first-of-type': { mt: 0 } }}>
+        <SspartText
+            weight={600}
+            as={level}
+            sx={{
+                fontSize: size,
+                mt: 1.5,
+                mb: 0.5,
+                '&:first-of-type': { mt: 0 }
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 

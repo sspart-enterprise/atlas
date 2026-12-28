@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import { CredentialRowMenu } from './CredentialRowMenu.js';
 import { relativeTime } from '../../utils/time.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -113,13 +113,13 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                             borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
-                        <Typography sx={HEADER_SX}>Label</Typography>
-                        <Typography sx={HEADER_SX}>Host</Typography>
-                        <Typography sx={HEADER_SX}>Kind</Typography>
-                        <Typography sx={HEADER_SX}>Scope</Typography>
-                        <Typography sx={HEADER_SX}>Fingerprint</Typography>
-                        <Typography sx={HEADER_SX}>Status</Typography>
-                        <Typography sx={HEADER_SX}>Last used</Typography>
+                        <SspartText sx={HEADER_SX}>Label</SspartText>
+                        <SspartText sx={HEADER_SX}>Host</SspartText>
+                        <SspartText sx={HEADER_SX}>Kind</SspartText>
+                        <SspartText sx={HEADER_SX}>Scope</SspartText>
+                        <SspartText sx={HEADER_SX}>Fingerprint</SspartText>
+                        <SspartText sx={HEADER_SX}>Status</SspartText>
+                        <SspartText sx={HEADER_SX}>Last used</SspartText>
                         <Box />
                     </Box>
 
@@ -172,27 +172,12 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             }} />
                                     </Box>
                                     <Box sx={{ minWidth: 0 }}>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                fontWeight: 500,
-                                                color: COLOR.text.primary,
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                        >
+                                        <SspartText variant='body3' weight={500} truncate>
                                             {c.label}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 11,
-                                                color: COLOR.text.secondary,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                                             cred-{c.id.slice(0, 4)}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                 </Box>
 
@@ -205,9 +190,9 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                                 color: COLOR.text.secondary
                                             }} />
                                     )}
-                                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
+                                    <SspartText variant='body3'>
                                         {GIT_PROVIDER_LABELS[c.host]}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
 
                                 <Box
@@ -251,33 +236,25 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                         ))}
                                 </Box>
 
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    mono
+                                    truncate
+                                    as='p'
                                     sx={{
-                                        maxWidth: '100%',
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
+                                        maxWidth: '100%'
+                                    }}>
                                     {c.token_fingerprint}
-                                </Typography>
+                                </SspartText>
 
                                 <Box>
                                     <StatusChip status={status} />
                                 </Box>
 
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {relativeTime(c.last_used_at)}
-                                </Typography>
+                                </SspartText>
 
                                 <Box
                                     sx={{

@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { MOBILE_SHELL } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { usePageTitle } from './PageTitleContext.js';
 import { HeaderMascot } from '../HeaderMascot.js';
+import { SspartText } from '@sspart/ui/layout';
 
 export function MobileAppBar() {
     const page = usePageTitle();
@@ -29,33 +29,13 @@ export function MobileAppBar() {
                 }}
             >
                 <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                    <Typography
-                        sx={{
-                            fontSize: 17,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            lineHeight: 1.2,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                    <SspartText variant='h6' truncate as='p'>
                         {title}
-                    </Typography>
+                    </SspartText>
                     {page?.subtitle && (
-                        <Typography
-                            component="div"
-                            sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                lineHeight: 1.2,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' truncate as='div'>
                             {page.subtitle}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {/* Mascot — same live idle/working signal as the desktop topbar. */}

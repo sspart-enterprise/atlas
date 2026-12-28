@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Line, LineChart } from 'recharts';
 import { COLOR } from '../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface TrendSparklineProps {
     /** Oldest first. A null is a week with nothing measurable, drawn as a gap. */
@@ -30,9 +30,9 @@ export function TrendSparkline({
     const summary = `${label}: ${values.map((v) => (v === null ? 'none' : String(v))).join(', ')}`;
     if (values.length < 2) {
         return (
-            <Typography title={summary} sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+            <SspartText variant='caption2' tone='secondary' as='p' title={summary}>
                 {values.length === 0 ? 'no weeks yet' : 'one week so far'}
-            </Typography>
+            </SspartText>
         );
     }
     return (

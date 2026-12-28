@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     useEnvironmentSecrets,
     useSaveEnvironmentSecrets,
@@ -8,13 +7,14 @@ import {
 } from '../../hooks/useEnvironmentSecrets.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -266,16 +266,14 @@ export function SharedSecretsTab() {
                     mb: 1,
                 }}
             >
-                <Typography
+                <SspartText
+                    variant='body3'
+                    weight={600}
                     sx={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 0.5,
-                    }}
-                >
+                        gap: 0.5
+                    }}>
                     <SspartIcon
                         name='key'
                         size={16}
@@ -283,7 +281,7 @@ export function SharedSecretsTab() {
                             color: COLOR.brand.fg
                         }} />
                     {rows.length} {rows.length === 1 ? 'secret' : 'secrets'}
-                </Typography>
+                </SspartText>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                     <SspartButton
                         variant='ghost'

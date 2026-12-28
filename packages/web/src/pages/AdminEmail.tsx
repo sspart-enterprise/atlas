@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IEmailSettings, SmtpSecurity } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -15,10 +14,11 @@ import { useToast } from '../hooks/useToast.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -147,14 +147,12 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                             Send test email
                         </SspartButton>
                         {dirty && (
-                            <Typography
+                            <SspartText
                                 variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                                component='p'>
+                                tone='secondary'
+                                as='p'>
                                 Save first to test these settings.
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 )}

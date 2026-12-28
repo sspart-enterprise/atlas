@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -19,13 +18,14 @@ import {
     type AgentRuntimeStats,
 } from './agentViewModel.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 function hexToRgba(hex: string, alpha: number): string {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.replace('#', ''));
@@ -191,20 +191,17 @@ export const AgentHero = memo(function AgentHero({
                                     }),
                                 }}
                             >
-                                <Typography
-                                    component="h1"
-                                    title={agent.name}
+                                <SspartText
+                                    truncate
+                                    as='h1'
                                     sx={{
                                         ...PAGE_TITLE_SX,
                                         minWidth: 0,
-                                        maxWidth: '100%',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
+                                        maxWidth: '100%'
                                     }}
-                                >
+                                    title={agent.name}>
                                     {agent.name}
-                                </Typography>
+                                </SspartText>
                                 {isAdmin && (
                                     <Box
                                         sx={{
@@ -227,16 +224,14 @@ export const AgentHero = memo(function AgentHero({
                         )}
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
                         sx={{
-                            fontSize: 13,
-                            color: COLOR.text.secondary,
-                            mb: 0.5,
-                            lineHeight: 1.3,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         {agentSubtitle(agent)}
-                    </Typography>
+                    </SspartText>
 
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
@@ -252,29 +247,27 @@ export const AgentHero = memo(function AgentHero({
                                     }}
                                 />
                             )}
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={500}
                                 sx={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    color: agentStatusTextColor(statusLabel),
-                                }}
-                            >
+                                    color: agentStatusTextColor(statusLabel)
+                                }}>
                                 {statusLabel}
-                            </Typography>
+                            </SspartText>
                         </Box>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            tone='brand'
                             sx={{
-                                fontSize: 13,
-                                color: COLOR.brand.fg,
-                                cursor: 'pointer',
-                            }}
-                        >
+                                cursor: 'pointer'
+                            }}>
                             Queue: <strong>{queueDepth}</strong> item
                             {queueDepth === 1 ? '' : 's'}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Last run: {stats.lastRunAt ? relativeTime(stats.lastRunAt) : '—'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             </Box>

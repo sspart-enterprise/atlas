@@ -2,7 +2,6 @@ import { lazy, Suspense, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
@@ -25,7 +24,7 @@ import {
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
-import { SspartPagination } from '@sspart/ui/layout';
+import { SspartPagination, SspartText } from '@sspart/ui/layout';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -80,9 +79,9 @@ export function AnalyticsProject() {
     if (!safeProjectId) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
-                <Typography sx={{ color: COLOR.text.secondary }}>
+                <SspartText tone='secondary'>
                     No project id in the URL.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -110,10 +109,10 @@ export function AnalyticsProject() {
     if (summary.isError || !summary.data) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
-                <Typography sx={{ color: COLOR.error.fg }}>
+                <SspartText tone='error'>
                     Failed to load project analytics:{' '}
                     {(summary.error as Error)?.message ?? 'unknown error'}
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -152,10 +151,13 @@ export function AnalyticsProject() {
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
             <Breadcrumb items={[{ label: 'Analytics', to: '/analytics' }, { label: data.project.name }]} />
-            <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mb: 1.5 }} component='h1'>
+            <SspartText variant='h3' as='h1' sx={{
+                ...PAGE_TITLE_SX,
+                mb: 1.5
+            }}>
                 <PageTitleIcon name="analytics" />
                 {data.project.name}
-            </Typography>
+            </SspartText>
             <Hero
                 breadcrumb={null}
                 sub={`${data.task_count.toLocaleString()} task${data.task_count === 1 ? '' : 's'} • ${data.totals.run_count.toLocaleString()} agentic run${data.totals.run_count === 1 ? '' : 's'} • ${sessionCount.toLocaleString()} terminal session${sessionCount === 1 ? '' : 's'}`}
@@ -277,45 +279,38 @@ export function AnalyticsProject() {
                                                 ] ?? COLOR.neutral.mark,
                                         }}
                                     />
-                                    <Typography
+                                    <SspartText
+                                        variant='body3'
+                                        weight={600}
+                                        truncate
                                         sx={{
                                             gridArea: { xs: 'label', sm: 'auto' },
-                                            fontSize: 13,
-                                            color: COLOR.text.primary,
-                                            fontWeight: 600,
-                                            minWidth: 0,
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
+                                            minWidth: 0
+                                        }}>
                                         {ITEM_TYPE_LABEL[k.type as keyof typeof ITEM_TYPE_LABEL] ??
                                             k.type}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='body3'
+                                        weight={700}
+                                        mono
+                                        align='right'
                                         sx={{
-                                            gridArea: { xs: 'cost', sm: 'auto' },
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            textAlign: 'right',
-                                            fontVariantNumeric: 'tabular-nums',
-                                            color: COLOR.text.primary,
-                                        }}
-                                    >
+                                            gridArea: { xs: 'cost', sm: 'auto' }
+                                        }}>
                                         {formatCostUsd(k.total_cost_usd)}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            gridArea: { xs: 'items', sm: 'auto' },
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: COLOR.text.secondary,
-                                            textAlign: 'right',
-                                        }}
-                                    >
+                                            gridArea: { xs: 'items', sm: 'auto' }
+                                        }}>
                                         {k.item_count} item{k.item_count === 1 ? '' : 's'}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             ))}
                         </Box>
@@ -385,29 +380,19 @@ export function AnalyticsProject() {
                                 }}
                             >
                                 <Box sx={{ gridArea: { xs: 'title', sm: 'auto' }, minWidth: 0 }}>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 600,
-                                            color: COLOR.text.primary,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                        title={task.title}
-                                    >
+                                    <SspartText variant='body3' weight={600} truncate title={task.title}>
                                         {task.title}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 10.5,
-                                            color: COLOR.text.secondary,
-                                            mt: 0.125,
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {task.id}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                                 <Box
                                     sx={{
@@ -429,48 +414,50 @@ export function AnalyticsProject() {
                                         }}
                                     />
                                 </Box>
-                                <Typography
+                                <SspartText
+                                    variant='body3'
+                                    weight={700}
+                                    mono
+                                    align='right'
                                     sx={{
-                                        gridArea: { xs: 'cost', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 700,
-                                        textAlign: 'right',
-                                        color: COLOR.text.primary,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                        gridArea: { xs: 'cost', sm: 'auto' }
+                                    }}>
                                     {formatCostUsd(task.totals.total_cost_usd)}
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        gridArea: { xs: 'runs', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        gridArea: { xs: 'runs', sm: 'auto' }
+                                    }}>
                                     {task.totals.run_count} runs
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        gridArea: { xs: 'descendant', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        gridArea: { xs: 'descendant', sm: 'auto' }
+                                    }}>
                                     {task.descendant_count} sub-task{task.descendant_count === 1 ? '' : 's'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         );
                     })}
                     {topMax === 0 && (
-                        <Typography sx={{ color: COLOR.text.secondary, fontSize: 13, py: 1 }}>
+                        <SspartText
+                            variant='body3'
+                            tone='secondary'
+                            sx={{
+                                py: 1
+                            }}>
                             No tasks with cost data yet.
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {remainingTasks > 0 && !showAll && (
@@ -554,73 +541,41 @@ export function AnalyticsProject() {
                                     }}
                                 >
                                     <Box sx={{ minWidth: 0 }}>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                color: COLOR.text.primary,
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                            title={row.title}
-                                        >
+                                        <SspartText variant='body3' weight={600} truncate title={row.title}>
                                             {row.title}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 10.5,
-                                                color: COLOR.text.secondary,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                                             {row.id}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
-                                    <Typography
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            textAlign: 'right',
-                                            ...PHONE_HIDDEN,
-                                        }}
-                                    >
+                                            ...PHONE_HIDDEN
+                                        }}>
                                         {row.descendant_count}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            textAlign: 'right',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                                         {row.totals.run_count}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            textAlign: 'right',
-                                            color: COLOR.text.primary,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='body3' weight={700} mono align='right'>
                                         {formatCostUsd(row.totals.total_cost_usd)}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: COLOR.text.secondary,
-                                            textAlign: 'right',
-                                            ...PHONE_HIDDEN,
-                                        }}
-                                    >
+                                            ...PHONE_HIDDEN
+                                        }}>
                                         {fmtRelativeOrDash(row.last_run_at)}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             ))}
                             {paged.isPending && (
@@ -644,9 +599,9 @@ export function AnalyticsProject() {
                         }}
                     >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 Rows per page
-                            </Typography>
+                            </SspartText>
                             <SspartSelect
                                 aria-label="Rows per page"
                                 value={limit}

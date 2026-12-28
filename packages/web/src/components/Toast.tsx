@@ -1,11 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 // Toasts carry no tone, so read it off the wording every failure toast uses.
 const FAILURE = /\b(couldn'?t|could not|cannot|can'?t|failed|blocked|error)\b/i;
@@ -81,24 +79,13 @@ export function Toast() {
                 >
                     {iconForMessage(t.message)}
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             {t.message}
-                        </Typography>
+                        </SspartText>
                         {t.detail && (
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                            <SspartText variant='caption2' tone='secondary' mono truncate as='p'>
                                 {t.detail}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                     {t.action && (

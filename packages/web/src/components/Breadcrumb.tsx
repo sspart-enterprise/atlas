@@ -2,11 +2,11 @@ import { Fragment, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export interface BreadcrumbItem {
     label: string;
@@ -60,17 +60,16 @@ export function Breadcrumb({ items, after }: Props) {
                                 {item.label}
                             </Link>
                         ) : (
-                            <Typography
-                                component="span"
-                                aria-current={isLast ? 'page' : undefined}
+                            <SspartText
+                                variant='body3'
+                                tone='secondary'
+                                as='span'
                                 sx={{
-                                    fontSize: 13,
-                                    fontFamily: family,
-                                    color: COLOR.text.secondary,
+                                    fontFamily: family
                                 }}
-                            >
+                                aria-current={isLast ? 'page' : undefined}>
                                 {item.label}
-                            </Typography>
+                            </SspartText>
                         )}
                         {!isLast && (
                             <SspartIcon

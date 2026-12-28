@@ -1,7 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useProjects } from '../hooks/useProjects.js';
@@ -18,8 +17,9 @@ import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // It pulls the shared workflow schemas (zod): kept out of the list's first-visit bundle.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -60,20 +60,12 @@ function StatusPill({ active }: { active: boolean }) {
 function Meta({ label, value }: { label: string; value: string }) {
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Typography variant='caption' sx={{ color: COLOR.text.secondary, lineHeight: 1.6 }}>
+            <SspartText variant='caption' tone='secondary'>
                 {label}
-            </Typography>
-            <Typography
-                sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.primary,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption' truncate as='p'>
                 {value}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -129,41 +121,32 @@ function WorkflowCard({
                     <SspartIcon name='flow-lr' size={20} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                        sx={{
-                            fontSize: 15,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
+                    <SspartText variant='h6' truncate as='p'>
                         {wf.name}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {projectName} ·{' '}
                         <Box component="span" sx={{ fontFamily: font.mono }}>
                             {steps}
                         </Box>{' '}
                         {steps === 1 ? 'agent' : 'agents'}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <StatusPill active={wf.status === 'active'} />
             </Box>
             {wf.description && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: COLOR.text.secondary,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                    }}
-                >
+                        overflow: 'hidden'
+                    }}>
                     {wf.description}
-                </Typography>
+                </SspartText>
             )}
             <Box
                 sx={{

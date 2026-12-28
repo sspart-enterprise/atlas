@@ -2,7 +2,6 @@ import { useUserNames } from '../hooks/useTeam.js';
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     STATUS_LABELS,
     type IActivityItem,
@@ -23,7 +22,6 @@ import { InitialAvatar } from './InitialAvatar.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
@@ -31,6 +29,8 @@ import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     issueType: IssueType;
@@ -182,39 +182,35 @@ function CommentRow({
                         flexWrap: 'wrap',
                     }}
                 >
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='body3' weight={600}>
                         {name}
-                    </Typography>
+                    </SspartText>
                     <SspartTooltip title={formatAbsolute(comment.created_at)} placement="top">
-                        <Typography
-                            component="span"
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            mono
                             sx={{
-                                fontSize: 11,
-                                color: COLOR.text.secondary,
-                                fontFamily: '"JetBrains Mono", monospace',
-                                cursor: 'help',
-                            }}
-                        >
+                                cursor: 'help'
+                            }}>
                             {relativeTime(comment.created_at)}
-                        </Typography>
+                        </SspartText>
                     </SspartTooltip>
                     {comment.edited_at ? (
                         <SspartTooltip title={`edited ${formatAbsolute(comment.edited_at)}`} placement="top">
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
                                 sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary,
                                     border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '4px',
                                     px: 0.375,
                                     py: 0.0625,
                                     cursor: 'default'
-                                }}
-                            >
+                                }}>
                                 edited
-                            </Typography>
+                            </SspartText>
                         </SspartTooltip>
                     ) : null}
                     {!editing && canChange ? (
@@ -347,10 +343,10 @@ function CommentRow({
                         {deleteComment.isPending ? 'Deleting…' : 'Delete'}
                     </SspartButton>
                 </>}>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     The comment will be hidden from the conversation thread. The underlying
                     audit row stays on disk; this can&apos;t be undone from the UI.
-                </Typography>
+                </SspartText>
             </SspartDialog>
         </Box>
     );
@@ -627,30 +623,26 @@ function EventRow({
             {/* minWidth:0 lets the flex child shrink below its content — without it an
                 unbreakable PR URL in a link_created/link_deleted row widens the whole rail. */}
             <Box sx={{ flex: 1, minWidth: 0, pt: 0.25 }}>
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
-                        lineHeight: 1.6,
-                        overflowWrap: 'anywhere',
-                    }}
-                >
+                        overflowWrap: 'anywhere'
+                    }}>
                     {body}
-                </Typography>
+                </SspartText>
                 <SspartTooltip title={formatAbsolute(event.created_at)} placement="top">
-                    <Typography
-                        component="span"
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
                         sx={{
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            fontFamily: '"JetBrains Mono", monospace',
                             mt: 0.125,
                             display: 'inline-block',
-                            cursor: 'help',
-                        }}
-                    >
+                            cursor: 'help'
+                        }}>
                         {relativeTime(event.created_at)}
-                    </Typography>
+                    </SspartText>
                 </SspartTooltip>
             </Box>
         </Box>
@@ -809,31 +801,27 @@ export function ConversationCard({
                     mb: 1.5,
                 }}
             >
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                <SspartText as='h2' sx={{
+                    ...headerSx,
+                    mb: 0
+                }}>
                     Conversation
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: COLOR.text.secondary,
-                        fontFamily: '"JetBrains Mono", monospace',
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     · {comments.length}
-                </Typography>
+                </SspartText>
             </Box>
 
             {comments.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
-                        mb: 1.5,
-                    }}
-                >
+                        mb: 1.5
+                    }}>
                     No comments yet — your replies and any agent notes will appear here.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 2 }}>
                     <ShowEarlier count={commentPage.earlier} onClick={commentPage.showEarlier} />
@@ -908,30 +896,26 @@ export function ActivityLogCard({
     return (
         <Box sx={cardSx}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, mb: 1.5 }}>
-                <Typography component="h2" sx={{ ...headerSx, mb: 0 }}>
+                <SspartText as='h2' sx={{
+                    ...headerSx,
+                    mb: 0
+                }}>
                     Activity log
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: COLOR.text.secondary,
-                        fontFamily: '"JetBrains Mono", monospace',
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     · {events.length}
-                </Typography>
+                </SspartText>
             </Box>
 
             {events.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     Status changes, reassignments, and field edits will appear here.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <ShowEarlier count={eventPage.earlier} onClick={eventPage.showEarlier} />

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { SearchTextInput } from '../../components/SearchTextInput.js';
 import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 export const PALETTE_MIME = 'application/x-atlas-workflow-node';
 
@@ -61,19 +61,16 @@ function PaletteChip({ item, label, icon, color, onAdd }: ChipProps) {
                 component="span"
                 sx={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }}
             />
-            <Typography
+            <SspartText
+                variant='caption'
+                weight={500}
+                truncate
+                as='p'
                 sx={{
-                    flex: 1,
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    color: COLOR.text.primary,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                }}
-            >
+                    flex: 1
+                }}>
                 {label}
-            </Typography>
+            </SspartText>
             <SspartIcon
                 name={iconFor(icon)}
                 size={16}
@@ -86,12 +83,15 @@ function PaletteChip({ item, label, icon, color, onAdd }: ChipProps) {
 
 function Heading({ children }: { children: string }) {
     return (
-        <Typography
+        <SspartText
             variant='caption'
-            sx={{ color: COLOR.text.secondary, display: 'block', mt: 0.5 }}
-        >
+            tone='secondary'
+            sx={{
+                display: 'block',
+                mt: 0.5
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -208,9 +208,15 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                     />
                 ))}
                 {shown.length === 0 && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, py: 1 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            py: 1
+                        }}>
                         {agents.length === 0 ? 'No agents installed.' : 'No agents match.'}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
         </Box>

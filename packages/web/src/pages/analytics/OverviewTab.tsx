@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow } from '@atlas/shared';
 import { useAnalyticsDelivery, useAnalyticsSpend, useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
@@ -28,6 +27,7 @@ import {
 } from './_chrome.js';
 import { pickInsight, totalSpend } from './_insight.js';
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const spend = useAnalyticsSpend(window);
@@ -73,9 +73,9 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
             <Hero
                 titleComponent="h2"
                 breadcrumb={
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.brand.text }}>
+                    <SspartText variant='caption' tone='brand' weight={600} as='p'>
                         {insight.label}
-                    </Typography>
+                    </SspartText>
                 }
                 title={insight.sentence}
             />
@@ -127,7 +127,14 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                     sub={`Two charts on one time axis, each on its own scale: Tasks first moved into Done, then what agent runs and terminal sessions cost in the same ${unit}.`}
                 />
                 <Box>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.secondary, mb: 0.25 }}>Tasks shipped</Typography>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.25
+                        }}>Tasks shipped</SspartText>
                     <ResponsiveContainer width="100%" height={150}>
                         <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
                             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
@@ -139,7 +146,14 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                     </ResponsiveContainer>
                 </Box>
                 <Box sx={{ mt: 1 }}>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.secondary, mb: 0.25 }}>Spend</Typography>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.25
+                        }}>Spend</SspartText>
                     <ResponsiveContainer width="100%" height={190}>
                         <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
                             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />

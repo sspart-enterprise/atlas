@@ -1,7 +1,6 @@
 import { useState, memo } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import type { IGuardrailScript } from '@atlas/shared';
 import {
@@ -15,8 +14,9 @@ import { COLOR } from '../../theme/colors.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModal.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Phase 1.5b — Atlas-level Scripts tab. Scripts are independent of
 // Articles: this tab shows a flat list of script cards (name +
@@ -73,34 +73,33 @@ const ScriptCard = memo(function ScriptCard({
                     }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText weight={600}>
                     {script.name}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        color: COLOR.text.secondary,
-                        mt: 0.125,
-                    }}
-                >
+                        mt: 0.125
+                    }}>
                     check-{script.id}.sh
-                </Typography>
+                </SspartText>
                 {script.description ? (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 12.5,
-                            color: COLOR.text.secondary,
                             mt: 0.25,
-                            lineHeight: 1.5,
                             overflow: 'hidden',
                             display: '-webkit-box',
                             WebkitBoxOrient: 'vertical',
-                            WebkitLineClamp: 2,
-                        }}
-                    >
+                            WebkitLineClamp: 2
+                        }}>
                         {script.description}
-                    </Typography>
+                    </SspartText>
                 ) : null}
             </Box>
         </ButtonBase>
@@ -164,10 +163,10 @@ export function GuardrailScriptsTab() {
                     mb: 1.5,
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     Shell scripts the reviewer runs as machine-verified evidence checks.{' '}
                     {scripts.length} {scripts.length === 1 ? 'script' : 'scripts'} configured.
-                </Typography>
+                </SspartText>
                 <Box
                     sx={{
                         alignSelf: { xs: 'flex-end', sm: 'auto' },
@@ -185,9 +184,9 @@ export function GuardrailScriptsTab() {
                     onRetry={() => void refetch()}
                 />
             ) : isLoading ? (
-                <Typography variant='caption' sx={{ color: 'text.secondary' }} component='p'>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Loading…
-                </Typography>
+                </SspartText>
             ) : scripts.length === 0 ? (
                 <Box
                     sx={{
@@ -198,13 +197,24 @@ export function GuardrailScriptsTab() {
                         color: 'text.secondary',
                     }}
                 >
-                    <Typography variant='h6' sx={{ fontWeight: 600, mb: 0.5 }} component='h6'>
+                    <SspartText
+                        variant='h6'
+                        sx={{
+                            mb: 0.5
+                        }}
+                        tone='secondary'>
                         No scripts yet
-                    </Typography>
-                    <Typography variant='caption' sx={{ mb: 1 }} component='p'>
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        as='p'
+                        sx={{
+                            mb: 1
+                        }}
+                        tone='secondary'>
                         Add a shell script the reviewer will run to verify compliance. Each script
                         needs a paired bash + PowerShell body.
-                    </Typography>
+                    </SspartText>
                     <SspartButton tone='neutral' variant='outline' onClick={openAdd} icon='plus'>
                         Add first script
                     </SspartButton>

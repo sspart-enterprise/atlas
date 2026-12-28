@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -10,12 +9,13 @@ import { newJobId } from '../../hooks/sse-hub.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -82,9 +82,9 @@ function ProjectChip({
                 }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='body3' weight={600}>
                         {project.name}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ fontFamily: MONO, fontSize: 11, color: COLOR.text.secondary }}>
                         {repo.name}
                     </Box>
@@ -103,19 +103,17 @@ function ProjectChip({
                         {displayId}
                     </Box>
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                        mt: 0.25,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     {repo.git_url ? `${repo.git_url} · ${repo.git_path}` : repo.git_path}
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );
@@ -250,10 +248,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
             </>}
             size="md">
 
-
             <ProjectChip project={project} repo={repo} displayId={displayId} />
-
-
 
             {view === 'confirm' && (
                 <>
@@ -313,23 +308,17 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                     : COLOR.neutral.bg,
                                         }}
                                     >
-                                        <Typography
-                                            sx={{ fontSize: 12, color: COLOR.text.secondary }}
-                                        >
+                                        <SspartText variant='caption' tone='secondary' as='p'>
                                             {k as string}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 12,
-                                                color: dirty
-                                                    ? COLOR.error.fg
-                                                    : COLOR.text.primary,
-                                                fontWeight: dirty ? 600 : 400,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText
+                                            variant='caption'
+                                            tone={dirty ? 'error' : 'primary'}
+                                            weight={dirty ? 600 : 400}
+                                            mono
+                                            as='p'>
                                             {v as string}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                 ))}
                             </Box>
@@ -394,7 +383,6 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             </SspartButton>
                         ) : (
                             <SspartButton
-                                tone='success'
                                 disabled={statusQuery.isPending || statusQuery.isError}
                                 onClick={() => void startReclone()}
                                 icon='refresh'>
@@ -405,30 +393,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                 </>
             )}
 
-
-
             {view === 'running' && (
                 <>
                     <Box sx={{ mt: 2, mb: 2 }}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary
-                                }}
-                            >Step{' '}{Math.min(stepIndex + 1, STEPS.length)}{' '}of{' '}{STEPS.length}{' '}·{' '}
+                            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>Step{' '}{Math.min(stepIndex + 1, STEPS.length)}{' '}of{' '}{STEPS.length}{' '}·{' '}
                                 {activeStep?.label}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' mono as='p'>
                                 {Math.floor(elapsedMs / 1000)}s
-                            </Typography>
+                            </SspartText>
                         </Box>
                         <SspartProgress
                             label="Pull progress"
@@ -471,33 +445,27 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                 color: COLOR.text.tertiary
                                             }} />
                                     )}
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            color:
-                                                done || active
-                                                    ? COLOR.text.primary
-                                                    : COLOR.text.secondary,
-                                            fontWeight: active ? 600 : 400,
-                                        }}
-                                    >
+                                    <SspartText
+                                        variant='body3'
+                                        tone={done || active ? 'primary' : 'secondary'}
+                                        weight={active ? 600 : 400}>
                                         {s.label}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             );
                         })}
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         git · live output
-                    </Typography>
+                    </SspartText>
                     <Box
                         ref={terminalRef}
                         sx={{
@@ -525,17 +493,15 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             justifyContent: 'space-between',
                         }}
                     >
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             Closing disabled — pull in progress
-                        </Typography>
+                        </SspartText>
                         <SspartButton disabled icon={<SspartSpinner size='small' inline />}>
                             Pulling…
                         </SspartButton>
                     </Box>
                 </>
             )}
-
-
 
             {view === 'success' && (
                 <>
@@ -568,17 +534,17 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         </SspartAlert>
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
                             mt: 2,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         git · transcript
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             bgcolor: CODE_COLOR.terminalBg,
@@ -599,14 +565,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     </Box>
 
                     <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                        <SspartButton tone='success' endIcon='arrow-right' onClick={() => void openProject()}>
+                        <SspartButton endIcon='arrow-right' onClick={() => void openProject()}>
                             Open project
                         </SspartButton>
                     </Box>
                 </>
             )}
-
-
 
             {view === 'error' && (
                 <>
@@ -623,17 +587,17 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         </SspartAlert>
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
                             mt: 2,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         git · stderr
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             bgcolor: CODE_COLOR.terminalBg,
@@ -668,7 +632,6 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     </Box>
                 </>
             )}
-
 
         </SspartDialog>
     );

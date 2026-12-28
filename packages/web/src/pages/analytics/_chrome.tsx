@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { AnalyticsWindow, IAnalyticsTrend, IssueType } from '@atlas/shared';
 import { CHART_PALETTE } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
@@ -9,8 +8,9 @@ import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTooltip } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Shared chrome for the Analytics surface (tabs + drill-down pages).
 // Every colour is a theme token, so the whole surface follows light and dark
@@ -34,16 +34,9 @@ export const ITEM_TYPE_LABEL: Record<IssueType, string> = {
 /** `light` is accepted for older call sites; the colour is themed either way. */
 export function Eyebrow({ children }: { children: ReactNode; light?: boolean }) {
     return (
-        <Typography
-            sx={{
-                fontFamily: MONO,
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: COLOR.text.secondary
-            }}
-        >
+        <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -82,21 +75,25 @@ export function MetricMarquee({
     // One accent for every marquee, the app's indigo: the numbers are a set, not a legend.
     return (
         <Box sx={{ pl: 1, borderLeft: `2px solid ${COLOR.brand.mark}`, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, fontWeight: 500 }}>{label}</Typography>
-            <Typography
+            <SspartText variant='caption' tone='secondary' weight={500} as='p'>{label}</SspartText>
+            <SspartText
+                variant='h3'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 24,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
                     mt: 0.25,
-                    lineHeight: 1.1,
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
+                    lineHeight: 1.1
+                }}>
                 {value}
-            </Typography>
+            </SspartText>
             {sub && (
-                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.25 }}>{sub}</Typography>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>{sub}</SspartText>
             )}
         </Box>
     );
@@ -120,18 +117,17 @@ export function ChartEmpty({ label, sub }: { label: string; sub: string }) {
                 minHeight: 200,
             }}
         >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.secondary }}>{label}</Typography>
-            <Typography
+            <SspartText variant='body3' tone='secondary' weight={600}>{label}</SspartText>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                align='center'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.secondary,
-                    textAlign: 'center',
-                    maxWidth: 340,
-                    lineHeight: 1.55,
-                }}
-            >
+                    maxWidth: 340
+                }}>
                 {sub}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -149,22 +145,26 @@ export function ChartTitle({
     return (
         <Box sx={{ mb: 1.25 }}>
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-            <Typography
-                component="h3"
+            <SspartText
+                variant='h6'
+                weight={700}
+                as='h3'
                 sx={{
-                    fontSize: 16,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    mt: eyebrow ? 0.25 : 0,
-                    lineHeight: 1.3,
-                }}
-            >
+                    mt: eyebrow ? 0.25 : 0
+                }}>
                 {title}
-            </Typography>
+            </SspartText>
             {sub && (
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 0.25, lineHeight: 1.5, maxWidth: 640 }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.25,
+                        maxWidth: 640
+                    }}>
                     {sub}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -199,20 +199,22 @@ export function Hero({
             }}
         >
             {breadcrumb && <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, flexWrap: 'wrap' }}>{breadcrumb}</Box>}
-            {title && <Typography
-                component={titleComponent}
+            {title && <SspartText
+                weight={600}
+                as={titleComponent}
                 sx={{
                     fontSize: { xs: 19, md: 24 },
-                    fontWeight: 650,
-                    letterSpacing: '-0.01em',
-                    lineHeight: 1.3,
-                    color: COLOR.text.primary,
-                    maxWidth: '62ch',
-                }}
-            >
+                    maxWidth: '62ch'
+                }}>
                 {title}
-            </Typography>}
-            {sub && <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: title ? 0.5 : 0 }}>{sub}</Typography>}
+            </SspartText>}
+            {sub && <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: title ? 0.5 : 0
+                }}>{sub}</SspartText>}
             {children && (
                 <Box
                     sx={{
@@ -383,9 +385,9 @@ export function StatTile({
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 0.5 }}>
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, fontWeight: 500, lineHeight: 1.35 }}>
+                <SspartText variant='caption' tone='secondary' weight={500} as='p'>
                     {label}
-                </Typography>
+                </SspartText>
                 <SspartTooltip title={definition}>
                     <Box
                         component="button"
@@ -405,30 +407,33 @@ export function StatTile({
                     </Box>
                 </SspartTooltip>
             </Box>
-            <Typography
+            <SspartText
+                weight={600}
+                mono
                 sx={{
-                    fontFamily: MONO,
                     fontSize: { xs: 20, md: 24 },
-                    fontWeight: 600,
-                    color: COLOR.text.primary,
                     lineHeight: 1.15,
-                    fontVariantNumeric: 'tabular-nums',
-                    overflowWrap: 'anywhere',
-                }}
-            >
+                    overflowWrap: 'anywhere'
+                }}>
                 {value}
-            </Typography>
+            </SspartText>
             {caption && (
-                <Typography component="div" sx={{ fontSize: 12, color: COLOR.text.secondary, lineHeight: 1.4 }}>
+                <SspartText variant='caption' tone='secondary' as='div'>
                     {caption}
-                </Typography>
+                </SspartText>
             )}
             {trend && (
                 <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 0.5, mt: 'auto', pt: 0.25 }}>
-                    <Typography component="div" sx={{ fontSize: 12, color: COLOR.text.secondary, lineHeight: 1.4, minWidth: 0 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='div'
+                        sx={{
+                            minWidth: 0
+                        }}>
                         <Delta cur={trend.trend.cur} prev={trend.trend.prev} goodWhen={trend.goodWhen} {...(trend.points ? { points: true } : {})} />{' '}
                         {trend.vs}
-                    </Typography>
+                    </SspartText>
                     <Sparkline series={trend.trend.series} label={sparkLabel(label, trend)} />
                 </Box>
             )}
@@ -530,17 +535,29 @@ export function BarList({ rows, color = CHART_PALETTE.cost, label }: { rows: Bar
             {rows.map((r) => (
                 <Box component="li" key={r.key} sx={{ minWidth: 0 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.25, alignItems: 'baseline' }}>
-                        <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}>
+                        <SspartText
+                            variant='body3'
+                            as='span'
+                            sx={{
+                                minWidth: 0,
+                                overflowWrap: 'anywhere'
+                            }}>
                             {r.label}
                             {r.note && (
                                 <Box component="span" sx={{ color: COLOR.text.secondary, ml: 0.5, fontSize: 12 }}>
                                     {r.note}
                                 </Box>
                             )}
-                        </Typography>
-                        <Typography component="span" sx={{ fontFamily: MONO, fontSize: 12.5, color: COLOR.text.secondary, flexShrink: 0 }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            mono
+                            sx={{
+                                flexShrink: 0
+                            }}>
                             {r.display}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ height: 8, borderRadius: '4px', background: COLOR.neutral.bg, overflow: 'hidden' }}>
                         <Box

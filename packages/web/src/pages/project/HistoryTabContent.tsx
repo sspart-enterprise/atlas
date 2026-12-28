@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { useProjectAgentRuns } from '../../hooks/useAgents.js';
@@ -16,10 +15,9 @@ import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 const RUN_STATUS_LABEL: Record<RunStatus, string> = {
     queued: 'Queued',
@@ -69,15 +67,15 @@ function RunRow({
                 {agent ? (
                     <AgentChip agent={agent} size="sm" layout="stacked" />
                 ) : (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
-                            fontStyle: 'italic',
-                        }}
-                    >
+                            fontStyle: 'italic'
+                        }}>
                         unknown agent
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
 
@@ -96,29 +94,27 @@ function RunRow({
                 }}
             >
                 <KindIcon kind={run.issue_type} size={14} />
-                <Typography
+                <SspartText
+                    variant='caption'
+                    weight={500}
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 12.5,
-                        fontWeight: 500,
-                        flexShrink: 0,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {run.issue_id}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: COLOR.text.secondary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
+                        minWidth: 0
                     }}
-                    title={run.item_title ?? ''}
-                >
+                    title={run.item_title ?? ''}>
                     {run.item_title ?? ''}
-                </Typography>
+                </SspartText>
             </Box>
 
             {/* Run-status pill + arrow icon → run detail */}
@@ -150,28 +146,28 @@ function RunRow({
             </Box>
 
             {/* Cost */}
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone={run.total_cost_usd != null ? 'primary' : 'tertiary'}
+                mono
+                as='p'
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11.5,
-                    color: run.total_cost_usd != null ? COLOR.text.primary : COLOR.text.tertiary,
-                    display: { xs: 'none', lg: 'block' },
-                }}
-            >
+                    display: { xs: 'none', lg: 'block' }
+                }}>
                 {formatCostUsd(run.total_cost_usd)}
-            </Typography>
+            </SspartText>
 
             {/* Timestamp */}
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                mono
+                as='p'
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11.5,
-                    color: COLOR.text.secondary,
-                    textAlign: { xs: 'left', lg: 'right' },
-                }}
-            >
+                    textAlign: { xs: 'left', lg: 'right' }
+                }}>
                 {relativeTime(run.completed_at ?? run.started_at ?? run.created_at)}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -251,34 +247,16 @@ export function HistoryTabContent({ projectId }: Props) {
                     borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                     Agent activity
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: COLOR.text.secondary,
-                        fontFamily: MONO,
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     · {rows.length}
-                </Typography>
+                </SspartText>
                 {totalCostUsd != null && (
-                    <Typography
-                        sx={{
-                            fontSize: 11.5,
-                            color: COLOR.text.secondary,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         · {formatCostUsd(totalCostUsd)} total
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
 
@@ -299,27 +277,25 @@ export function HistoryTabContent({ projectId }: Props) {
                         }}>
                         <SspartIcon name='history' size={40} />
                     </Box>
-                    <Typography
+                    <SspartText
+                        tone='secondary'
+                        weight={500}
                         sx={{
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: COLOR.text.secondary,
-                            mb: 0.5,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         No agent activity yet for this project.
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 12.5,
-                            color: COLOR.text.secondary,
                             maxWidth: 480,
-                            mx: 'auto',
-                        }}
-                    >
+                            mx: 'auto'
+                        }}>
                         Every time an agent runs against a task or sub-task in this project, the run
                         lands here with a link straight to the item and the full run log.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>

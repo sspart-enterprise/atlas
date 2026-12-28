@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useAgents } from '../../hooks/useAgents.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../../hooks/useWorkflows.js';
@@ -12,8 +11,9 @@ import { formatDate } from '../../utils/time.js';
 import { AgentChips } from '../workflows/AgentChips.js';
 import { INPUT_KIND_LABEL, deliveryLabel, templateAgentIds } from '../workflows/labels.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const GRID_SX = {
     display: 'grid',
@@ -114,34 +114,40 @@ function WorkflowCard({
                     <SspartIcon name='flow-lr' size={20} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='h6' as='p'>
                         {name}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {meta}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.secondary,
                     display: '-webkit-box',
                     WebkitLineClamp: 3,
                     WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                }}
-            >
+                    overflow: 'hidden'
+                }}>
                 {description}
-            </Typography>
+            </SspartText>
             <AgentChips ids={agentIds} agentsById={agentsById} />
             {publishedAt && (
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 'auto' }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 'auto'
+                    }}>
                     Published{' '}
                     <Box component="span" sx={{ fontFamily: font.mono }}>
                         {formatDate(publishedAt)}
                     </Box>
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -165,13 +171,13 @@ function PublishedWorkflows() {
     if (isLoading) return <CardSkeletons />;
     if (isError)
         return (
-            <Typography sx={{ color: COLOR.error.fg }}>Failed to load your published workflows.
-                            </Typography>
+            <SspartText tone='error'>Failed to load your published workflows.
+                                            </SspartText>
         );
     if (published.length === 0) {
         return (
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>Publish a workflow from its builder to list it here.
-                            </Typography>
+            <SspartText variant='body3' tone='secondary'>Publish a workflow from its builder to list it here.
+                                            </SspartText>
         );
     }
     return (
@@ -199,7 +205,7 @@ function StarterWorkflows() {
 
     if (isLoading) return <CardSkeletons />;
     if (isError)
-        return (<Typography sx={{ color: COLOR.error.fg }}>Failed to load workflows.</Typography>);
+        return (<SspartText tone='error'>Failed to load workflows.</SspartText>);
     return (
         <Box sx={GRID_SX}>
             {templates.map((t) => (
@@ -222,15 +228,15 @@ export function MarketplaceWorkflows() {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Box component="section" aria-label="Starter workflows">
-                <Typography component="h2" sx={SECTION_SX}>
+                <SspartText as='h2' sx={SECTION_SX}>
                     Starter workflows
-                </Typography>
+                </SspartText>
                 <StarterWorkflows />
             </Box>
             <Box component="section" aria-label="Published by you">
-                <Typography component="h2" sx={SECTION_SX}>
+                <SspartText as='h2' sx={SECTION_SX}>
                     Published by you · only on this Atlas
-                </Typography>
+                </SspartText>
                 <PublishedWorkflows />
             </Box>
         </Box>

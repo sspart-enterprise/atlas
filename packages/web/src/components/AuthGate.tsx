@@ -1,13 +1,13 @@
 import { Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { AtlasApiError } from '../api/api.js';
 import { useLogout, useMeQuery, useSetupStatus } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
 import { BrandedFallback } from './BrandedFallback.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 // Only a person whose password an admin set sees it: kept out of the startup bundle.
 const ChangePasswordForm = lazyNamed(() => import('./ChangePasswordForm.js'), 'ChangePasswordForm');
@@ -76,12 +76,22 @@ function ForcedPasswordChange() {
                     background: COLOR.bg.elevated,
                 }}
             >
-                <Typography component="h1" sx={{ fontSize: 20, fontWeight: 600, mb: 0.5 }}>
+                <SspartText
+                    variant='h4'
+                    as='h1'
+                    sx={{
+                        mb: 0.5
+                    }}>
                     Set a new password
-                </Typography>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     An admin set your current password. Choose your own to continue.
-                </Typography>
+                </SspartText>
                 {/* Holds the form's height while its chunk loads, so Sign out does not jump. */}
                 <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
                     <ChangePasswordForm />

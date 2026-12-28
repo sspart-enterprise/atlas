@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { api, FsListResponse } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+
 import { SspartTextField } from '@sspart/ui/inputs';
 import { SspartPopover } from '@sspart/ui/overlays';
 import { SspartListRow } from '@sspart/ui/list-row';
+import { SspartText } from '@sspart/ui/layout';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -33,8 +33,6 @@ interface Props {
 }
 
 type FsSource = ReturnType<typeof api.runners.fs>;
-
-const MONO = '"JetBrains Mono", monospace';
 
 export function FolderPicker(props: Props) {
     const {
@@ -272,20 +270,18 @@ export function FolderPicker(props: Props) {
                                             !listing.path.match(/^[A-Za-z]:\\?$/))
                                     } />
                         <SspartIconButton icon='home' label="Home" size="small" onClick={() => void goHome()} />
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                flex: 1,
-                                fontFamily: MONO,
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                flex: 1
                             }}
-                            title={listing?.path ?? ''}
-                        >
+                            title={listing?.path ?? ''}>
                             {listing?.path === '' ? 'Drives' : (listing?.path ?? '—')}
-                        </Typography>
+                        </SspartText>
                     </Box>
 
                     <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200, maxHeight: 380 }}>

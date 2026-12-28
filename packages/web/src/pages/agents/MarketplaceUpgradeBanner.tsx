@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -9,8 +8,9 @@ import { AcceptUpgradeModal } from '../marketplace/AcceptUpgradeModal.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -77,13 +77,19 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
                     color: COLOR.warning.text
                 }} />
             <Box sx={{ flex: 1 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.warning.text }}>
+                <SspartText tone='warning' weight={600}>
                     Marketplace upgrade available
-                </Typography>
-                <Typography sx={{ fontSize: 12.5, color: COLOR.warning.text, mt: 0.25 }}>
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='warning'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     v{pulled} → v{catalogVersion}. Review the diff and apply only the fields you
                     want — your local edits stay intact for anything you skip.
-                </Typography>
+                </SspartText>
             </Box>
             <SspartButton tone='warning' onClick={() => setReviewing(true)} disabled={busy}>
                 Review upgrade

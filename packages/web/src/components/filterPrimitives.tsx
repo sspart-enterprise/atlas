@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -136,15 +136,12 @@ export function DropdownChip<T extends string | null>({
                     '&:hover': { bgcolor: COLOR.neutral.bg },
                 }}
             >
-                <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary' as='span'>
                     {label}:
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
-                >
+                </SspartText>
+                <SspartText variant='body3' weight={500} as='span'>
                     {current?.label ?? 'any'}
-                </Typography>
+                </SspartText>
                 <SspartIcon
                     name='down'
                     size={16}
@@ -274,15 +271,9 @@ export function SortableHeader<K extends string>({
                 '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}` },
             }}
         >
-            <Typography
-                sx={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary
-                }}
-            >
+            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                 {label}
-            </Typography>
+            </SspartText>
             {sortKey && (
                 <SspartIcon
                     name={active && dir === 'asc' ? 'chev-up' : 'down'}

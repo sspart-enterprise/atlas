@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
@@ -8,16 +7,15 @@ import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
 import type { AgentSummary } from '../../api/types.js';
 import { keyActivate } from '../../utils/keyActivate.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IInMotionRowProps {
     row: QueueItem;
     agent: AgentSummary | undefined;
 }
-
-const MONO_FONT = '"JetBrains Mono", monospace';
 
 // Glyph by agent name. Agent glyphs aren't stored on IAgent
 // (agents are a fixed, seeded set keyed by name), so the mapping lives here.
@@ -101,17 +99,14 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                             overflow: 'hidden',
                         }}
                     >
-                        <Typography
+                        <SspartText
+                            weight={600}
                             sx={{
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
                                 whiteSpace: 'nowrap',
-                                flexShrink: 0,
-                            }}
-                        >
+                                flexShrink: 0
+                            }}>
                             {agent?.name ?? row.agent_name ?? 'Unassigned'}
-                        </Typography>
+                        </SspartText>
                         <Box
                             component="span"
                             sx={{
@@ -123,31 +118,17 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                         >
                             •
                         </Box>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO_FONT,
-                                fontSize: '0.6875rem',
-                                color: COLOR.text.secondary,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono truncate as='p'>
                             {shortId(row.issue_type, row.id)}
-                        </Typography>
+                        </SspartText>
                     </Box>
-                    <Typography
+                    <SspartText
+                        truncate
                         sx={{
-                            fontSize: 14,
-                            color: COLOR.text.primary,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            mt: 0.5,
-                        }}
-                    >
+                            mt: 0.5
+                        }}>
                         {row.title}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
             <Box
@@ -168,15 +149,9 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                             style={{
                                 color: COLOR.brand.fg
                             }} />
-                        <Typography
-                            sx={{
-                                fontFamily: MONO_FONT,
-                                fontSize: '0.6875rem',
-                                color: COLOR.brand.fg,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='brand' mono as='p'>
                             {duration}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </Box>

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProject, IAgent } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import {
@@ -9,8 +8,9 @@ import {
     autocompleteSuggestions,
     EXAMPLE_QUERIES,
 } from './searchViewModel.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -134,12 +134,16 @@ export function SearchQueryInput({
                             }} />
                     </Box>
                     <Box>
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             JQL-lite
-                        </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.125 }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.125
+                            }}>
                             Press{' '}
                             <Box
                                 component="span"
@@ -169,7 +173,7 @@ export function SearchQueryInput({
                                 Enter
                             </Box>{' '}
                             to run
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
                 {!parsed.ok && query.trim() && (
@@ -189,17 +193,17 @@ export function SearchQueryInput({
                                 background: COLOR.error.fill,
                             }}
                         />
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            weight={500}
+                            mono
+                            as='p'
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: 'inherit',
-                                fontWeight: 500,
-                            }}
-                        >
+                                color: 'inherit'
+                            }}>
                             {/* v8 ignore next -- defensive fallback: parseQuery only reaches ok:false with a populated errorMessage string, so every failing branch already sets one. */}
                             {parsed.errorMessage ?? 'invalid'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </Box>
@@ -308,17 +312,17 @@ export function SearchQueryInput({
                             py: 0.75,
                         }}
                     >
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
                                 mb: 0.75
-                            }}
-                        >
+                            }}>
                             Autocomplete · {suggestions.length} match
                             {suggestions.length === 1 ? '' : 'es'}
-                        </Typography>
+                        </SspartText>
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                             {suggestions.map((s, i) => (
                                 <Box
@@ -374,29 +378,18 @@ export function SearchQueryInput({
                                     >
                                         {s.kind}
                                     </Box>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color:
-                                                s.kind === 'field'
-                                                    ? COLOR.brand.fg
-                                                    : COLOR.brand.fg,
-                                            fontWeight: 500,
-                                        }}
-                                    >
+                                    <SspartText
+                                        variant='caption'
+                                        tone={s.kind === 'field' ? 'brand' : 'brand'}
+                                        weight={500}
+                                        mono
+                                        as='p'>
                                         {s.text}
-                                    </Typography>
+                                    </SspartText>
                                     {s.note ? (
-                                        <Typography
-                                            sx={{
-                                                fontSize: 11,
-                                                color: COLOR.text.secondary,
-                                                textAlign: 'right',
-                                            }}
-                                        >
+                                        <SspartText variant='caption2' tone='secondary' align='right' as='p'>
                                             {s.note}
-                                        </Typography>
+                                        </SspartText>
                                     ) : null}
                                 </Box>
                             ))}
@@ -407,16 +400,16 @@ export function SearchQueryInput({
 
             {/* Example queries */}
             <Box sx={{ mt: 1.5 }}>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    weight={600}
+                    as='p'
                     sx={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary,
                         mb: 0.75
-                    }}
-                >
+                    }}>
                     Example queries
-                </Typography>
+                </SspartText>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                     {EXAMPLE_QUERIES.map((eq) => (
                         <Box
@@ -451,26 +444,24 @@ export function SearchQueryInput({
                                 <SspartIcon name='play' size={14} />
                             </Box>
                             <Box sx={{ minWidth: 0 }}>
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    mono
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: COLOR.text.primary,
-                                        wordBreak: 'break-word',
-                                    }}
-                                >
+                                        wordBreak: 'break-word'
+                                    }}>
                                     {eq.query}
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    as='p'
                                     sx={{
-                                        fontSize: 11.5,
-                                        color: COLOR.text.secondary,
-                                        mt: 0.25,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
+                                        mt: 0.25
+                                    }}>
                                     {eq.description}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         </Box>
                     ))}
@@ -495,7 +486,7 @@ export function SearchQueryInput({
                     style={{
                         color: COLOR.text.secondary
                     }} />
-                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     Showing{' '}
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultCount} result{resultCount === 1 ? '' : 's'}
@@ -504,7 +495,7 @@ export function SearchQueryInput({
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultTypeCount} type{resultTypeCount === 1 ? '' : 's'}
                     </Box>
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );

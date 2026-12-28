@@ -2,7 +2,6 @@ import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { Suspense, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
 import {
@@ -33,8 +32,9 @@ import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { api } from '../api/api.js';
 import type { ISubTask } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -108,7 +108,7 @@ export function SubTaskDetail() {
     if (!subTask) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
-                <Typography sx={{ color: COLOR.text.secondary }}>Sub-task not found</Typography>
+                <SspartText tone='secondary'>Sub-task not found</SspartText>
                 <Box
                     sx={{
                         mt: 2

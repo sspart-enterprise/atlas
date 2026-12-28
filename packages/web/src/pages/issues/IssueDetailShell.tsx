@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IssueType } from '@atlas/shared';
 import { CopyLinkButton } from '../../components/CopyLinkButton.js';
 import { EditableTitle } from '../../components/EditableTitle.js';
@@ -8,6 +7,7 @@ import { KindIcon } from '../../components/KindIcon.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText } from '@sspart/ui/layout';
 
 export function IssueDetailLoading({ withBreadcrumb = false }: { withBreadcrumb?: boolean }) {
     return (
@@ -106,12 +106,16 @@ export function IssueDetailShell({
                     {onTitleSave ? (
                         <EditableTitle value={title} onSave={onTitleSave} saving={titleSaving} />
                     ) : (
-                        <Typography
-                            component="h1"
-                            sx={{ ...PAGE_TITLE_SX, minWidth: 0, overflowWrap: 'anywhere' }}
+                        <SspartText
+                            as='h1'
+                            sx={{
+                                ...PAGE_TITLE_SX,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere'
+                            }}
                         >
                             {title}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {actions ? (

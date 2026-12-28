@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import type {
     IWorkflowGraph,
@@ -42,10 +41,11 @@ import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
 import { agentRunPath } from '../../utils/itemPath.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 /**
  * How a gate verdict reads at a glance.
@@ -69,64 +69,69 @@ function GateRow({ gate, stepName }: { gate: GateResultRow; stepName: string }) 
     return (
         <Box sx={{ px: 2, py: 1, borderTop: `1px solid ${COLOR.border.base}` }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{stepName}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>
+                <SspartText variant='body3' weight={600}>{stepName}</SspartText>
+                <SspartText
+                    variant='caption'
+                    weight={700}
+                    as='p'
+                    sx={{
+                        color: v.color
+                    }}>
                     {v.label}
-                </Typography>
+                </SspartText>
                 {gate.repo_name && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {gate.repo_name}
-                    </Typography>
+                    </SspartText>
                 )}
                 {gate.exit_code != null && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         exit {gate.exit_code}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {/* What Atlas actually ran on the machine, as the Owner typed it on the step. */}
             {gate.command && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: COLOR.text.secondary,
                         mt: 0.25,
-                        overflowWrap: 'anywhere',
-                    }}
-                >
+                        overflowWrap: 'anywhere'
+                    }}>
                     {gate.command}
-                </Typography>
+                </SspartText>
             )}
             {/* The tail of the script's own words. For a skip this is the REASON. */}
             {gate.output_tail && (
-                <Typography
-                    component="pre"
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='pre'
                     sx={{
                         m: 0,
                         mt: 0.25,
-                        fontSize: 12,
-                        fontFamily: 'monospace',
                         whiteSpace: 'pre-wrap',
-                        color: COLOR.text.secondary,
                         maxHeight: 160,
-                        overflowY: 'auto',
-                    }}
-                >
+                        overflowY: 'auto'
+                    }}>
                     {gate.output_tail}
-                </Typography>
+                </SspartText>
             )}
             {gate.log_path && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: COLOR.text.secondary,
-                        mt: 0.25,
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     Full output: {gate.log_path}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -142,13 +147,17 @@ function GatesSection({ runId, graph }: { runId: string; graph: IWorkflowGraph }
     const skipped = gates.filter((g) => g.verdict === 'skipped').length;
     return (
         <>
-            <Typography
+            <SspartText
                 variant='caption'
-                sx={{ display: 'block', px: 2, pt: 1.5, color: COLOR.text.secondary }}
-            >
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 2,
+                    pt: 1.5
+                }}>
                 Checks · {gates.length}
                 {skipped > 0 ? ` · ${skipped} skipped` : ''}
-            </Typography>
+            </SspartText>
             {gates.map((g) => (
                 <GateRow key={g.id} gate={g} stepName={nameOf(g.node_id)} />
             ))}
@@ -161,29 +170,38 @@ function ConditionsSection({ conditions }: { conditions: IWorkflowConditionResul
     if (conditions.length === 0) return null;
     return (
         <>
-            <Typography
+            <SspartText
                 variant='caption'
-                sx={{ display: 'block', px: 2, pt: 1.5, color: COLOR.text.secondary }}
-            >
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 2,
+                    pt: 1.5
+                }}>
                 Conditions · {conditions.length}
-            </Typography>
+            </SspartText>
             {conditions.map((c, i) => (
                 <Box
                     key={`${c.node_id}-${c.at}-${i}`}
                     data-testid={`wf-condition-${c.node_id}`}
                     sx={{ px: 2, py: 1, borderTop: `1px solid ${COLOR.border.base}` }}
                 >
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='body3' weight={600}>
                         {c.result ? 'true' : 'false'}
                         <Box component="span" sx={{ fontWeight: 400, color: COLOR.text.secondary }}>
                             {' '}— took the {c.result ? 'true (pass)' : 'false (fail)'} connection
                         </Box>
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 12, fontFamily: 'monospace', color: COLOR.text.secondary, overflowWrap: 'anywhere' }}
-                    >
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        mono
+                        as='p'
+                        sx={{
+                            overflowWrap: 'anywhere'
+                        }}>
                         {c.detail}
-                    </Typography>
+                    </SspartText>
                 </Box>
             ))}
         </>
@@ -217,64 +235,50 @@ function StepRow({ step, onOpen }: { step: IWorkflowRunStep; onOpen: () => void 
             <Box sx={{ width: 10, height: 10, mt: 0.5, borderRadius: '50%', background: tone.dot }} />
             <Box sx={{ minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-                    <Typography
-                        sx={{ fontSize: 13.5, fontWeight: 600, color: COLOR.text.primary }}
-                    >
+                    <SspartText variant='body3' weight={600}>
                         {step.agent_name ?? step.agent_id}
-                    </Typography>
+                    </SspartText>
                     {/* Body text: the pastel pill's fg fails contrast on the dark canvas; the dot carries the hue. */}
-                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         {step.status.replace('_', ' ')}
-                    </Typography>
+                    </SspartText>
                     {step.outcome_kind && (
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontFamily: font.mono,
-                                color: COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             outcome: {step.outcome_kind}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {note && (
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 0.5 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         {note}
-                    </Typography>
+                    </SspartText>
                 )}
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 11,
-                        fontFamily: font.mono,
-                        color: COLOR.text.secondary,
-                        mt: 0.5,
-                    }}
-                >
+                        mt: 0.5
+                    }}>
                     {[step.cli, step.model, step.effort && `${step.effort} effort`]
                         .filter(Boolean)
                         .join(' · ')}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontFamily: font.mono,
-                        color: COLOR.text.primary,
-                    }}
-                >
+                <SspartText variant='caption' mono as='p'>
                     {durationLabel(step.started_at, step.completed_at)}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontFamily: font.mono,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {formatCostUsd(step.total_cost_usd)}
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );
@@ -303,27 +307,12 @@ function ChildRow({ child, onOpen }: { child: IWorkflowRunSummary; onOpen: () =>
             }}
         >
             <Box sx={{ minWidth: 0 }}>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontFamily: font.mono,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {child.item_id}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='body3' weight={600} truncate>
                     {child.item_title ?? 'Sub-task'}
-                </Typography>
+                </SspartText>
             </Box>
             <WorkflowRunStatusChip status={child.status} />
         </Box>
@@ -432,12 +421,19 @@ function VariablesSection({ vars }: { vars: Record<string, string> }) {
                 <Box component="dl" sx={{ m: 0, px: 1, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 2, rowGap: 0.5 }}>
                     {entries.map(([k, v]) => (
                         <Box key={k} sx={{ display: 'contents' }}>
-                            <Typography component="dt" sx={{ fontSize: 12, fontFamily: font.mono, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' mono as='dt'>
                                 {k}
-                            </Typography>
-                            <Typography component="dd" sx={{ m: 0, fontSize: 12, fontFamily: font.mono, overflowWrap: 'anywhere' }}>
+                            </SspartText>
+                            <SspartText
+                                variant='caption'
+                                mono
+                                as='dd'
+                                sx={{
+                                    m: 0,
+                                    overflowWrap: 'anywhere'
+                                }}>
                                 {v}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ))}
                 </Box>
@@ -527,12 +523,17 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         }
                     />
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant='h3' sx={PAGE_TITLE_SX} component='h1'>
+                        <SspartText variant='h3' as='h1' sx={PAGE_TITLE_SX}>
                             {run.item_title ?? run.repo_name ?? 'Project run'}
-                        </Typography>
+                        </SspartText>
                         <WorkflowRunStatusChip status={run.status} />
                     </Box>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.5 }}>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         {run.item_id && itemPath ? (
                             <Link
                                 component={RouterLink}
@@ -569,7 +570,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                                 </Box>
                             </>
                         )}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1 }}>
                     {mayAct && run.status === 'waiting_for_owner' && (
@@ -640,28 +641,40 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                 >
                     {/* A run whose work so far is all elsewhere (sub-tasks, repo runs, checks) has no steps of its own to list. */}
                     {(run.steps.length > 0 || nothingElse) && (
-                        <Typography
+                        <SspartText
                             variant='caption'
-                            sx={{ display: 'block', px: 2, pt: 1.5, color: COLOR.text.secondary }}
-                        >
+                            tone='secondary'
+                            sx={{
+                                display: 'block',
+                                px: 2,
+                                pt: 1.5
+                            }}>
                             Steps · {run.steps.length}
-                        </Typography>
+                        </SspartText>
                     )}
                     {run.steps.length === 0
                         ? nothingElse
                             ? (
-                                  <Typography
-                                      sx={{ px: 2, py: 1.5, fontSize: 13, color: COLOR.text.secondary }}
-                                  >
+                                  <SspartText
+                                      variant='body3'
+                                      tone='secondary'
+                                      sx={{
+                                          px: 2,
+                                          py: 1.5
+                                      }}>
                                       No steps have started yet.
-                                  </Typography>
+                                  </SspartText>
                               )
                             : onlyRepoRuns && (
-                                  <Typography
-                                      sx={{ px: 2, py: 1.5, fontSize: 13, color: COLOR.text.secondary }}
-                                  >
+                                  <SspartText
+                                      variant='body3'
+                                      tone='secondary'
+                                      sx={{
+                                          px: 2,
+                                          py: 1.5
+                                      }}>
                                       This run's work is its repo runs, listed below. Open one for its steps.
-                                  </Typography>
+                                  </SspartText>
                               )
                         : run.steps.map((s) => (
                               <StepRow
@@ -676,19 +689,18 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     <ConditionsSection conditions={run.conditions} />
                     {run.children.length > 0 && (
                         <>
-                            <Typography
+                            <SspartText
                                 variant='caption'
+                                tone='secondary'
                                 sx={{
                                     display: 'block',
                                     px: 2,
-                                    pt: 1.5,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                                    pt: 1.5
+                                }}>
                                 Sub-tasks ·{' '}
                                 {run.children.filter((c) => c.status === 'completed').length} of{' '}
                                 {run.children.length} done
-                            </Typography>
+                            </SspartText>
                             {run.children.map((c) => (
                                 <ChildRow
                                     key={c.id}
@@ -735,9 +747,9 @@ export function WorkflowRunDetail() {
     if (!run) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Typography sx={{ fontSize: 16, color: COLOR.text.secondary }}>
+                <SspartText variant='body1' tone='secondary'>
                     Workflow run not found.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }

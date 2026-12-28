@@ -1,14 +1,14 @@
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import type { ITask, IWorkflow } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
-
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     tasks: ITask[];
@@ -25,16 +25,22 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
     if (tasks.length === 0) return null;
     return (
         <Box component="section" aria-label="Needs a workflow" sx={{ mt: 4 }}>
-            <Typography variant='caption' sx={{ color: COLOR.text.primary }}>
+            <SspartText variant='caption'>
                 Needs a workflow{' '}
                 <Box component="span" sx={{ fontFamily: font.mono }}>
                     {tasks.length}
                 </Box>
-            </Typography>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1 }}>
+            </SspartText>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1
+                }}>
                 No workflow will pick these Tasks up. Pick one to queue each — a draft is queued at
                 the same time.
-            </Typography>
+            </SspartText>
             <Box
                 component="ul"
                 sx={{
@@ -97,12 +103,12 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                     {t.title}
                                 </Box>
                             </Link>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {projectName(t.project_id)}
                                 {/* A Jira source with no workflow imports its Task as a
                                     draft (ADR 0016). Say so, or the row looks queued. */}
                                 {t.status === 'draft' ? ' · Draft' : ''}
-                            </Typography>
+                            </SspartText>
                             {!mayPick(t) ? null : options.length === 0 ? (
                                 <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12 }}>
                                     Create a workflow

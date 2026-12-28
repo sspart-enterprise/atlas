@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
 import { useSettings } from '../../hooks/useSettings.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartRadioGroup, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -425,7 +424,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             Cancel
                         </SspartButton>
                         <SspartButton
-                            tone='success'
                             endIcon='arrow-right'
                             onClick={() => setView('form')}
                             disabled={chosenKind !== 'pat' && chosenKind !== 'app'}>
@@ -519,16 +517,15 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                     {chosenKind === 'app' && (
                         <>
                             <Box sx={{ mb: 1.5 }}>
-                                <Typography
+                                <SspartText
                                     variant='caption2'
+                                    tone='secondary'
                                     sx={{
                                         display: 'block',
-                                        color: COLOR.text.secondary,
-                                        mb: 0.5,
-                                    }}
-                                >
+                                        mb: 0.5
+                                    }}>
                                     App files{mode.kind === 'edit' ? '' : ' *'}
-                                </Typography>
+                                </SspartText>
                                 <Stack
                                     direction="row"
                                     spacing={1}
@@ -566,38 +563,36 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         />
                                     </SspartButton>
                                     {botInfo && (
-                                        <Typography
-                                            sx={{
-                                                fontSize: 12,
-                                                fontFamily: font.mono,
-                                                color: COLOR.text.primary,
-                                            }}
-                                        >
+                                        <SspartText variant='caption' mono as='p'>
                                             {botInfo.names.join(' · ')}
-                                        </Typography>
+                                        </SspartText>
                                     )}
                                 </Stack>
                                 {botInfoError && (
-                                    <Typography
-                                        role="alert"
-                                        sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.5 }}
-                                    >
+                                    <SspartText
+                                        variant='caption'
+                                        tone='error'
+                                        as='p'
+                                        sx={{
+                                            mt: 0.5
+                                        }}
+                                        role="alert">
                                         {botInfoError}
-                                    </Typography>
+                                    </SspartText>
                                 )}
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
                                     sx={{
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                        mt: 0.5,
-                                    }}
-                                >
+                                        mt: 0.5
+                                    }}>
                                     Select both files from the bot info folder (app-config.json
                                     and the App&apos;s .pem private key). Atlas encrypts the
                                     key; the files on your machine stay put.
                                     {mode.kind === 'edit' &&
                                         ' Atlas keeps the current key unless you choose new files.'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                             <Box sx={{ mb: 1.5 }}>
                                 <SspartTextField
@@ -608,15 +603,23 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     hint="GitHub user or org the App is installed on."
                                     onChange={setInstallOwner} />
                             </Box>
-                            <Typography sx={{ ...SECTION_LABEL_SX, mt: 1, mb: 0.5 }}>
+                            <SspartText sx={{
+                                ...SECTION_LABEL_SX,
+                                mt: 1,
+                                mb: 0.5
+                            }}>
                                 Human attribution (optional)
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1 }}
-                            >
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mb: 1
+                                }}>
                                 When set, commits get a Co-Authored-By trailer and PRs are
                                 assigned to you. Bot stays as the primary author.
-                            </Typography>
+                            </SspartText>
                             <Box
                                 sx={{
                                     display: 'grid',
@@ -652,16 +655,24 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                     {chosenKind === 'pat' && (
                         <>
-                            <Typography sx={{ ...SECTION_LABEL_SX, mt: 1, mb: 0.5 }}>
+                            <SspartText sx={{
+                                ...SECTION_LABEL_SX,
+                                mt: 1,
+                                mb: 0.5
+                            }}>
                                 Commit identity (optional)
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1 }}
-                            >
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mb: 1
+                                }}>
                                 Set both to author commits made under this credential as you.
                                 Leave blank and commits fall back to this machine&apos;s git
                                 config.
-                            </Typography>
+                            </SspartText>
                             <Box
                                 sx={{
                                     display: 'grid',
@@ -816,7 +827,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 </SspartButton>
                             )}
                             <SspartButton
-                                tone='success'
                                 onClick={handleSave}
                                 disabled={isPending}
                                 loading={isPending}
@@ -888,21 +898,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             : COLOR.neutral.bg,
                                 }}
                             >
-                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                                <SspartText variant='caption' tone='secondary' as='p'>
                                     {k}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily:
-                                            k === 'Fingerprint'
-                                                ? '"JetBrains Mono", monospace'
-                                                : 'inherit',
-                                        fontSize: 12,
-                                        color: COLOR.text.primary,
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption' mono={!!(k === 'Fingerprint')} as='p'>
                                     {v}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ))}
                     </Box>
@@ -913,7 +914,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 Add another
                             </SspartButton>
                         )}
-                        <SspartButton tone='success' onClick={handleClose}>
+                        <SspartButton onClick={handleClose}>
                             Done
                         </SspartButton>
                     </Box>

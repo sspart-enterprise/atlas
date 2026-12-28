@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IKpiTileProps {
     label: string;
@@ -38,51 +38,46 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
                         flexShrink: 0,
                     }}
                 />
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: '0.8125rem',
-                        color: COLOR.text.secondary,
                         whiteSpace: { xs: 'normal', md: 'nowrap' },
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         minWidth: 0,
                         display: '-webkit-box',
                         WebkitLineClamp: { xs: 2, md: 1 },
-                        WebkitBoxOrient: 'vertical',
-                        lineHeight: 1.25,
+                        WebkitBoxOrient: 'vertical'
                     }}
-                    title={label}
-                >
+                    title={label}>
                     {label}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography
+            <SspartText
+                weight={700}
+                align='center'
                 sx={{
-                    fontFamily: '"Inter", system-ui, sans-serif',
                     fontSize: { xs: 26, md: 32 },
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
                     lineHeight: 1.1,
-                    mt: { xs: 0.75, md: 1 },
-                    textAlign: 'center',
-                }}
-            >
+                    mt: { xs: 0.75, md: 1 }
+                }}>
                 {value}
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                align='center'
+                as='p'
                 sx={{
-                    fontSize: '0.75rem',
-                    color: COLOR.text.secondary,
                     mt: { xs: 0.75, md: 1.5 },
                     whiteSpace: { xs: 'normal', md: 'nowrap' },
                     overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    textAlign: 'center',
+                    textOverflow: 'ellipsis'
                 }}
-                {...(captionTitle ? { title: captionTitle } : {})}
-            >
+                {...(captionTitle ? { title: captionTitle } : {})}>
                 {caption}
-            </Typography>
+            </SspartText>
         </Paper>
     );
 }

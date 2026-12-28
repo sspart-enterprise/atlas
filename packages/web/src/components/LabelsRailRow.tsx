@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { useSspartMode } from '@sspart/ui/theme';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     labels: string[];
@@ -140,20 +140,20 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                 gap: 0.5,
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    color: COLOR.text.secondary,
                     flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    whiteSpace: 'nowrap'
+                }}>
                 Labels
-            </Typography>
+            </SspartText>
 
             {!onChange ? (
                 labels.length === 0 ? (
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>—</Typography>
+                    <SspartText variant='caption' tone='secondary' as='p'>—</SspartText>
                 ) : (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25 }}>
                         {labels.map(chip)}

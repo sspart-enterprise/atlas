@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { WorkflowInputKind } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
@@ -16,6 +15,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO_SX = {
     fontFamily: font.mono,
@@ -77,7 +77,7 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
                                 <RowLink href={`/workflows/${workflowId}/runs/${run.id}`}>
                                     {run.item_title ?? 'Project run'}
                                 </RowLink>
-                                <Typography sx={MONO_SX}>{run.item_id ?? run.id.slice(0, 8)}</Typography>
+                                <SspartText sx={MONO_SX}>{run.item_id ?? run.id.slice(0, 8)}</SspartText>
                             </>
                         ),
                     },

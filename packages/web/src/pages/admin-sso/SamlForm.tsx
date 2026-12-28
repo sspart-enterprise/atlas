@@ -1,14 +1,14 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IOrgSettings } from '@atlas/shared';
 import { useUpdateSso } from '../../hooks/useSettings.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import Box from '@mui/material/Box';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function CopyField({ label, value }: { label: string; value: string }) {
     return (
@@ -106,9 +106,9 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     aria-hidden
                 />
                 {org.saml_idp_certs.map((c) => (
-                    <Typography key={c.sha256} variant='caption' data-testid="saml-cert" component='p'>
+                    <SspartText key={c.sha256} variant='caption' as='p' data-testid="saml-cert">
                         Certificate {c.sha256.slice(0, 11)}… expires {new Date(c.not_after).toLocaleDateString()}
-                    </Typography>
+                    </SspartText>
                 ))}
             </Stack>
             <SspartTextField

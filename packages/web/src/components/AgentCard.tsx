@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent, IAgentRun } from '@atlas/shared';
 import type { QualificationVerdict } from '../api/types.js';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 
 /** Short enough for a chip; the tooltip carries the sentence. */
 const QUALIFICATION_CHIP: Record<QualificationVerdict, string> = {
@@ -44,6 +42,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -181,21 +181,14 @@ export function AgentCard({
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <Typography
+                        <SspartText
+                            variant='h6'
+                            truncate
+                            as='p'
                             title={agent.name}
-                            {...keyActivate(onClick, 'link')}
-                            sx={{
-                                fontSize: 15,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
-                                lineHeight: 1.25,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
+                            {...keyActivate(onClick, 'link')}>
                             {agent.name}
-                        </Typography>
+                        </SspartText>
                         {upgradeAvailable && (
                             <SspartTooltip title="Marketplace upgrade available">
                                 <Box
@@ -276,9 +269,15 @@ export function AgentCard({
                             </SspartTooltip>
                         )}
                     </Box>
-                    <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: '2px' }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mt: '2px'
+                        }}>
                         {agentSubtitle(agent)}
-                    </Typography>
+                    </SspartText>
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
@@ -321,20 +320,19 @@ export function AgentCard({
                 </Box>
             </Box>
 
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.secondary,
-                    lineHeight: 1.55,
                     mb: 1.25,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                }}
-            >
+                    overflow: 'hidden'
+                }}>
                 {view.description}
-            </Typography>
+            </SspartText>
 
             <Box
                 sx={{
@@ -359,29 +357,26 @@ export function AgentCard({
                     ['Effort', agent.effort],
                 ].map(([k, v]) => (
                     <Box key={k} sx={{ display: 'contents' }}>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={500}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 500,
-                                color: COLOR.text.secondary,
-                                lineHeight: '18px',
-                            }}
-                        >
+                                lineHeight: '18px'
+                            }}>
                             {k}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                fontSize: 11.5,
-                                fontFamily: font.mono,
-                                color: COLOR.text.primary,
-                                lineHeight: '18px',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                lineHeight: '18px'
+                            }}>
                             {v}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>
@@ -403,26 +398,32 @@ export function AgentCard({
                             }}
                         />
                     )}
-                    <Typography sx={{ fontSize: 12, fontWeight: 500, color: agentStatusTextColor(statusLabel) }}>
+                    <SspartText
+                        variant='caption'
+                        weight={500}
+                        as='p'
+                        sx={{
+                            color: agentStatusTextColor(statusLabel)
+                        }}>
                         {statusLabel}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     queue {queueDepth}
-                </Typography>
-                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>·</Typography>
-                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>·</SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     {lastRunLabel}
-                </Typography>
+                </SspartText>
                 {stats.totalCostThisMonthUsd != null && (
                     <>
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             ·
-                        </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             {formatCostUsd(stats.totalCostThisMonthUsd)} (
                             {new Date().toLocaleString('default', { month: 'short' })})
-                        </Typography>
+                        </SspartText>
                     </>
                 )}
             </Box>

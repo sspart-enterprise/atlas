@@ -1,13 +1,10 @@
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
-
-const MONO_FONT = '"JetBrains Mono", monospace';
 
 interface IProjectCardProps {
     project: IProject;
@@ -40,6 +37,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
+import { SspartText } from '@sspart/ui/layout';
+
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
         <Stack
@@ -49,10 +48,10 @@ function Counter({ value, label }: { value: number | null; label: string }) {
                 alignItems: 'baseline',
             }}
         >
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+            <SspartText weight={600}>
                 {value === null ? '—' : value}
-            </Typography>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{label}</Typography>
+            </SspartText>
+            <SspartText variant='caption' tone='secondary' as='p'>{label}</SspartText>
         </Stack>
     );
 }
@@ -107,20 +106,13 @@ export function ProjectCard({
                                 color: COLOR.brand.fg
                             }} />
                     </Box>
-                    <Typography
+                    <SspartText
                         variant='h6'
-                        component="h2"
-                        sx={{
-                            fontSize: 16,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
+                        truncate
+                        as='h2'
                     >
                         {project.name}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
                     <SspartBadge>{displayId}</SspartBadge>
@@ -137,29 +129,20 @@ export function ProjectCard({
                         style={{
                             color: COLOR.text.secondary
                         }} />
-                    <Typography
-                        sx={{
-                            fontFamily: MONO_FONT,
-                            fontSize: 13,
-                            color: COLOR.text.secondary,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                    <SspartText variant='body3' tone='secondary' mono truncate>
                         {repoNames(repos)}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontFamily: MONO_FONT,
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
                             flexShrink: 0,
-                            ml: 'auto',
-                        }}
-                    >
+                            ml: 'auto'
+                        }}>
                         {repoCountLabel(repos.length)}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </SspartTooltip>
 
@@ -193,9 +176,9 @@ export function ProjectCard({
                     mt: 'auto',
                 }}
             >
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Last activity {relativeTime(project.last_activity_at)}
-                </Typography>
+                </SspartText>
                 <Box
                     component={RouterLink}
                     to={`/projects/${project.id}`}

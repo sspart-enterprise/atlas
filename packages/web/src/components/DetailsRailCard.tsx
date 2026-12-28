@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import type {
@@ -28,8 +27,9 @@ import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // The pickers open on a click: kept out of the detail pages' first-visit bundle.
 const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
@@ -251,7 +251,7 @@ export function DetailsRailCard({
                         {project.name}
                     </Link>
                 ) : (
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>—</Typography>
+                    <SspartText variant='caption' tone='secondary' as='p'>—</SspartText>
                 )}
             </InfoRow>
 
@@ -397,28 +397,22 @@ export function DetailsRailCard({
 
             {totalCostUsd != null && (
                 <InfoRow label="AI cost">
-                    <Typography
-                        sx={{
-                            fontSize: 12.5,
-                            color: COLOR.text.primary,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption' mono as='p'>
                         {formatCostUsd(totalCostUsd)}
-                    </Typography>
+                    </SspartText>
                 </InfoRow>
             )}
 
             <InfoRow label="Created">
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO }}>
+                <SspartText variant='caption' mono as='p'>
                     {relativeTime(createdAt)} · {formatDate(createdAt)}
-                </Typography>
+                </SspartText>
             </InfoRow>
 
             <InfoRow label="Last updated">
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO }}>
+                <SspartText variant='caption' mono as='p'>
                     {relativeTime(updatedAt)}
-                </Typography>
+                </SspartText>
             </InfoRow>
 
             {pushedBranch && (
@@ -434,13 +428,25 @@ export function DetailsRailCard({
                                 {pushedBranch}
                             </Link>
                         ) : (
-                            <Typography sx={{ fontSize: 12.5, color: COLOR.text.primary, fontFamily: MONO, overflowWrap: 'anywhere' }}>
+                            <SspartText
+                                variant='caption'
+                                mono
+                                as='p'
+                                sx={{
+                                    overflowWrap: 'anywhere'
+                                }}>
                                 {pushedBranch}
-                            </Typography>
+                            </SspartText>
                         )}
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.25 }}>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             This git host has no pull-request support in Atlas: open the PR on the host and mark the Task done when it merges.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </InfoRow>
             )}
@@ -449,31 +455,21 @@ export function DetailsRailCard({
                 <InfoRow label="Branch">
                     {worktreeBranch ? (
                         <>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    color: COLOR.text.primary,
-                                    fontFamily: MONO,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                                title={worktreeBranch}
-                            >
+                            <SspartText variant='caption' mono truncate as='p' title={worktreeBranch}>
                                 {worktreeBranch}
-                            </Typography>
+                            </SspartText>
                             <CopyValueButton value={worktreeBranch} label="branch" />
                         </>
                     ) : (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
                             sx={{
-                                fontSize: 12.5,
-                                color: COLOR.text.secondary,
-                                fontStyle: 'italic',
-                            }}
-                        >
+                                fontStyle: 'italic'
+                            }}>
                             not provisioned
-                        </Typography>
+                        </SspartText>
                     )}
                 </InfoRow>
             )}
@@ -482,19 +478,9 @@ export function DetailsRailCard({
                 <InfoRow label="Path">
                     {worktreePath ? (
                         <>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    color: COLOR.text.primary,
-                                    fontFamily: MONO,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                                title={worktreePath}
-                            >
+                            <SspartText variant='caption' mono truncate as='p' title={worktreePath}>
                                 {worktreePath}
-                            </Typography>
+                            </SspartText>
                             {(repoIds?.length ?? 0) > 1 && (
                                 <SspartTooltip title="Workspace folder — one checkout per repo" placement="top">
                                     <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
@@ -508,15 +494,15 @@ export function DetailsRailCard({
                             <CopyValueButton value={worktreePath} label="path" />
                         </>
                     ) : (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
                             sx={{
-                                fontSize: 12.5,
-                                color: COLOR.text.secondary,
-                                fontStyle: 'italic',
-                            }}
-                        >
+                                fontStyle: 'italic'
+                            }}>
                             not provisioned
-                        </Typography>
+                        </SspartText>
                     )}
                 </InfoRow>
             )}

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { INotification, NotificationDeliveryStatus, IUserPreferences } from '@atlas/shared';
 import { useResendNotification, useCancelNotification } from '../../hooks/useNotifications.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -16,8 +15,9 @@ import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { timeOfDay, relativeDay } from './timeFormat.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -156,16 +156,16 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
 
             {isMobile ? (
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 1
-                        }}
-                    >
+                        }}>
                         Notification Outbox
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {visible.length === 0 ? (
                             <Box
@@ -178,9 +178,9 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                                     color: COLOR.text.secondary,
                                 }}
                             >
-                                <Typography sx={{ fontSize: 13 }}>
+                                <SspartText variant='body3' tone='secondary'>
                                     No deliveries match this filter.
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ) : (
                             visible.map((row) => (
@@ -219,17 +219,17 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         }}
                     >
                         {['Timestamp', 'Event Type', 'Item', 'Status', 'Action'].map((h) => (
-                            <Typography
+                            <SspartText
                                 key={h}
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                as='p'
                                 sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary,
                                     textAlign: h === 'Status' || h === 'Action' ? 'center' : 'left'
-                                }}
-                            >
+                                }}>
                                 {h}
-                            </Typography>
+                            </SspartText>
                         ))}
                     </Box>
                     {visible.map((row, i) => (
@@ -249,9 +249,9 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                                 color: COLOR.text.secondary,
                             }}
                         >
-                            <Typography sx={{ fontSize: 13 }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 No deliveries match this filter.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                 </Box>
@@ -399,34 +399,24 @@ function NotificationLogRow({
             }}
         >
             <Box>
-                <Typography
-                    sx={{
-                        fontFamily: MONO,
-                        fontSize: 12,
-                        color: COLOR.text.primary,
-                        lineHeight: 1.2,
-                    }}
-                >
+                <SspartText variant='caption' mono as='p'>
                     {timeOfDay(row.created_at)}
-                </Typography>
-                <Typography sx={{ fontSize: 10, color: COLOR.text.secondary, mt: 0.125 }}>
+                </SspartText>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.125
+                    }}>
                     {relativeDay(row.created_at)}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <EventTypeIcon eventType={row.event_type} size={28} />
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        color: COLOR.text.primary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                <SspartText variant='body3' weight={500} truncate>
                     {meta.label}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                 {/* Row 1: issue-type icon + short id */}
@@ -442,61 +432,46 @@ function NotificationLogRow({
                     >
                         {row.issue_type && <KindIcon kind={row.issue_type} size={14} />}
                         {row.issue_id && (
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='brand'
+                                weight={600}
+                                mono
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.brand.fg,
-                                    fontWeight: 600,
-                                    minWidth: 0,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    minWidth: 0
+                                }}>
                                 {row.issue_id.slice(0, 12)}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 )}
                 {/* Row 2: message preview */}
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        lineHeight: 1.4,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' truncate as='p'>
                     {row.message}
-                </Typography>
+                </SspartText>
                 {reasonOf(row) && (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone={isSkipped(row) ? 'secondary' : 'error'}
+                        mono
+                        truncate
+                        as='p'
                         sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: isSkipped(row) ? COLOR.text.secondary : COLOR.error.fg,
-                            mt: 0.25,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         {isSkipped(row) ? '' : '⚠ '}
                         {row.failure_reason}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.25 }}>
                 <StatusChip status={row.external_status} held={held} skipped={isSkipped(row)} cancelled={isCancelled(row)} />
                 {held && heldUntil && (
-                    <Typography
-                        sx={{ fontFamily: MONO, fontSize: 10, color: COLOR.text.secondary }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         sends {heldUntil}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'center' }}>
@@ -604,35 +579,22 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                 >
                     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                         {endpointLabel && (
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: COLOR.success.fg,
-                                }}
-                            >
+                            <SspartText variant='caption' tone='success' mono as='p'>
                                 {endpointLabel}
-                            </Typography>
+                            </SspartText>
                         )}
                         {chatId && (
                             <>
                                 <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                                     ·
                                 </Box>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                <SspartText variant='caption' tone='secondary' mono as='p'>
                                     chat_id {chatId}
-                                </Typography>
+                                </SspartText>
                             </>
                         )}
                     </Box>
                     <SspartButton
-                        tone='success'
                         icon='send'
                         onClick={() => void handleSendTest()}
                         disabled={testing || !connected}>

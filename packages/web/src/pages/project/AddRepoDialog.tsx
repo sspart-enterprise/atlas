@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
@@ -20,17 +19,17 @@ import { useSettings } from '../../hooks/useSettings.js';
 import { gitProviderOf, githubRepoUrlRe, repoUrlRe } from '../../utils/githubUrls.js';
 import { api } from '../../api/api.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
-import { COLOR } from '../../theme/colors.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
 import { ConnectErrorDetails, CredentialSelect, LABEL_SX } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartProgress } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -262,16 +261,16 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             />
                         </Box>
                     )}
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.5
-                        }}
-                    >
+                        }}>
                         git · live output
-                    </Typography>
+                    </SspartText>
                     <Box
                         ref={terminalRef}
                         data-testid="clone-log"
@@ -308,7 +307,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
 
                     {mode === 'connect' && (
                         <>
-                            <Typography sx={LABEL_SX}>Existing folder</Typography>
+                            <SspartText sx={LABEL_SX}>Existing folder</SspartText>
                             <Box sx={{ mb: 1.5 }}>
                                 <FolderPicker
                                     ariaLabel="Existing folder"
@@ -335,13 +334,17 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     onChange={setRepoUrl} />
                             </Box>
                             {urlValid && (
-                                <Typography
-                                    sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}
-                                >
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        mb: 1.5
+                                    }}>
                                     {provider === 'generic'
                                         ? 'Generic git: push only (no pull requests)'
                                         : GIT_PROVIDER_LABELS[provider]}
-                                </Typography>
+                                </SspartText>
                             )}
 
                             {mode !== 'connect' && (
@@ -369,16 +372,16 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     onPaste={() => setPasteUrl(true)}
                                 />
                                 {urlValid && (
-                                    <Typography
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            mb: 1.5,
-                                            fontFamily: MONO,
-                                        }}
-                                    >
+                                            mb: 1.5
+                                        }}>
                                         {trimmedUrl}
-                                    </Typography>
+                                    </SspartText>
                                 )}
                             </>
                         )
@@ -434,13 +437,19 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                             : []),
                                     ]}
                                 />
-                                <Typography sx={{ mt: 0.5, fontSize: 12, color: COLOR.text.secondary }}>
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        mt: 0.5
+                                    }}>
                                     {mode === 'link'
                                         ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
                                         : mode === 'clone'
                                           ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
                                           : "Registers a clone already on the server's disk."}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         )}
                     </Box>

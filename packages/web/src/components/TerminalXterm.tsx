@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Terminal as XTerm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { TERMINAL_COLS, TERMINAL_ROWS } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-06-22 - Terminal v1. xterm.js pane + bidirectional WebSocket.
 // 2026-07-31 - Rebuilt the receive path as a raw byte pipe (writeWsFrame).
@@ -570,7 +570,12 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                         }}
                     >
                         <SspartSpinner size='small' inline />
-                        <Typography variant='caption' component='p'>Connecting to PTY…</Typography>
+                        <SspartText
+                            variant='caption'
+                            as='p'
+                            sx={{
+                                color: 'inherit'
+                            }}>Connecting to PTY…</SspartText>
                     </Box>
                 )}
                 {!sessionLive && (
@@ -587,11 +592,16 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                             px: 2,
                         }}
                     >
-                        <Typography variant='caption' component='p'>
+                        <SspartText
+                            variant='caption'
+                            as='p'
+                            sx={{
+                                color: 'inherit'
+                            }}>
                             Session is not active. Click Resume to re-attach, or Stop to finalize.
                             {bytesReceived > 0 &&
                                 ` (${bytesReceived.toLocaleString()} bytes received this session)`}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </Box>

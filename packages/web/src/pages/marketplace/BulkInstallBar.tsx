@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     /** Number of currently-selected catalog agents. */
@@ -42,9 +42,14 @@ export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Pro
                 boxShadow: COLOR.shadow.lg,
             }}
         >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, flex: 1 }}>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    flex: 1
+                }}>
                 {count} selected
-            </Typography>
+            </SspartText>
             <SspartButton size="small" variant="ghost" tone="neutral" onClick={onSelectAll} disabled={busy}>
                 Select all
             </SspartButton>

@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     EXTERNAL_NOTIFICATION_EVENT_KEYS,
     EXTERNAL_NOTIFICATION_EVENT_LABELS,
@@ -31,7 +30,7 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSwitch, SspartTextField, SspartSelect } from '@sspart/ui/inputs';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 export function NotificationsTab() {
     const { data: prefs } = usePreferences();
@@ -420,28 +419,38 @@ export function NotificationsTab() {
                                     mono />
                             </Row>
                             <Divider />
-                            <Typography
-                                sx={{ fontSize: 12, color: COLOR.text.secondary, px: 1, py: 0.5 }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    px: 1,
+                                    py: 0.5
+                                }}>
                                 Message this bot to chat with the Atlas Assistant (when your admin
                                 has set it up). It only answers this chat ID.
-                            </Typography>
+                            </SspartText>
                             <Divider />
                         </>
                     )}
                     {provider === 'email' && (
                         <>
                             <Row label="Sent to">
-                                <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>
+                                <SspartText variant='body3' mono>
                                     {me?.email}
-                                </Typography>
+                                </SspartText>
                             </Row>
-                            <Typography
-                                sx={{ fontSize: 12, color: COLOR.text.secondary, px: 1, py: 0.5 }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    px: 1,
+                                    py: 0.5
+                                }}>
                                 Uses the mail server your admin set under Admin → Email. Send a test
                                 to confirm it works.
-                            </Typography>
+                            </SspartText>
                             <Divider />
                         </>
                     )}
@@ -594,25 +603,19 @@ export function NotificationsTab() {
                                 }}
                             >
                                 <Box>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 500,
-                                            color: COLOR.text.primary,
-                                        }}
-                                    >
+                                    <SspartText variant='body3' weight={500}>
                                         {meta.title}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: COLOR.text.secondary,
-                                            mt: 0.125,
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {meta.sub}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                                 <SspartSwitch
                                     size='small'
@@ -640,13 +643,13 @@ export function NotificationsTab() {
                                 gap: 1.5,
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {!quietEnabled
                                     ? 'Off — external notifications deliver at any hour.'
                                     : quietFrom === quietTo
                                       ? 'From and To are the same, so there is no quiet window.'
                                       : 'External notifications are held between the times below.'}
-                            </Typography>
+                            </SspartText>
                             <SspartSwitch
                                 size='small'
                                 label='Quiet hours'
@@ -691,21 +694,18 @@ export function NotificationsTab() {
                                 gap: 1,
                             }}
                         >
-                            <Typography
-                                data-testid="owner-timezone"
-                                sx={{ fontFamily: MONO, fontSize: 13, color: COLOR.text.primary }}
-                            >
+                            <SspartText variant='body3' mono data-testid="owner-timezone">
                                 {savedZone}
-                            </Typography>
+                            </SspartText>
                             {savedZone === detectedTimezone ? (
-                                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                                <SspartText variant='caption2' tone='secondary' as='p'>
                                     (this device&apos;s zone)
-                                </Typography>
+                                </SspartText>
                             ) : (
                                 <>
-                                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                                    <SspartText variant='caption2' tone='secondary' as='p'>
                                         (this device is in {detectedTimezone})
-                                    </Typography>
+                                    </SspartText>
                                     <SspartButton
                                         tone='neutral'
                                         variant='outline'
@@ -749,9 +749,9 @@ export function NotificationsTab() {
                                     max={60}
                                     step={1} />
                             </Box>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 Valid range 1&ndash;60 min. Default 5 min.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     </Row>
                 </Box>
@@ -775,15 +775,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
                 py: 1,
             }}
         >
-            <Typography
-                sx={{
-                    fontSize: 13,
-                    color: COLOR.text.secondary,
-                    fontWeight: 500,
-                }}
-            >
+            <SspartText variant='body3' tone='secondary' weight={500}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box sx={{ minWidth: 0 }}>{children}</Box>
         </Box>
     );

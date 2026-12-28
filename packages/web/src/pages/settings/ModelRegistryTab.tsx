@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
@@ -10,12 +9,13 @@ import { SettingsSection } from './SettingsSection.js';
 import { ModelEditModal } from './ModelEditModal.js';
 import { useCliAvailability } from '../../hooks/useCliAvailability.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -152,9 +152,9 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                     title={dot.label}
                     sx={{ width: 8, height: 8, borderRadius: '50%', background: dot.color }}
                 />
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText weight={600}>
                     {meta.title}
-                </Typography>
+                </SspartText>
                 <Box
                     sx={{
                         fontFamily: MONO,
@@ -169,20 +169,26 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                 >
                     {meta.chip}
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                        ml: 'auto',
-                    }}
-                >
+                        ml: 'auto'
+                    }}>
                     {models.length} model{models.length === 1 ? '' : 's'}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5
+                }}>
                 {meta.sub}
-            </Typography>
+            </SspartText>
 
             {models.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
@@ -217,34 +223,21 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                     borderRadius: '4px',
                                 }}
                             >
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: COLOR.text.primary,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
+                                <SspartText variant='body3' weight={600} mono truncate>
                                     {m.model_name}
-                                </Typography>
+                                </SspartText>
                                 {m.note && (
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        truncate
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             fontStyle: 'italic',
-                                            color: COLOR.text.secondary,
-                                            mt: 0.125,
-                                            lineHeight: 1.4,
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {m.note}
-                                    </Typography>
+                                    </SspartText>
                                 )}
                             </ButtonBase>
                             <Box

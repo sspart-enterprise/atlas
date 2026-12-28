@@ -1,18 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
 import { useAgentTestBatches, useRunAgentTest } from '../../hooks/useAgentTests.js';
-
 import { useToast } from '../../hooks/useToast.js';
+
 import type { AgentTest, AgentTestBatch, ParkedFixture } from '../../api/types.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSpinner, SspartAlert } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // Workflow evals (ADR 0023 phase 3, ATL-173).
 //
@@ -48,36 +47,53 @@ function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflow
     if (parked.length === 0) return null;
     return (
         <Box sx={{ mb: 1.25 }}><SspartAlert tone="warning" title={`${parked.length} ${parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you`}>
-            <Typography sx={{ fontSize: 12, mb: 0.75 }}>
-                Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
-                answers are visible to each other here, so two of them cannot contradict.
-            </Typography>
-            <Box sx={{ display: 'grid', gap: 0.5 }}>
-                {parked.map((p) => (
-                    <Box key={p.run_id} sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, minWidth: 180 }}>{p.test_name}</Typography>
-                        {p.parked_node_id && (
-                            <Typography
-                                sx={{ fontSize: 11, fontFamily: font.mono, color: COLOR.text.secondary }}
-                            >
-                                {p.parked_node_id}
-                            </Typography>
-                        )}
-                        <Typography sx={{ fontSize: 12, flex: 1, minWidth: 200 }}>
-                            {p.park_reason ?? 'No reason recorded.'}
-                        </Typography>
-                        <SspartButton
-                            tone='neutral'
-                            variant='ghost'
-                            size="small"
-                            component={RouterLink}
-                            to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}>
-                            Answer
-                        </SspartButton>
+                    <SspartText
+                        variant='caption'
+                        as='p'
+                        sx={{
+                            mb: 0.75,
+                            color: 'inherit'
+                        }}>
+                        Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
+                        answers are visible to each other here, so two of them cannot contradict.
+                    </SspartText>
+                    <Box sx={{ display: 'grid', gap: 0.5 }}>
+                        {parked.map((p) => (
+                            <Box key={p.run_id} sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                                <SspartText
+                                    variant='body3'
+                                    weight={600}
+                                    sx={{
+                                        minWidth: 180,
+                                        color: 'inherit'
+                                    }}>{p.test_name}</SspartText>
+                                {p.parked_node_id && (
+                                    <SspartText variant='caption2' tone='secondary' mono as='p'>
+                                        {p.parked_node_id}
+                                    </SspartText>
+                                )}
+                                <SspartText
+                                    variant='caption'
+                                    as='p'
+                                    sx={{
+                                        flex: 1,
+                                        minWidth: 200,
+                                        color: 'inherit'
+                                    }}>
+                                    {p.park_reason ?? 'No reason recorded.'}
+                                </SspartText>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
+                                    size="small"
+                                    component={RouterLink}
+                                    to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}>
+                                    Answer
+                                </SspartButton>
+                            </Box>
+                        ))}
                     </Box>
-                ))}
-            </Box>
-        </SspartAlert></Box>
+                </SspartAlert></Box>
     );
 }
 
@@ -91,12 +107,22 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
     return (
         <Box sx={{ border: `1px solid ${COLOR.border.base}`, borderRadius: 1, p: 1, mb: 0.75 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{fixture.name}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>{v.label}</Typography>
+                <SspartText
+                    weight={600}
+                    sx={{
+                        flex: 1
+                    }}>{fixture.name}</SspartText>
+                <SspartText
+                    variant='caption'
+                    weight={700}
+                    as='p'
+                    sx={{
+                        color: v.color
+                    }}>{v.label}</SspartText>
                 {last && last.cost_usd > 0 && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {formatCostUsd(last.cost_usd)} · {relativeTime(last.created_at)}
-                    </Typography>
+                    </SspartText>
                 )}
                 <SspartButton
                     tone='neutral'
@@ -115,15 +141,29 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
                     Run
                 </SspartButton>
             </Box>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.25
+                }}>
                 {fixture.item_template.title}
                 {fixture.suite ? ` · in "${fixture.suite}"` : ''}
-            </Typography>
+            </SspartText>
             {last?.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: COLOR.error.fg, pl: 0.25, mt: 0.25 }}>
+                <SspartText
+                    key={f.failure}
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        pl: 0.25,
+                        mt: 0.25
+                    }}>
                     • {last.n_runs > 1 ? `${f.count} of ${last.n_runs} runs: ` : ''}
                     {f.failure}
-                </Typography>
+                </SspartText>
             ))}
         </Box>
     );
@@ -148,15 +188,20 @@ export function WorkflowEvalsTab({ workflowId }: { workflowId: string }) {
     return (
         <Box>
             <ParkedInbox parked={parked} workflowId={workflowId} />
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 A fixture is an input item, a repo and what should happen. Run one through this whole workflow and it
                 is measured end to end — the same primitive the Tests tab runs through a single agent.
-            </Typography>
+            </SspartText>
             {(fixtures ?? []).length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     No fixtures point at this workflow yet. One run of a delivery chain is dollars and tens of
                     minutes, so they are written deliberately — through the API or MCP, or seeded from the golden set.
-                </Typography>
+                </SspartText>
             ) : (
                 (fixtures ?? []).map((f) => <FixtureRow key={f.id} fixture={f} />)
             )}

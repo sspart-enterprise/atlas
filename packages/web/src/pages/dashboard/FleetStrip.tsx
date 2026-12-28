@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { COLOR } from '../../theme/colors.js';
 import { LiveDot } from '../../components/LiveDot.js';
@@ -9,6 +8,7 @@ import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import type { ICostTotals } from './costTotals.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IFleetStripProps {
     /** Active agents only. */
@@ -39,25 +39,19 @@ function Cell({
         <Box sx={{ minWidth: 0, px: { xs: 2, sm: 2.5 }, py: 2, ...sx }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1 }}>
                 {adornment}
-                <Typography
-                    component="span"
+                <SspartText
+                    weight={700}
+                    as='span'
                     sx={{
                         fontSize: { xs: '1.5rem', sm: '1.75rem' },
-                        fontWeight: 700,
                         lineHeight: 1.1,
-                        letterSpacing: '-0.02em',
-                        fontVariantNumeric: 'tabular-nums',
-                        color: valueColor,
-                    }}
-                >
+                        color: valueColor
+                    }}>
                     {value}
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: 13, fontWeight: 500, color: COLOR.text.secondary }}
-                >
+                </SspartText>
+                <SspartText variant='body3' tone='secondary' weight={500} as='span'>
                     {unit}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ mt: 1, minHeight: 18, display: 'flex', alignItems: 'center' }}>
                 {children}
@@ -126,13 +120,25 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
                         />
                     ))}
                     {agents.length > MAX_DOTS && (
-                        <Typography sx={{ ml: 0.5, fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                ml: 0.5
+                            }}>
                             +{agents.length - MAX_DOTS}
-                        </Typography>
+                        </SspartText>
                     )}
-                    <Typography sx={{ ml: 1, fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            ml: 1
+                        }}>
                         {working > 0 ? `${working} working` : 'all idle'}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Cell>
 
@@ -153,17 +159,17 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
                 }
                 sx={{ borderRight: divider }}
             >
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     {live ? 'Agents at work right now' : 'All quiet right now'}
-                </Typography>
+                </SspartText>
             </Cell>
 
             <Cell value={spend ? formatCostUsd(spend.usd) : '—'} unit="this month">
-                <Typography noWrap sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' truncate as='p'>
                     {spend
                         ? `${spend.runs} ${spend.runs === 1 ? 'run' : 'runs'}, ${formatTokenCount(spend.tokens)} tokens`
                         : 'No spend yet this month'}
-                </Typography>
+                </SspartText>
             </Cell>
         </Paper>
     );

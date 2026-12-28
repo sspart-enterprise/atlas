@@ -1,12 +1,12 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { TaskTable } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId: string;
@@ -37,13 +37,13 @@ export function TasksTabContent({
                     mb: 1.5,
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     Showing{' '}
                     <Box component="span" sx={{ fontFamily: MONO, color: COLOR.text.primary }}>
                         {tasks.length}
                     </Box>{' '}
                     {tasks.length === 1 ? 'task' : 'tasks'} in this project
-                </Typography>
+                </SspartText>
                 <Box
                     component={RouterLink}
                     // The Tasks page filters by project name, not id.

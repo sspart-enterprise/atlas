@@ -1,10 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { Breadcrumb, type BreadcrumbItem } from './Breadcrumb.js';
 import { PageTitleIcon } from './PageTitleIcon.js';
+import { SspartText } from '@sspart/ui/layout';
 
 /** The page title's type — shared with detail pages that lay out their own header. */
 export const PAGE_TITLE_SX = {
@@ -82,25 +82,22 @@ export function PageHeader({
                         rowGap: 1,
                     }}
                 >
-                    <Typography
-                        variant={section ? 'h2' : 'h1'}
+                    <SspartText
+                        as={section ? 'h2' : 'h1'}
+                        variant={section ? 'h4' : 'h3'}
                         sx={{
-                            ...PAGE_TITLE_SX,
-                            ...(section && {
-                                fontSize: { xs: '1.25rem', md: '1.375rem' },
-                                fontWeight: 600,
-                            }),
+                            ...(!section && PAGE_TITLE_SX),
                             gridArea: 'title',
+
                             // Basis 0 + the flex item's min-content floor: it gives up
                             // width to the actions down to its longest word, then wraps.
                             // The heavy grow weight keeps the free space on its side while
                             // the actions share its line.
-                            flex: '999 1 0',
-                        }}
-                    >
+                            flex: '999 1 0'
+                        }}>
                         {icon && <PageTitleIcon name={icon} />}
                         {title}
-                    </Typography>
+                    </SspartText>
                     {actions && (
                         <Box
                             data-testid="page-header-actions"
@@ -125,9 +122,12 @@ export function PageHeader({
                     )}
                 </Box>
                 {subtitle && (
-                    <Typography component="div" sx={{ ...PAGE_SUBTITLE_SX, gridArea: 'subtitle' }}>
+                    <SspartText as='div' sx={{
+                        ...PAGE_SUBTITLE_SX,
+                        gridArea: 'subtitle'
+                    }}>
                         {subtitle}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
         </Box>

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
@@ -9,9 +8,10 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { COLOR } from '../../theme/colors.js';
 import { FormSection } from '../../components/FormSection.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface ChecklistDraft {
     key: string; // stable client-side row key (id-as-string for persisted, "new-…" for unsaved)
@@ -88,37 +88,42 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
 
     return (
         <FormSection label="Quality checklist">
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: -0.5, mb: 1 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: -0.5,
+                    mb: 1
+                }}>
                 The agent reports each check in its outcome. A failed required check sends the work
                 down the workflow&apos;s fail path.
-            </Typography>
+            </SspartText>
             {checks.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: COLOR.text.secondary,
                         py: 0.75,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     {isAdmin
                         ? 'No checks yet. Add one to enforce a quality gate.'
                         : 'No checks yet.'}
-                </Typography>
+                </SspartText>
             ) : !isAdmin ? (
                 checks.map((c) => (
-                    <Typography
+                    <SspartText
                         key={c.key}
+                        variant='body3'
                         sx={{
-                            fontSize: 13,
-                            color: COLOR.text.primary,
                             py: 0.5,
                             borderBottom: `1px solid ${COLOR.border.base}`,
-                            '&:last-of-type': { borderBottom: 'none' },
-                        }}
-                    >
+                            '&:last-of-type': { borderBottom: 'none' }
+                        }}>
                         {c.label}
-                    </Typography>
+                    </SspartText>
                 ))
             ) : (
                 checks.map((c, idx) => (

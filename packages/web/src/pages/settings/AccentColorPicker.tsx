@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { BRAND_SECONDARY_ACCENTS } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 // Sourced from @atlas/shared so the picker can't drift from brand guidelines.
 // brandBlue and green are reserved for primary UI / success and intentionally
@@ -62,15 +62,9 @@ export function AccentColorPicker({ value, onChange }: Props) {
                     );
                 })}
             </Box>
-            <Typography
-                sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 12,
-                    color: COLOR.text.secondary,
-                }}
-            >
+            <SspartText variant='caption' tone='secondary' mono as='p'>
                 {selected ? `${selected.hex} · ${selected.name}` : normalized}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

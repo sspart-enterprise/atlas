@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -8,16 +7,16 @@ import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
-import { COLOR } from '../theme/colors.js';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSpinner } from '@sspart/ui/feedback';
-import { SspartMenu } from '@sspart/ui/overlays';
 
+import { SspartMenu } from '@sspart/ui/overlays';
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -182,13 +181,13 @@ export function AdminAudit() {
                 />
             </Box>
             {badRange ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary' role="alert">
                     Pick a To date on or after the From date.
-                </Typography>
+                </SspartText>
             ) : error ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary' role="alert">
                     {error.message}
-                </Typography>
+                </SspartText>
             ) : isLoading || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
                     <SspartSpinner inline />
@@ -212,7 +211,7 @@ export function AdminAudit() {
                     }
                 />
             ) : entries.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No audit entries.</Typography>
+                <SspartText variant='body3' tone='secondary'>No audit entries.</SspartText>
             ) : (
                 <>
                     <SspartSimpleTable

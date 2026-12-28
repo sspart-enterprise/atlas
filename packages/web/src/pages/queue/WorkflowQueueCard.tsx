@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { FixHint } from '../../components/FixHint.js';
 import { COLOR } from '../../theme/colors.js';
@@ -14,9 +13,10 @@ import { PriorityChip } from '../../components/PriorityChip.js';
 import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSwitch } from '@sspart/ui/inputs';
+
 import { SspartProgress } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -59,8 +59,13 @@ function stepName(run: IWorkflowRunSummary, agentsById: Map<string, AgentSummary
 function TaskRef({ id, title }: { id: string | null; title: string | null }) {
     if (!id) {
         return (
-            <Typography sx={{ flex: 1, fontSize: 13, color: COLOR.text.secondary }}>Project run
-                            </Typography>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    flex: 1
+                }}>Project run
+                                            </SspartText>
         );
     }
     return (
@@ -139,12 +144,12 @@ function Section({
     if (count === 0) return null;
     return (
         <Box>
-            <Typography variant='caption' sx={{ color: COLOR.text.secondary }}>
+            <SspartText variant='caption' tone='secondary'>
                 {label}{' '}
                 <Box component="span" sx={{ fontFamily: font.mono }}>
                     {count}
                 </Box>
-            </Typography>
+            </SspartText>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                 {children}
             </Box>
@@ -202,19 +207,14 @@ export function WorkflowQueueCard({
                     >
                         {wf.name}
                     </Link>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {projectName} · {trigger}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            color: active ? COLOR.success.text : COLOR.text.secondary,
-                        }}
-                    >
+                    <SspartText variant='caption' tone={active ? 'success' : 'secondary'} as='p'>
                         {active ? 'Active' : 'Paused'}
-                    </Typography>
+                    </SspartText>
                     {onToggleActive && (
                         <SspartSwitch
                             size='small'
@@ -228,18 +228,12 @@ export function WorkflowQueueCard({
 
             <Box>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Running
-                    </Typography>
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontFamily: font.mono,
-                            color: COLOR.text.primary,
-                        }}
-                    >
+                    </SspartText>
+                    <SspartText variant='caption' mono as='p'>
                         {running.length} / {wf.max_parallel_runs}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <SspartProgress
                     label={`${wf.name} running slots`}
@@ -278,15 +272,15 @@ export function WorkflowQueueCard({
                         <WorkflowRunStatusChip status={r.status} />
                         <RunLink run={r} />
                         {r.park_reason && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    flexBasis: '100%',
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                                    flexBasis: '100%'
+                                }}>
                                 {r.park_reason}
-                            </Typography>
+                            </SspartText>
                         )}
                         <FixHint hint={r.park_hint} />
                     </Row>
@@ -295,12 +289,15 @@ export function WorkflowQueueCard({
 
             <Section label="Queued" count={queued.length}>
                 {waitsOnYou && (
-                    <Typography
-                        component="li"
-                        sx={{ fontSize: 12, color: COLOR.text.secondary, pb: 0.5 }}
-                    >
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='li'
+                        sx={{
+                            pb: 0.5
+                        }}>
                         {waitsOnYou}
-                    </Typography>
+                    </SspartText>
                 )}
                 {queued.map((t, i) => (
                     <Row key={t.id}>
@@ -334,15 +331,15 @@ export function WorkflowQueueCard({
                             </Box>
                         )}
                         {waitReasons[t.id] && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    flexBasis: '100%',
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                                    flexBasis: '100%'
+                                }}>
                                 {waitReasons[t.id]}
-                            </Typography>
+                            </SspartText>
                         )}
                         <FixHint hint={waitHints[t.id]} />
                     </Row>
@@ -350,9 +347,9 @@ export function WorkflowQueueCard({
             </Section>
 
             {running.length + waiting.length + queued.length === 0 && (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     Nothing running or queued. Set a ready Task’s workflow to this one to queue it.
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

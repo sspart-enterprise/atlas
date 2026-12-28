@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import {
@@ -12,14 +11,15 @@ import {
 import { formatAbsolute } from '../../utils/time.js';
 import { CopyField } from './SamlForm.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import Box from '@mui/material/Box';
-import { SspartAlert } from '@sspart/ui/feedback';
 
+import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -95,19 +95,17 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
     return (
         <Paper variant="outlined" sx={{ p: 1.5 }}>
             <Stack spacing={1}>
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                <SspartText variant='h6' as='h2'>
                     SCIM provisioning
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
                     variant='caption'
-                    sx={{
-                        color: 'text.secondary',
-                    }}
-                    component='p'>
+                    tone='secondary'
+                    as='p'>
                     Your identity provider creates, updates and deactivates people through SCIM 2.0.
                     Deactivating someone there signs them out of Atlas and revokes their runners at
                     once.
-                </Typography>
+                </SspartText>
                 <CopyField label="SCIM base URL" value={org.scim_base_url} />
                 {tokens && tokens.length > 0 && (
                     <SspartSimpleTable

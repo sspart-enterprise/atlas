@@ -1,16 +1,16 @@
 import Box from '@mui/material/Box';
 import { useEffect, useMemo, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IProject } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Theme 09b — confirms the AI-Readiness Agent trigger. The Owner
 // is already on the Project Detail page so we don't re-state the
@@ -95,7 +95,9 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                         ))} />
                 </Box>
             )}
-            <Typography sx={{ mb: 1 }}>
+            <SspartText sx={{
+                mb: 1
+            }}>
                 {selected ? (
                     <>
                         Atlas will analyze <code>{selected.name}</code> at{' '}
@@ -108,8 +110,8 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                 ) : (
                     <>This project has no repo ready to analyze.</>
                 )}
-            </Typography>
-            <Typography>Files that already exist on{' '}<code>main</code>{' '}will be skipped. The agent never overwrites existing files and never force-pushes.</Typography>
+            </SspartText>
+            <SspartText>Files that already exist on{' '}<code>main</code>{' '}will be skipped. The agent never overwrites existing files and never force-pushes.</SspartText>
         </SspartDialog>
     );
 }

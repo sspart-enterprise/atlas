@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-
 import type { FleetAgentRow, FleetDelivery, FleetWindowDays } from '../api/types.js';
+
 import { EmptyState } from '../components/EmptyState.js';
 import { KpiTile } from '../components/KpiTile.js';
 import { TrendSparkline } from '../components/TrendSparkline.js';
@@ -18,15 +17,16 @@ import { PageHeader } from '../components/PageHeader.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
-
 import { RowLink } from '../components/RouterLink.js';
+
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartAlert } from '@sspart/ui/feedback';
-import { SspartSkeleton } from '@sspart/ui/loading';
 
+import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSegmented } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -209,9 +209,14 @@ function FleetPerformanceBody() {
                         }}
                     >
                         {data.agents.length === 0 ? (
-                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, p: 1.5 }}>
+                            <SspartText
+                                variant='body3'
+                                tone='secondary'
+                                sx={{
+                                    p: 1.5
+                                }}>
                                 No agent took a workflow step in this window.
-                            </Typography>
+                            </SspartText>
                         ) : (
                             <>
                                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, px: 1, pt: 1, fontSize: 12, color: COLOR.text.secondary }}>

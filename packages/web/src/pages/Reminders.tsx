@@ -1,7 +1,6 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -27,7 +26,6 @@ import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartBadge } from '@sspart/ui/data';
@@ -35,6 +33,8 @@ import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog, SspartRowMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 import { SspartSwitch } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -218,25 +218,31 @@ export function Reminders() {
                     sx={{ mt: 4, pt: 3, borderTop: `1px solid ${COLOR.border.base}` }}
                 >
                     <Box sx={{ mb: 2 }}>
-                        <Typography
+                        <SspartText
+                            variant='h6'
+                            as='h2'
                             id="reminders-history"
-                            component="h2"
-                            sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4, color: COLOR.text.primary }}
                         >
                             History
-                        </Typography>
-                        <Typography sx={{ mt: 0.25, fontSize: 12, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             Cancelled and completed reminders. Open one to see when it fired.
-                        </Typography>
+                        </SspartText>
                     </Box>
                     {historyQuery.error ? (
                         <SspartAlert tone="error">Could not load history:{' '}{historyQuery.error.message}</SspartAlert>
                     ) : historyQuery.isLoading ? (
                         <SspartSkeleton variant='rect' height={72} />
                     ) : history.length === 0 ? (
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' tone='secondary'>
                             No finished reminders yet.
-                        </Typography>
+                        </SspartText>
                     ) : (
                         <ReminderList rows={history} actions={actions} />
                     )}
@@ -320,13 +326,13 @@ function ConfirmDialog({
                     {confirm}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 14 }}>
+            <SspartText>
                 <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                     {label}
                 </Box>
                 {' — '}
                 {body}
-            </Typography>
+            </SspartText>
         </SspartDialog>
     );
 }
@@ -356,35 +362,29 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
     const logId = `reminder-${reminder.id}-fires`;
 
     const label = (
-        <Typography
+        <SspartText
+            weight={600}
             sx={{
-                fontSize: 14,
-                fontWeight: 600,
-                lineHeight: 1.4,
-                color: COLOR.text.primary,
                 display: '-webkit-box',
                 WebkitLineClamp: mobile ? 2 : 1,
                 WebkitBoxOrient: 'vertical',
                 overflow: 'hidden',
-                overflowWrap: 'anywhere',
-            }}
-        >
+                overflowWrap: 'anywhere'
+            }}>
             {reminder.label}
-        </Typography>
+        </SspartText>
     );
     const body = reminder.body ? (
-        <Typography
+        <SspartText
+            variant='caption'
+            tone='secondary'
+            truncate
+            as='p'
             sx={{
-                fontSize: 12,
-                color: COLOR.text.secondary,
-                mt: 0.25,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-            }}
-        >
+                mt: 0.25
+            }}>
             {reminder.body}
-        </Typography>
+        </SspartText>
     ) : null;
     const schedule = (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
@@ -394,18 +394,14 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                 }}>
                 <SspartBadge>{reminder.schedule_kind}</SspartBadge>
             </Box>
-            <Typography
+            <SspartText
+                variant='body3'
+                truncate
                 sx={{
-                    fontSize: 13,
-                    color: COLOR.text.primary,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    minWidth: 0
+                }}>
                 {formatSchedule(reminder, actions.timeZone)}
-            </Typography>
+            </SspartText>
         </Box>
     );
     const time = <TimeLine reminder={reminder} timeZone={actions.timeZone} />;
@@ -569,21 +565,16 @@ function TimeLine({ reminder, timeZone }: { reminder: IReminder; timeZone: strin
     }
     return (
         <SspartTooltip title={formatAt(at, timeZone)} placement="top">
-            <Typography
-                component="span"
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                mono
+                truncate
                 sx={{
-                    fontSize: 12,
-                    fontFamily: MONO,
-                    color: COLOR.text.secondary,
-                    fontVariantNumeric: 'tabular-nums',
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    minWidth: 0
+                }}>
                 {text}
-            </Typography>
+            </SspartText>
         </SspartTooltip>
     );
 }
@@ -605,11 +596,11 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
             {isLoading ? (
                 <SspartSkeleton width="60%" />
             ) : isError ? (
-                <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>Could not load the fire log.</Typography>
+                <SspartText variant='caption' tone='error' as='p'>Could not load the fire log.</SspartText>
             ) : !data || data.length === 0 ? (
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No fires logged. Fires before the log existed aren&apos;t listed.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box
                     component="ol"
@@ -632,16 +623,9 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
                                 '&:last-of-type': { pb: 0 },
                             }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: COLOR.text.primary,
-                                    fontVariantNumeric: 'tabular-nums',
-                                }}
-                            >
+                            <SspartText variant='caption' mono as='p'>
                                 {formatAt(f.fired_at, timeZone)}
-                            </Typography>
+                            </SspartText>
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                                 <DeliveryChip channel="Push" status={f.push_status} />
                                 <DeliveryChip channel="External" status={f.external_status} />
@@ -704,14 +688,13 @@ function FailureReason({ reason }: { reason: string }) {
                 '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 2 },
             }}
         >
-            <Typography
-                component="span"
+            <SspartText
+                variant='caption2'
+                tone='error'
+                mono
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11,
-                    lineHeight: 1.5,
-                    color: COLOR.error.fg,
                     overflowWrap: 'anywhere',
+
                     ...(full
                         ? { display: 'block' }
                         : {
@@ -719,11 +702,10 @@ function FailureReason({ reason }: { reason: string }) {
                               WebkitLineClamp: 2,
                               WebkitBoxOrient: 'vertical',
                               overflow: 'hidden',
-                          }),
-                }}
-            >
+                          })
+                }}>
                 {reason}
-            </Typography>
+            </SspartText>
         </ButtonBase>
     );
 }

@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
 import { RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
-import { COLOR } from '../../theme/colors.js';
 import { INPUT_KIND_HINT, INPUT_KIND_LABEL } from './labels.js';
 import { WorkflowTriggerFields } from './WorkflowTriggerFields.js';
-
 import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     workflow: IWorkflow;
@@ -18,12 +17,15 @@ interface Props {
 
 export function SectionLabel({ children }: { children: string }) {
     return (
-        <Typography
+        <SspartText
             variant='caption'
-            sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.75 }}
-        >
+            tone='secondary'
+            sx={{
+                display: 'block',
+                mb: 0.75
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -137,9 +139,9 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
 
             <SspartSwitch
                 size='small'
-                label={<Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
+                label={<SspartText variant='body3'>
                     Active — starts runs from its trigger
-                </Typography>}
+                </SspartText>}
                 checked={wf.status === 'active'}
                 onChange={on => onChange({ status: on ? 'active' : 'inactive' })} />
 
@@ -148,14 +150,14 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
                 on this node said a checkout would appear, which read as the flag
                 being on the wrong step. */}
             {wf.use_worktree && wf.input_kind !== 'none' && (
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Starting a run checks out one worktree per repo on branch{' '}
                     <Box component="span" sx={{ fontFamily: 'mono' }}>
                         &lt;prefix&gt;/wf/&lt;item&gt;
                     </Box>
                     , shared by every step. Turn it off, or change what happens to it, on the{' '}
                     <strong>End</strong> step.
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IScratchPad } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
@@ -11,8 +10,9 @@ import { COLOR } from '../theme/colors.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { keyActivate } from '../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // P12 — Scratch Pad page. Tile-grid of free-form markdown notes that don't
 // belong to any project / agent / issue. The list is rendered as a
@@ -162,33 +162,30 @@ function TileCard({ tile, onOpen }: TileCardProps) {
                 },
             }}
         >
-            <Typography
+            <SspartText
+                variant='h6'
+                as='p'
                 sx={{
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: COLOR.text.primary,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {title}
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
                     flex: 1,
-                    fontSize: 13,
-                    color: COLOR.text.secondary,
                     whiteSpace: 'pre-wrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     display: '-webkit-box',
                     WebkitLineClamp: 5,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {preview || (
                     <Box
                         component="span"
@@ -197,16 +194,10 @@ function TileCard({ tile, onOpen }: TileCardProps) {
                         Empty tile. Click to start writing.
                     </Box>
                 )}
-            </Typography>
-            <Typography
-                sx={{
-                    fontSize: 11,
-                    color: COLOR.text.secondary,
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {updatedLabel}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

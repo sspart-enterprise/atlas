@@ -4,7 +4,6 @@ import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { RUNNER_PROBED_TOOLS, RunnerToolNameSchema } from '@atlas/shared';
 import { useProject, useUpdateProject } from '../../hooks/useProjects.js';
 import { useRunners } from '../../hooks/useRunners.js';
@@ -13,6 +12,7 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -33,12 +33,18 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
     const mine = (runners ?? []).filter((r) => !r.revoked_at);
     return (
         <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
+            <SspartText variant='h6' as='h2'>
                 Required tools
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25, mb: 1 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mt: 0.25,
+                    mb: 1
+                }}>
                 Tasks in this project only run on runners that have these. Runners report what they have on their page.
-            </Typography>
+            </SspartText>
             {update.error && (
                 <Box
                     sx={{

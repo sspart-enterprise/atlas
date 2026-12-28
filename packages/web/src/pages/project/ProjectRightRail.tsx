@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { InfoPanel, InfoRow, AgentChip } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -9,6 +8,7 @@ import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { formatSpan } from '../../utils/time.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId: string;
@@ -18,20 +18,11 @@ interface Props {
     onEditGuardrails?: () => void;
 }
 
-const MONO = '"JetBrains Mono", monospace';
-
 function MonoValue({ children }: { children: React.ReactNode }) {
     return (
-        <Typography
-            sx={{
-                fontSize: 12.5,
-                color: COLOR.text.primary,
-                fontFamily: MONO,
-                fontWeight: 500,
-            }}
-        >
+        <SspartText variant='caption' weight={500} mono as='p'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -72,11 +63,15 @@ function HealthPanel({ projectId }: { projectId: string }) {
                 )}
             </InfoRow>
             {caption && (
-                <Typography
-                    sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75, lineHeight: 1.5 }}
-                >
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.75
+                    }}>
                     {caption}
-                </Typography>
+                </SspartText>
             )}
         </InfoPanel>
     );
@@ -115,9 +110,9 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                 }
             >
                 {activeAgents.length === 0 ? (
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         No agents assigned to this project yet.
-                    </Typography>
+                    </SspartText>
                 ) : (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {activeAgents.map((w) => (
@@ -139,18 +134,16 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                                 <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
                                     <AgentChip agent={w} size="sm" showName layout="stacked" />
                                 </Box>
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone={runningAgentIds.has(w.id) ? 'success' : 'secondary'}
+                                    mono
+                                    as='p'
                                     sx={{
-                                        fontSize: 11,
-                                        color: runningAgentIds.has(w.id)
-                                            ? COLOR.success.text
-                                            : COLOR.text.secondary,
-                                        fontFamily: MONO,
-                                        flexShrink: 0,
-                                    }}
-                                >
+                                        flexShrink: 0
+                                    }}>
                                     {runningAgentIds.has(w.id) ? 'running' : 'idle'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ))}
                     </Box>
@@ -183,32 +176,39 @@ export const ProjectRightRail = memo(function ProjectRightRail({
                     </Box>
                 }
             >
-                <Typography
-                    sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.6, mb: 0.75 }}
-                >
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mb: 0.75
+                    }}>
                     Rules every agent must respect inside this project.
-                </Typography>
+                </SspartText>
                 {activeRuleTitles.length === 0 ? (
-                    <Typography
-                        sx={{ fontSize: 12, color: COLOR.text.secondary, fontStyle: 'italic' }}
-                    >
-                        No active rules.
-                    </Typography>
-                ) : (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 11.5,
-                            color: COLOR.text.secondary,
-                            fontFamily: MONO,
+                            fontStyle: 'italic'
+                        }}>
+                        No active rules.
+                    </SspartText>
+                ) : (
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
+                        sx={{
                             background: COLOR.neutral.bg,
                             borderRadius: '6px',
                             p: 1,
-                            whiteSpace: 'pre-wrap',
-                            lineHeight: 1.6,
-                        }}
-                    >
+                            whiteSpace: 'pre-wrap'
+                        }}>
                         {preview}
-                    </Typography>
+                    </SspartText>
                 )}
             </InfoPanel>
         </Box>

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     Bar,
     BarChart,
@@ -16,9 +15,10 @@ import { useAssistantUsage } from '../../hooks/useChat.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { AXIS_TICK, CHART_COLORS, LEGEND_PROPS, TOOLTIP_STYLE } from '../analytics/_chrome.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
-
 import { SspartSelect } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 // ADR 0052 — what the assistant costs: tokens per day, and per person with
 // dollars for Claude models (other providers show tokens only).
@@ -84,13 +84,11 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
             }
         >
             {data.length === 0 ? (
-                <Typography
-                    sx={{
-                        color: 'text.secondary',
-                    }}
+                <SspartText
+                    tone='secondary'
                 >
                     No assistant use in this period.
-                </Typography>
+                </SspartText>
             ) : (
                 <>
                     <Box sx={{ height: 220 }}>

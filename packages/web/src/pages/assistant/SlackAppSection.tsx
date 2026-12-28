@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useClearSlackApp, useSaveSlackApp, useSlackApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import Box from '@mui/material/Box';
-import { SspartAlert } from '@sspart/ui/feedback';
 
+import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // ADR 0052 — the org's Slack app: people DM it to talk to the assistant.
 // Socket Mode, so Atlas needs no public URL.
@@ -105,7 +105,7 @@ export function SlackAppSection() {
                         </SspartButton>
                     )}
                 </Stack>
-                <Typography variant='subtitle2' component='h6'>App manifest</Typography>
+                <SspartText variant='subtitle2' as='h6'>App manifest</SspartText>
                 <SspartTextField
                     multiline
                     minRows={4}

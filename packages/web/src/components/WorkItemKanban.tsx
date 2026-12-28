@@ -1,6 +1,5 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
 import {
     ISSUE_STATUSES,
@@ -18,6 +17,7 @@ import { STATUS_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 export interface KanbanItem {
     id: string;
@@ -80,25 +80,19 @@ function ColumnHeader({ status, count }: { status: IssueStatus; count: number })
                     flexShrink: 0,
                 }}
             />
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: COLOR.text.secondary,
                     flex: 1
-                }}
-            >
+                }}>
                 {STATUS_LABELS[status]}
-            </Typography>
-            <Typography
-                sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 11,
-                    color: COLOR.text.secondary,
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' mono as='p'>
                 {count}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -161,33 +155,24 @@ function Card({
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <KindIcon kind={item.kind} size={14} />
-                    <Typography
-                        sx={{
-                            fontFamily: '"JetBrains Mono", monospace',
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {item.shortId}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {item.status === 'in_progress' && <LiveDot />}
             </Box>
-            <Typography
+            <SspartText
+                variant='body3'
+                weight={500}
                 sx={{
-                    fontSize: 13,
-                    color: COLOR.text.primary,
-                    lineHeight: 1.4,
-                    fontWeight: 500,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
                     overflow: 'hidden',
-                    mb: 1,
-                }}
-            >
+                    mb: 1
+                }}>
                 {item.title}
-            </Typography>
+            </SspartText>
             {/* `minWidth: 0` lets AgentChip's inline-flex shrink below its
                 intrinsic content size, which is what activates the ellipsis
                 on long names like "PO Reviewer · Product Owner – Reviewer".
@@ -349,17 +334,17 @@ export function WorkItemKanban({
                                 </SspartButton>
                             )}
                             {list.length === 0 && (
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    align='center'
+                                    as='p'
                                     sx={{
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
                                         fontStyle: 'italic',
-                                        textAlign: 'center',
-                                        mt: 1,
-                                    }}
-                                >
+                                        mt: 1
+                                    }}>
                                     {isMobile ? 'No items' : 'Drop here'}
-                                </Typography>
+                                </SspartText>
                             )}
                             {status === 'done' && doneFooter}
                         </Box>

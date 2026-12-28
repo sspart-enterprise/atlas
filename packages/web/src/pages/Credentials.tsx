@@ -1,12 +1,10 @@
 import { Suspense, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useToast } from '../hooks/useToast.js';
 import { api } from '../api/api.js';
-import { COLOR } from '../theme/colors.js';
 import { CredentialsEmptyState } from './credentials/CredentialsEmptyState.js';
 import { CredentialsTable, daysUntilExpiry } from './credentials/CredentialsTable.js';
 import { type CredentialModalMode } from './credentials/CredentialModal.js';
@@ -24,6 +22,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function Credentials() {
     useSetPageTitle('Service credentials');
@@ -105,7 +105,7 @@ export function Credentials() {
                     ) : undefined
                 }
                 actions={
-                    <SspartButton tone='success' icon='plus' onClick={openAdd}>
+                    <SspartButton icon='plus' onClick={openAdd}>
                         Add credential
                     </SspartButton>
                 }
@@ -157,12 +157,10 @@ export function Credentials() {
                         Delete
                     </SspartButton>
                 </>}>
-                <Typography
-                    sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
-                >
+                <SspartText variant='body3' tone='secondary'>
                     This will not affect projects already cloned — but new clones using this
                     credential will fail until you replace it.
-                </Typography>
+                </SspartText>
             </SspartDialog>
 
             {/* Mobile: the add action is a FAB, like every other add page. */}

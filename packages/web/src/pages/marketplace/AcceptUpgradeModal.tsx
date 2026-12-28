@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceUpgradeDiff, MarketplaceUpgradeField } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { DiffViewer, JsonDiff } from '../../components/DiffViewer.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartCheckbox } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -130,14 +129,19 @@ export function AcceptUpgradeModal({
                 </SspartButton>
             </>}>
             {loading && (
-                <Typography sx={{ color: COLOR.text.secondary }}>Loading diff…</Typography>
+                <SspartText tone='secondary'>Loading diff…</SspartText>
             )}
-            {error && <Typography sx={{ color: COLOR.error.fg }}>{error}</Typography>}
+            {error && <SspartText tone='error'>{error}</SspartText>}
             {diff && (
                 <Box>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>Marketplace v{diff.marketplace_version}{' '}· your version v{diff.local_pulled_version ?? '?'}. Pick which fields to apply; your
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mb: 1.5
+                        }}>Marketplace v{diff.marketplace_version}{' '}· your version v{diff.local_pulled_version ?? '?'}. Pick which fields to apply; your
                                                     current values are kept for any field you leave unchecked.
-                                                </Typography>
+                                                </SspartText>
                     {FIELDS.map(({ key, label }) => {
                         const field = diff.fields[key];
                         if (!field.changed) return null;
@@ -146,8 +150,8 @@ export function AcceptUpgradeModal({
                             <Box key={key} sx={{ mb: 2 }}>
                                 <SspartCheckbox
                                     size='small'
-                                    label={<Typography sx={{ fontSize: 14, fontWeight: 500 }}>Apply{' '}{label}
-                                    </Typography>}
+                                    label={<SspartText weight={500}>Apply{' '}{label}
+                                    </SspartText>}
                                     checked={selected.has(key)}
                                     onChange={() => toggle(key)} />
                                 {isJson ? (
@@ -163,10 +167,10 @@ export function AcceptUpgradeModal({
                         );
                     })}
                     {FIELDS.every((f) => !diff.fields[f.key].changed) && (
-                        <Typography sx={{ color: COLOR.text.secondary, fontSize: 13 }}>
+                        <SspartText variant='body3' tone='secondary'>
                             The catalog version is identical to your local agent. You can
                             dismiss to clear the upgrade indicator.
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             )}

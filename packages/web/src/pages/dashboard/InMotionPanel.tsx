@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
@@ -9,10 +8,11 @@ import { InMotionRow } from './InMotionRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface IInMotionPanelProps {
     rows: QueueItem[];
@@ -129,14 +129,17 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                         }}>
                         <SspartIcon name='hourglass' size={48} />
                     </Box>
-                    <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.secondary, mb: 0.5 }}
-                    >
+                    <SspartText
+                        tone='secondary'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
                         No active work
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Assign a task to an agent to get things moving.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>

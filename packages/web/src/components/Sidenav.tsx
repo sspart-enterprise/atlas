@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
 import { COLOR } from '../theme/colors.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
@@ -13,9 +12,10 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // The artwork is 11 kB: loads after the shell paints.
 const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
@@ -250,16 +250,11 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     </Box>
                 </Box>
                 {!collapsed && (
-                    <Typography
-                        sx={{
-                            fontSize: 14,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            letterSpacing: '-0.01em',
-                        }}
+                    <SspartText
+                        weight={600}
                     >
                         Atlas
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
 
@@ -272,18 +267,18 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                 <Divider sx={{ borderColor: COLOR.border.base, my: 1 }} />
                             )
                         ) : (
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='tertiary'
+                                weight={500}
+                                as='p'
                                 sx={{
-                                    fontSize: 11,
-                                    fontWeight: 500,
-                                    color: COLOR.text.tertiary,
                                     py: 1.5,
                                     px: 1,
                                     display: 'block'
-                                }}
-                            >
+                                }}>
                                 {group.group}
-                            </Typography>
+                            </SspartText>
                         )}
 
                         {group.items.map((item) => {
@@ -386,17 +381,16 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                         )}
                                         {!collapsed && (
                                             <>
-                                                <Typography
+                                                <SspartText
+                                                    variant='body3'
                                                     sx={{
                                                         ml: 1.5,
                                                         flex: 1,
-                                                        fontSize: 13,
                                                         fontWeight: 'inherit',
-                                                        color: 'inherit',
-                                                    }}
-                                                >
+                                                        color: 'inherit'
+                                                    }}>
                                                     {item.label}
-                                                </Typography>
+                                                </SspartText>
 
                                                 {count !== undefined &&
                                                     (() => {

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -120,38 +120,31 @@ export function NotificationCard({
         >
             <Box sx={{ width: 32, height: 32 }}>{icon}</Box>
             <Box sx={{ minWidth: 0 }}>
-                <Typography
-                    component="div"
+                <SspartText
+                    weight={600}
+                    truncate
+                    as='div'
                     sx={{
                         minHeight: 22,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        lineHeight: 1.4,
+
                         // Line up with the 32px icon tile's centre.
-                        pt: 0.125,
-                        color: COLOR.text.primary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        pt: 0.125
+                    }}>
                     {title}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
                         mt: 0.25,
-                        fontSize: 13,
-                        lineHeight: 1.45,
-                        color: COLOR.text.secondary,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
                         overflow: 'hidden',
-                        overflowWrap: 'anywhere',
-                    }}
-                >
+                        overflowWrap: 'anywhere'
+                    }}>
                     {message}
-                </Typography>
+                </SspartText>
                 {/* The status gets its own line (chip + detail), so it never squeezes the
                     title and "sends 08:00" is never ellipsised away with the meta. */}
                 {chip && (
@@ -182,35 +175,29 @@ export function NotificationCard({
                         )}
                     </Box>
                 )}
-                <Typography
-                    component="div"
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='div'
                     sx={{
-                        mt: 0.5,
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        lineHeight: 1.4,
-                        color: COLOR.text.secondary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        mt: 0.5
+                    }}>
                     {meta}
-                </Typography>
+                </SspartText>
                 {alert && (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone={alertMuted ? 'secondary' : 'error'}
+                        mono
+                        truncate
+                        as='p'
                         sx={{
-                            mt: 0.25,
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: alertMuted ? COLOR.text.secondary : COLOR.error.fg,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         {alert}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box sx={{ width: 40, display: 'flex', justifyContent: 'center', mt: -0.5 }}>

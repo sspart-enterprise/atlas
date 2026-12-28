@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { GUARDRAIL_SEVERITIES, GUARDRAIL_SEVERITY_META } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -10,12 +10,16 @@ export function GuardrailRightRail() {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <RailCard title="How rules apply">
-                <Typography
-                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 1, lineHeight: 1.55 }}
-                >
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mb: 1
+                    }}>
                     Each rule is merged into the agent prompt as a numbered checklist. Agents must
                     check off violations before producing output.
-                </Typography>
+                </SspartText>
                 {/* Always-dark "terminal" code block — both light and dark
                     themes show the same fixed dark surface so the example
                     reads as a markdown/config snippet, not as theme chrome.
@@ -63,15 +67,9 @@ export function GuardrailRightRail() {
                             }}
                         >
                             <GuardrailSeverityChip severity={sev} />
-                            <Typography
-                                sx={{
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    lineHeight: 1.5,
-                                }}
-                            >
+                            <SspartText variant='caption2' tone='secondary' as='p'>
                                 {GUARDRAIL_SEVERITY_META[sev].description}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ))}
                 </Box>
@@ -95,16 +93,16 @@ function RailCard({ title, children }: { title: string; children: React.ReactNod
                 p: 1.5,
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={600}
+                as='p'
                 sx={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary,
                     mb: 1
-                }}
-            >
+                }}>
                 {title}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -121,19 +119,12 @@ function Row({ label, value }: { label: string; value: string }) {
                 mb: 0.375,
             }}
         >
-            <Typography
-                sx={{
-                    fontFamily: MONO,
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary
-                }}
-            >
+            <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
                 {label}
-            </Typography>
-            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.primary }}>
+            </SspartText>
+            <SspartText variant='caption' mono as='p'>
                 {value}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

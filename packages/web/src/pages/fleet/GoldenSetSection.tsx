@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { EvalAgentScore, EvalScorecard, EvalTotals } from '../../api/types.js';
-
 import { useEvalScorecard, useEvalScorecards } from '../../hooks/useEvalScorecards.js';
+
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatDate, formatSpan } from '../../utils/time.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 // Golden-set scorecards on Fleet performance (ADR 0023). Hidden, not greyed:
 // nothing renders while loading, on any error (a non-admin's 403 included) or
@@ -117,12 +117,19 @@ export function GoldenSetSection() {
     const fixtures = Math.max(0, ...data.map((s) => s.totals.fixtures_checked ?? 0));
     return (
         <Box component="section" sx={{ mt: 3 }}>
-            <Typography variant='subtitle2' sx={{ mb: 0.25 }} component='h4'>
+            <SspartText variant='subtitle2' as='h4' sx={{
+                mb: 0.25
+            }}>
                 Golden set
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 {`Atlas's own golden set: ${fixtures ? `${fixtures} fixture Tasks` : 'fixture Tasks'} run through the delivery workflow on sandbox repos. The numbers are comparable across Atlas versions and models. They are not a public benchmark.`}
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     background: COLOR.bg.elevated,
@@ -156,9 +163,14 @@ export function GoldenSetSection() {
                                         {s.label || DASH}
                                     </SspartButton>
                                     {s.source === 'import' && (
-                                        <Typography component="span" sx={{ fontSize: 11, color: COLOR.text.secondary, ml: 0.5 }}>
+                                        <SspartText
+                                            variant='caption2'
+                                            tone='secondary'
+                                            sx={{
+                                                ml: 0.5
+                                            }}>
                                             imported
-                                        </Typography>
+                                        </SspartText>
                                     )}
                                 </>
                             ),

@@ -1,6 +1,5 @@
 import { useState, useRef } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProject } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import {
@@ -10,9 +9,10 @@ import {
     type StatusFilter,
     TYPE_LABEL,
 } from './searchViewModel.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -303,14 +303,18 @@ export function SearchFilterBuilder({
                             }} />
                     </Box>
                     <Box>
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             Pill builder
-                        </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: 0.125 }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.125
+                            }}>
                             Click any pill to edit · drag to reorder · X to remove
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             </Box>
@@ -331,28 +335,23 @@ export function SearchFilterBuilder({
                         sx={{ cursor: 'pointer' }}
                     >
                         <PillContainer color={p.color} onRemove={p.onRemove}>
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption2'
+                                weight={600}
+                                mono
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11.5,
-                                    color: p.color,
-                                    fontWeight: 600,
-                                }}
-                            >
+                                    color: p.color
+                                }}>
                                 {p.label}:
-                            </Typography>
-                            <Typography
-                                component="span"
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                mono
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11.5,
-                                    color: COLOR.text.primary,
-                                    ml: 0.25,
-                                }}
-                            >
+                                    ml: 0.25
+                                }}>
                                 {p.value}
-                            </Typography>
+                            </SspartText>
                         </PillContainer>
                     </Box>
                 ))}
@@ -427,7 +426,7 @@ export function SearchFilterBuilder({
                     style={{
                         color: COLOR.text.secondary
                     }} />
-                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     Showing{' '}
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultCount} result{resultCount === 1 ? '' : 's'}
@@ -436,7 +435,7 @@ export function SearchFilterBuilder({
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultTypeCount} type{resultTypeCount === 1 ? '' : 's'}
                     </Box>
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );

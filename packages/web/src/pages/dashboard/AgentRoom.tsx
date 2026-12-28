@@ -3,7 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { LABEL_COLORS } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
@@ -12,8 +11,9 @@ import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { useSspartMode } from '@sspart/ui/theme';
 import { CATEGORIES } from './categories.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface IAgentRoomProps {
     agents: AgentSummary[];
@@ -756,19 +756,24 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     size="small"
                     {...{ component: RouterLink, to: '/agents' }} />
             </Box>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+            <SspartText variant='body3' tone='secondary'>
                 {busy.size > 0 ? `${busy.size} working, ` : ''}
                 {active.length} active
-            </Typography>
+            </SspartText>
 
             {active.length === 0 ? (
-                <Typography sx={{ mt: 2, fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mt: 2
+                    }}>
                     No active agents.{' '}
                     <Link component={RouterLink} to="/agents/marketplace" underline="hover">
                         Install agents from the Marketplace
                     </Link>
                     .
-                </Typography>
+                </SspartText>
             ) : (
                 <Box
                     ref={roomRef}
@@ -876,34 +881,37 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         />
                     )}
                     {caption && (
-                        <Typography
+                        <SspartText
                             key={action}
-                            role="status"
+                            weight={700}
                             sx={{
                                 position: 'absolute',
+
                                 // Just below the wall: clear of the whiteboard, and
                                 // near the button that started it — a phone shows
                                 // the top of the hall, not always its bottom.
                                 top: `calc(${WALL * 100}% + 12px)`,
+
                                 left: '50%',
                                 zIndex: 3001,
                                 pointerEvents: 'none',
                                 fontSize: { xs: 18, md: 24 },
-                                fontWeight: 800,
-                                letterSpacing: '-0.01em',
+
                                 // White with a dark outline, in both themes: it reads
                                 // on any floor, robot or lighting, and survives
                                 // browsers that recolour pages in dark mode (theme
                                 // colours alone vanished on some Android phones).
                                 color: '#FFFFFF',
+
                                 textShadow:
                                     '1px 1px 0 #0F172A, -1px 1px 0 #0F172A, 1px -1px 0 #0F172A, -1px -1px 0 #0F172A, 0 2px 0 #0F172A, 0 3px 10px rgba(0,0,0,.45)',
+
                                 whiteSpace: 'nowrap',
-                                animation: `atlas-hall-caption ${ACTION_MS}ms ease-out forwards`,
+                                animation: `atlas-hall-caption ${ACTION_MS}ms ease-out forwards`
                             }}
-                        >
+                            role="status">
                             {caption}
-                        </Typography>
+                        </SspartText>
                     )}
 
                     {shown.map((agent, i) => {
@@ -1008,10 +1016,10 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                         z
                                     </Box>
                                 )}
-                                <Typography
-                                    component="span"
-                                    className="bot-name"
-                                    noWrap
+                                <SspartText
+                                    variant='caption2'
+                                    weight={600}
+                                    truncate
                                     sx={{
                                         position: 'absolute',
                                         bottom: '100%',
@@ -1021,16 +1029,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                         borderRadius: '4px',
                                         bgcolor: 'background.paper',
                                         boxShadow: COLOR.shadow.xs,
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        color: COLOR.text.primary,
                                         opacity: 0,
                                         transition: 'opacity 120ms',
-                                        pointerEvents: 'none',
+                                        pointerEvents: 'none'
                                     }}
-                                >
+                                    className="bot-name">
                                     {agent.name}
-                                </Typography>
+                                </SspartText>
                             </Link>
                         );
                     })}

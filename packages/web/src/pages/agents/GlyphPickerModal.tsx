@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
-import { SspartButton } from '@sspart/ui/button';
 
+import { SspartButton } from '@sspart/ui/button';
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // The stored names; `theme/icons.ts` says how each is drawn.
 const GLYPHS: ReadonlyArray<{ icon: string; label: string }> = [
@@ -88,9 +88,15 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5
+                }}>
                 The glyph appears on this agent&apos;s avatar, card, and chip across the app.
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     display: 'grid',
@@ -140,21 +146,20 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                                         ? agent.accent_color
                                         : COLOR.text.secondary
                                 }} />
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                align='center'
+                                as='p'
                                 sx={{
-                                    fontSize: 10.5,
-                                    color: COLOR.text.secondary,
-                                    textAlign: 'center',
-                                    lineHeight: 1.2,
                                     display: '-webkit-box',
                                     WebkitLineClamp: 2,
                                     WebkitBoxOrient: 'vertical',
                                     overflow: 'hidden',
-                                    width: '100%',
-                                }}
-                            >
+                                    width: '100%'
+                                }}>
                                 {g.label}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     );
                 })}

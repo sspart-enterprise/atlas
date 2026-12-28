@@ -1,15 +1,14 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile } from '@atlas/shared';
 import { MOTION } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartCheckbox } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -55,9 +54,9 @@ export function DiffFileList({
     if (files.length === 0) {
         return (
             <Box sx={{ p: 1.5 }}>
-                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No changes in this view.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -76,9 +75,9 @@ export function DiffFileList({
                         flexShrink: 0,
                     }}
                 >
-                    <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
+                    <SspartText variant='caption2' tone='secondary'>
                         {files.filter((f) => selected[f.path]).length} of {files.length} selected
-                    </Typography>
+                    </SspartText>
                     <SspartButton
                         tone='neutral'
                         variant='ghost'
@@ -131,34 +130,30 @@ export function DiffFileList({
                                 </Box>
                             )}
                             <SspartTooltip title={describeStatus(f.status)}>
-                                <Typography
+                                <SspartText
                                     variant='caption2'
+                                    weight={700}
+                                    mono
+                                    align='center'
                                     sx={{
-                                        fontFamily: font.mono,
-                                        fontWeight: 700,
                                         color: statusColor(f.status),
                                         width: 14,
-                                        flexShrink: 0,
-                                        textAlign: 'center',
-                                    }}
-                                >
+                                        flexShrink: 0
+                                    }}>
                                     {statusLetter(f.status)}
-                                </Typography>
+                                </SspartText>
                             </SspartTooltip>
                             <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography
+                                <SspartText
                                     variant='caption2'
+                                    mono
+                                    truncate
+                                    align='left'
                                     sx={{
-                                        fontFamily: font.mono,
                                         display: 'block',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        direction: 'rtl',
-                                        textAlign: 'left',
+                                        direction: 'rtl'
                                     }}
-                                    title={f.old_path ? `${f.old_path} → ${f.path}` : f.path}
-                                >
+                                    title={f.old_path ? `${f.old_path} → ${f.path}` : f.path}>
                                     {/* `rtl` above puts the ellipsis on the left, so a long
                                         path keeps its file name. The path itself must stay an
                                         isolated LTR run, or the bidi algorithm moves leading
@@ -172,33 +167,27 @@ export function DiffFileList({
                                             {base}
                                         </Box>
                                     </bdi>
-                                </Typography>
+                                </SspartText>
                                 {f.old_path && (
-                                    <Typography
+                                    <SspartText
                                         variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        truncate
                                         sx={{
-                                            display: 'block',
-                                            color: COLOR.text.secondary,
-                                            fontFamily: font.mono,
-                                            fontSize: 10,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                            display: 'block'
+                                        }}>
                                         ← {f.old_path}
-                                    </Typography>
+                                    </SspartText>
                                 )}
                             </Box>
-                            <Typography
+                            <SspartText
                                 variant='caption2'
+                                tone='secondary'
+                                mono
                                 sx={{
-                                    fontFamily: font.mono,
-                                    fontSize: 10,
-                                    flexShrink: 0,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                                    flexShrink: 0
+                                }}>
                                 {f.binary ? (
                                     'bin'
                                 ) : (
@@ -217,18 +206,21 @@ export function DiffFileList({
                                         </Box>
                                     </>
                                 )}
-                            </Typography>
+                            </SspartText>
                         </Stack>
                     );
                 })}
 
                 {truncated && (
-                    <Typography
+                    <SspartText
                         variant='caption2'
-                        sx={{ display: 'block', p: 0.75, color: COLOR.warning.text }}
-                    >
+                        tone='warning'
+                        sx={{
+                            display: 'block',
+                            p: 0.75
+                        }}>
                         Showing {files.length} of {totalFiles} changed files.
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
         </Stack>

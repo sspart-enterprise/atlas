@@ -1,7 +1,6 @@
 import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import {
@@ -37,6 +36,9 @@ import { SspartBadge } from '@sspart/ui/data';
 
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+
+import { SspartText } from '@sspart/ui/layout';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -97,16 +99,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
+                    <SspartText
+                        variant='h6'
+                        as='p'
                         sx={{
-                            fontSize: 16,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 0.5,
-                        }}
-                    >
+                            gap: 0.5
+                        }}>
                         <SspartIcon
                             name='code'
                             size={20}
@@ -114,12 +114,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 color: COLOR.brand.fg
                             }} />
                         Repositories
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         A Task works on the repos it picks; each gets its own checkout on the
                         Task&apos;s branch. Every repo carries its own branch, credential and setup
                         scripts — the scripts live on the Setup tab.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
                     <Box
@@ -151,12 +156,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
 
             {repos?.length === 0 && (
                 <Box sx={{ py: 2.5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText weight={600}>
                         No repos yet
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Add a repo to give this project&apos;s Tasks something to check out.
-                    </Typography>
+                    </SspartText>
                 </Box>
             )}
 
@@ -177,27 +187,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
                         <Box
                             sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={600} mono>
                                 {repo.name}
-                            </Typography>
+                            </SspartText>
                             <SspartBadge>{repo.default_branch}</SspartBadge>
                             {repo.max_concurrent_tasks > 1 && (
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     up to {repo.max_concurrent_tasks} Tasks at once
-                                </Typography>
+                                </SspartText>
                             )}
                             <CloneStatusChip status={repo.clone_status} />
                             {repo.provider === 'generic' && <GenericGitChip />}
@@ -433,9 +430,15 @@ function EditRepoDialog({
                     max={10}
                     step={1} />
             </Box>
-            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 1 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 1
+                }}>
                 This repo&apos;s setup scripts live on the Setup tab.
-            </Typography>
+            </SspartText>
             {update.isError && (
                 <Box
                     sx={{

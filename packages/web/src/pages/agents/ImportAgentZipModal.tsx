@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -8,10 +7,11 @@ import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -95,11 +95,16 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                     {uploading ? 'Importing…' : slugTaken ? 'Import at new slug' : 'Import'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1.5
+                }}>
                 Upload an agent bundle (manifest.json + prompt.md + memory.md +
                 checklists.json). The imported agent is fully owned locally — no link to the
                 marketplace, no upgrade tracking.
-            </Typography>
+            </SspartText>
             <Box
                 onClick={() => fileRef.current?.click()}
                 {...keyActivate(() => fileRef.current?.click())}
@@ -120,9 +125,9 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                         color: COLOR.text.secondary,
                         marginBottom: 4
                     }} />
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     {file ? file.name : 'Click to choose a .zip file'}
-                </Typography>
+                </SspartText>
             </Box>
             <input
                 ref={fileRef}
@@ -141,15 +146,14 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                         mb: 1,
                     }}
                 >
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='warning'
+                        weight={500}
                         sx={{
-                            fontSize: 13,
-                            color: COLOR.warning.text,
-                            fontWeight: 500,
-                            mb: 1,
-                        }}
-                    >
-                        <code>{slugTaken.conflictingId}</code>{' '}is already in use locally. Pick a different slug — your existing agent stays untouched.</Typography>
+                            mb: 1
+                        }}>
+                        <code>{slugTaken.conflictingId}</code>{' '}is already in use locally. Pick a different slug — your existing agent stays untouched.</SspartText>
                     <SspartTextField label="New slug" value={agentId} autoFocus onChange={setAgentId} />
                 </Box>
             ) : (
@@ -162,9 +166,15 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                 </Box>
             )}
             {error && (
-                <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 1 }}>
+                <SspartText
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        mt: 1
+                    }}>
                     {error}
-                </Typography>
+                </SspartText>
             )}
         </SspartDialog>
     );

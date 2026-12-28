@@ -3,15 +3,14 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { FormHeading } from '../../components/FormHeading.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import type { DashboardPipelines } from '../../api/types.js';
 import { pipelineView } from './pipeline.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface ILivePipelinesProps {
     pipelines: DashboardPipelines | undefined;
@@ -73,18 +72,24 @@ function RunLine({
                 >
                     {run.item_title ?? run.workflow_name}
                 </Link>
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        flexShrink: 0,
-                        fontFamily: font.mono,
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {elapsed(run.started_at, now)}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ mt: 0.25, fontSize: 12, color: COLOR.text.secondary }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.25
+                }}>
                 {run.workflow_name}
                 {run.loop_count > 0
                     ? `, ${run.loop_count} ${run.loop_count === 1 ? 'retry' : 'retries'}`
@@ -95,7 +100,7 @@ function RunLine({
                         Needs you{run.park_reason ? `: ${run.park_reason}` : ''}
                     </Box>
                 ) : null}
-            </Typography>
+            </SspartText>
 
             {/* The route map: one column per main-line step. Each cell draws
                 its half of the line on either side of its station, so the
@@ -185,26 +190,23 @@ function RunLine({
                                     />
                                 )}
                             </Box>
-                            <Typography
+                            <SspartText
+                                tone={current ? 'primary' : done ? 'secondary' : 'secondary'}
+                                weight={current ? 700 : 400}
+                                align='center'
                                 sx={{
                                     // Long lines only name the current stop.
                                     display: {
                                         xs: current ? 'block' : 'none',
                                         md: current || stations.length <= 12 ? 'block' : 'none',
                                     },
+
                                     mt: 1,
                                     px: 0.25,
                                     maxWidth: '100%',
-                                    textAlign: 'center',
                                     fontSize: current ? 12 : 11,
-                                    lineHeight: 1.3,
-                                    fontWeight: current ? 700 : 400,
-                                    color: current
-                                        ? COLOR.text.primary
-                                        : done
-                                          ? COLOR.text.secondary
-                                          : COLOR.text.secondary,
                                     overflow: 'hidden',
+
                                     // Narrow cells can't hold the current name:
                                     // let it overflow its column, centred.
                                     ...(current && {
@@ -217,20 +219,25 @@ function RunLine({
                                                 : i === stations.length - 1
                                                   ? 'flex-end'
                                                   : 'center',
-                                    }),
-                                }}
-                            >
+                                    })
+                                }}>
                                 {s.label}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     );
                 })}
             </Box>
 
             {(detour || !here) && (
-                <Typography sx={{ mt: 1.5, fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 1.5
+                    }}>
                     {here ? `Fixing with ${detour}, then back to ${here.label}` : 'Starting up'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -388,9 +395,9 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                         <FormHeading>Running now</FormHeading>
                     </Box>
                     {live.length > 0 && (
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' tone='secondary'>
                             {live.length} {live.length === 1 ? 'task' : 'tasks'}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 <Link
@@ -406,15 +413,22 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
             {live.length === 0 ? (
                 <Box sx={{ mt: 2.5, textAlign: 'center' }}>
                     <IdleLine animate={!reduceMotion} />
-                    <Typography
-                        sx={{ mt: 2, fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}
-                    >
+                    <SspartText
+                        weight={600}
+                        sx={{
+                            mt: 2
+                        }}>
                         Nothing is running.
-                    </Typography>
-                    <Typography sx={{ mt: 0.5, fontSize: 13, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         Tasks you queue for a workflow show up here, step by step, as they move
                         through it.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, mt: 0.5 }}>
@@ -431,15 +445,14 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
             )}
 
             {(queued.length > 0 || unassigned > 0) && (
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
                         mt: 2,
                         pt: 2,
-                        borderTop: `1px solid ${COLOR.border.base}`,
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                        borderTop: `1px solid ${COLOR.border.base}`
+                    }}>
                     {queued.length > 0 && (
                         <>
                             Up next:{' '}
@@ -461,7 +474,7 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                     {unassigned > 0 &&
                         // Drafts count too (a Jira source with no workflow leaves its Task a draft): not "ready".
                         `${unassigned} ${unassigned === 1 ? 'task has' : 'tasks have'} no workflow.`}
-                </Typography>
+                </SspartText>
             )}
         </Paper>
     );

@@ -1,9 +1,9 @@
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { WorkflowTriggerFields } from './WorkflowTriggerFields.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -29,11 +29,15 @@ export function WorkflowScheduleDialog({ open, workflow, onChange, onClose }: Pr
             actions={<SspartButton onClick={onClose}>
                 Done
             </SspartButton>}>
-            <Typography sx={{ fontSize: 13, mb: 1.5 }}>
+            <SspartText
+                variant='body3'
+                sx={{
+                    mb: 1.5
+                }}>
                 A scheduled run takes the Tasks that were ready at its last fire, up to
                 its Tasks-in-parallel limit; later ones wait for the next fire. On item
                 ready starts a Task as soon as it becomes ready, if a slot is free.
-            </Typography>
+            </SspartText>
             <WorkflowTriggerFields workflow={workflow} onChange={onChange} />
         </SspartDialog>
     );

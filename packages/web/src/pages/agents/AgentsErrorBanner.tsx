@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     onRetry: () => void;
@@ -35,15 +35,18 @@ export function AgentsErrorBanner({ onRetry }: Props) {
                 <SspartIcon name='warning' size={20} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                    sx={{ fontSize: 13.5, fontWeight: 600, color: COLOR.text.primary, mb: 0.125 }}
-                >
+                <SspartText
+                    variant='body3'
+                    weight={600}
+                    sx={{
+                        mb: 0.125
+                    }}>
                     Couldn&apos;t load agent statuses
-                </Typography>
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.55 }}>
+                </SspartText>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     The runtime queue is unreachable. Cards below show config from disk, but live
                     status, queue depth, and last-run times are stale.
-                </Typography>
+                </SspartText>
             </Box>
             <SspartButton
                 tone='neutral'

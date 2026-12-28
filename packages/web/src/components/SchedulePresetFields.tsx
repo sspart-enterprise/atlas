@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { SchedulePreset } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const PRESETS: Array<{ value: SchedulePreset; label: string; sub: string }> = [
     { value: 'hourly', label: 'Every hour', sub: 'on the hour' },
@@ -47,30 +47,25 @@ export function SelectableCard({ title, sub, selected, onClick }: SelectableCard
                 },
             }}
         >
-            <Typography
-                component="span"
+            <SspartText
+                variant='body3'
+                tone={selected ? 'brand' : 'primary'}
+                weight={600}
+                as='span'
                 sx={{
-                    display: 'block',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: selected ? COLOR.brand.fg : COLOR.text.primary,
-                    lineHeight: 1.2,
-                }}
-            >
+                    display: 'block'
+                }}>
                 {title}
-            </Typography>
-            <Typography
-                component="span"
+            </SspartText>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
                 sx={{
                     display: 'block',
-                    fontSize: 11,
-                    color: COLOR.text.secondary,
-                    mt: 0.25,
-                    lineHeight: 1.3,
-                }}
-            >
+                    mt: 0.25
+                }}>
                 {sub}
-            </Typography>
+            </SspartText>
         </ButtonBase>
     );
 }

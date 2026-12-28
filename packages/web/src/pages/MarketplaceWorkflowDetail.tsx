@@ -1,7 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -40,12 +39,13 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
-
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -247,9 +247,9 @@ export function MarketplaceWorkflowDetail() {
     if (isError || !view) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Typography sx={{ color: COLOR.error.fg }}>
+                <SspartText tone='error'>
                     Marketplace workflow not found.
-                </Typography>
+                </SspartText>
                 <Box
                     sx={{
                         mt: 1
@@ -288,9 +288,12 @@ export function MarketplaceWorkflowDetail() {
                 </Box>
                 {/* Real basis so the actions wrap below on a phone. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography variant='h3' sx={{ ...PAGE_TITLE_SX, mb: 0.5 }} component='h1'>
+                    <SspartText variant='h3' as='h1' sx={{
+                        ...PAGE_TITLE_SX,
+                        mb: 0.5
+                    }}>
                         {view.name}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                         <SspartBadge>{INPUT_KIND_LABEL[view.delivery.input_kind]}</SspartBadge>
                         <SspartBadge variant='outline'>{TRIGGER_LABEL[view.delivery.trigger]}</SspartBadge>
@@ -317,9 +320,13 @@ export function MarketplaceWorkflowDetail() {
             </Box>
 
             {view.description && (
-                <Typography sx={{ fontSize: 14, color: COLOR.text.secondary, maxWidth: 820 }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        maxWidth: 820
+                    }}>
                     {view.description}
-                </Typography>
+                </SspartText>
             )}
 
             <Box
@@ -345,7 +352,7 @@ export function MarketplaceWorkflowDetail() {
                     </Suspense>
                 </Box>
                 <Box>
-                    <Typography sx={SECTION_LABEL_SX}>Agents</Typography>
+                    <SspartText sx={SECTION_LABEL_SX}>Agents</SspartText>
                     {missingCliAgents.length > 0 && missingCliAgents[0] && (
                         <Box
                             sx={{
@@ -391,29 +398,27 @@ export function MarketplaceWorkflowDetail() {
                                             COLOR.border.control,
                                     }}
                                 />
-                                <Typography
+                                <SspartText
+                                    variant='body3'
                                     sx={{
-                                        fontSize: 13,
-                                        color: COLOR.text.primary,
                                         flex: 1,
-                                        minWidth: 0,
-                                    }}
-                                >
+                                        minWidth: 0
+                                    }}>
                                     {agentLabel(id, namesById)}
-                                </Typography>
-                                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                                </SspartText>
+                                <SspartText variant='caption2' tone='secondary' as='p'>
                                     {installedById.has(id)
                                         ? 'Installed'
                                         : publishedId
                                           ? 'Installs with this workflow'
                                           : 'Installs from the marketplace'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ))}
                     </Box>
                     {view.subs.length > 0 && (
                         <Box sx={{ mt: 2.5 }}>
-                            <Typography sx={SECTION_LABEL_SX}>Sub-workflows</Typography>
+                            <SspartText sx={SECTION_LABEL_SX}>Sub-workflows</SspartText>
                             {view.subs.map((s) =>
                                 s.to ? (
                                     <Box
@@ -430,19 +435,27 @@ export function MarketplaceWorkflowDetail() {
                                         </SspartButton>
                                     </Box>
                                 ) : (
-                                    <Typography
+                                    <SspartText
                                         key={s.ref}
-                                        sx={{ fontSize: 13, color: COLOR.text.primary, py: 0.25 }}
-                                    >
+                                        variant='body3'
+                                        sx={{
+                                            py: 0.25
+                                        }}>
                                         {s.name}
-                                    </Typography>
+                                    </SspartText>
                                 )
                             )}
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.5
+                                }}>
                                 {publishedId
                                     ? 'Created with this workflow.'
                                     : 'Created with this workflow unless the project already has them.'}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                 </Box>

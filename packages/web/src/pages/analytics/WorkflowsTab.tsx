@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { AnalyticsWindow, IAnalyticsWorkflows } from '@atlas/shared';
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
@@ -13,6 +12,7 @@ import { RowLink } from '../../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const pctTick = (v: number) => `${v}%`;
 
@@ -22,10 +22,10 @@ function AgentDotTooltip({ active, payload }: { active?: boolean; payload?: Arra
     if (!p) return null;
     return (
         <Box sx={{ ...TOOLTIP_STYLE.contentStyle, px: 0.75, py: 0.5 }}>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.text.primary }}>{p.name}</Typography>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+            <SspartText variant='caption' weight={600} as='p'>{p.name}</SspartText>
+            <SspartText variant='caption' tone='secondary' as='p'>
                 {formatCostUsd(p.cost)} a step · {p.applied}% applied first time · {p.steps} steps
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -200,7 +200,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
             <Card>
                 <ChartTitle title="Workflows" sub="Each workflow's runs started in this window. Duration is the median of completed runs; loops and gate rounds are averages per run." />
                 {w.by_workflow.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No workflow ran in this window.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No workflow ran in this window.</SspartText>
                 ) : (
                     <SspartSimpleTable
                         label="Workflows compared"
@@ -256,7 +256,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                     ))}
                 </Box>
                 {w.agents.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No agent took a workflow step in this window.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No agent took a workflow step in this window.</SspartText>
                 ) : (
                     <SspartSimpleTable
                         label="Agents compared"

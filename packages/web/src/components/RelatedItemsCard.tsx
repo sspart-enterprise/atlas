@@ -1,6 +1,5 @@
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type {
     ExternalCiState,
@@ -24,15 +23,16 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
-
 import type { AgentSummary } from '../api/types.js';
+
 import { safeHref } from '../utils/safeHref.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
 
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Opens only from Add PR link: kept out of the detail pages' first-visit bundle.
 const AddPrLinkDialog = lazyNamed(() => import('./AddPrLinkDialog.js'), 'AddPrLinkDialog');
@@ -305,26 +305,20 @@ export function RelatedItemsCard({
                         pb: 0.25,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary
-                        }}
-                    >
+                    <SspartText variant='caption' tone='secondary' weight={600} as='p'>
                         Tested by
-                    </Typography>
+                    </SspartText>
                     {addTestLinkButton}
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     No test links yet.
-                </Typography>
+                </SspartText>
             </Box>
         );
     } else if (testedByRows.length > 0) {
@@ -370,15 +364,9 @@ export function RelatedItemsCard({
                     pb: 0.25,
                 }}
             >
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' weight={600} as='p'>
                     Pull Requests
-                </Typography>
+                </SspartText>
                 {onOpenPicker && (
                     <SspartButton
                         variant='ghost'
@@ -390,15 +378,15 @@ export function RelatedItemsCard({
                 )}
             </Box>
             {extLinks.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     No pull requests linked yet.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                     {extLinks.map((l) => (
@@ -414,17 +402,15 @@ export function RelatedItemsCard({
                                 '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                weight={600}
                                 sx={{
-                                    fontSize: 12,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary,
-                                    minWidth: 48,
-                                }}
-                            >
+                                    minWidth: 48
+                                }}>
                                 {l.external_ref ? `#${l.external_ref}` : 'PR'}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 component="a"
                                 href={safeHref(l.url)}
@@ -486,16 +472,16 @@ export function RelatedItemsCard({
         <>
             {trackerSections.map(({ label, links: trackerLinks }) => (
                 <Box key={label} sx={{ mb: 1.5 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             pb: 0.25
-                        }}
-                    >
+                        }}>
                         {label}
-                    </Typography>
+                    </SspartText>
                     {trackerLinks.map((l) => (
                         <Box
                             key={l.id}

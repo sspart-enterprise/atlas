@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
 import { useMarketplaceAgentFull } from '../../hooks/useMarketplace.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -58,11 +58,16 @@ export function AddFromMarketplaceModal({
                     {busy ? 'Adding…' : isRename ? 'Install at new slug' : 'Add to my agents'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1.5
+                }}>
                 A fresh copy of the catalog entry will be created in your local agents. You can
                 edit prompts, settings, and checklists after install — your changes never go
                 back to the marketplace.
-            </Typography>
+            </SspartText>
             <InstallHints agentId={agent.id} />
             {isRename ? (
                 <Box
@@ -74,15 +79,14 @@ export function AddFromMarketplaceModal({
                         mb: 1.5,
                     }}
                 >
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='warning'
+                        weight={500}
                         sx={{
-                            fontSize: 13,
-                            color: COLOR.warning.text,
-                            fontWeight: 500,
-                            mb: 1,
-                        }}
-                    >
-                        <code>{slugTaken!.conflictingId}</code>{' '}is already in use locally (likely a previously-installed or detached copy). Pick a different slug for this fresh copy — the existing local agent stays untouched.</Typography>
+                            mb: 1
+                        }}>
+                        <code>{slugTaken!.conflictingId}</code>{' '}is already in use locally (likely a previously-installed or detached copy). Pick a different slug for this fresh copy — the existing local agent stays untouched.</SspartText>
                     <SspartTextField
                         label="New slug"
                         value={slug}
@@ -107,34 +111,28 @@ export function AddFromMarketplaceModal({
                     }}
                 >
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             local slug
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' mono as='p'>
                             {agent.id}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             catalog version
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' mono as='p'>
                             v{agent.version}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             kind
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' mono as='p'>
                             {agent.kind_slug}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             )}

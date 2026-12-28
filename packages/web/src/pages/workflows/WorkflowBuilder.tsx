@@ -20,7 +20,6 @@ import {
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import {
@@ -66,7 +65,7 @@ import { tidyGraph } from './layout.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
 const WorkflowRunsTab = lazy(() =>
@@ -145,15 +144,21 @@ function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
     if (errors.length === 0) return null;
     return (
         <Box sx={{ mb: 1.5 }} data-testid="graph-errors"><SspartAlert tone="error">
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Fix before saving</Typography>
-            <Box component="ul" sx={{ m: 0, pl: 2 }}>
-                {errors.map((e, i) => (
-                    <Box component="li" key={`${e.node_id ?? 'graph'}-${i}`} sx={{ fontSize: 13 }}>
-                        {e.message}
+                    <SspartText
+                        variant='body3'
+                        weight={600}
+                        sx={{
+                            mb: 0.5,
+                            color: 'inherit'
+                        }}>Fix before saving</SspartText>
+                    <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                        {errors.map((e, i) => (
+                            <Box component="li" key={`${e.node_id ?? 'graph'}-${i}`} sx={{ fontSize: 13 }}>
+                                {e.message}
+                            </Box>
+                        ))}
                     </Box>
-                ))}
-            </Box>
-        </SspartAlert></Box>
+                </SspartAlert></Box>
     );
 }
 
@@ -584,11 +589,11 @@ export function WorkflowBuilder() {
     if (!workflow) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Typography sx={{ fontSize: 16, color: COLOR.text.secondary }}>
+                <SspartText variant='body1' tone='secondary'>
                     {error instanceof AtlasApiError && error.status !== 404
                         ? error.message
                         : 'Workflow not found.'}
-                </Typography>
+                </SspartText>
             </Box>
         );
     }

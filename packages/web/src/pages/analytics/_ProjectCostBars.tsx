@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
+import { Card, ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface ProjectRow {
     project_id: string | null;
@@ -157,21 +157,17 @@ export function ProjectCostBars({
                                 },
                             }}
                         >
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={600}
+                                truncate
                                 sx={{
                                     gridArea: { xs: 'name', sm: 'auto' },
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    minWidth: 0,
+                                    minWidth: 0
                                 }}
-                                title={p.project_name}
-                            >
+                                title={p.project_name}>
                                 {p.project_name}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 sx={{
                                     gridArea: { xs: 'bar', sm: 'auto' },
@@ -208,32 +204,29 @@ export function ProjectCostBars({
                                     />
                                 )}
                             </Box>
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={700}
+                                mono
+                                align='right'
                                 sx={{
-                                    gridArea: { xs: 'cost', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    fontWeight: 700,
-                                    color: COLOR.text.primary,
-                                    textAlign: 'right',
-                                    fontVariantNumeric: 'tabular-nums',
-                                }}
-                            >
+                                    gridArea: { xs: 'cost', sm: 'auto' }
+                                }}>
                                 {formatCostUsd(p.total_cost)}
-                            </Typography>
-                            <Typography
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                mono
+                                align='right'
+                                as='p'
                                 sx={{
                                     gridArea: { xs: 'runs', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    textAlign: 'right',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    whiteSpace: 'nowrap'
+                                }}>
                                 {p.run_count} run{p.run_count === 1 ? '' : 's'}
                                 {p.session_count > 0 && <> · {p.session_count} session{p.session_count === 1 ? '' : 's'}</>}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     );
                 })}

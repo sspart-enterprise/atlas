@@ -1,7 +1,6 @@
 import { memo, useCallback, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IssueStatus, IssueType, SubTaskStatus } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
@@ -14,8 +13,7 @@ import { MobileWorkItemList } from './MobileWorkItemList.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartBadge } from '@sspart/ui/data';
-
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 // Fixed column widths so virtualised rows (which fall outside the parent
 // grid context) align with the header. The previous design used
@@ -163,9 +161,9 @@ const WorkItemRow = memo(function WorkItemRow({
                 </Box>
             ) : null}
 
-            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: COLOR.text.secondary }}>
+            <SspartText variant='caption' tone='secondary' mono as='p'>
                 {row.shortId}
-            </Typography>
+            </SspartText>
 
             <Box
                 sx={{
@@ -188,18 +186,9 @@ const WorkItemRow = memo(function WorkItemRow({
                     />
                 )}
                 <KindIcon kind={row.kind} size={14} />
-                <Typography
-                    sx={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: COLOR.text.primary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                <SspartText weight={500} truncate>
                     {row.title}
-                </Typography>
+                </SspartText>
                 {row.labels?.map((l) => (
                     <Box
                         key={l}
@@ -239,16 +228,9 @@ const WorkItemRow = memo(function WorkItemRow({
                 <StatusChip status={row.status} size="sm" />
             </Box>
 
-            <Typography
-                sx={{
-                    fontFamily: MONO,
-                    fontSize: 12,
-                    color: COLOR.text.secondary,
-                    textAlign: 'right',
-                }}
-            >
+            <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                 {formatRelative(row.updated_at)}
-            </Typography>
+            </SspartText>
 
             {rowAction ? (
                 <Box
@@ -391,7 +373,12 @@ export function WorkItemTable({
                 />
             );
         }
-        return <Typography sx={{ ...HEADER_SX, textAlign: align ?? 'left' }}>{label}</Typography>;
+        return (
+            <SspartText sx={{
+                ...HEADER_SX,
+                textAlign: align ?? 'left'
+            }}>{label}</SspartText>
+        );
     }
 
     const shouldVirtualize = rows.length >= VIRTUALIZE_THRESHOLD;
@@ -416,20 +403,12 @@ export function WorkItemTable({
                         borderBottom: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         {title}
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 12, fontFamily: MONO, color: COLOR.text.secondary }}
-                    >
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         · {rows.length}
-                    </Typography>
+                    </SspartText>
                     {headerRight ? <Box sx={{ ml: 'auto' }}>{headerRight}</Box> : null}
                 </Box>
             )}
@@ -452,8 +431,8 @@ export function WorkItemTable({
                         {showLiveDot ? <Box /> : null}
                         {renderHeader('id', 'ID')}
                         {renderHeader('title', 'Item')}
-                        <Typography sx={HEADER_SX}>Reporter</Typography>
-                        <Typography sx={HEADER_SX}>Assignee</Typography>
+                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
+                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
                         {renderHeader('status', 'Status')}
                         {renderHeader('updated', 'Updated', 'right')}
                         {rowAction ? <Box /> : null}
@@ -461,10 +440,10 @@ export function WorkItemTable({
 
                     {rows.length === 0 ? (
                         <Box sx={{ py: 7, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 {emptyMessage ??
                                     (title ? `No ${title.toLowerCase()} yet.` : 'No items.')}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ) : shouldVirtualize ? (
                         <VirtualBody

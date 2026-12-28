@@ -1,9 +1,9 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import type { SspartIconSlot } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface HeroActionCardProps {
     icon: ReactNode;
@@ -44,21 +44,18 @@ export function HeroActionCard({ icon, title, description, cta }: HeroActionCard
                 {icon}
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
+                <SspartText
+                    weight={600}
                     sx={{
-                        fontSize: 14,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
-                        mb: 0.25,
-                    }}
-                >
+                        mb: 0.25
+                    }}>
                     {title}
-                </Typography>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                </SspartText>
+                <SspartText variant='body3' tone='secondary'>
                     {description}
-                </Typography>
+                </SspartText>
             </Box>
-            <SspartButton tone='success' {...(cta.icon ? { icon: cta.icon } : {})} onClick={cta.onClick}>
+            <SspartButton {...(cta.icon ? { icon: cta.icon } : {})} onClick={cta.onClick}>
                 {cta.label}
             </SspartButton>
         </Box>

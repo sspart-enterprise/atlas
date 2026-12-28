@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent, IAgentPromptVersion } from '@atlas/shared';
 import {
     useAgentPromptVersions,
@@ -15,9 +14,10 @@ import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
+
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -169,33 +169,25 @@ function PromptEditorCard({
                     style={{
                         color: COLOR.brand.fg
                     }} />
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText weight={600}>
                     {headerLabel} · v{version}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        fontFamily: MONO,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        minWidth: 0
+                    }}>
                     {fileName}
-                </Typography>
+                </SspartText>
                 <Box sx={{ flex: 1 }} />
                 {!readOnly && (
-                    <Typography
-                        sx={{
-                            fontSize: 11.5,
-                            color: dirty ? COLOR.warning.fg : COLOR.text.secondary,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone={dirty ? 'warning' : 'secondary'} mono as='p'>
                         {statusLabel}
-                    </Typography>
+                    </SspartText>
                 )}
                 {!readOnly && (
                     <Box
@@ -305,11 +297,9 @@ function PromptEditorCard({
                         background: COLOR.neutral.bg,
                     }}
                 >
-                    <Typography
-                        sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontFamily: MONO }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {statusLabel} · {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ flex: 1 }} />
                     {dirty && (
                         <SspartButton
@@ -321,7 +311,7 @@ function PromptEditorCard({
                             Discard
                         </SspartButton>
                     )}
-                    <SspartButton tone='success' onClick={handleSave} disabled={!dirty || isSaving}>
+                    <SspartButton onClick={handleSave} disabled={!dirty || isSaving}>
                         {isSaving ? 'Saving…' : 'Save'}
                     </SspartButton>
                 </Box>
@@ -370,15 +360,9 @@ function VersionHistoryCard({
                     style={{
                         color: COLOR.text.secondary
                     }} />
-                <Typography
-                    sx={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={700} as='p'>
                     Version history ({versions.length})
-                </Typography>
+                </SspartText>
             </Box>
 
             <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
@@ -400,28 +384,26 @@ function VersionHistoryCard({
                         }}
                     >
                         {['Version', 'Created', 'Edited by', 'Status', 'Action'].map((h, i) => (
-                            <Typography
+                            <SspartText
                                 key={h}
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontSize: 10.5,
-                                    color: COLOR.text.secondary,
-                                    fontWeight: 600,
-                                    textAlign: i === 4 ? 'right' : 'left',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis'
-                                }}
-                            >
+                                    textAlign: i === 4 ? 'right' : 'left'
+                                }}>
                                 {h}
-                            </Typography>
+                            </SspartText>
                         ))}
                     </Box>
 
                     {versions.length === 0 ? (
                         <Box sx={{ p: 2, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 No prompt history yet. Saving a new version starts the trail.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ) : (
                         versions.map((row) => {
@@ -441,34 +423,22 @@ function VersionHistoryCard({
                                         boxSizing: 'border-box',
                                     }}
                                 >
-                                    <Typography
-                                        sx={{
-                                            fontSize: 12.5,
-                                            fontFamily: MONO,
-                                            fontWeight: 600,
-                                            color: COLOR.text.primary,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                    <SspartText variant='caption' weight={600} mono truncate as='p'>
                                         v{row.version}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        truncate
+                                        as='p'
+                                        sx={{
+                                            minWidth: 0
+                                        }}
                                         title={
                                             row.reverted_from
                                                 ? `${relativeTime(row.created_at)} · reverted from v${row.reverted_from}`
                                                 : relativeTime(row.created_at)
-                                        }
-                                        sx={{
-                                            fontSize: 12.5,
-                                            color: COLOR.text.secondary,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            minWidth: 0,
-                                        }}
-                                    >
+                                        }>
                                         {relativeTime(row.created_at)}
                                         {row.reverted_from ? (
                                             <Box
@@ -483,18 +453,10 @@ function VersionHistoryCard({
                                                 · rev v{row.reverted_from}
                                             </Box>
                                         ) : null}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 12.5,
-                                            color: COLOR.text.secondary,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='caption' tone='secondary' truncate as='p'>
                                         {row.edited_by}
-                                    </Typography>
+                                    </SspartText>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -514,20 +476,14 @@ function VersionHistoryCard({
                                                     : COLOR.neutral.mark,
                                             }}
                                         />
-                                        <Typography
-                                            sx={{
-                                                fontSize: 12,
-                                                fontWeight: 500,
-                                                color: isActive
-                                                    ? COLOR.brand.fg
-                                                    : COLOR.text.secondary,
-                                                whiteSpace: 'nowrap',
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                            }}
-                                        >
+                                        <SspartText
+                                            variant='caption'
+                                            tone={isActive ? 'brand' : 'secondary'}
+                                            weight={500}
+                                            truncate
+                                            as='p'>
                                             {isActive ? 'Active' : 'Replaced'}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                                         {!isActive ? (
@@ -561,15 +517,15 @@ function VersionHistoryCard({
                                                 </Box>
                                             )
                                         ) : (
-                                            <Typography
+                                            <SspartText
+                                                variant='caption2'
+                                                tone='secondary'
+                                                as='p'
                                                 sx={{
-                                                    fontSize: 11,
-                                                    color: COLOR.text.secondary,
-                                                    fontStyle: 'italic',
-                                                }}
-                                            >
+                                                    fontStyle: 'italic'
+                                                }}>
                                                 current
-                                            </Typography>
+                                            </SspartText>
                                         )}
                                     </Box>
                                 </Box>
@@ -618,15 +574,9 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
                     style={{
                         color: COLOR.text.secondary
                     }} />
-                <Typography
-                    sx={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={700} as='p'>
                     Auto-prepended at run time — you don't need to add this
-                </Typography>
+                </SspartText>
             </Box>
             <Box
                 component="pre"

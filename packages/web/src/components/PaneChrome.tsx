@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
@@ -7,8 +6,9 @@ import { useSessionActions, useTerminalStopModal } from './TerminalSessionContro
 import { useNavigate } from 'react-router-dom';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartMenu } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const STATUS_DOT_COLOR: Record<CliSessionStatus, string> = {
     active: COLOR.success.fg,
@@ -55,18 +55,17 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                 title={session.status}
             />
             <SspartIcon name={cliGlyph} size={14} color={COLOR.text.secondary} />
-            <Typography
-                noWrap
+            <SspartText
+                variant='caption'
+                weight={500}
+                truncate
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: COLOR.text.primary,
                     flex: 1,
-                    minWidth: 0,
-                }}
-            >
+                    minWidth: 0
+                }}>
                 {session.title}
-            </Typography>
+            </SspartText>
             <SspartMenu
                 label="Session actions"
                 items={[

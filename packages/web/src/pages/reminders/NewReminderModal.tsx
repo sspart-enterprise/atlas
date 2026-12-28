@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     SetReminderSchema,
     type SetReminderInput,
@@ -12,13 +11,13 @@ import { useCreateReminder, useUpdateReminder } from '../../hooks/useReminders.j
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { fromZonedInput, resolveZone, toZonedInput } from './snooze.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { useIsMobile } from '../../hooks/useIsMobile.js';
+
 import { SspartCheckbox, SspartSwitch, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -254,9 +253,9 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 {WEEKDAYS.map((w) => (
                                     <SspartCheckbox
                                         size='small'
-                                        label={<Typography sx={{ fontSize: 13 }}>
+                                        label={<SspartText variant='body3'>
                                             {w.label}
-                                        </Typography>}
+                                        </SspartText>}
                                         checked={weekdays.includes(w.value)}
                                         onChange={(on) =>
                                             toggleWeekday(w.value, on)} />
@@ -290,9 +289,9 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                 </Box>
 
                 {error && (
-                    <Typography role="alert" sx={{ fontSize: 13, color: COLOR.error.fg }}>
+                    <SspartText variant='body3' tone='error' role="alert">
                         {error}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
         </SspartDialog>

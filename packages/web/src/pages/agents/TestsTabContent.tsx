@@ -1,6 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import {
     HISTORY_BATCHES,
@@ -14,8 +13,8 @@ import {
     useRunAgentSuite,
     useRunAgentTest,
 } from '../../hooks/useAgentTests.js';
-
 import { useProjects } from '../../hooks/useProjects.js';
+
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import type {
@@ -35,13 +34,14 @@ import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SANDBOX_LABEL, TestForm, type TestFormSource } from './TestForm.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
 import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 // Agent tests (ADR 0023).
 //
@@ -116,20 +116,30 @@ function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
             <Dot color={v.dot} />
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: COLOR.text.primary, whiteSpace: 'nowrap' }}>
+            <SspartText
+                variant='caption'
+                weight={600}
+                as='p'
+                sx={{
+                    whiteSpace: 'nowrap'
+                }}>
                 {v.text}
-            </Typography>
+            </SspartText>
             {v.note && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='warning'
+                    as='p'
+                    sx={{
+                        whiteSpace: 'nowrap'
+                    }}
                     title={
                         batch.flaky
                             ? 'Passed in some samples, failed in others.'
                             : 'Dispatches that never started. Not counted in the score.'
-                    }
-                    sx={{ fontSize: 12, color: COLOR.warning.text, whiteSpace: 'nowrap' }}
-                >
+                    }>
                     · {v.note}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -162,24 +172,37 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
             <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                 <BatchVerdict batch={batch} />
                 {batch.n_runs > 1 && <SampleDots batch={batch} />}
-                <Typography sx={META}>{relativeTime(batch.created_at)}</Typography>
-                {batch.cost_usd > 0 && <Typography sx={MONO}>{formatCostUsd(batch.cost_usd)}</Typography>}
-                {batch.duration_s_p50 != null && <Typography sx={META}>{batch.duration_s_p50}s median</Typography>}
+                <SspartText sx={META}>{relativeTime(batch.created_at)}</SspartText>
+                {batch.cost_usd > 0 && <SspartText sx={MONO}>{formatCostUsd(batch.cost_usd)}</SspartText>}
+                {batch.duration_s_p50 != null && <SspartText sx={META}>{batch.duration_s_p50}s median</SspartText>}
                 {batch.label && (
-                    <Typography
-                        sx={{ ...MONO, fontSize: 11, background: COLOR.neutral.bg, borderRadius: '4px', px: 0.5 }}
-                    >
+                    <SspartText
+                        variant='caption2'
+                        as='p'
+                        sx={{
+                            ...MONO,
+                            background: COLOR.neutral.bg,
+                            borderRadius: '4px',
+                            px: 0.5
+                        }}>
                         {batch.label}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {/* WHICH expectation was unstable, not merely that something was.
                 "3 of 5 runs" is the part a single verdict cannot express. */}
             {batch.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: COLOR.error.text, mt: 0.25 }}>
+                <SspartText
+                    key={f.failure}
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     • {batch.n_runs > 1 ? `${f.count} of ${batch.n_runs} runs: ` : ''}
                     {f.failure}
-                </Typography>
+                </SspartText>
             ))}
         </Box>
     );
@@ -189,14 +212,17 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
 function TestHistory({ testId }: { testId: string }) {
     const { data: batches } = useAgentTestBatches(testId);
     if (!batches) return <SspartSkeleton variant='rect' height={48} />;
-    if (batches.length === 0) return <Typography sx={META}>Never run.</Typography>;
+    if (batches.length === 0) return <SspartText sx={META}>Never run.</SspartText>;
     return (
         <>
             {batches.map((b) => (
                 <BatchRow key={b.batch_id} batch={b} />
             ))}
             {batches.length >= HISTORY_BATCHES && (
-                <Typography sx={{ ...META, pt: 0.5 }}>Showing the newest {HISTORY_BATCHES} runs.</Typography>
+                <SspartText sx={{
+                    ...META,
+                    pt: 0.5
+                }}>Showing the newest {HISTORY_BATCHES} runs.</SspartText>
             )}
         </>
     );
@@ -253,8 +279,11 @@ const VERDICT_LABEL: Record<QualificationVerdict, { label: string; bg: string; f
 function Stat({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ ...META, mb: 0.25 }}>{label}</Typography>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>{children}</Typography>
+            <SspartText sx={{
+                ...META,
+                mb: 0.25
+            }}>{label}</SspartText>
+            <SspartText weight={600}>{children}</SspartText>
         </Box>
     );
 }
@@ -280,20 +309,19 @@ function Qualification({
             label="Qualification"
             headerRight={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        weight={700}
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: '0.06em',
                             color: v.fg,
                             background: v.bg,
                             borderRadius: '6px',
                             px: 0.75,
-                            py: 0.25,
-                        }}
-                    >
+                            py: 0.25
+                        }}>
                         {v.label}
-                    </Typography>
+                    </SspartText>
                     {q.fixtures > 0 && (
                         <SspartButton
                             tone='neutral'
@@ -320,9 +348,9 @@ function Qualification({
             }
         >
             {q.fixtures === 0 ? (
-                <Typography sx={META}>
+                <SspartText sx={META}>
                     Nothing here has been proven. A test runs this agent on a throwaway item and checks the outcome.
-                </Typography>
+                </SspartText>
             ) : (
                 <>
                     <Box
@@ -353,14 +381,23 @@ function Qualification({
                     {/* The actionable half of a stale badge. "Something changed"
                         is a shrug; naming the field is a next step. */}
                     {q.stale_reason && (
-                        <Typography sx={{ fontSize: 12, color: COLOR.warning.text, mt: 1 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='warning'
+                            as='p'
+                            sx={{
+                                mt: 1
+                            }}>
                             {q.stale_reason} — re-run to re-qualify.
-                        </Typography>
+                        </SspartText>
                     )}
                     {q.never_run > 0 && !q.stale_reason && (
-                        <Typography sx={{ ...META, mt: 1 }}>
+                        <SspartText sx={{
+                            ...META,
+                            mt: 1
+                        }}>
                             {q.never_run} of {q.fixtures} have never run.
-                        </Typography>
+                        </SspartText>
                     )}
                 </>
             )}
@@ -495,59 +532,67 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             }}>
                             <SspartIcon name='chev' size={18} />
                         </Box>
-                        <Typography
-                            sx={{
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                        <SspartText weight={600} truncate>
                             {test.name}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ pl: '21px' }}>
-                        <Typography sx={{ ...META, mt: 0.125 }}>
+                        <SspartText sx={{
+                            ...META,
+                            mt: 0.125
+                        }}>
                             {test.item_template.issue_type === 'sub_task' ? 'Sub-task' : 'Task'}: {test.item_template.title}
                             {test.expectations.outcome_kind ? ` · expects ${test.expectations.outcome_kind}` : ''}
-                        </Typography>
+                        </SspartText>
                         {/* A test whose assertions you cannot see is half a test. */}
                         {checks.length > 0 && (
-                            <Typography
+                            <SspartText
                                 sx={{
                                     ...META,
                                     mt: 0.125,
                                     display: '-webkit-box',
                                     WebkitLineClamp: open ? 'none' : 2,
                                     WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
+                                    overflow: 'hidden'
                                 }}
                             >
                                 Checks: {checks.join(' · ')}
-                            </Typography>
+                            </SspartText>
                         )}
                         {/* Whose fixture this is: it decides whether an upgrade may rewrite it. */}
                         {provenance && (
-                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.125 }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.125
+                                }}>
                                 {PROVENANCE[provenance] ?? provenance}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
                 <Box sx={{ gridArea: 'verdict', minWidth: 0, pl: { xs: '21px', md: 0 } }}>
-                    {last ? <BatchVerdict batch={last} /> : <Typography sx={META}>Never run</Typography>}
+                    {last ? <BatchVerdict batch={last} /> : <SspartText sx={META}>Never run</SspartText>}
                 </Box>
                 <Box sx={{ gridArea: 'samples', display: { xs: 'none', md: 'block' } }}>
                     {last && <SampleDots batch={last} />}
                 </Box>
-                <Typography sx={{ ...META, gridArea: 'last', display: { xs: 'none', md: 'block' } }}>
+                <SspartText sx={{
+                    ...META,
+                    gridArea: 'last',
+                    display: { xs: 'none', md: 'block' }
+                }}>
                     {last ? relativeTime(last.created_at) : '—'}
-                </Typography>
-                <Typography sx={{ ...MONO, gridArea: 'cost', display: { xs: 'none', md: 'block' } }}>
+                </SspartText>
+                <SspartText sx={{
+                    ...MONO,
+                    gridArea: 'cost',
+                    display: { xs: 'none', md: 'block' }
+                }}>
                     {last && last.cost_usd > 0 ? formatCostUsd(last.cost_usd) : '—'}
-                </Typography>
+                </SspartText>
                 <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.25, justifySelf: 'end' }}>
                     <SspartButton
                         tone='neutral'
@@ -614,11 +659,14 @@ function ColumnHeads() {
                 borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
-            <Typography sx={{ ...head, pl: '21px' }}>Test</Typography>
-            <Typography sx={head}>Verdict</Typography>
-            <Typography sx={head}>Samples</Typography>
-            <Typography sx={head}>Last run</Typography>
-            <Typography sx={head}>Cost</Typography>
+            <SspartText sx={{
+                ...head,
+                pl: '21px'
+            }}>Test</SspartText>
+            <SspartText sx={head}>Verdict</SspartText>
+            <SspartText sx={head}>Samples</SspartText>
+            <SspartText sx={head}>Last run</SspartText>
+            <SspartText sx={head}>Cost</SspartText>
             <Box />
         </Box>
     );
@@ -644,7 +692,10 @@ function StarterTests({
 
     return (
         <InfoPanel label="Ships with this agent">
-            <Typography sx={{ ...META, mb: 0.5 }}>Add makes your own copy. Upgrades never change it.</Typography>
+            <SspartText sx={{
+                ...META,
+                mb: 0.5
+            }}>Add makes your own copy. Upgrades never change it.</SspartText>
             {available.map((t) => (
                 <Box
                     key={t.id}
@@ -658,11 +709,11 @@ function StarterTests({
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>{t.name}</Typography>
+                        <SspartText weight={600}>{t.name}</SspartText>
                         {/* What it asserts; the rationale is a hover, not an essay. */}
-                        <Typography title={t.notes} sx={META}>
+                        <SspartText sx={META} title={t.notes}>
                             {expectationSummary(t.expectations).join(' · ')}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box
                         sx={{
@@ -730,10 +781,10 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
         // No padding of its own: `AgentDetail` already pads the tab column.
         <Box sx={{ display: 'grid', gap: 1.25 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-                <Typography variant='caption' sx={{ color: COLOR.text.secondary, lineHeight: 1.4 }}>
+                <SspartText variant='caption' tone='secondary'>
                     Tests
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>· {(tests ?? []).length}</Typography>
+                </SspartText>
+                <SspartText variant='caption' tone='secondary' as='p'>· {(tests ?? []).length}</SspartText>
                 <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {/* Where a run makes its throwaway item. Never one of the
                         Owner's projects by default: empty means the Tests sandbox. */}

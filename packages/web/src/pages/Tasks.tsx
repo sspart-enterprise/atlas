@@ -2,7 +2,6 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import { useToast } from '../hooks/useToast.js';
 import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
@@ -31,8 +30,9 @@ import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -40,11 +40,18 @@ const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'),
 // recently done (`DONE_LIST_CAP` in the API), never load here.
 function OlderDoneHint() {
     return (
-        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, textAlign: 'center', mt: 1 }}>Older done Tasks are in{' '}
+        <SspartText
+            variant='caption2'
+            tone='secondary'
+            align='center'
+            as='p'
+            sx={{
+                mt: 1
+            }}>Older done Tasks are in{' '}
             <Link component={RouterLink} to="/search" underline="always">
                 Search
             </Link>
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -90,15 +97,13 @@ function BulkBar({
                 borderRadius: '12px',
             }}
         >
-            <Typography
-                sx={{ fontSize: 13, fontFamily: '"JetBrains Mono", monospace', fontWeight: 600 }}
-            >
+            <SspartText variant='body3' weight={600} mono>
                 {selected} selected
-            </Typography>
+            </SspartText>
             {projectId === null ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     Select Tasks from one project to queue them together.
-                </Typography>
+                </SspartText>
             ) : (
                 <>
                     <Box

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
@@ -14,8 +13,9 @@ import { COLOR } from '../theme/colors.js';
 import { ShowMoreButton, usePaged } from './ShowMore.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     rows: ITaskListItem[];
@@ -24,8 +24,6 @@ interface Props {
     ownerName: string;
     ownerAccent: string;
 }
-
-const MONO = '"JetBrains Mono", monospace';
 
 export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent }: Props) {
     const navigate = useNavigate();
@@ -45,9 +43,9 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                     textAlign: 'center',
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     No tasks match this view.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -121,22 +119,18 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                             >
                                 {/* Row 1: title (≤2 lines) + live-dot anchored top-right */}
                                 <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
-                                    <Typography
+                                    <SspartText
+                                        weight={600}
                                         sx={{
                                             flex: 1,
                                             minWidth: 0,
-                                            fontSize: 14,
-                                            fontWeight: 600,
-                                            color: COLOR.text.primary,
-                                            lineHeight: 1.35,
                                             display: '-webkit-box',
                                             WebkitLineClamp: 2,
                                             WebkitBoxOrient: 'vertical',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
+                                            overflow: 'hidden'
+                                        }}>
                                         {row.title}
-                                    </Typography>
+                                    </SspartText>
                                     {row.is_test && (
                                         <Box sx={{ pt: '3px' }}>
                                             <TestItemTag />
@@ -159,34 +153,34 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                         overflow: 'hidden',
                                     }}
                                 >
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='brand'
+                                        weight={500}
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: COLOR.brand.fg,
-                                            fontWeight: 500,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         {row.id}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: COLOR.text.secondary,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     {assignee ? (
                                         <AgentChip agent={assignee} size="xs" showName={false} />
                                     ) : (
@@ -199,19 +193,19 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                             showName={false}
                                         />
                                     )}
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: COLOR.text.secondary,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                                         <StatusChip status={row.status} size="xs" />
                                     </Box>

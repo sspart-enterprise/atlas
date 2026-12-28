@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { AgentCli, ICliSession, IIssueTreeResponse } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -15,13 +14,13 @@ import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
 import { useRunnerMode } from '../hooks/useRunners.js';
 import { RunnerPicker } from './RunnerPicker.js';
-import { COLOR } from '../theme/colors.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField, SspartAutocomplete, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface ItemPickerOption {
     id: string;
@@ -188,12 +187,15 @@ export function StartSessionDialog({
             )}
 
             <Box sx={{ mb: 1.5 }}>
-                <Typography
+                <SspartText
                     variant='caption2'
-                    sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
-                >
+                    tone='secondary'
+                    sx={{
+                        display: 'block',
+                        mb: 0.5
+                    }}>
                     CLI
-                </Typography>
+                </SspartText>
                 <SspartSegmented
                     label='CLI'
                     value={cli}

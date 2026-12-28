@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { ProjectCounts } from '../../api/types.js';
 import { KpiTile } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -17,8 +16,9 @@ import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     counts: ProjectCounts;
@@ -71,11 +71,15 @@ function RecentRunRow({
                 {agent ? (
                     <AgentChip agent={agent} size="sm" layout="stacked" />
                 ) : (
-                    <Typography
-                        sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontStyle: 'italic' }}
-                    >
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            fontStyle: 'italic'
+                        }}>
                         unknown
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box
@@ -92,29 +96,27 @@ function RecentRunRow({
                 }}
             >
                 <KindIcon kind={run.issue_type} size={13} />
-                <Typography
+                <SspartText
+                    variant='caption'
+                    weight={500}
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: '"JetBrains Mono", monospace',
-                        fontSize: 12,
-                        fontWeight: 500,
-                        flexShrink: 0,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {run.issue_id}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: COLOR.text.secondary,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
+                        minWidth: 0
                     }}
-                    title={run.item_title ?? ''}
-                >
+                    title={run.item_title ?? ''}>
                     {run.item_title ?? ''}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
@@ -142,21 +144,19 @@ function RecentRunRow({
                     {...{ component: RouterLink, to: agentRunPath(run.agent_id, run.id) }}
                     size="small" />
             </Box>
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                mono
+                as='p'
                 sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 11,
-                    color: COLOR.text.secondary,
-                    textAlign: { xs: 'left', md: 'right' },
-                }}
-            >
+                    textAlign: { xs: 'left', md: 'right' }
+                }}>
                 {relativeTime(run.completed_at ?? run.started_at ?? run.created_at)}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
-
-const MONO = '"JetBrains Mono", monospace';
 
 function BoldKpi({ children }: { children: React.ReactNode }) {
     return (
@@ -303,16 +303,14 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                     }}
                 >
                     <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-                        <Typography
-                            sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}
+                        <SspartText
+                            weight={600}
                         >
                             Recent activity
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 11.5, color: COLOR.text.secondary, fontFamily: MONO }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             last {RECENT_LIMIT}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box
                         component="button"
@@ -366,19 +364,18 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                             }}>
                             <SspartIcon name='trend' size={32} />
                         </Box>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            tone='secondary'
+                            weight={500}
                             sx={{
-                                fontSize: 13,
-                                fontWeight: 500,
-                                color: COLOR.text.secondary,
-                                mb: 0.25,
-                            }}
-                        >
+                                mb: 0.25
+                            }}>
                             No recent activity yet
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Agent actions and status changes will appear here.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ) : (
                     <Box

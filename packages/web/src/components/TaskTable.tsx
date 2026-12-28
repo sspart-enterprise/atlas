@@ -1,6 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
@@ -18,10 +17,11 @@ import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartCheckbox } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -156,15 +156,9 @@ const TaskRow = memo(function TaskRow({
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {row.status === 'in_progress' && <LiveDot />}
                 </Box>
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontFamily: '"JetBrains Mono", monospace',
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' mono as='p'>
                     {row.id}
-                </Typography>
+                </SspartText>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                     <SspartIcon
@@ -173,34 +167,22 @@ const TaskRow = memo(function TaskRow({
                         style={{
                             color: COLOR.brand.fg
                         }} />
-                    <Typography
+                    <SspartText
+                        weight={500}
+                        truncate
                         sx={{
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: COLOR.text.primary,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
                             flexShrink: 1,
-                            minWidth: 0,
-                        }}
-                    >
+                            minWidth: 0
+                        }}>
                         {row.title}
-                    </Typography>
+                    </SspartText>
                     {row.is_test && <TestItemTag />}
                     {project && <ProjectTag projectId={project.id} name={project.name} clickable />}
                 </Box>
 
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontFamily: '"JetBrains Mono", monospace',
-                        color: COLOR.text.primary,
-                        textAlign: 'center',
-                    }}
-                >
+                <SspartText variant='body3' mono align='center'>
                     {row.sub_task_count}
-                </Typography>
+                </SspartText>
 
                 {reporter ? (
                     <AgentChip agent={reporter} size="sm" layout="stacked" />
@@ -226,16 +208,9 @@ const TaskRow = memo(function TaskRow({
                     <StatusChip status={row.status} size="sm" />
                 </Box>
 
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        color: COLOR.text.secondary,
-                        textAlign: 'right',
-                        fontFamily: '"JetBrains Mono", monospace',
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                     {relativeTime(row.updated_at)}
-                </Typography>
+                </SspartText>
             </ButtonBase>
         </Box>
     );
@@ -456,12 +431,16 @@ export function TaskTable({
                             dir={sortDir}
                             onChange={toggleSort}
                         />
-                        <Typography sx={{ ...HEADER_SX, textAlign: 'center' }}>
+                        <SspartText
+                            align='center'
+                            sx={{
+                                ...HEADER_SX
+                            }}>
                             Sub-tasks
-                        </Typography>
-                        <Typography sx={HEADER_SX}>Reporter</Typography>
-                        <Typography sx={HEADER_SX}>Assignee</Typography>
-                        <Typography sx={HEADER_SX}>Status</Typography>
+                        </SspartText>
+                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
+                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
+                        <SspartText sx={HEADER_SX}>Status</SspartText>
                         <SortableHeader
                             label="Updated"
                             sortKey="updated"
@@ -474,11 +453,16 @@ export function TaskTable({
 
                     {sorted.length === 0 ? (
                         <Box sx={{ py: 8, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
+                            <SspartText
+                                variant='body3'
+                                tone='secondary'
+                                sx={{
+                                    mb: 1.5
+                                }}>
                                 No tasks match this view.
-                            </Typography>
+                            </SspartText>
                             {onCreate && (
-                                <SspartButton tone='success' icon='plus' onClick={onCreate}>
+                                <SspartButton icon='plus' onClick={onCreate}>
                                     New task
                                 </SspartButton>
                             )}
@@ -564,9 +548,9 @@ function PaginationFooter({
                 color: COLOR.text.secondary,
             }}
         >
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+            <SspartText variant='caption' tone='secondary' as='p'>
                 {totalRows} task{totalRows === 1 ? '' : 's'} · page {page} of {pageCount}
-            </Typography>
+            </SspartText>
             <Box sx={{ flex: 1 }} />
             <Box
                 component="label"

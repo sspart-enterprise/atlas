@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionStopResponse } from '@atlas/shared';
@@ -11,7 +10,6 @@ import {
     useStopCliSession,
 } from '../hooks/useCliSessions.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     loadDiffPrefs,
@@ -20,14 +18,15 @@ import {
     type DiffViewMode,
 } from './diff/diffViewPrefs.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -184,8 +183,8 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         <SspartBadge variant='outline'>{branch}</SspartBadge>
                     )}
                     {ahead > 0 && (
-                        <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
-                            {ahead}{' '}commit{ahead === 1 ? '' : 's'}{' '}ahead of origin</Typography>
+                        <SspartText variant='caption2' tone='secondary'>
+                            {ahead}{' '}commit{ahead === 1 ? '' : 's'}{' '}ahead of origin</SspartText>
                     )}
                 </Stack>}
             fullScreen={isNarrow}
@@ -229,9 +228,9 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     ) : (
                         <SspartCheckbox
                             size='small'
-                            label={<Typography variant='caption' component='p'>
+                            label={<SspartText variant='caption' as='p'>
                                 Open a pull request for this branch
-                            </Typography>}
+                            </SspartText>}
                             checked={openPr}
                             disabled={!prPossible}
                             onChange={(on) => setPref('openPr', on)} />
@@ -264,13 +263,13 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         </SspartButton>
                     </Stack>
                 </Stack>
-                <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
+                <SspartText variant='caption2' tone='secondary'>
                     {pushOnly && prPossible
                         ? 'The branch is pushed and the worktree is deleted on close. This git host has no pull-request support in Atlas: open the PR on the host.'
                         : prPossible
                           ? 'The branch is always pushed — the worktree is deleted on close. Unchecking only skips opening a pull request.'
                           : 'Nothing to push, so there is no pull request to open.'}
-                </Typography>
+                </SspartText>
             </>}>
             {isLoading ? (
                 <Stack
@@ -282,7 +281,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     }}
                 >
                     <SspartSpinner size='small' inline />
-                    <Typography variant='caption' component='p'>Inspecting worktree…</Typography>
+                    <SspartText variant='caption' as='p'>Inspecting worktree…</SspartText>
                 </Stack>
             ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
                 <Box sx={{ p: 1.5, width: '100%' }}>

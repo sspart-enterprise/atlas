@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { SdlcRole } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartAutocomplete } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // Searchable assignee picker used by TaskNew.
 // Each row shows: accent dot + agent name + designation (or category fallback
@@ -100,10 +100,10 @@ export function AgentSelect({
                         }}
                     />
                     <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{o.name}</Typography>
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' weight={500}>{o.name}</SspartText>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             {o.designation}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             )}

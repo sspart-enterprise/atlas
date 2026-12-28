@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import {
     GUARDRAIL_CATEGORY_META,
     type GuardrailCategory,
@@ -8,9 +7,10 @@ import {
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailRuleRow } from './GuardrailRuleRow.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
+
 import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     category: GuardrailCategory;
@@ -51,31 +51,35 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                             color: COLOR.brand.fg
                         }} />
                 </Box>
-                <Typography
-                    sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary, flex: 1 }}
-                >
-                    {meta.label}
-                </Typography>
-                <Typography
+                <SspartText
+                    variant='h6'
+                    as='p'
                     sx={{
-                        fontFamily: '"JetBrains Mono", monospace',
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                        flex: 1
+                    }}>
+                    {meta.label}
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {rules.length} rule{rules.length === 1 ? '' : 's'}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5, ml: 2.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5,
+                    ml: 2.5
+                }}>
                 {meta.sub}
-            </Typography>
+            </SspartText>
 
             <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, pt: 0.5 }}>
                 {rules.length === 0 ? (
                     <Box sx={{ py: 2, textAlign: 'center', color: COLOR.text.secondary }}>
-                        <Typography sx={{ fontSize: 12 }}>
+                        <SspartText variant='caption' as='p' tone='secondary'>
                             No rules in this category yet.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ) : (
                     rules.map((rule) => (

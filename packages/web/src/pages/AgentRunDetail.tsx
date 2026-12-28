@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CLI_DIALECT, type ApiErrorKind, type IAgentRun, type RunStatus } from '@atlas/shared';
 import { useAgent, useAgentRun } from '../hooks/useAgents.js';
@@ -32,10 +31,11 @@ import { runStatusPaletteEntry } from '../theme/runStatusPalette.js';
 import { relativeTime } from './agents/agentViewModel.js';
 import { itemPath, DELETED_AGENT_SEGMENT } from '../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
 // pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
@@ -371,9 +371,9 @@ export function AgentRunDetail() {
     if (!run || (!agent && id !== DELETED_AGENT_SEGMENT)) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Typography sx={{ fontSize: 16, color: COLOR.text.secondary }}>
+                <SspartText variant='body1' tone='secondary'>
                     Run not found.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -411,12 +411,16 @@ export function AgentRunDetail() {
                 }}
             >
                 <Box>
-                    <Typography
+                    <SspartText
                         variant='h3'
-                        sx={{ ...PAGE_TITLE_SX, fontFamily: font.mono, mb: 0.5 }}
-                        component='h1'>
+                        mono
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            mb: 0.5
+                        }}>
                         {runId.slice(0, 8)}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {/* Single mid-tone dot — see runStatusPalette
@@ -431,31 +435,24 @@ export function AgentRunDetail() {
                                     flexShrink: 0,
                                 }}
                             />
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    // Body text: the pastel pill's fg fails contrast on the dark canvas.
-                                    color: COLOR.text.primary,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={500}>
                                 {statusLabel}
-                            </Typography>
+                            </SspartText>
                         </Box>
                         {isSimulatedRun(
                             run /* v8 ignore next -- unreachable: `run` is guaranteed non-null by the `!run` early-return above */ ??
                                 null,
                             aiEnabled
                         ) && <SimulatedBadge size="sm" trial={settings?.trial === true} />}
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' tone='secondary'>
                             {agentName}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Started {run.started_at ? relativeTime(run.started_at) : '—'}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Duration {durationLabel(run)}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
 
@@ -535,18 +532,12 @@ export function AgentRunDetail() {
                         style={{
                             color: COLOR.brand.fg
                         }} />
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontFamily: font.mono,
-                            color: COLOR.text.secondary,
-                        }}
-                    >
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         {run.issue_type} / {run.issue_id}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}>
+                    </SspartText>
+                    <SspartText variant='body3' weight={500}>
                         Open issue
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ ml: 'auto' }}>
                         <SspartIcon
                             name='chev'
@@ -611,15 +602,9 @@ export function AgentRunDetail() {
                 persisted `output_text` once the run ends, without a DOM swap. */}
             {isStreaming && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-                    <Typography
-                        sx={{
-                            fontFamily: font.mono,
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {isLive ? 'live · agent_output' : 'final · no new lines'}
-                    </Typography>
+                    </SspartText>
                     {isLive && (
                         <LiveDot
                             size={7}
@@ -717,24 +702,12 @@ export function AgentRunDetail() {
                             mb: 0.75,
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                             {run.status === 'error' ? 'Error tail' : 'Summary'}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                color: COLOR.text.secondary,
-                                fontFamily: font.mono,
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             · from result event
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box
                         component="pre"

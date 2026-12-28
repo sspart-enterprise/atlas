@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId?: string;
@@ -54,17 +54,16 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
                 style={{
                     color: COLOR.text.secondary
                 }} />
-            <Typography
+            <SspartText
+                tone='secondary'
+                weight={500}
+                mono
                 sx={{
                     fontSize,
-                    fontWeight: 500,
-                    color: COLOR.text.secondary,
-                    fontFamily: '"JetBrains Mono", monospace',
-                    lineHeight: 1,
-                }}
-            >
+                    lineHeight: 1
+                }}>
                 {name}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

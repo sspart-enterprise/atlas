@@ -1,12 +1,12 @@
 import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatAbsolute } from '../../utils/time.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL, MONO } from './_chrome.js';
+import { Card, ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL } from './_chrome.js';
 import { agentRunPath } from '../../utils/itemPath.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface TopRun {
     run_id: string;
@@ -63,17 +63,9 @@ export function TopRunsTable({
                     >
                         {['#', 'Agent / Item', 'Cost', 'Input', 'Output', 'Cached', 'Time'].map(
                             (h) => (
-                                <Typography
-                                    key={h}
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 10.5,
-                                        fontWeight: 600,
-                                        color: COLOR.text.secondary
-                                    }}
-                                >
+                                <SspartText key={h} variant='caption2' tone='secondary' weight={600} mono as='p'>
                                     {h}
-                                </Typography>
+                                </SspartText>
                             )
                         )}
                     </Box>
@@ -113,101 +105,50 @@ export function TopRunsTable({
                                     transition: 'background 120ms ease',
                                 }}
                             >
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    weight={700}
+                                    mono
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12.5,
-                                        fontWeight: 700,
-                                        color: isPodium ? CHART_COLORS.cost : COLOR.text.secondary,
-                                        letterSpacing: '0.05em',
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                        color: isPodium ? CHART_COLORS.cost : COLOR.text.secondary
+                                    }}>
                                     {String(rank).padStart(2, '0')}
-                                </Typography>
+                                </SspartText>
                                 <Box sx={{ minWidth: 0 }}>
-                                    <Typography
-                                        component={RouterLink}
-                                        to={agentRunPath(run.agent_id, run.run_id)}
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 600,
-                                            color: CHART_COLORS.cost,
-                                            textDecoration: 'none',
-                                            '&:hover': { textDecoration: 'underline' },
-                                            display: 'block',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
-                                        {run.agent_name}
-                                    </Typography>
+                                    <SspartText variant='body3' weight={600} truncate>
+                                        <RouterLink to={agentRunPath(run.agent_id, run.run_id)}>{run.agent_name}</RouterLink>
+                                    </SspartText>
                                     {run.issue_id && (
-                                        <Typography
+                                        <SspartText
+                                            variant='caption2'
+                                            tone='secondary'
+                                            mono
+                                            as='p'
                                             sx={{
-                                                fontSize: 11,
-                                                color: COLOR.text.secondary,
-                                                fontFamily: MONO,
-                                                mt: 0.125,
-                                            }}
-                                        >
+                                                mt: 0.125
+                                            }}>
                                             {ITEM_TYPE_LABEL[run.issue_type as IssueType] ??
                                                 run.issue_type}{' '}
                                             · {run.issue_id}
-                                        </Typography>
+                                        </SspartText>
                                     )}
                                 </Box>
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        fontFamily: MONO,
-                                        color: COLOR.text.primary,
-                                        fontWeight: 700,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                <SspartText variant='body3' weight={700} mono>
                                     {formatCostUsd(run.total_cost_usd)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        fontFamily: MONO,
-                                        color: COLOR.text.secondary,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption' tone='secondary' mono as='p'>
                                     {formatTokenCount(run.input_tokens)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        fontFamily: MONO,
-                                        color: COLOR.text.secondary,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption' tone='secondary' mono as='p'>
                                     {formatTokenCount(run.output_tokens)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        fontFamily: MONO,
-                                        color: COLOR.text.secondary,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption' tone='secondary' mono as='p'>
                                     {formatTokenCount(run.cache_read_tokens)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                        fontFamily: MONO,
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {formatAbsolute(run.created_at)}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         );
                     })}

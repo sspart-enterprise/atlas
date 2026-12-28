@@ -1,7 +1,6 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { AssistantProvider, IAssistantSettings } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -17,10 +16,11 @@ import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
@@ -168,14 +168,12 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                             Turn off
                         </SspartButton>
                         {dirty && (
-                            <Typography
+                            <SspartText
                                 variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                                component='p'>
+                                tone='secondary'
+                                as='p'>
                                 Save first to test these settings.
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 )}

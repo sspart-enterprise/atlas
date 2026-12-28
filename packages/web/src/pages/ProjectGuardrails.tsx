@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProjectGuardrail } from '@atlas/shared';
 import {
     useProjectGuardrails,
@@ -27,7 +26,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 function RuleCard({
     rule,
@@ -86,21 +85,22 @@ function RuleCard({
                         }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}
-                    >
-                        {rule.title}
-                    </Typography>
-                    <Typography
+                    <SspartText
+                        weight={600}
                         sx={{
-                            fontSize: 12.5,
-                            color: COLOR.text.secondary,
-                            lineHeight: 1.6,
-                            whiteSpace: 'pre-wrap',
-                        }}
-                    >
+                            mb: 0.25
+                        }}>
+                        {rule.title}
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            whiteSpace: 'pre-wrap'
+                        }}>
                         {rule.body_md}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 <Box
                     component="span"
@@ -304,7 +304,7 @@ export function ProjectGuardrailsBody({
                             mb: 2,
                         }}
                     >
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' tone='secondary'>
                             Rules every agent must respect inside this project ·{' '}
                             <Box
                                 component="span"
@@ -316,7 +316,7 @@ export function ProjectGuardrailsBody({
                                 {active.length}
                             </Box>{' '}
                             active
-                        </Typography>
+                        </SspartText>
                         {canAdmin && (
                             <Box
                                 sx={{
@@ -368,15 +368,12 @@ export function ProjectGuardrailsBody({
                                     color: COLOR.text.primary
                                 }} />
                         </Box>
-                        <Typography
+                        <SspartText
+                            weight={600}
                             sx={{
                                 gridArea: { xs: 'title', sm: 'title-and-desc' },
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
-                                alignSelf: 'center',
-                            }}
-                        >
+                                alignSelf: 'center'
+                            }}>
                             Guard-rails are active
                             <Box
                                 component="span"
@@ -400,16 +397,15 @@ export function ProjectGuardrailsBody({
                                     }} />{' '}
                                 icon appears next to the rule anywhere it's listed.
                             </Box>
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
                             sx={{
                                 gridArea: 'desc',
-                                display: { xs: 'block', sm: 'none' },
-                                fontSize: 12.5,
-                                color: COLOR.text.secondary,
-                                lineHeight: 1.6,
-                            }}
-                        >
+                                display: { xs: 'block', sm: 'none' }
+                            }}>
                             Every task and sub-task under {projectName ?? 'this project'} inherits
                             these rules. The{' '}
                             <SspartIcon
@@ -420,7 +416,7 @@ export function ProjectGuardrailsBody({
                                     verticalAlign: 'middle'
                                 }} />{' '}
                             icon appears next to the rule anywhere it's listed.
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 gridArea: 'switch',
@@ -430,16 +426,16 @@ export function ProjectGuardrailsBody({
                                 alignSelf: 'center',
                             }}
                         >
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='brand'
+                                weight={500}
+                                as='p'
                                 sx={{
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    color: COLOR.brand.fg,
-                                    display: { xs: 'none', sm: 'inline' },
-                                }}
-                            >
+                                    display: { xs: 'none', sm: 'inline' }
+                                }}>
                                 Enabled
-                            </Typography>
+                            </SspartText>
                             {/* A status, not a control: disabled so it is not offered as a toggle that does nothing. */}
                             <SspartSwitch
                                 label="Guard-rails enabled"
@@ -490,22 +486,24 @@ export function ProjectGuardrailsBody({
                                 }}>
                                 <SspartIcon name='shield' size={48} />
                             </Box>
-                            <Typography
+                            <SspartText
+                                tone='secondary'
+                                weight={600}
                                 sx={{
-                                    fontSize: 14,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary,
-                                    mb: 0.75,
-                                }}
-                            >
+                                    mb: 0.75
+                                }}>
                                 No guard-rails yet for this project
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 2 }}
-                            >
+                            </SspartText>
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mb: 2
+                                }}>
                                 Workspace rules still apply. Add a rule to enforce something
                                 project-specific.
-                            </Typography>
+                            </SspartText>
                             {canAdmin && (
                                 <SspartButton onClick={openAdd}>
                                     Add first rule

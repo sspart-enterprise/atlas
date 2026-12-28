@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     title?: string;
@@ -33,27 +33,22 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
                     }}
                 >
                     {title && (
-                        <Typography
-                            sx={{
-                                fontSize: 20,
-                                fontWeight: 700,
-                                color: COLOR.text.primary,
-                                lineHeight: 1.3,
-                                letterSpacing: '-0.005em',
-                            }}
-                        >
+                        <SspartText variant='h4' weight={700} as='p'>
                             {title}
-                        </Typography>
+                        </SspartText>
                     )}
                     {rightAdornment}
                 </Box>
             )}
             {subtitle && (
-                <Typography
-                    sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 2.5, lineHeight: 1.5 }}
-                >
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 2.5
+                    }}>
                     {subtitle}
-                </Typography>
+                </SspartText>
             )}
             {children}
         </Box>

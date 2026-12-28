@@ -1,10 +1,10 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface EmptyStateProps {
     /** A node, or a glyph name from `theme/icons.ts`. */
@@ -62,28 +62,24 @@ export function EmptyState({
                 )}
             </Box>
             <Box>
-                <Typography
+                <SspartText
+                    variant='h5'
+                    as='p'
                     sx={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
-                        mb: 0.5,
-                    }}
-                >
+                        mb: 0.5
+                    }}>
                     {title}
-                </Typography>
+                </SspartText>
                 {description && (
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
                         sx={{
-                            fontSize: 13.5,
-                            color: COLOR.text.secondary,
                             maxWidth: 480,
-                            mx: 'auto',
-                            lineHeight: 1.6,
-                        }}
-                    >
+                            mx: 'auto'
+                        }}>
                         {description}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {actions && (

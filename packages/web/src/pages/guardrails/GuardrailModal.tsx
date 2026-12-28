@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -14,15 +13,16 @@ import {
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -127,7 +127,6 @@ export function GuardrailModal({
                         Cancel
                     </SspartButton>
                     <SspartButton
-                        tone='success'
                         {...(editing ? {} : { icon: 'plus' as const })}
                         onClick={() => void handleSubmit()}
                         disabled={submitting || !ruleText.trim()}>
@@ -165,11 +164,15 @@ export function GuardrailModal({
                             }}
                         >
                             <SspartIcon name={iconFor(meta.icon)} size={14} />
-                            <Typography
-                                sx={{ fontSize: 12, fontWeight: 500, color: 'inherit' }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                weight={500}
+                                as='p'
+                                sx={{
+                                    color: 'inherit'
+                                }}>
                                 {meta.label}
-                            </Typography>
+                            </SspartText>
                         </ButtonBase>
                     );
                 })}
@@ -225,16 +228,15 @@ export function GuardrailModal({
                             }}
                         >
                             <GuardrailSeverityChip severity={sev} />
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                    mt: 0.5,
-                                    lineHeight: 1.4,
-                                }}
-                            >
+                                    mt: 0.5
+                                }}>
                                 {GUARDRAIL_SEVERITY_META[sev].description}
-                            </Typography>
+                            </SspartText>
                         </ButtonBase>
                     );
                 })}
@@ -267,15 +269,13 @@ export function GuardrailModal({
                         Delete
                     </SspartButton>
                 </>}>
-                <Typography
-                    sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
-                >
+                <SspartText variant='body3' tone='secondary'>
                     Removes this rule from{' '}
                     <Box component="span" sx={{ fontWeight: 600 }}>
                         {editing && GUARDRAIL_CATEGORY_META[editing.category].label}
                     </Box>
                     . Agents won&apos;t see it on their next run. You can re-add it later.
-                </Typography>
+                </SspartText>
             </SspartDialog>
         </SspartDialog>
     );
@@ -283,15 +283,15 @@ export function GuardrailModal({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
     return (
-        <Typography
+        <SspartText
+            variant='caption2'
+            tone='secondary'
+            weight={600}
+            as='p'
             sx={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: COLOR.text.secondary,
                 mb: 0.75
-            }}
-        >
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AccentColorPicker } from '../settings/AccentColorPicker.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -59,10 +58,16 @@ export function EditAgentColorModal({ open, agent, onClose }: Props) {
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5
+                }}>
                 The accent appears on this agent&apos;s avatar, card border, and chip across the
                 app.
-            </Typography>
+            </SspartText>
             <AccentColorPicker value={color} onChange={setColor} />
         </SspartDialog>
     );

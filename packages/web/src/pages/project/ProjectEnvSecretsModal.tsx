@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProject } from '@atlas/shared';
 import {
     useProjectEnv,
@@ -11,13 +10,14 @@ import {
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
 import { SspartSearchField, SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -505,7 +505,6 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         Cancel
                     </SspartButton>
                     <SspartButton
-                        tone='success'
                         onClick={() => void onSave()}
                         disabled={
                             save.isPending ||
@@ -828,15 +827,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                 >
                     Add variable
                 </SspartButton>
-                <Typography
-                    sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {plainCount}{' '}key{plainCount === 1 ? '' : 's'}
-                </Typography>
+                </SspartText>
             </Box>
         </SspartDialog>
     );

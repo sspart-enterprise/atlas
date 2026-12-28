@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
 import { useAiEnabled } from '../hooks/useAiEnabled.js';
@@ -11,8 +10,9 @@ import { SimulatedBadge } from './SimulatedBadge.js';
 import { HeaderMascot } from './HeaderMascot.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Opens on the bell: kept out of the startup bundle.
 const NotificationStatusPopover = lazyNamed(() => import('./NotificationStatusPopover.js'), 'NotificationStatusPopover');
@@ -130,16 +130,9 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                             flexShrink: 0,
                         }}
                     />
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                        }}
-                    >
+                    <SspartText variant='caption' weight={600} as='p'>
                         {sseLabel}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </SspartTooltip>
 
@@ -195,16 +188,9 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         flexShrink: 0,
                     }}
                 />
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
-                        fontFamily: '"Inter", system-ui, sans-serif',
-                    }}
-                >
+                <SspartText variant='caption' weight={600} as='p'>
                     Notifications
-                </Typography>
+                </SspartText>
             </Box>
             {notificationsOpen !== null && (
                 <Suspense fallback={null}>
@@ -247,15 +233,9 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         },
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            color: COLOR.text.primary,
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                        }}
-                    >
+                    <SspartText variant='caption' as='p'>
                         Shortcuts
-                    </Typography>
+                    </SspartText>
                 </Box>
             </SspartTooltip>
         </Box>

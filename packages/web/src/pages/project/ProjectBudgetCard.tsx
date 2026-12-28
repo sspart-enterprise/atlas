@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IBudget } from '@atlas/shared';
 import { useProjectBudget, useSetProjectBudget } from '../../hooks/useBudgets.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 /** Project → Setup → Monthly budget. Only a project admin sees it, so no one else fetches it. */
 export function ProjectBudgetCard({ projectId }: { projectId: string }) {
@@ -44,14 +42,29 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
 
     return (
         <Box sx={{ mb: 2.5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}>Monthly budget</Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}>
+            <SspartText
+                variant='h6'
+                as='p'
+                sx={{
+                    mb: 0.25
+                }}>Monthly budget</SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 New work in this project waits once its spend this month reaches this amount. Leave it empty for no cap.
-            </Typography>
+            </SspartText>
             {budget && (
-                <Typography sx={{ fontSize: 13, fontFamily: font.mono, color: COLOR.text.primary, mb: 1 }}>
+                <SspartText
+                    variant='body3'
+                    mono
+                    sx={{
+                        mb: 1
+                    }}>
                     Spent this month: ${budget.spent_usd.toFixed(2)}
-                </Typography>
+                </SspartText>
             )}
             <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
                 <Box sx={{ minWidth: 280 }}>

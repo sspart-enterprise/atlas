@@ -1,13 +1,13 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { keyActivate } from '../utils/keyActivate.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     title: string;
@@ -77,16 +77,9 @@ export function EditableMarkdownCard({
                     mb: meta ? 0.5 : 1,
                 }}
             >
-                <Typography
-                    component="h2"
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={600} as='h2'>
                     {title}
-                </Typography>
+                </SspartText>
                 {!editing && onSave && (
                     <SspartButton
                         tone='neutral'
@@ -128,21 +121,20 @@ export function EditableMarkdownCard({
             ) : body ? (
                 <MarkdownPreview source={body} />
             ) : !onSave ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>—</Typography>
+                <SspartText variant='body3' tone='secondary'>—</SspartText>
             ) : (
-                <Typography
-                    onClick={startEdit}
-                    {...keyActivate(startEdit)}
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
                         fontStyle: 'italic',
                         cursor: 'pointer',
-                        '&:hover': { color: COLOR.text.secondary },
+                        '&:hover': { color: COLOR.text.secondary }
                     }}
-                >
+                    onClick={startEdit}
+                    {...keyActivate(startEdit)}>
                     {emptyHint ?? 'Click to add…'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

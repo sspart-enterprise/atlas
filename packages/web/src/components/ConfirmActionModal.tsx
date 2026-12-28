@@ -1,8 +1,7 @@
-import Typography from '@mui/material/Typography';
-import { COLOR } from '../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -44,11 +43,14 @@ export function ConfirmActionModal({
                     {busy ? 'Working…' : confirmLabel}
                 </SspartButton>
             </>}>
-            <Typography
-                sx={{ fontSize: 13.5, color: COLOR.text.secondary, whiteSpace: 'pre-line' }}
-            >
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    whiteSpace: 'pre-line'
+                }}>
                 {body}
-            </Typography>
+            </SspartText>
         </SspartDialog>
     );
 }

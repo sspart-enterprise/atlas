@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IRunTraceSummary } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // What the agent DID, beside what it said it did.
 //
@@ -29,15 +28,12 @@ function duration(ms: number): string {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
     const body = (
         <Box>
-            <Typography sx={{ fontSize: 18, fontWeight: 600, color: COLOR.text.primary, lineHeight: 1.2 }}>
+            <SspartText variant='h5' as='p'>
                 {value}
-            </Typography>
-            <Typography sx={{
-                fontSize: 11,
-                color: COLOR.text.secondary
-            }}>
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {label}
-            </Typography>
+            </SspartText>
         </Box>
     );
     return hint ? (
@@ -74,9 +70,14 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
                 background: COLOR.bg.elevated,
             }}
         >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, mb: 1 }}>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 1
+                }}>
                 How it worked
-            </Typography>
+            </SspartText>
 
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: tools.length > 0 ? 1.25 : 0 }}>
                 <Stat label="turns" value={String(trace.turns)} />
@@ -107,19 +108,16 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
                 <Box sx={{ display: 'grid', gap: 0.375, mb: files.length > 0 ? 1.25 : 0 }}>
                     {shown.map(([name, count]) => (
                         <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                mono
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontSize: 12,
-                                    fontFamily: font.mono,
-                                    color: COLOR.text.primary,
-                                    minWidth: 160,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    minWidth: 160
+                                }}>
                                 {name}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 aria-hidden="true"
                                 sx={{
@@ -130,58 +128,72 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
                                     maxWidth: 320,
                                 }}
                             />
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{count}</Typography>
+                            <SspartText variant='caption' tone='secondary' as='p'>{count}</SspartText>
                         </Box>
                     ))}
                     {rest.length > 0 && (
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             + {rest.length} more {rest.length === 1 ? 'tool' : 'tools'},{' '}
                             {rest.reduce((n, [, c]) => n + c, 0)} calls
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             )}
 
             {files.length > 0 && (
                 <Box>
-                    <Typography sx={{
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                        mb: 0.375
-                    }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mb: 0.375
+                        }}>
                         Files touched
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.375 }}>
                         {files.slice(0, FILE_ROWS).map((f) => (
-                            <Typography
+                            <SspartText
                                 key={f}
+                                variant='caption2'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    fontSize: 11,
-                                    fontFamily: font.mono,
-                                    color: COLOR.text.secondary,
                                     background: COLOR.neutral.bg,
                                     borderRadius: '4px',
                                     px: 0.375,
-                                    py: 0.125,
-                                }}
-                            >
+                                    py: 0.125
+                                }}>
                                 {f}
-                            </Typography>
+                            </SspartText>
                         ))}
                         {files.length > FILE_ROWS && (
-                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, alignSelf: 'center' }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    alignSelf: 'center'
+                                }}>
                                 + {files.length - FILE_ROWS} more
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
             )}
 
             {(unknown.length > 0 || trace.truncated) && (
-                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75 }}>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.75
+                    }}>
                     {unknown.length > 0 && `This CLI does not report ${unknown.join(' or ')}. `}
                     {trace.truncated && 'A long run: the list above is the first part of it.'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

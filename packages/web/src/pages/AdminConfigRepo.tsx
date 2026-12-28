@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IConfigRepo } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -18,10 +17,11 @@ import { useToast } from '../hooks/useToast.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -127,14 +127,12 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                             Restore from repo
                         </SspartButton>
                         {dirty && (
-                            <Typography
+                            <SspartText
                                 variant='caption'
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                                component='p'>
+                                tone='secondary'
+                                as='p'>
                                 Save first to use these settings.
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 )}

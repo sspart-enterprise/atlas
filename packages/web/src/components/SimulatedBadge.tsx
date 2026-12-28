@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     size?: 'sm' | 'md';
@@ -42,9 +42,15 @@ export function SimulatedBadge({ size = 'md', trial = false }: Props) {
                 }}
             >
                 <SspartIcon name='flask' size={isSmall ? 12 : 14} />
-                <Typography component="span" sx={{ fontSize: isSmall ? 10 : 11, fontWeight: 600 }}>
+                <SspartText
+                    weight={600}
+                    as='span'
+                    sx={{
+                        fontSize: isSmall ? 10 : 11,
+                        color: 'inherit'
+                    }}>
                     {trial ? 'Trial' : 'Simulated'}
-                </Typography>
+                </SspartText>
             </Box>
         </SspartTooltip>
     );

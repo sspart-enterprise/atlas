@@ -4,7 +4,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -20,17 +19,17 @@ import {
     useSetTeamMember,
     useUpdateTeam,
 } from '../hooks/useTeam.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
-import { SspartBadge } from '@sspart/ui/data';
 
+import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -92,13 +91,13 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
         <Paper variant="outlined" sx={{ p: 1.5 }} data-testid={`team-${team.name}`}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                 <Box sx={{ flex: 1 }}>
-                    <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    <SspartText variant='h6' as='h2'>
                         {team.name}
-                    </Typography>
+                    </SspartText>
                     {team.idp_group && (
-                        <Typography data-testid="team-idp-group" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        <SspartText variant='body3' tone='secondary' data-testid="team-idp-group">
                             Synced from IdP group {team.idp_group}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 <SspartButton
@@ -127,9 +126,19 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </Box>
             )}
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>People</Typography>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>People</SspartText>
             {team.members.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>No one on this team yet.</Typography>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 0.5
+                    }}>No one on this team yet.</SspartText>
             ) : (
                 <Box sx={{ mb: 1 }}>
                     <SspartSimpleTable
@@ -142,8 +151,8 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                                 header: 'Person',
                                 render: (m) => (
                                     <>
-                                        <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
-                                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
+                                        <SspartText variant='body3' weight={500}>{m.display_name}</SspartText>
+                                        <SspartText variant='caption' tone='secondary' as='p'>{m.email}</SspartText>
                                     </>
                                 ),
                             },
@@ -212,11 +221,16 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </SspartButton>
             </Box>
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Projects</Typography>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>Projects</SspartText>
             {team.projects.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     No projects yet. Pick this team on a project's Members tab.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {team.projects.map((p) => (

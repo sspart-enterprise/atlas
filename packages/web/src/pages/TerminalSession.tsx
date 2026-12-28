@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { CliSessionStatus } from '@atlas/shared';
 import { useCliSession } from '../hooks/useCliSessions.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -15,8 +14,9 @@ import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { isTerminalStatus } from '../utils/cliSessionRouting.js';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -111,13 +111,17 @@ export function TerminalSession() {
                         alignItems: 'center',
                     }}
                 >
-                    <Typography
+                    <SspartText
                         variant='h3'
-                        sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }}
-                        noWrap
-                        component='h1'>
+                        truncate
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            flex: 1,
+                            minWidth: 0
+                        }}>
                         {session.title}
-                    </Typography>
+                    </SspartText>
                     <Box component="span" data-testid="session-cli-chip"><SspartBadge variant="outline">{session.cli}</SspartBadge></Box>
                     <Box component="span" data-testid="session-status-chip"><SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge></Box>
                     {session.item_id ? (
@@ -176,14 +180,12 @@ function HeaderField({
 }) {
     return (
         <Stack spacing={0} sx={{ minWidth: 0, maxWidth: 260 }}>
-            <Typography
+            <SspartText
                 variant='caption2'
-                sx={{
-                    color: 'text.secondary',
-                }}
+                tone='secondary'
             >
                 {label}
-            </Typography>
+            </SspartText>
             <Stack
                 direction="row"
                 spacing={0.25}
@@ -191,18 +193,9 @@ function HeaderField({
                     alignItems: 'center',
                 }}
             >
-                <Typography
-                    variant='caption'
-                    noWrap
-                    sx={{
-                        fontFamily: monospace
-                            ? 'Cascadia Code, Menlo, Consolas, monospace'
-                            : undefined,
-                        fontWeight: 500,
-                    }}
-                    component='p'>
+                <SspartText variant='caption' weight={500} mono={!!monospace} truncate as='p'>
                     {value}
-                </Typography>
+                </SspartText>
                 {onCopy && (
                     <SspartIconButton icon='copy' label="Copy" size="small" onClick={onCopy} />
                 )}

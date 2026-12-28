@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -99,14 +99,12 @@ export function TeamsAppSection() {
                             Disconnect
                         </SspartButton>
                     )}
-                    <Typography
+                    <SspartText
                         variant='caption'
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                        component='p'>
+                        tone='secondary'
+                        as='p'>
                         Save checks the secret with Microsoft.
-                    </Typography>
+                    </SspartText>
                 </Stack>
             </Stack>
         </SettingsSection>

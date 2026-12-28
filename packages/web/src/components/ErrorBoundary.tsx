@@ -1,11 +1,11 @@
 import { Component } from 'react';
 import type { ReactNode, ErrorInfo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     children: ReactNode;
@@ -42,21 +42,26 @@ export class ErrorBoundary extends Component<Props, State> {
                         }}>
                         <SspartIcon name='alert' size={48} />
                     </Box>
-                    <Typography sx={{ fontSize: 18, fontWeight: 600, color: '#E2E8F0', mb: 1 }}>
+                    <SspartText
+                        variant='h5'
+                        as='p'
+                        sx={{
+                            color: '#E2E8F0',
+                            mb: 1
+                        }}>
                         {this.props.pageName
                             ? `${this.props.pageName} failed to load`
                             : 'Something went wrong'}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        mono
                         sx={{
-                            fontSize: 13,
                             color: 'rgba(226,232,240,0.45)',
-                            mb: 2.5,
-                            fontFamily: '"JetBrains Mono", monospace',
-                        }}
-                    >
+                            mb: 2.5
+                        }}>
                         {this.state.error.message}
-                    </Typography>
+                    </SspartText>
                     <SspartButton
                         tone='neutral'
                         variant='outline'

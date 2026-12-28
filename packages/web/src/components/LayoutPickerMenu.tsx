@@ -9,11 +9,11 @@ import {
 } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartPopover } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -323,20 +323,18 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                             role="group"
                             aria-label={`${paneCount} pane${paneCount === 1 ? '' : 's'}`}
                         >
-                            <Typography
-                                aria-hidden
+                            <SspartText
                                 variant='caption2'
+                                tone='secondary'
+                                weight={700}
                                 sx={{
                                     display: 'block',
-                                    fontSize: 9,
-                                    fontWeight: 700,
-                                    color: COLOR.text.secondary,
                                     px: 0.25,
                                     mb: 0.125
                                 }}
-                            >
+                                aria-hidden>
                                 {paneCount}
-                            </Typography>
+                            </SspartText>
                             <Box sx={{ display: 'flex', gap: 0.25 }}>
                                 {kinds.map((kind, offset) => {
                                     const idx = startIndex + offset;

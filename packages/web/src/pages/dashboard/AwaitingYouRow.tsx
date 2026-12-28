@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
@@ -8,14 +7,13 @@ import { KindIcon } from '../../components/KindIcon.js';
 import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { keyActivate } from '../../utils/keyActivate.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface IAwaitingYouRowProps {
     row: AwaitingItem;
 }
-
-const MONO_FONT = '"JetBrains Mono", monospace';
 const OVERDUE_STATUSES = new Set(['waiting_for_info', 'in_review']);
 
 function shortId(_type: IssueType, id: string): string {
@@ -71,36 +69,27 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                     <KindIcon kind={row.issue_type} size={16} />
                 </Box>
                 <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography
-                        sx={{
-                            fontFamily: MONO_FONT,
-                            fontSize: '0.6875rem',
-                            color: COLOR.text.secondary,
-                            letterSpacing: '0.02em',
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {shortId(row.issue_type, row.id)}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
                         sx={{
-                            fontSize: 14,
-                            color: COLOR.text.primary,
                             // Wrap title on mobile (two-line clamp) so the
                             // entire row reads as a self-contained card.
                             // Truncate to a single line on desktop where the
                             // status cluster is on the right.
                             overflow: 'hidden',
+
                             display: { xs: '-webkit-box', sm: 'block' },
                             WebkitLineClamp: { xs: 2, sm: 'unset' } as never,
                             WebkitBoxOrient: { xs: 'vertical', sm: 'unset' } as never,
                             textOverflow: 'ellipsis',
                             whiteSpace: { xs: 'normal', sm: 'nowrap' },
-                            lineHeight: 1.4,
-                            mt: 0.25,
+                            mt: 0.25
                         }}
                     >
                         {row.title}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
             <Box
@@ -125,15 +114,9 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                             style={{
                                 color: overdue ? COLOR.warning.fg : COLOR.text.secondary
                             }} />
-                        <Typography
-                            sx={{
-                                fontFamily: MONO_FONT,
-                                fontSize: '0.6875rem',
-                                color: overdue ? COLOR.warning.fg : COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone={overdue ? 'warning' : 'secondary'} mono as='p'>
                             {duration}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </Box>

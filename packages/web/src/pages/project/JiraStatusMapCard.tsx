@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IJiraStatusMap, IProject, IssueStatus } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -131,17 +131,23 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                 mt: 2,
             }}
         >
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
+            <SspartText variant='h6' as='p'>
                 Status mapping
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25, mb: 1.5 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mt: 0.25,
+                    mb: 1.5
+                }}>
                 Which Jira statuses mean each Atlas status on this project's board, comma-separated.
                 Only issues in a Draft or Ready status import (leave Draft empty if your board has
                 no backlog column); moving one to Ready in Jira queues it; Atlas moves the Jira
                 issue to the first status listed as work progresses; and moving a Done issue back to
                 Draft or Ready (in Jira or here) reopens the same Task. A mapping needs at least one
                 Ready status; to ignore Jira's status, don't save one (or use Clear mapping).
-            </Typography>
+            </SspartText>
             {!project.jira_status_map && (
                 <Box
                     sx={{
@@ -163,14 +169,12 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                         }}
                     >
                         <Box sx={{ pt: { sm: 0.5 } }}>
-                            <Typography
-                                sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                            >
+                            <SspartText variant='body3' weight={600}>
                                 {r.label}
-                            </Typography>
-                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' as='p'>
                                 {r.hint}
-                            </Typography>
+                            </SspartText>
                         </Box>
                         <SspartTextField
                             value={values[r.status]}

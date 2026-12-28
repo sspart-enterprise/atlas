@@ -1,14 +1,14 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { AgentCategory, SdlcRole } from '@atlas/shared';
 import { SDLC_ROLES, SDLC_ROLE_LABELS } from '@atlas/shared';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type FilterKey = 'all' | AgentCategory | 'favorites';
 export type SortKey = 'category-role' | 'role' | 'last-run' | 'queue-depth';
@@ -148,9 +148,9 @@ export function AgentFilterChips({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {onRoleChange ? (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Role:
-                        </Typography>
+                        </SspartText>
                         <SspartSelect
                             aria-label='Filter by role'
                             value={role}
@@ -166,9 +166,9 @@ export function AgentFilterChips({
                     </Box>
                 ) : null}
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Sort:
-                    </Typography>
+                    </SspartText>
                     <SspartSelect
                         aria-label='Sort agents'
                         value={sort}

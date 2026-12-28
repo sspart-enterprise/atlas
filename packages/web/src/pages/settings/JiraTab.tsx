@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IJiraConfig } from '@atlas/shared';
 import type { JiraConfigUpdate } from '../../api/api.js';
 import { FormRow } from '../../components/FormSection.js';
@@ -16,10 +15,8 @@ import {
 } from '../../hooks/useJira.js';
 import { useConnections } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SettingsSection } from './SettingsSection.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
@@ -27,6 +24,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function JiraTab() {
     const { data: cfg } = useJiraConfig();
@@ -270,12 +269,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                 min={5}
                                 aria-label='Poll interval in minutes' />
                         </Box>
-                        <Typography
-                            component="span"
-                            sx={{ fontSize: 13, color: COLOR.text.secondary }}
-                        >
+                        <SspartText variant='body3' tone='secondary' as='span'>
                             minutes
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </FormRow>
                 <FormRow label="Extra fields">
@@ -290,18 +286,16 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 <Box
                     sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.5, flexWrap: 'wrap' }}
                 >
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone={cfg.last_sync_ok === false ? 'error' : 'secondary'}
+                        as='p'
                         sx={{
                             // Phones: full row, so Sync now drops to its own line.
                             flex: { xs: '1 1 100%', sm: 1 },
-                            minWidth: 200,
-                            fontSize: 12.5,
-                            color:
-                                cfg.last_sync_ok === false
-                                    ? COLOR.error.text
-                                    : COLOR.text.secondary,
-                        }}
-                    >
+
+                            minWidth: 200
+                        }}>
                         {cfg.last_sync_at ? (
                             <>
                                 Last sync{' '}
@@ -316,7 +310,7 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         ) : (
                             'Not synced yet'
                         )}
-                    </Typography>
+                    </SspartText>
                     <SspartButton
                         size="small"
                         onClick={runSync}
@@ -342,11 +336,11 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         Disconnect
                     </SspartButton>
                 </>}>
-                <Typography>
+                <SspartText>
                     Atlas forgets your site, email and API token and stops syncing your sources.
                     Imported Tasks, your sources, the poll interval and extra fields stay, so
                     you can reconnect later.
-                </Typography>
+                </SspartText>
             </SspartDialog>
         </Box>
     );

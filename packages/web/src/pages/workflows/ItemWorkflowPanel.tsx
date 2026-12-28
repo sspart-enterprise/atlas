@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { InfoRow } from '../../components/InfoPanel.js';
@@ -16,14 +15,14 @@ import {
     useWorkflows,
 } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { LIVE_WORKFLOW_RUN_STATUSES } from '../../theme/workflowRunStatusPalette.js';
 import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSelect } from '@sspart/ui/inputs';
+
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     itemId: string;
@@ -97,9 +96,9 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         <>
             <InfoRow label="Workflow">
                 {!canWrite ? (
-                    <Typography component="span" sx={{ fontSize: 12.5, color: COLOR.text.primary }}>
+                    <SspartText variant='caption'>
                         {assigned?.name ?? (workflowId ? 'Current workflow' : 'None')}
-                    </Typography>
+                    </SspartText>
                 ) : options.length === 0 && !workflowId ? (
                     <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12.5 }}>
                         Create a workflow
@@ -142,16 +141,14 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                         sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
                     >
                         <WorkflowRunStatusChip status={latest.status} />
-                        <Typography
-                            component="span"
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
                             sx={{
-                                fontSize: 11.5,
-                                color: COLOR.text.secondary,
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                whiteSpace: 'nowrap'
+                            }}>
                             {relativeTime(latest.started_at)}
-                        </Typography>
+                        </SspartText>
                     </Link>
                 </InfoRow>
             )}

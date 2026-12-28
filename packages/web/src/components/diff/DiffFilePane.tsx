@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
 import { useWorkflowRunFilePatch } from '../../hooks/useWorkflows.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { parseUnifiedDiff } from './parseUnifiedDiff.js';
 import { buildSplitRows, buildUnifiedRows } from './diffRows.js';
 import { SplitDiffView, UnifiedDiffView, MAX_ROWS_PER_FILE } from './DiffViews.js';
@@ -14,6 +12,7 @@ import type { DiffViewMode } from './diffViewPrefs.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, right pane. Owns the per-file patch
 // query and every pane-level state (loading / error / binary / too-large /
@@ -102,17 +101,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
             {onBack && (
                 <SspartIconButton icon='arrow-left' label="Back to file list" size="small" onClick={onBack} />
             )}
-            <Typography
-                variant='caption2'
-                sx={{
-                    fontFamily: font.mono,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+            <SspartText variant='caption2' mono truncate>
                 {file ? (file.old_path ? `${file.old_path} → ${file.path}` : file.path) : ''}
-            </Typography>
+            </SspartText>
         </Stack>
     );
 
@@ -126,9 +117,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                     p: 2,
                 }}
             >
-                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Select a file to see its changes.
-                </Typography>
+                </SspartText>
             </Stack>
         );
     }
@@ -158,9 +149,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                     p: 2,
                 }}
             >
-                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Large diff — {file.additions + file.deletions} changed lines.
-                </Typography>
+                </SspartText>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -205,9 +196,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     } else if (!rows || rows.length === 0) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No textual changes (mode or rename only).
-                </Typography>
+                </SspartText>
             </Box>
         );
     } else if (rows.length > MAX_ROWS_PER_FILE) {

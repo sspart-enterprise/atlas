@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useProject } from '../../hooks/useProjects.js';
@@ -12,7 +11,6 @@ import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
@@ -22,6 +20,8 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -71,17 +71,14 @@ export function SetupTab({ projectId }: Props) {
     return (
         <Box>
             <RequiredToolsCard projectId={projectId} />
-            <Typography
-                component="h2"
+            <SspartText
+                variant='h6'
+                as='h2'
                 sx={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: COLOR.text.primary,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 0.5,
-                }}
-            >
+                    gap: 0.5
+                }}>
                 <SspartIcon
                     name='terminal'
                     size={20}
@@ -89,19 +86,17 @@ export function SetupTab({ projectId }: Props) {
                         color: COLOR.brand.fg
                     }} />
                 Setup scripts
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
-                    fontSize: 13,
-                    color: COLOR.text.secondary,
                     mt: 0.25,
-                    mb: 1.25,
-                    lineHeight: 1.5,
-                }}
-            >
+                    mb: 1.25
+                }}>
                 Each repo has a shell and a PowerShell script that run in its fresh worktree before
                 the agent CLI starts. A failing script ends the run as setup failed.
-            </Typography>
+            </SspartText>
 
             <Box
                 component="ul"
@@ -139,17 +134,15 @@ export function SetupTab({ projectId }: Props) {
                             }}
                         >
                             <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <Typography
+                                <SspartText
+                                    variant='body3'
+                                    weight={600}
+                                    mono
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: COLOR.text.primary,
-                                        overflowWrap: 'anywhere',
-                                    }}
-                                >
+                                        overflowWrap: 'anywhere'
+                                    }}>
                                     {r.name}
-                                </Typography>
+                                </SspartText>
                                 <Box sx={{ display: 'flex', gap: 0.5, mt: 0.375, flexWrap: 'wrap' }}>
                                     <ScriptChip ext=".sh" body={r.setup_sh_body} />
                                     <ScriptChip ext=".ps1" body={r.setup_ps1_body} />
@@ -300,12 +293,14 @@ function SetupScriptsDialog({
             dividers
             actions={confirmDiscard ? (
                 <>
-                    <Typography
-                        role="alert"
-                        sx={{ fontSize: 13, color: COLOR.text.primary, mr: 'auto' }}
-                    >
+                    <SspartText
+                        variant='body3'
+                        sx={{
+                            mr: 'auto'
+                        }}
+                        role="alert">
                         Discard your unsaved changes?
-                    </Typography>
+                    </SspartText>
                     <SspartButton tone='neutral' variant='ghost' onClick={() => setConfirmDiscard(false)}>
                         Keep editing
                     </SspartButton>
@@ -327,9 +322,9 @@ function SetupScriptsDialog({
                             Test on my runner
                         </SspartButton>
                         {dirty && (
-                            <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p' id="setup-test-save-first">
                                 Save first: the test runs the saved script.
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                     <SspartButton tone='neutral' variant='ghost' onClick={requestClose}>
@@ -343,12 +338,15 @@ function SetupScriptsDialog({
                     </SspartButton>
                 </>
             )}>
-            <Typography
-                sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}
-            >
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 The API host runs the PowerShell script on Windows and the shell script
                 elsewhere. Leave a script blank if it isn&apos;t needed.
-            </Typography>
+            </SspartText>
 
             {update.isError && (
                 <Box
@@ -423,17 +421,15 @@ function ScriptEditor(props: {
 }) {
     return (
         <Box>
-            <Typography
+            <SspartText
+                variant='body3'
+                weight={600}
                 sx={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: COLOR.text.primary,
                     mb: 0.5,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 0.5,
-                }}
-            >
+                    gap: 0.5
+                }}>
                 <Box
                     component="span"
                     sx={{
@@ -449,7 +445,7 @@ function ScriptEditor(props: {
                     {props.ext}
                 </Box>
                 {props.label}
-            </Typography>
+            </SspartText>
             <SspartTextField
                 multiline
                 minRows={14}

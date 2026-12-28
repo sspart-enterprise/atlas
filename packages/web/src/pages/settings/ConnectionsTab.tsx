@@ -1,16 +1,15 @@
 import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IUserConnection, OAuthProvider } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useConnections, useDisconnect } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -82,13 +81,18 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
     return (
         <SettingsSection title={copy.title} subtitle={copy.subtitle}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography sx={{ flex: '1 1 240px', fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        flex: '1 1 240px'
+                    }}>
                     {c.connected
                         ? `Connected as ${c.account_name ?? c.account_id ?? 'your account'}${c.site_url ? ` · ${c.site_url}` : ''}`
                         : c.configured
                           ? 'Not connected'
                           : 'Not available yet: an org admin sets up the OAuth app in Admin → OAuth apps.'}
-                </Typography>
+                </SspartText>
                 {c.connected && c.sites.length > 1 && (
                     <Box sx={{ minWidth: 220 }}>
                         <SspartSelect

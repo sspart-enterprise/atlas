@@ -6,8 +6,8 @@
 
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 type RowKind = 'eq' | 'add' | 'del';
 interface DiffRow {
@@ -176,7 +176,13 @@ export function JsonDiff({ from, to, maxHeight }: JsonDiffProps) {
 
 export function NoChangeNotice() {
     return (
-        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, fontStyle: 'italic' }}>No changes.
-                    </Typography>
+        <SspartText
+            variant='caption'
+            tone='secondary'
+            as='p'
+            sx={{
+                fontStyle: 'italic'
+            }}>No changes.
+                                </SspartText>
     );
 }

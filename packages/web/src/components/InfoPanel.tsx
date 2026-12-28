@@ -1,8 +1,8 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface InfoPanelProps {
     label: string;
@@ -38,11 +38,14 @@ export function InfoPanel({ label, children, mb, headerRight }: InfoPanelProps) 
                         mb: 1,
                     }}
                 >
-                    <Typography sx={HEADER_LABEL_SX}>{label}</Typography>
+                    <SspartText sx={HEADER_LABEL_SX}>{label}</SspartText>
                     {headerRight}
                 </Box>
             ) : (
-                <Typography sx={{ ...HEADER_LABEL_SX, mb: 1 }}>{label}</Typography>
+                <SspartText sx={{
+                    ...HEADER_LABEL_SX,
+                    mb: 1
+                }}>{label}</SspartText>
             )}
             {children}
         </Box>
@@ -78,16 +81,16 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
     } as const;
     const content = (
         <>
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    color: COLOR.text.secondary,
                     flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    whiteSpace: 'nowrap'
+                }}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     display: 'flex',

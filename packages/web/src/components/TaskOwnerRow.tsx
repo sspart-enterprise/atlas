@@ -1,12 +1,12 @@
 import { useState, type MouseEvent } from 'react';
-import Typography from '@mui/material/Typography';
 import { useProjectMembers, useUsers } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
 import { AgentChip } from './AgentChip.js';
 import { InfoRow } from './InfoPanel.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId: string;
@@ -48,9 +48,9 @@ export function TaskOwnerRow({ projectId, ownerUserId, onChange }: Props) {
                     layout="stacked"
                 />
             ) : (
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No owner
-                </Typography>
+                </SspartText>
             )}
             {onChange && (
                 <SspartIcon

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -10,15 +9,16 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { CATEGORY_LABEL, getAgentView } from './agentViewModel.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
-import { SspartButton } from '@sspart/ui/button';
 
+import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = font.mono;
 
@@ -187,15 +187,9 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontSize: 13.5,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
-                            }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             {agent.name}
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 fontFamily: MONO,
@@ -211,31 +205,31 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             {CATEGORY_LABEL[agent.category]}
                         </Box>
                     </Box>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            mt: 0.25,
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         {agent.cli}{' '}·{' '}{agent.model}{' '}·{' '}{agent.effort}{' '}effort · prompt v{agent.prompt_version}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
 
             {view === 'confirm' && (
                 <>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 0.75
-                        }}
-                    >
+                        }}>
                         New agent name
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             mb: 0.75
@@ -254,21 +248,18 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                         }}
                     >
                         <Box>
-                            <Typography
-                                sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 0.125 }}
-                            >
-                                New slug
-                            </Typography>
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12.5,
-                                    fontWeight: 500,
-                                    color: COLOR.text.primary,
-                                }}
-                            >
+                                    mb: 0.125
+                                }}>
+                                New slug
+                            </SspartText>
+                            <SspartText variant='caption' weight={500} mono as='p'>
                                 {newId.replace(/^agent-/, '')}
-                            </Typography>
+                            </SspartText>
                         </Box>
                         <Box
                             sx={{
@@ -298,11 +289,9 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                         style={{
                                             color: COLOR.text.secondary
                                         }} />
-                                    <Typography
-                                        sx={{ fontSize: 12, color: COLOR.text.secondary }}
-                                    >
+                                    <SspartText variant='caption' tone='secondary' as='p'>
                                         {t}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             )
                         )}
@@ -340,13 +329,13 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                         }}>
                         <SspartSpinner inline />
                     </Box>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    <SspartText variant='body3' tone='secondary'>
                         Creating{' '}
                         <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600 }}>
                             {trimmedName}
                         </Box>
                         …
-                    </Typography>
+                    </SspartText>
                 </Box>
             )}
 

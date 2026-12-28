@@ -1,19 +1,17 @@
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
+
 import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
-
-const MONO = '"JetBrains Mono", monospace';
 
 export const inputSx = {
     '& .MuiOutlinedInput-root': {
@@ -56,7 +54,7 @@ export function CredentialSelect({
     const known = credentials.some((c) => c.id === value);
     return (
         <>
-            <Typography sx={LABEL_SX}>
+            <SspartText sx={LABEL_SX}>
                 Git credential
                 <Box component="span" sx={HINT_SX}>
                     {credentials.length} saved ·{' '}
@@ -74,7 +72,7 @@ export function CredentialSelect({
                         manage in Settings
                     </Link>
                 </Box>
-            </Typography>
+            </SspartText>
             {credentials.length === 0 ? (
                 <Box
                     sx={{
@@ -190,22 +188,18 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                             bgcolor: i % 2 === 0 ? COLOR.bg.elevated : COLOR.neutral.bg,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {k as string}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 12,
-                                color: dirty ? COLOR.error.fg : COLOR.text.primary,
-                                fontWeight: dirty ? 600 : 400,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone={dirty ? 'error' : 'primary'}
+                            weight={dirty ? 600 : 400}
+                            mono
+                            truncate
+                            as='p'>
                             {v as string}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>
@@ -263,25 +257,13 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                                 }} />
                         )}
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    color: COLOR.text.primary,
-                                    fontWeight: 500,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={500}>
                                 {c.label}
-                            </Typography>
+                            </SspartText>
                             {c.detail && (
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {c.detail}
-                                </Typography>
+                                </SspartText>
                             )}
                         </Box>
                     </Box>
@@ -289,16 +271,16 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
             </Box>
 
             <Box sx={{ mt: 1.5, p: 1.5, bgcolor: COLOR.neutral.bg, borderRadius: '8px' }}>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    weight={600}
+                    as='p'
                     sx={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary,
                         mb: 0.75
-                    }}
-                >
+                    }}>
                     Try
-                </Typography>
+                </SspartText>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     {(error.error_kind === 'origin_mismatch'
                         ? [
@@ -331,9 +313,9 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                                 style={{
                                     color: COLOR.text.secondary
                                 }} />
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {t}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ))}
                 </Box>

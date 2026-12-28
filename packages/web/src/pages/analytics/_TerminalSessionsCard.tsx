@@ -1,17 +1,16 @@
 import { Fragment, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
 import { CLI_SHORT_LABEL, type AgentCli } from '@atlas/shared';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
-
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // "Manual terminal sessions" surface — the dedicated section that puts a
 // face on the orange accent we use elsewhere on /analytics for terminal
@@ -225,35 +224,15 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                     background: CLI_ACCENT[r.cli],
                                                 }}
                                             />
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: COLOR.text.primary,
-                                                }}
-                                            >
+                                            <SspartText variant='body3' weight={600}>
                                                 {CLI_LABEL[r.cli]}
-                                            </Typography>
-                                            <Typography
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 11,
-                                                    color: COLOR.text.secondary,
-                                                }}
-                                            >
+                                            </SspartText>
+                                            <SspartText variant='caption2' tone='secondary' mono as='p'>
                                                 {r.session_count} session
                                                 {r.session_count === 1 ? '' : 's'}
-                                            </Typography>
+                                            </SspartText>
                                         </Box>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 12.5,
-                                                fontWeight: 700,
-                                                color: COLOR.text.primary,
-                                                fontVariantNumeric: 'tabular-nums',
-                                            }}
-                                        >
+                                        <SspartText variant='caption' weight={700} mono as='p'>
                                             {formatCostUsd(r.total_cost_usd)}
                                             <Box
                                                 component="span"
@@ -265,7 +244,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             >
                                                 {pct.toFixed(1)}%
                                             </Box>
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                     {/* Bar */}
                                     <Box
@@ -294,16 +273,16 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                             );
                         })}
                         {byCli.length === 0 && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    color: COLOR.text.secondary,
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    py: 1,
-                                }}
-                            >
+                                    py: 1
+                                }}>
                                 no CLI breakdown
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
@@ -344,26 +323,17 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 color: 'inherit',
                                             }}
                                         >
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: COLOR.text.primary,
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                            >
+                                            <SspartText variant='body3' weight={600} truncate>
                                                 {s.title || `Session ${s.session_id.slice(0, 8)}`}
-                                            </Typography>
-                                            <Typography
+                                            </SspartText>
+                                            <SspartText
+                                                variant='caption2'
+                                                tone='secondary'
+                                                mono
+                                                as='p'
                                                 sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 10.5,
-                                                    color: COLOR.text.secondary,
-                                                    mt: 0.125,
-                                                }}
-                                            >
+                                                    mt: 0.125
+                                                }}>
                                                 {s.project_name ?? 'Standalone'} ·{' '}
                                                 {relativeShort(s.closed_at)} ·{' '}
                                                 {formatTokenCount(
@@ -374,22 +344,19 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 tok
                                                 {hasSubagents &&
                                                     ` · ${s.subagents.length} subagent${s.subagents.length === 1 ? '' : 's'}`}
-                                            </Typography>
+                                            </SspartText>
                                         </Box>
                                         <SspartBadge>{CLI_LABEL[s.cli]}</SspartBadge>
-                                        <Typography
+                                        <SspartText
+                                            variant='body3'
+                                            weight={700}
+                                            mono
+                                            align='right'
                                             sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 13,
-                                                fontWeight: 700,
-                                                color: COLOR.text.primary,
-                                                fontVariantNumeric: 'tabular-nums',
-                                                textAlign: 'right',
-                                                minWidth: 60,
-                                            }}
-                                        >
+                                                minWidth: 60
+                                            }}>
                                             {formatCostUsd(s.total_cost_usd)}
-                                        </Typography>
+                                        </SspartText>
                                         <SspartIconButton
                                             icon={<Box
                                                 component="span"
@@ -418,16 +385,16 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                             );
                         })}
                         {topSessions.length === 0 && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    color: COLOR.text.secondary,
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    py: 1,
-                                }}
-                            >
+                                    py: 1
+                                }}>
                                 no sessions yet
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
@@ -454,40 +421,30 @@ function MetricTile({
                 borderLeft: `2px solid ${accent}`,
             }}
         >
-            <Typography
-                sx={{
-                    fontFamily: MONO,
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary
-                }}
-            >
+            <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
                 {label}
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='h4'
+                weight={700}
+                as='p'
                 sx={{
-                    fontFamily: font.family,
-                    fontSize: 22,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
                     mt: 0.25,
-                    lineHeight: 1.1,
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
+                    lineHeight: 1.1
+                }}>
                 {value}
-            </Typography>
+            </SspartText>
             {sub && (
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: COLOR.text.secondary,
-                        mt: 0.25,
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     {sub}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -528,16 +485,7 @@ function SubagentPanel({
                         }}
                     >
                         <Box sx={{ minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                            <SspartText variant='caption' weight={600} truncate as='p'>
                                 {sa.agent_type ?? sa.subagent_key}
                                 {sa.is_estimate && (
                                     <Box
@@ -558,32 +506,22 @@ function SubagentPanel({
                                         ~ estimate
                                     </Box>
                                 )}
-                            </Typography>
+                            </SspartText>
                             {sa.description && (
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    truncate
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 10.5,
-                                        color: COLOR.text.secondary,
-                                        mt: 0.125,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
+                                        mt: 0.125
+                                    }}>
                                     {sa.description}
-                                </Typography>
+                                </SspartText>
                             )}
                         </Box>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11.5,
-                                color: COLOR.text.secondary,
-                                fontVariantNumeric: 'tabular-nums',
-                                textAlign: 'right',
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono align='right' as='p'>
                             {sa.cost_usd !== null && sa.cost_usd !== undefined
                                 ? formatCostUsd(sa.cost_usd)
                                 : '—'}
@@ -592,22 +530,22 @@ function SubagentPanel({
                                     {formatTokenCount(totalTokens)} tok
                                 </Box>
                             )}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 );
             })}
             {NO_SUBAGENT_COST.has(cli) && (
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
                         mt: 0.25,
-                        fontFamily: MONO,
-                        fontSize: 10,
-                        color: COLOR.text.secondary,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     {CLI_LABEL[cli]} does not record per-subagent token/cost — list only.
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

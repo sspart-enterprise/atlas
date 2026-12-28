@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
@@ -18,6 +17,7 @@ import { iconFor } from '../theme/icons.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 const SECTION_LABEL_SX = {
     fontSize: 11,
@@ -37,8 +37,8 @@ const KV_ROW_SX = {
 function KvRow({ k, v }: { k: string; v: string | number }) {
     return (
         <Box sx={KV_ROW_SX}>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{k}</Typography>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.primary }}>{String(v)}</Typography>
+            <SspartText variant='caption' tone='secondary' as='p'>{k}</SspartText>
+            <SspartText variant='caption' as='p'>{String(v)}</SspartText>
         </Box>
     );
 }
@@ -124,9 +124,9 @@ export function MarketplaceAgentDetail() {
     if (full.isError || !full.data) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Typography sx={{ color: COLOR.error.fg }}>
+                <SspartText tone='error'>
                     Marketplace agent not found.
-                </Typography>
+                </SspartText>
                 <Box
                     sx={{
                         mt: 1
@@ -186,12 +186,16 @@ export function MarketplaceAgentDetail() {
                     <SspartIcon name={iconFor(agent.glyph, 'bot')} size={32} />
                 </Box>
                 <Box sx={{ gridArea: { xs: 'name', sm: 'auto' }, minWidth: 0 }}>
-                    <Typography
+                    <SspartText
                         variant='h3'
-                        sx={{ ...PAGE_TITLE_SX, mb: 0.5, wordBreak: 'break-word' }}
-                        component='h1'>
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            mb: 0.5,
+                            wordBreak: 'break-word'
+                        }}>
                         {agent.name}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
                         <SspartBadge>{`v${agent.version}`}</SspartBadge>
                         <SspartBadge>{agent.category}</SspartBadge>
@@ -258,32 +262,32 @@ export function MarketplaceAgentDetail() {
                 <Box>
                     {agent.summary && (
                         <Box sx={{ mb: 2 }}>
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                as='p'
                                 sx={{
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    color: COLOR.text.secondary,
                                     mb: 0.5
-                                }}
-                            >
+                                }}>
                                 Summary
-                            </Typography>
-                            <Typography sx={{ fontSize: 14, color: COLOR.text.secondary }}>
+                            </SspartText>
+                            <SspartText tone='secondary'>
                                 {agent.summary}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
                                 mb: 0.5
-                            }}
-                        >
+                            }}>
                             Prompt
-                        </Typography>
+                        </SspartText>
                         {/* A scrolling region keyboard users can reach and scroll (WCAG 2.1.1). */}
                         <Box
                             tabIndex={0}
@@ -320,7 +324,7 @@ export function MarketplaceAgentDetail() {
                         }}
                     >
                         <Box>
-                            <Typography sx={SECTION_LABEL_SX}>Runtime</Typography>
+                            <SspartText sx={SECTION_LABEL_SX}>Runtime</SspartText>
                             <KvRow k="status" v={agent.status} />
                             {agent.framework && <KvRow k="framework" v={agent.framework} />}
                             <KvRow k="role_id" v={agent.role_id ?? '—'} />
@@ -329,7 +333,7 @@ export function MarketplaceAgentDetail() {
                         </Box>
                         {Object.keys(agent.settings_json ?? {}).length > 0 && (
                             <Box>
-                                <Typography sx={SECTION_LABEL_SX}>Custom settings</Typography>
+                                <SspartText sx={SECTION_LABEL_SX}>Custom settings</SspartText>
                                 <Box
                                     tabIndex={0}
                                     role="region"
@@ -355,20 +359,20 @@ export function MarketplaceAgentDetail() {
                 </Box>
                 <Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
                                 mb: 1
-                            }}
-                        >
+                            }}>
                             Quality checklist
-                        </Typography>
+                        </SspartText>
                         {checklists.length === 0 ? (
-                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 None.
-                            </Typography>
+                            </SspartText>
                         ) : (
                             <Box component="ol" sx={{ pl: 2, m: 0 }}>
                                 {checklists.map((c, i) => (

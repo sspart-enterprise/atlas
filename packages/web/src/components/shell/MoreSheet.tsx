@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import SwipeableDrawer from '@mui/material/SwipeableDrawer';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { TOUCH } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
@@ -10,9 +9,10 @@ import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ADMIN_NAV_ITEM } from '../Sidenav.js';
 import { keyActivate } from '../../utils/keyActivate.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -128,15 +128,9 @@ export function MoreSheet({ open, onClose }: Props) {
                         pb: 1,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         More
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {items.map((item) => {
                     const count = item.countKey ? counts[item.countKey] : 0;
@@ -164,16 +158,14 @@ export function MoreSheet({ open, onClose }: Props) {
                                 style={{
                                     color: COLOR.text.secondary
                                 }} />
-                            <Typography
+                            <SspartText
+                                variant='body1'
+                                weight={500}
                                 sx={{
-                                    flex: 1,
-                                    fontSize: 15,
-                                    fontWeight: 500,
-                                    color: COLOR.text.primary,
-                                }}
-                            >
+                                    flex: 1
+                                }}>
                                 {item.label}
-                            </Typography>
+                            </SspartText>
                             {item.countKey && count > 0 && (
                                 <Box
                                     sx={{
@@ -212,13 +204,7 @@ export function MoreSheet({ open, onClose }: Props) {
                         borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            textAlign: 'center',
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' align='center' as='p'>
                         Developed by{' '}
                         <Box
                             component="button"
@@ -238,7 +224,7 @@ export function MoreSheet({ open, onClose }: Props) {
                         >
                             sspart
                         </Box>
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
         </SwipeableDrawer>

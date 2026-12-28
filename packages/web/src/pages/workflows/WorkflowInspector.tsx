@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import {
     CONDITION_OPS,
@@ -16,14 +15,14 @@ import {
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { SectionLabel, StartInspector } from './StartInspector.js';
 import type { IWfNodeData, WfNode } from './graph.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     workflow: IWorkflow;
@@ -51,17 +50,10 @@ const TITLES = {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.75 }}>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{label}</Typography>
-            <Typography
-                sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.primary,
-                    fontFamily: font.mono,
-                    textAlign: 'right',
-                }}
-            >
+            <SspartText variant='caption' tone='secondary' as='p'>{label}</SspartText>
+            <SspartText variant='caption' mono align='right' as='p'>
                 {children}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -90,10 +82,10 @@ function ToggleRow({
             }}
         >
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText variant='body3' weight={600}>
                     {label}
-                </Typography>
-                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>{sub}</Typography>
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>{sub}</SspartText>
             </Box>
             {/* Named by the heading alone; the row's label would read the help text too. */}
             <SspartSwitch
@@ -108,9 +100,9 @@ function ToggleRow({
 
 function Explain({ children }: { children: React.ReactNode }) {
     return (
-        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}>
+        <SspartText variant='body3' tone='secondary'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -682,12 +674,14 @@ export function WorkflowInspector(props: Props) {
                 flex: 1,
             }}
         >
-            <Typography
-                variant='subtitle2'
-                sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary, mb: 1.5 }}
-                component='h4'>
+            <SspartText
+                weight={600}
+                as='h4'
+                sx={{
+                    mb: 1.5
+                }}>
                 {TITLES[type]}
-            </Typography>
+            </SspartText>
             {type === 'start' && (
                 <StartInspector
                     workflow={props.workflow}

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IAgent, IAgentRun, RunStatus } from '@atlas/shared';
 import { useToast } from '../../hooks/useToast.js';
@@ -16,11 +15,12 @@ import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { relativeTime } from './agentViewModel.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-
 import { SspartDialog } from '@sspart/ui/overlays';
+
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -74,16 +74,16 @@ export function RunsTabContent({ agent, runs }: Props) {
                     p: 1.5,
                 }}
             >
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    weight={700}
+                    as='p'
                     sx={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        color: COLOR.text.secondary,
                         mb: 1.5
-                    }}
-                >
+                    }}>
                     Recent runs
-                </Typography>
+                </SspartText>
                 <Box sx={{ py: 3, textAlign: 'center' }}>
                     <Box
                         sx={{
@@ -104,24 +104,25 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 color: COLOR.text.secondary
                             }} />
                     </Box>
-                    <Typography
-                        sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}
-                    >
-                        No runs yet
-                    </Typography>
-                    <Typography
+                    <SspartText
+                        variant='h6'
+                        as='p'
                         sx={{
-                            fontSize: 13,
-                            color: COLOR.text.secondary,
+                            mb: 0.5
+                        }}>
+                        No runs yet
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
                             maxWidth: 460,
                             mx: 'auto',
-                            lineHeight: 1.6,
-                            mb: 1.5,
-                        }}
-                    >
+                            mb: 1.5
+                        }}>
                         This agent is installed and configured, but hasn&apos;t been triggered. It
                         runs when a workflow reaches it.
-                    </Typography>
+                    </SspartText>
                     <SspartButton
                         icon='play'
                         onClick={() =>
@@ -162,16 +163,16 @@ export function RunsTabContent({ agent, runs }: Props) {
                 p: 1.5,
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    color: COLOR.text.secondary,
                     mb: 1
-                }}
-            >
+                }}>
                 Recent runs ({sorted.length})
-            </Typography>
+            </SspartText>
             {sorted.slice(0, 50).map((run) => {
                 const cfg = runStatusPaletteEntry(run.status);
                 const scope = runScope(run);
@@ -198,35 +199,32 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 flexShrink: 0,
                             }}
                         />
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12.5,
-                                fontWeight: 600,
-                                color: COLOR.text.primary,
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                whiteSpace: 'nowrap'
+                            }}>
                             {RUN_STATUS_LABEL[run.status]}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 );
 
                 const itemNode = (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                         {scope.kind === 'item' ? (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                mono
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontSize: 12.5,
-                                    fontFamily: font.mono,
-                                    color: COLOR.text.secondary,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                    minWidth: 0,
-                                }}
-                            >
+                                    minWidth: 0
+                                }}>
                                 {scope.text}
-                            </Typography>
+                            </SspartText>
                         ) : (
                             // A05 — schedule-driven runs with no item attached
                             // (freedom mode) or project scope (Theme 09b) get a
@@ -387,28 +385,21 @@ export function RunsTabContent({ agent, runs }: Props) {
                     >
                         {statusNode}
                         {itemNode}
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {relativeTime(run.created_at)}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            mono
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontFamily: font.mono,
-                                color: costColor,
-                            }}
-                        >
+                                color: costColor
+                            }}>
                             {formatCostUsd(run.total_cost_usd)}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                textAlign: 'right',
-                                fontFamily: font.mono,
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                             {run.id.slice(0, 8)}
-                        </Typography>
+                        </SspartText>
                         {deleteButton}
                         {chevron}
                     </Box>
@@ -452,7 +443,12 @@ export function RunsTabContent({ agent, runs }: Props) {
                         {deleteRun.isPending ? 'Deleting…' : 'Delete run'}
                     </SspartButton>
                 </>}>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 0.5
+                    }}>
                     {/* A Run-now run has no item to reset (issue_id ''). */}
                     {pendingDelete?.issue_id ? (
                         <>
@@ -466,17 +462,11 @@ export function RunsTabContent({ agent, runs }: Props) {
                     ) : (
                         'The run and its log are removed. It worked on no item, so nothing else changes.'
                     )}
-                </Typography>
+                </SspartText>
                 {pendingDelete?.issue_id ? (
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
-                            fontFamily: font.mono,
-                        }}
-                    >
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         {pendingDelete.issue_type}/{pendingDelete.issue_id}
-                    </Typography>
+                    </SspartText>
                 ) : null}
             </SspartDialog>
         </Box>

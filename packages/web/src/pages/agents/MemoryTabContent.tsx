@@ -1,20 +1,19 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
 import { api } from '../../api/api.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -96,21 +95,20 @@ export function MemoryTabContent({ agent, memory }: Props) {
                     <SspartIcon name='sparkle' size={18} />
                 </Box>
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='brand'
+                        weight={600}
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: COLOR.brand.fg,
-                            mb: 0.25,
-                        }}
-                    >
+                            mb: 0.25
+                        }}>
                         Procedural memory — course corrections only.
-                    </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         The agent auto-writes this <code>memory.md</code> after each run by
                         reflecting on what went wrong and what to do differently next time. You can
                         edit it directly — your edits are kept.
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
 
@@ -125,28 +123,16 @@ export function MemoryTabContent({ agent, memory }: Props) {
                 }}
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                    <Typography
-                        sx={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                        }}
-                    >
+                    <SspartText variant='caption' weight={600} as='p'>
                         {sourceLabel}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         · updated {updatedLabel}
-                    </Typography>
+                    </SspartText>
                     {memory.last_run_id ? (
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: font.mono,
-                                color: COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             · last run {memory.last_run_id.slice(0, 8)}
-                        </Typography>
+                        </SspartText>
                     ) : null}
                 </Box>
 
@@ -201,18 +187,12 @@ export function MemoryTabContent({ agent, memory }: Props) {
                             color: COLOR.text.secondary,
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontFamily: font.mono,
-                                color: COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             version {memory.version}.0
-                        </Typography>
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             ·
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 px: 0.5,
@@ -259,16 +239,16 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
     };
     return (
         <Box sx={{ mb: 1.5 }}>
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: COLOR.text.secondary,
                     mb: 0.75
-                }}
-            >
+                }}>
                 Regeneration history
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     border: `1px solid ${COLOR.border.base}`,
@@ -331,37 +311,25 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                                 </Box>
                             </SspartTooltip>
                         ) : null}
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: font.mono,
-                                color: COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             v{row.prev_version} → v{row.new_version}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: font.mono,
-                                color: COLOR.brand.fg,
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' tone='brand' mono as='p'>
                             +{row.chars_added}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            mono
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontFamily: font.mono,
-                                color: COLOR.error.fg ?? '#dc2626',
-                            }}
-                        >
+                                color: COLOR.error.fg ?? '#dc2626'
+                            }}>
                             −{row.chars_removed}
-                        </Typography>
+                        </SspartText>
                         <Box sx={{ flex: 1 }} />
-                        <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             {relativeTime(row.created_at)}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>

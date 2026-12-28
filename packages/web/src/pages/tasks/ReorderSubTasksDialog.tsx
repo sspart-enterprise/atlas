@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { ISubTask } from '@atlas/shared';
 import { useReorderSubTasks } from '../../hooks/useTasks.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     taskId: string;
@@ -62,10 +61,15 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                     {reorder.isPending ? 'Saving…' : 'Save order'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 The Task&apos;s workflow runs its sub-tasks top to bottom, one at a time,
                 skipping any that are in review or done.
-            </Typography>
+            </SspartText>
             <Box
                 component="ol"
                 aria-label="Sub-task order"
@@ -83,27 +87,25 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                             borderTop: i === 0 ? 0 : `1px solid ${COLOR.border.base}`,
                         }}
                     >
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            mono
+                            as='p'
                             sx={{
-                                fontSize: 11.5,
-                                fontFamily: font.mono,
-                                color: COLOR.text.secondary,
-                                minWidth: 64,
-                            }}
-                        >
+                                minWidth: 64
+                            }}>
                             {s.id}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='body3'
+                            truncate
                             sx={{
-                                fontSize: 13,
-                                color: COLOR.text.primary,
                                 flex: 1,
-                                minWidth: 0,
-                            }}
-                            noWrap
-                        >
+                                minWidth: 0
+                            }}>
                             {s.title}
-                        </Typography>
+                        </SspartText>
                         <SspartIconButton
                             icon={<Arrow name="arrow_upward" />}
                             label={`Move ${s.id} up`}

@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     onAdd: () => void;
@@ -71,26 +71,23 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                                 }} />
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
+                            <SspartText
+                                weight={600}
                                 sx={{
-                                    fontSize: 14,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                    mb: 0.25,
-                                }}
-                            >
+                                    mb: 0.25
+                                }}>
                                 Add your first credential
-                            </Typography>
-                            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                            </SspartText>
+                            <SspartText variant='body3' tone='secondary'>
                                 Personal Access Token — encrypted at rest with AES-256-GCM, scoped
                                 per project.
-                            </Typography>
+                            </SspartText>
                         </Box>
                         <Box
                             sx={{
                                 display: { xs: 'none', sm: 'inline-flex' }
                             }}>
-                            <SspartButton tone='success' icon='plus' onClick={onAdd}>
+                            <SspartButton icon='plus' onClick={onAdd}>
                                 Add credential
                             </SspartButton>
                         </Box>
@@ -100,7 +97,7 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                         sx={{
                             display: { xs: 'inline-flex', sm: 'none' }
                         }}>
-                        <SspartButton tone='success' icon='plus' onClick={onAdd} fullWidth>
+                        <SspartButton icon='plus' onClick={onAdd} fullWidth>
                             Add credential
                         </SspartButton>
                     </Box>
@@ -123,11 +120,9 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                             style={{
                                 color: COLOR.brand.fg
                             }} />
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             How we store credentials
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {BULLETS.map((b) => (
@@ -138,15 +133,9 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                                     style={{
                                         color: COLOR.brand.fg
                                     }} />
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        color: COLOR.text.secondary,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
+                                <SspartText variant='body3' tone='secondary'>
                                     {b}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ))}
                     </Box>

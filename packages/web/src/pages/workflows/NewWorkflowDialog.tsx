@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
@@ -22,10 +21,11 @@ import {
 } from './labels.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const BLANK = 'blank';
 
@@ -69,18 +69,28 @@ function OptionCard({ title, description, meta, selected, onClick, children }: O
                     gap: 1,
                 }}
             >
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText weight={600}>
                     {title}
-                </Typography>
-                <Typography
-                    sx={{ fontSize: 11, color: COLOR.text.secondary, whiteSpace: 'nowrap' }}
-                >
+                </SspartText>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        whiteSpace: 'nowrap'
+                    }}>
                     {meta}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.5
+                }}>
                 {description}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -238,10 +248,10 @@ export function NewWorkflowDialog({
             )}
 
             {missing.length > 0 && (
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Installs from the marketplace:{' '}
                     {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
-                </Typography>
+                </SspartText>
             )}
             {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
         </SspartDialog>

@@ -1,12 +1,12 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface PreviewData {
     prompt: string;
@@ -72,12 +72,18 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                 </SspartButton>
             </>}>
             {data === null ? (
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Compiling…
-                </Typography>
+                </SspartText>
             ) : (
                 <>
-                    <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1 }}>This is the exact markdown that would be piped to the{' '}{data.agent.cli}{' '}CLI on{' '}<strong>Run now</strong>. Nothing was queued or written. The CLI
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mb: 1
+                        }}>This is the exact markdown that would be piped to the{' '}{data.agent.cli}{' '}CLI on{' '}<strong>Run now</strong>. Nothing was queued or written. The CLI
                                                     would be invoked with{' '}
                         <Box
                             component="span"
@@ -88,7 +94,7 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                             }}
                         >--model{' '}{data.agent.model}
                         </Box>{' '}and this content on stdin.
-                                                </Typography>
+                                                </SspartText>
 
                     <Box
                         sx={{
@@ -122,16 +128,16 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
 
                     {data.sections.length > 0 ? (
                         <Box sx={{ mb: 0.75 }}>
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                weight={700}
+                                as='p'
                                 sx={{
-                                    fontSize: 10.5,
-                                    fontWeight: 700,
-                                    color: COLOR.text.secondary,
                                     mb: 0.375
-                                }}
-                            >
+                                }}>
                                 Sections
-                            </Typography>
+                            </SspartText>
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                 {data.sections.map((s, i) => (
                                     <Box

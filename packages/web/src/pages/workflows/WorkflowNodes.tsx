@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
@@ -10,9 +9,10 @@ import { LiveDot } from '../../components/LiveDot.js';
 import type { INodeRunInfo, WfNode } from './graph.js';
 import { INPUT_KIND_LABEL, TRIGGER_LABEL, deliveryLabel, subtasksLabel } from './labels.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
 import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 export interface ICanvasContext {
     agentsById: Map<string, AgentSummary>;
@@ -216,74 +216,55 @@ function NodeShell({ id, selected, accent, children, handles, pill }: ShellProps
 
 function Title({ children }: { children: ReactNode }) {
     return (
-        <Typography
-            sx={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: COLOR.text.primary,
-                lineHeight: 1.25,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-            }}
-        >
+        <SspartText variant='body3' weight={600} truncate>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
 function Caption({ children, mono }: { children: ReactNode; mono?: boolean }) {
     return (
-        <Typography
-            sx={{
-                fontSize: 10.5,
-                color: COLOR.text.secondary,
-                fontFamily: mono ? font.mono : undefined,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-            }}
-        >
+        <SspartText variant='caption2' tone='secondary' mono={!!mono} truncate as='p'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
 function FailLabel({ children = 'fail' }: { children?: string }) {
     return (
-        <Typography
+        <SspartText
+            variant='caption2'
+            tone='error'
+            weight={600}
+            as='p'
             sx={{
                 position: 'absolute',
                 right: 10,
                 top: '66%',
                 transform: 'translateY(-50%)',
-                fontSize: 9.5,
-                fontWeight: 600,
-                color: COLOR.error.text,
                 pointerEvents: 'none'
-            }}
-        >
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
 /** A Condition's pass handle is "true": it sits beside the bottom handle. */
 function TrueLabel() {
     return (
-        <Typography
+        <SspartText
+            variant='caption2'
+            tone='success'
+            weight={600}
+            as='p'
             sx={{
                 position: 'absolute',
                 left: '50%',
                 bottom: 2,
                 ml: 1.25,
-                fontSize: 9.5,
-                fontWeight: 600,
-                color: COLOR.success.text,
                 pointerEvents: 'none'
-            }}
-        >true
-                                </Typography>
+            }}>true
+                                            </SspartText>
     );
 }
 

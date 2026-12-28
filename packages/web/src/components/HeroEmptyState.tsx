@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface HeroEmptyStateProps {
     icon: ReactNode;
@@ -50,30 +50,22 @@ export function HeroEmptyState({
                 {icon}
             </Box>
 
-            <Typography
-                variant='h4'
-                component={titleComponent}
-                sx={{
-                    fontSize: 28,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    letterSpacing: '-0.01em',
-                }}
+            <SspartText
+                variant='h3'
+                weight={700}
+                as={titleComponent}
             >
                 {title}
-            </Typography>
+            </SspartText>
 
             {description && (
-                <Typography
+                <SspartText
+                    tone='secondary'
                     sx={{
-                        fontSize: 14,
-                        lineHeight: 1.6,
-                        color: COLOR.text.secondary,
-                        maxWidth: 540,
-                    }}
-                >
+                        maxWidth: 540
+                    }}>
                     {description}
-                </Typography>
+                </SspartText>
             )}
 
             {primaryAction && <Box sx={{ width: '100%' }}>{primaryAction}</Box>}

@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { ICliModel, AgentCli } from '@atlas/shared';
 import { useCreateCliModel, useUpdateCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartDialog } from '@sspart/ui/overlays';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Example of each CLI's naming convention — Claude uses hyphens, Copilot dots,
 // Ollama `name:tag`. The placeholder is the only hint the Owner gets about the
@@ -98,7 +97,6 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                     Cancel
                 </SspartButton>
                 <SspartButton
-                    tone='success'
                     onClick={submit}
                     disabled={pending || (!isEdit && !name.trim())}>
                     {pending ? 'Saving…' : isEdit ? 'Save' : 'Add model'}
@@ -106,16 +104,14 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
             </>}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        weight={600}
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            mb: 0.5,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         Model name
-                    </Typography>
+                    </SspartText>
                     <SspartTextField
                         value={name}
                         disabled={isEdit}
@@ -128,16 +124,14 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                         mono />
                 </Box>
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        weight={600}
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: COLOR.text.primary,
-                            mb: 0.5,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         Note
-                    </Typography>
+                    </SspartText>
                     <SspartTextField
                         value={note}
                         placeholder="Optional — e.g. 'Best for plans'"

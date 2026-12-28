@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import type { CliSessionStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
@@ -18,6 +17,7 @@ import { safeHref } from '../utils/safeHref.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -25,8 +25,6 @@ const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' 
     closed: 'neutral',
     errored: 'error',
 };
-
-const MONO = '"JetBrains Mono", Cascadia Code, Menlo, Consolas, monospace';
 
 export function TerminalHistory() {
     useSetPageTitle('Terminal History');
@@ -107,13 +105,17 @@ export function TerminalHistory() {
                         style={{
                             color: COLOR.text.secondary
                         }} />
-                    <Typography
+                    <SspartText
                         variant='h3'
-                        sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }}
-                        noWrap
-                        component='h1'>
+                        truncate
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            flex: 1,
+                            minWidth: 0
+                        }}>
                         {session.title}
-                    </Typography>
+                    </SspartText>
                     <SspartBadge variant='outline'>{session.cli}</SspartBadge>
                     <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
                     {transcriptQuery.data?.jsonl_content ? (
@@ -214,20 +216,15 @@ export function TerminalHistory() {
 function MetaField({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
     return (
         <Stack spacing={0}>
-            <Typography
+            <SspartText
                 variant='caption2'
-                sx={{
-                    color: 'text.secondary',
-                }}
+                tone='secondary'
             >
                 {label}
-            </Typography>
-            <Typography
-                variant='caption'
-                sx={{ fontFamily: mono ? MONO : undefined, fontWeight: 500 }}
-                component='p'>
+            </SspartText>
+            <SspartText variant='caption' weight={500} mono={!!mono} as='p'>
                 {value}
-            </Typography>
+            </SspartText>
         </Stack>
     );
 }

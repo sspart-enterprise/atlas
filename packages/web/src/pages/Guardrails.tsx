@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { GUARDRAIL_CATEGORIES, type GuardrailCategory, type IGuardrailRule } from '@atlas/shared';
 import {
     useGuardrails,
@@ -26,7 +25,7 @@ import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 export function Guardrails() {
     useSetPageTitle('Guard-rails');
@@ -253,12 +252,12 @@ export function Guardrails() {
                             zIndex: 10,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {dirtyCount > 0
                                 ? `${dirtyCount} rule${dirtyCount === 1 ? '' : 's'} changed this session`
                                 : 'No unsaved changes'}
                             {publishedAt && ` · Saved ${relativeTime(publishedAt)} by Owner`}
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 display: 'flex',
@@ -275,7 +274,6 @@ export function Guardrails() {
                                 Discard
                             </SspartButton>
                             <SspartButton
-                                tone='success'
                                 onClick={() => void handleSaveAll()}
                                 disabled={saveAll.isPending}
                                 loading={saveAll.isPending}>

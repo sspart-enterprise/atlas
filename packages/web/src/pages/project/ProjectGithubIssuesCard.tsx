@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
 import { githubIssueHooks } from '../../hooks/useGithubIssues.js';
 import { gitlabIssueHooks } from '../../hooks/useGitlabIssues.js';
@@ -11,13 +10,14 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartSelect, SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -91,13 +91,18 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='h6' as='p'>
                         {title}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Open issues that carry every label of a source become Tasks. Atlas comments
                         on the issue as the Task moves and closes it when the Task is done.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
@@ -127,9 +132,15 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
             {isLoading && <SspartSkeleton variant='rect' height={64} />}
             {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {sources?.length === 0 && (
-                <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    align='center'
+                    sx={{
+                        py: 2
+                    }}>
                     No {title} sources yet.
-                </Typography>
+                </SspartText>
             )}
 
             {sources?.map((s) => (
@@ -152,14 +163,26 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                                 <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.5
+                            }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Syncs as{' '}
                             {s.owner_name ?? 'nobody'}
-                        </Typography>
+                        </SspartText>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.25 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='error'
+                                as='p'
+                                sx={{
+                                    mt: 0.25
+                                }}>
                                 {s.last_sync_message}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                     {canAdmin && (
@@ -273,7 +296,7 @@ function SourceDialog({
                 )}
             </>}>
             {noRepo ? (
-                <Typography sx={{ fontSize: 14 }}>Attach a{' '}{host}{' '}credential to a repo on the Repos tab first.</Typography>
+                <SspartText>Attach a{' '}{host}{' '}credential to a repo on the Repos tab first.</SspartText>
             ) : (
                 <>
                     {!source && (

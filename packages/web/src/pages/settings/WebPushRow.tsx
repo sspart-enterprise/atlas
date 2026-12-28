@@ -1,10 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { usePushSubscription } from '../../hooks/usePushSubscription.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 export function WebPushRow() {
     const toast = useToast();
@@ -73,7 +72,7 @@ export function WebPushRow() {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{bodyText}</Typography>
+            <SspartText variant='body3' tone='secondary'>{bodyText}</SspartText>
             {(primary || secondary) && (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     {primary}

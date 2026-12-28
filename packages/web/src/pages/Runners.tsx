@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IRunner } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -18,11 +17,12 @@ import { RowLink } from '../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
@@ -94,9 +94,15 @@ function RunnersTable({ runners, scope }: { runners: IRunner[]; scope: 'mine' | 
                         render: (r) => (
                             <>
                                 <RowLink href={`/runners/${r.id}`}>{r.name}</RowLink>
-                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, overflowWrap: 'anywhere' }}>
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        overflowWrap: 'anywhere'
+                                    }}>
                                     {r.hostname ?? '—'}
-                                </Typography>
+                                </SspartText>
                                 {r.labels.length > 0 && <Badges labels={r.labels} />}
                             </>
                         ),
@@ -185,9 +191,16 @@ function ClisFound({ caps }: { caps: IRunner['capabilities'] }) {
         <>
             <Badges labels={[...(caps.simulated ? ['simulated'] : []), ...CLIS.filter((c) => caps[c])]} />
             {loggedOut.map((host) => (
-                <Typography key={String(host)} sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>
+                <SspartText
+                    key={String(host)}
+                    variant='caption'
+                    tone='warning'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     Your runner isn’t logged into {host}
-                </Typography>
+                </SspartText>
             ))}
         </>
     );
@@ -196,18 +209,33 @@ function ClisFound({ caps }: { caps: IRunner['capabilities'] }) {
 function AddRunner() {
     return (
         <Paper variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.5 }}>Add runner</Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.75 }}>
+            <SspartText
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>Add runner</SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 0.75
+                }}>
                 A runner runs your Tasks on your machine with your own git, GitHub and AI CLI logins. Configure it once, then
                 start it whenever you want Atlas to work for you. Each name is one runner. Needs Node 22 or newer.
-            </Typography>
+            </SspartText>
             <RunnerInstallCommands />
-            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.5
+                }}>
                 Configure asks for the rest, checks git, gh and your AI CLI, then prints a code: open the link it shows and approve it
                 as yourself while signed in here. It offers to start the runner; later, start it with{' '}
                 <Box component="code">atlas-runner run --name &lt;name&gt;</Box>. Agent steps run your real AI CLIs;
                 start it with <Box component="code">ATLAS_AI_ENABLED=false</Box> only for a simulated dry run.
-            </Typography>
+            </SspartText>
         </Paper>
     );
 }
@@ -217,12 +245,16 @@ const ADD_SHARED_RUNNER_ID = 'add-shared-runner';
 function AddSharedRunner() {
     return (
         <Paper id={ADD_SHARED_RUNNER_ID} variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 0.5 }}>Add a shared runner</Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+            <SspartText
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>Add a shared runner</SspartText>
+            <SspartText variant='body3' tone='secondary'>
                 A shared runner keeps Tasks moving when their owner’s machine is off. Install it on an always-on machine (Docker or systemd:
                 see the install guide, section 6), then open the link it prints and tick “Shared runner”. Turn it on per project under
                 Project → Members.
-            </Typography>
+            </SspartText>
         </Paper>
     );
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -16,10 +15,11 @@ import { FormSection, FormRow } from '../../components/FormSection.js';
 import { api } from '../../api/api.js';
 import { QualityChecklistCard } from './QualityChecklistCard.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
 
 import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -119,16 +119,13 @@ export function OverviewTabContent({ agent, view }: Props) {
                     </Box>
                 ) : (
                     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                        <Typography
+                        <SspartText
+                            variant='body3'
                             sx={{
-                                flex: 1,
-                                fontSize: 13.5,
-                                color: COLOR.text.primary,
-                                lineHeight: 1.6,
-                            }}
-                        >
+                                flex: 1
+                            }}>
                             {description}
-                        </Typography>
+                        </SspartText>
                         {isAdmin && (
                             <SspartIconButton
                                 icon='edit'
@@ -203,9 +200,9 @@ export function OverviewTabContent({ agent, view }: Props) {
                             mt: 1,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {isDirty ? 'Unsaved changes' : 'No changes'}
-                        </Typography>
+                        </SspartText>
                         {isDirty ? (
                             <Box
                                 sx={{
@@ -234,13 +231,13 @@ export function OverviewTabContent({ agent, view }: Props) {
                 <FormSection label="Configuration">
                     <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
-                        <Typography sx={READ_ONLY_SX}>{agent.cli}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.cli}</SspartText>
                     </FormRow>
                     <FormRow label="Model">
-                        <Typography sx={READ_ONLY_SX}>{agent.model}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.model}</SspartText>
                     </FormRow>
                     <FormRow label="Effort">
-                        <Typography sx={READ_ONLY_SX}>{agent.effort ?? 'medium'}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.effort ?? 'medium'}</SspartText>
                     </FormRow>
                 </FormSection>
             )}
@@ -252,12 +249,12 @@ function RoleReadOnly({ agent }: { agent: IAgent }) {
     return (
         <FormSection label="Role">
             <FormRow label="Designation">
-                <Typography sx={{ fontSize: 13.5, color: COLOR.text.primary }}>
+                <SspartText variant='body3'>
                     {agent.designation || '—'}
-                </Typography>
+                </SspartText>
             </FormRow>
             <FormRow label="Memory cadence">
-                <Typography sx={READ_ONLY_SX}>{agent.memory_cadence ?? 1}</Typography>
+                <SspartText sx={READ_ONLY_SX}>{agent.memory_cadence ?? 1}</SspartText>
             </FormRow>
         </FormSection>
     );
@@ -328,10 +325,10 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
     if (data.length === 0) {
         return (
             <FormSection label="Commit discipline">
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No agent runs have been verified yet. The verifier audits commits every
                     issue-attached run completes.
-                </Typography>
+                </SspartText>
             </FormSection>
         );
     }
@@ -379,10 +376,10 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                     );
                 })}
             </Box>
-            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 Newest first. Green = compliant, amber = partial (missing Refs or unconventional
                 subject), red = silent (files changed, no commit), grey = clean (no work to verify).
-            </Typography>
+            </SspartText>
         </FormSection>
     );
 }

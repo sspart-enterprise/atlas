@@ -2,8 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { SspartPagination } from '@sspart/ui/layout';
+import { SspartPagination, SspartText } from '@sspart/ui/layout';
 import { BrandedFallback } from '../components/BrandedFallback.js';
 import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
@@ -30,8 +29,6 @@ import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSelect } from '@sspart/ui/inputs';
-
-const MONO_FONT = '"JetBrains Mono", monospace';
 
 const ROW_OPTIONS = [10, 20, 50, 100] as const;
 
@@ -302,7 +299,7 @@ export function Projects() {
                         actions={
                             <>
                                 <ViewToggle value={view} onChange={setView} />
-                                <SspartButton tone='success' icon='plus' onClick={() => setNewProjectOpen(true)}>
+                                <SspartButton icon='plus' onClick={() => setNewProjectOpen(true)}>
                                     New Project
                                 </SspartButton>
                             </>
@@ -407,16 +404,10 @@ export function Projects() {
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO_FONT,
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                            <SspartText variant='caption' tone='secondary' mono as='p'>
                                 Showing {(page - 1) * limit + 1}–
                                 {Math.min(page * limit, totalProjects)} of {totalProjects}
-                            </Typography>
+                            </SspartText>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                                 <Box
                                     sx={{

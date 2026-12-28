@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { COLOR } from '../theme/colors.js';
 import {
@@ -29,7 +28,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
 // every dialog load when opened. The Performance tab alone pulled in the
@@ -166,9 +165,13 @@ export function AgentDetail() {
     if (!agent || !view) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
-                <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     Agent not found
-                </Typography>
+                </SspartText>
                 <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/agents')}>Back to Agents</SspartButton>
             </Box>
         );

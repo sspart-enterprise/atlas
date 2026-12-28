@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
 import { ChangePasswordForm } from '../../components/ChangePasswordForm.js';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function ProfileTab() {
     const toast = useToast();
@@ -70,9 +69,15 @@ export function ProfileTab() {
                                 onBlur={commitName}
                                 aria-label='Display Name'
                                 maxLength={100} />
-                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.5 }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.5
+                                }}>
                                 Shown on your assignee chip across the app.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     </Row>
 
@@ -82,10 +87,16 @@ export function ProfileTab() {
 
                     <Row label="Appearance">
                         <ThemeModeToggle />
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.75 }}>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.75
+                            }}>
                             Light or dark. Saved in this browser and applied immediately across the
                             app.
-                        </Typography>
+                        </SspartText>
                     </Row>
                 </Box>
             </SettingsSection>
@@ -104,9 +115,9 @@ export function ProfileTab() {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mb: 2.5 }}>
-            <Typography sx={{ fontSize: 14, color: COLOR.text.primary, fontWeight: 600 }}>
+            <SspartText weight={600}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box sx={{ minWidth: 0 }}>{children}</Box>
         </Box>
     );

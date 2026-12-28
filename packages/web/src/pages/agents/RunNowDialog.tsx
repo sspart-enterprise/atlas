@@ -1,20 +1,19 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { toastFromError } from '../../utils/apiErrorToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { PromptPreviewDialog } from './PromptPreviewDialog.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -77,16 +76,16 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                     {triggerRun.isPending ? 'Starting…' : 'Run now'}
                 </SspartButton>
             </>}>
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: COLOR.text.secondary,
-                    mb: 1.5,
-                }}
-            >
+                    mb: 1.5
+                }}>
                 Starts a run with no item. It spawns immediately and streams output into the
                 Runs tab. To run an agent on an item, assign the item to a workflow.
-            </Typography>
+            </SspartText>
 
             {triggerRun.error && (
                 <Box sx={{ mb: 1 }}>

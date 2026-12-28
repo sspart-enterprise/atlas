@@ -1,24 +1,23 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks/useTeam.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -147,8 +146,8 @@ function UsersTable({ users, me }: { users: IUser[]; me: IUser }) {
                         header: 'Person',
                         render: (u) => (
                             <>
-                                <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{u.display_name}</Typography>
-                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{u.email}</Typography>
+                                <SspartText variant='body3' weight={500}>{u.display_name}</SspartText>
+                                <SspartText variant='caption' tone='secondary' as='p'>{u.email}</SspartText>
                             </>
                         ),
                     },

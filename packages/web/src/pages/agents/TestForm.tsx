@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useCreateAgentTest, useUpdateAgentTest } from '../../hooks/useAgentTests.js';
-
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
+
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, StarterTest } from '../../api/types.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { COLOR } from '../../theme/colors.js';
 import { applyChecks, checksFrom, EMPTY_CHECKS, type ChecksForm } from './testChecks.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // The create / edit / adopt form for one agent test.
 //
@@ -35,9 +35,9 @@ export type TestFormSource = { kind: 'new' } | { kind: 'edit'; test: AgentTest }
 function Section({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box sx={{ display: 'grid', gap: 1, pt: 1.25, borderTop: `1px solid ${COLOR.border.base}` }}>
-            <Typography variant='caption' sx={{ color: COLOR.text.secondary, lineHeight: 1.4 }}>
+            <SspartText variant='caption' tone='secondary'>
                 {label}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );

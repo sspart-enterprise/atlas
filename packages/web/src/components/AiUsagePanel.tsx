@@ -1,8 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../utils/formatCost.js';
+import { SspartText } from '@sspart/ui/layout';
 
 // Compact "AI Usage" card used by both the agent-run detail page and the
 // terminal-session history page. Renders four rows:
@@ -56,41 +55,34 @@ export function AiUsagePanel({
                 borderRadius: '8px',
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={600}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary,
                     mb: 0.75
-                }}
-            >
+                }}>
                 AI Usage
-            </Typography>
+            </SspartText>
             {rows.map(({ label, value, sub }) => (
                 <Box key={label} sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mb: 0.375 }}>
-                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, minWidth: 90 }}>
-                        {label}
-                    </Typography>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            fontFamily: font.mono,
-                            color: COLOR.text.primary,
-                        }}
-                    >
+                            minWidth: 90
+                        }}>
+                        {label}
+                    </SspartText>
+                    <SspartText variant='body3' weight={600} mono>
                         {value}
-                    </Typography>
+                    </SspartText>
                     {sub && (
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                color: COLOR.text.secondary,
-                                fontFamily: font.mono,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             ({sub})
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             ))}

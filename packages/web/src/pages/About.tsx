@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { setGetStartedHidden } from '../utils/getStarted.js';
@@ -10,8 +9,9 @@ import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
 const REPO_URL = 'https://github.com/sspartorg/atlas';
@@ -27,7 +27,7 @@ const LINK_SX = {
 function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>{label}</Typography>
+            <SspartText variant='body3' tone='secondary'>{label}</SspartText>
             <Box sx={{ fontSize: 13, color: COLOR.text.primary, minWidth: 0 }}>{children}</Box>
         </>
     );
@@ -43,9 +43,9 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 
 function Plain({ children }: { children: React.ReactNode }) {
     return (
-        <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.primary }}>
+        <SspartText variant='body3' as='span'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -59,16 +59,9 @@ const GRID_SX = {
 
 function Mono({ children }: { children: React.ReactNode }) {
     return (
-        <Typography
-            component="span"
-            sx={{
-                fontSize: 13,
-                fontFamily: '"JetBrains Mono", monospace',
-                color: COLOR.text.primary,
-            }}
-        >
+        <SspartText variant='body3' mono as='span'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -140,10 +133,16 @@ export function About() {
                 <Box sx={GRID_SX}>
                     <FactRow label="Documentation">
                         <ExternalLink href={DOCS_URL}>Docs on GitHub</ExternalLink>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             Root overview, section pages, and per-page walkthroughs for every route
                             in Atlas.
-                        </Typography>
+                        </SspartText>
                     </FactRow>
                     <FactRow label="Source">
                         <ExternalLink href={REPO_URL}>github.com/sspartorg/atlas</ExternalLink>
@@ -193,12 +192,9 @@ export function About() {
             <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
-                        <Typography
-                            component="span"
-                            sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
-                        >
+                        <SspartText variant='body3' weight={500} as='span'>
                             sspart
-                        </Typography>
+                        </SspartText>
                         {' · '}
                         <ExternalLink href="mailto:sspart.org@gmail.com">
                             sspart.org@gmail.com

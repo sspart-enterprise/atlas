@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { Breadcrumb } from '../../components/index.js';
 import { VISUALLY_HIDDEN } from '../../theme/tokens.js';
@@ -8,8 +7,9 @@ import { COLOR } from '../../theme/colors.js';
 import { ProjectActionsMenu } from './ProjectActionsMenu.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -84,8 +84,8 @@ export const ProjectHeader = memo(function ProjectHeader({
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Typography
-                            component="h1"
+                        <SspartText
+                            as='h1'
                             sx={(theme) => ({
                                 ...PAGE_TITLE_SX,
                                 // Out of sight on mobile — MobileAppBar already shows the project
@@ -95,12 +95,10 @@ export const ProjectHeader = memo(function ProjectHeader({
                             })}
                         >
                             {project.name}
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 12, color: COLOR.text.secondary, fontFamily: MONO }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             {displayId}
-                        </Typography>
+                        </SspartText>
                     </Box>
 
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
@@ -148,9 +146,9 @@ export const ProjectHeader = memo(function ProjectHeader({
                             </Box>
                         )}
 
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Last activity {lastActivity}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
 

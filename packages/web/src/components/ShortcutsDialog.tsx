@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IShortcutsDialogProps {
     open: boolean;
@@ -79,16 +79,16 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
 
             {SECTIONS.map((section) => (
                 <Box key={section.title} sx={{ mt: 2 }}>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: '0.6875rem',
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
                             mb: 1
-                        }}
-                    >
+                        }}>
                         {section.title}
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             display: 'grid',
@@ -119,22 +119,20 @@ function RowFragment({ row }: { row: IShortcutRow }) {
                         sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}
                     >
                         {i > 0 && (
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
                                 sx={{
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    mx: 0.125,
-                                }}
-                            >
+                                    mx: 0.125
+                                }}>
                                 {row.sequence ? 'then' : '+'}
-                            </Typography>
+                            </SspartText>
                         )}
                         <Kbd>{k}</Kbd>
                     </Box>
                 ))}
             </Box>
-            <Typography sx={{ fontSize: 14, color: COLOR.text.primary }}>{row.desc}</Typography>
+            <SspartText>{row.desc}</SspartText>
         </>
     );
 }

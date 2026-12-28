@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { BRANCH_PREFIX_RE_SOURCE, type IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -41,16 +40,26 @@ export function BranchPrefixCard({ project }: Props) {
 
     return (
         <Box sx={{ mb: 2.5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.25 }}>
+            <SspartText
+                variant='h6'
+                as='p'
+                sx={{
+                    mb: 0.25
+                }}>
                 Branch prefix
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 New workflow and terminal branches start with this, e.g.{' '}
                 <Box component="span" sx={{ fontFamily: 'mono' }}>
                     {valid ? draft : project.branch_prefix}/wf/{project.issue_key_prefix}-12
                 </Box>
                 . Existing branches keep their names.
-            </Typography>
+            </SspartText>
             <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
                 <Box sx={{ minWidth: 280 }}>
                     <SspartTextField

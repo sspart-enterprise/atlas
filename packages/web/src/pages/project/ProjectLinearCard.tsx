@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Typography from '@mui/material/Typography';
 import type { ILinearSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -29,13 +28,14 @@ import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -117,11 +117,16 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary }}>Linear</Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    <SspartText variant='h6' as='p'>Linear</SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Issues in a team that carry every label of a source become Tasks. Atlas comments as the Task
                         moves and moves the issue to done.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && configured && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
@@ -150,9 +155,9 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
 
             {conn && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
+                    <SspartText variant='body3'>
                         {configured ? connectedLine : 'Not connected'}
-                    </Typography>
+                    </SspartText>
                     {orgAdmin && (
                         <>
                             <SspartButton
@@ -185,17 +190,28 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 </Box>
             )}
             {conn && !configured && !orgAdmin && (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1
+                    }}>
                     An org admin has to connect Linear first.
-                </Typography>
+                </SspartText>
             )}
 
             {isLoading && <SspartSkeleton variant='rect' height={64} />}
             {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {shown?.length === 0 && (
-                <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    align='center'
+                    sx={{
+                        py: 2
+                    }}>
                     No Linear sources yet.
-                </Typography>
+                </SspartText>
             )}
 
             {shown?.map((s) => (
@@ -214,9 +230,9 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             <SspartBadge>{s.team_key}</SspartBadge>
-                            <Typography component="span" sx={{ fontSize: 13 }}>
+                            <SspartText variant='body3' as='span'>
                                 {s.team_name}
-                            </Typography>
+                            </SspartText>
                             {s.labels.map((l) => (
                                 <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                             ))}
@@ -224,14 +240,26 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                                 <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.5
+                            }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} ·{' '}
                             {s.personal ? 'Personal: each member adds their own filter' : `Syncs as ${s.owner_name ?? 'nobody'}`}
-                        </Typography>
+                        </SspartText>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.25 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='error'
+                                as='p'
+                                sx={{
+                                    mt: 0.25
+                                }}>
                                 {s.last_sync_message}
-                            </Typography>
+                            </SspartText>
                         )}
                         {s.personal && canWrite && (
                             <MyFilterRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
@@ -322,7 +350,13 @@ function MyFilterRow({ sourceId, teamWorkflow, options }: { sourceId: number; te
             }}
             footer={
                 saved?.last_sync_ok === false && saved.last_sync_message ? (
-                    <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 0.5 }}>{saved.last_sync_message}</Typography>
+                    <SspartText
+                        variant='caption'
+                        tone='error'
+                        as='p'
+                        sx={{
+                            mt: 0.5
+                        }}>{saved.last_sync_message}</SspartText>
                 ) : null
             }
         />

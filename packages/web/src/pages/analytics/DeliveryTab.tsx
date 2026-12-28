@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
     Bar,
@@ -24,6 +23,7 @@ import { AXIS_TICK, BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmp
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
 
@@ -96,9 +96,9 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
             </TileGrid>
 
             <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gap: { xs: 0.75, md: 1 } }}>
-                <Typography id="delivery-flow-quality" component="h3" sx={{ fontSize: 14, fontWeight: 700, color: COLOR.text.primary }}>
+                <SspartText weight={700} as='h3' id="delivery-flow-quality">
                     Flow and quality
-                </Typography>
+                </SspartText>
                 <TileGrid cols={5}>
                     <StatTile
                         label="Flow efficiency"
@@ -294,7 +294,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     sub={`Tasks open now, oldest first, aged from their first In progress. Past ${formatSpan(d.wip.aging_after_s)} counts as aging.`}
                 />
                 {d.wip.oldest.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No Tasks are in progress, waiting or in review right now.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No Tasks are in progress, waiting or in review right now.</SspartText>
                 ) : (
                     <Box component="ul" aria-label="Oldest work in progress" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {d.wip.oldest.map((w) => {
@@ -316,16 +316,34 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                     <Box component={RouterLink} to={itemPath('task', w.id)} sx={{ fontFamily: font.mono, fontSize: 12.5, color: COLOR.brand.fg, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                         {w.id}
                                     </Box>
-                                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary, gridColumn: { xs: '1 / -1', sm: 'auto' }, gridRow: { xs: 2, sm: 'auto' }, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <SspartText
+                                        variant='body3'
+                                        truncate
+                                        sx={{
+                                            gridColumn: { xs: '1 / -1', sm: 'auto' },
+                                            gridRow: { xs: 2, sm: 'auto' },
+                                            minWidth: 0
+                                        }}>
                                         {w.title}
-                                    </Typography>
-                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, display: { xs: 'none', sm: 'block' } }}>
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        as='p'
+                                        sx={{
+                                            display: { xs: 'none', sm: 'block' }
+                                        }}>
                                         {getStatusLabel(w.status)}
-                                    </Typography>
-                                    <Typography sx={{ ...NUM_SX, color: aging ? COLOR.warning.text : COLOR.text.secondary, fontWeight: aging ? 600 : 400 }}>
+                                    </SspartText>
+                                    <SspartText
+                                        tone={aging ? 'warning' : 'secondary'}
+                                        weight={aging ? 600 : 400}
+                                        sx={{
+                                            ...NUM_SX
+                                        }}>
                                         {formatSpan(w.age_s)}
                                         {aging ? ' · aging' : ''}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             );
                         })}
@@ -336,7 +354,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
             <Card>
                 <ChartTitle title="By project" sub="Tasks shipped in this window per project, with their median cycle and lead time. Open a project for its cost breakdown." />
                 {d.by_project.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No project shipped a Task in this window.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No project shipped a Task in this window.</SspartText>
                 ) : (
                     <SspartSimpleTable
                         label="Delivery by project"

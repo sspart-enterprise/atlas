@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type SearchMode = 'filters' | 'query';
 
@@ -57,16 +57,9 @@ export function SearchModeToggle({ mode, onChange }: Props) {
                             style={{
                                 color: active ? COLOR.text.primary : COLOR.text.secondary
                             }} />
-                        <Typography
-                            component="span"
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 500,
-                                color: active ? COLOR.text.primary : COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartText variant='caption' tone={active ? 'primary' : 'secondary'} weight={500}>
                             {m === 'filters' ? 'Filters' : 'Query'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 );
             })}

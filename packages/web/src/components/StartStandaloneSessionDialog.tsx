@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { AgentCli, ICliSession } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -14,13 +13,13 @@ import { useCredentials } from '../hooks/useCredentials.js';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
-import { COLOR } from '../theme/colors.js';
-
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Standalone terminal — a PTY on a folder you pick, under a credential you
 // pick. Deliberately NOT a mode on `StartSessionDialog`: there is no project,
@@ -135,12 +134,15 @@ export function StartStandaloneSessionDialog({
             </>}>
 
             <Box sx={{ mb: 1.5 }}>
-                <Typography
+                <SspartText
                     variant='caption2'
-                    sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
-                >
+                    tone='secondary'
+                    sx={{
+                        display: 'block',
+                        mb: 0.5
+                    }}>
                     CLI
-                </Typography>
+                </SspartText>
                 <SspartSegmented
                     label='CLI'
                     value={cli}
@@ -159,12 +161,15 @@ export function StartStandaloneSessionDialog({
 
             {(!runnerMode || runnerFs) && (
                 <Box sx={{ mb: 1.5 }}>
-                    <Typography
+                    <SspartText
                         variant='caption2'
-                        sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
-                    >
+                        tone='secondary'
+                        sx={{
+                            display: 'block',
+                            mb: 0.5
+                        }}>
                         Folder
-                    </Typography>
+                    </SspartText>
                     <FolderPicker
                         ariaLabel="Folder"
                         value={folderPath}

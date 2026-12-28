@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
@@ -9,11 +8,12 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
+
 import { SspartListRow } from '@sspart/ui/list-row';
+import { SspartText } from '@sspart/ui/layout';
 // Mirrors REPO_LIST_CAP on the server.
 const LIST_CAP = 200;
 
@@ -125,13 +125,18 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                         </SspartAlert>
                     </Box>
                 ) : groups.length === 0 ? (
-                    <Typography sx={{ p: 1, fontSize: 13, color: COLOR.text.secondary }}>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            p: 1
+                        }}>
                         {q
                             ? 'No repositories match.'
                             : mine
                               ? 'Your GitHub account sees no repositories.'
                               : 'This credential sees no repositories.'}
-                    </Typography>
+                    </SspartText>
                 ) : (
                     <Box component="ul" aria-label="Repositories" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {groups.map(([owner, items]) => (
@@ -187,11 +192,11 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                 )}
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     {repos.length >= LIST_CAP
                         ? `Showing the first ${LIST_CAP}. Search to narrow the list.`
                         : ''}
-                </Typography>
+                </SspartText>
                 <Link
                     component="button"
                     type="button"

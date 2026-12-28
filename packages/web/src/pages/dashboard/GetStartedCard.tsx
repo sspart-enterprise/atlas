@@ -2,20 +2,19 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import type { IOnboardingStatus, OnboardingStepId } from '@atlas/shared';
 import { RunnerInstallCommands } from '../../components/RunnerInstallCommands.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useOnboarding } from '../../hooks/useOnboarding.js';
 import { VISUALLY_HIDDEN } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { getStartedHidden, setGetStartedHidden } from '../../utils/getStarted.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const NewProjectModal = lazyNamed(() => import('../projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -127,12 +126,19 @@ function StepRow({ done, copy }: { done: boolean; copy: StepCopy }) {
                 {done ? 'Done' : 'Not done yet'}
             </Box>
             <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
+                <SspartText weight={600} as='h3'>
                     {copy.title}
-                </Typography>
-                <Typography component="div" sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.125, mb: done ? 0 : 0.5 }}>
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    as='div'
+                    sx={{
+                        mt: 0.125,
+                        mb: done ? 0 : 0.5
+                    }}>
                     {copy.body}
-                </Typography>
+                </SspartText>
                 {!done && copy.action}
             </Box>
         </Box>
@@ -158,16 +164,28 @@ export function GetStartedCard() {
         <Paper variant="outlined" component="section" aria-labelledby="get-started-title" sx={{ p: 1.5, mb: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography id="get-started-title" component="h2" sx={{ fontSize: 18, fontWeight: 600, color: COLOR.text.primary }}>
+                    <SspartText variant='h5' as='h2' id="get-started-title">
                         Get started
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Atlas runs AI CLIs on machines you control, with your own logins and toolchains.
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Typography sx={{ fontFamily: font.mono, fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     {done} of {data.steps.length} done
-                </Typography>
+                </SspartText>
                 <SspartIconButton
                     icon='x'
                     label="Hide the Get started checklist"
@@ -182,9 +200,16 @@ export function GetStartedCard() {
             </Box>
             {orgSteps.length > 0 && (
                 <>
-                    <Typography variant='caption' component="h3" sx={{ display: 'block', mt: 1, color: COLOR.text.secondary }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='h3'
+                        sx={{
+                            display: 'block',
+                            mt: 1
+                        }}>
                         Your organisation
-                    </Typography>
+                    </SspartText>
                     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {orgSteps.map(row)}
                     </Box>

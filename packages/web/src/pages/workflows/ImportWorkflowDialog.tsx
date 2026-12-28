@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IWorkflowImportResult } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
@@ -11,10 +10,11 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -86,11 +86,11 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                     {pending ? 'Importing…' : 'Import'}
                 </SspartButton>
             </>}>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+            <SspartText variant='body3' tone='secondary'>
                 Upload a workflow bundle exported from Atlas. Its sub-workflows are created with
                 it, and any agent it uses that you don&apos;t have is installed from the bundle.
                 Agents you already have are used as they are.
-            </Typography>
+            </SspartText>
             <SspartSelect
                 label="Project"
                 value={projectId}
@@ -125,9 +125,9 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                         color: COLOR.text.secondary,
                         marginBottom: 4
                     }} />
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     {file ? file.name : 'Click to choose a .zip file'}
-                </Typography>
+                </SspartText>
             </Box>
             <input
                 ref={fileRef}

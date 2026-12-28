@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -19,11 +18,12 @@ import {
 import { VISUALLY_HIDDEN } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { keyActivate } from '../utils/keyActivate.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
 import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -440,9 +440,9 @@ export function TerminalLayout() {
                 overflow: 'hidden',
             }}
         >
-            <Typography component="h1" sx={VISUALLY_HIDDEN}>
+            <SspartText as='h1' sx={VISUALLY_HIDDEN}>
                 Terminal workspace
-            </Typography>
+            </SspartText>
             {/* Toolbar */}
             {!hideChrome && (
                 <Box
@@ -463,10 +463,10 @@ export function TerminalLayout() {
                         size="small"
                         onClick={() => navigate('/terminal')} />
                     <LayoutPickerMenu value={state.kind} onChange={changeKind} />
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {state.panes.filter((p) => p.sessionId).length} / {state.panes.length}{' '}
                         attached
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ flex: 1 }} />
                     <SspartIconButton
                         icon='eyeoff'
@@ -550,9 +550,14 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
             }}
         >
             <Box sx={{ textAlign: 'center', maxWidth: 320, px: 1 }}>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1
+                    }}>
                     Empty pane — connect a session
-                </Typography>
+                </SspartText>
                 <SspartButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
                     Connect ▾
                 </SspartButton>

@@ -1,16 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
-import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface ReadyItem {
     id: string;
@@ -84,9 +83,9 @@ export function RunWorkflowDialog({
                     })
                 ))} />
             {!isLoading && items.length === 0 && (
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                <SspartText variant='body3' tone='secondary'>
                     No ready tasks in this project. Move a task to Ready to run it here.
-                </Typography>
+                </SspartText>
             )}
             {start.error && <SspartAlert tone="error">{start.error.message}</SspartAlert>}
         </SspartDialog>

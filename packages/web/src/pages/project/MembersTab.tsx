@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ProjectRole } from '@atlas/shared';
 import {
     useAddMember,
@@ -20,9 +19,10 @@ import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSelect, SspartSwitch } from '@sspart/ui/inputs';
+
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText } from '@sspart/ui/layout';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -52,12 +52,12 @@ export function MembersTab({ projectId }: { projectId: string }) {
 
     return (
         <Stack spacing={1.5}>
-            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+            <SspartText variant='body3' tone='secondary'>
                 Org admins can open every project, so they are not listed here. Viewers and members see their own
                 Tasks and runs; members also create and work Tasks; admins see everyone's work and also change project
                 settings and members. People on the project's team hold
                 their team role here; a direct role can raise it, and the higher one counts.
-            </Typography>
+            </SspartText>
             {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             {canAdmin ? (
                 <Box sx={{ maxWidth: 320 }}>
@@ -79,7 +79,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 </Box>
             ) : (
                 project?.team_name && (
-                    <Typography sx={{ fontSize: 13 }}>Team: {project.team_name}</Typography>
+                    <SspartText variant='body3'>Team: {project.team_name}</SspartText>
                 )
             )}
             {isOrgAdmin && project ? (
@@ -93,7 +93,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                         onChange={(on) => setShared.mutate(on)} />
                 </Box>
             ) : (
-                project?.shared_runners && <Typography sx={{ fontSize: 13 }}>Shared runners may run this project’s Tasks.</Typography>
+                project?.shared_runners && <SspartText variant='body3'>Shared runners may run this project’s Tasks.</SspartText>
             )}
             {canAdmin && (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -157,11 +157,11 @@ export function MembersTab({ projectId }: { projectId: string }) {
                             header: 'Person',
                             render: (m) => (
                                 <>
-                                    <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
+                                    <SspartText variant='body3' weight={500}>
                                         {m.display_name}
                                         {m.status === 'deactivated' ? ' (deactivated)' : ''}
-                                    </Typography>
-                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
+                                    </SspartText>
+                                    <SspartText variant='caption' tone='secondary' as='p'>{m.email}</SspartText>
                                 </>
                             ),
                         },

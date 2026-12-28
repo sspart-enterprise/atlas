@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { usePublishWorkflow, useUpgradeWorkflow } from '../../hooks/useWorkflows.js';
@@ -11,11 +10,12 @@ import { WorkflowScheduleDialog } from './WorkflowScheduleDialog.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     workflow: IWorkflow;
@@ -112,17 +112,15 @@ export function WorkflowHeader({
                     ]}
                 />
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    <Typography
+                    <SspartText
                         variant='h3'
+                        truncate
+                        as='h1'
                         sx={{
-                            ...PAGE_TITLE_SX,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                        component='h1'>
+                            ...PAGE_TITLE_SX
+                        }}>
                         {wf.name || 'Untitled workflow'}
-                    </Typography>
+                    </SspartText>
                     <Box
                         component="span"
                         sx={{
@@ -141,14 +139,23 @@ export function WorkflowHeader({
                         {active ? 'Active' : 'Inactive'}
                     </Box>
                     {dirty && (
-                        <Typography
-                            sx={{ fontSize: 12, color: COLOR.warning.text, flexShrink: 0 }}
-                        >
+                        <SspartText
+                            variant='caption'
+                            tone='warning'
+                            as='p'
+                            sx={{
+                                flexShrink: 0
+                            }}>
                             Unsaved changes
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.5 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mt: 0.5
+                    }}>
                     {projectName} · {INPUT_KIND_LABEL[wf.input_kind]} ·{' '}
                     {onScheduleChange && wf.input_kind !== 'sub_task' && wf.input_kind !== 'repo' ? (
                         <Box
@@ -174,7 +181,7 @@ export function WorkflowHeader({
                         triggerLabel(wf)
                     )}{' '}
                     · {deliveryLabel(wf)}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {canEdit && (

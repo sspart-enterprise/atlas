@@ -3,7 +3,6 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
@@ -24,16 +23,17 @@ import {
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
-import { SspartBadge } from '@sspart/ui/data';
 
+import { SspartBadge } from '@sspart/ui/data';
 import { SspartTextField } from '@sspart/ui/inputs';
+
 import { SspartListRow } from '@sspart/ui/list-row';
+import { SspartText } from '@sspart/ui/layout';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -72,11 +72,11 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
             }}
         >
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
-                <Typography variant='subtitle2' component='h6'>
+                <SspartText variant='subtitle2' as='h6'>
                     {command !== null
                         ? 'Run a script on your runner'
                         : `Allow ${approval.tool_name}`}
-                </Typography>
+                </SspartText>
                 <SspartBadge>{APPROVAL_LABEL[approval.status]}</SspartBadge>
             </Stack>
             <Box
@@ -185,13 +185,17 @@ function Bubble({ message }: { message: IChatMessage }) {
                     }}
                 >
                     {mine ? (
-                        <Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.content}</Typography>
+                        <SspartText sx={{
+                            whiteSpace: 'pre-wrap'
+                        }}>{message.content}</SspartText>
                     ) : (
                         <Suspense
                             fallback={
-                                <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+                                <SspartText sx={{
+                                    whiteSpace: 'pre-wrap'
+                                }}>
                                     {message.content}
-                                </Typography>
+                                </SspartText>
                             }
                         >
                             <MarkdownBody source={message.content} />
@@ -283,15 +287,13 @@ function Thread({ id }: { id: string }) {
         <Stack sx={{ height: '100%', minHeight: 0 }}>
             <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', p: { xs: 1, md: 2 } }}>
                 {data.messages.length === 0 && (
-                    <Typography
-                        sx={{
-                            color: 'text.secondary',
-                        }}
+                    <SspartText
+                        tone='secondary'
                     >
                         Ask for something in Atlas: “Create a task in Billing to fix the invoice
                         rounding bug and run the Bugfix workflow on it”, “What is queued?”, “Remind
                         me tomorrow at 9 to review PRs”, “Run the tests in Billing”.
-                    </Typography>
+                    </SspartText>
                 )}
                 {items.map((i) => i.node)}
                 {streaming && (

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
 // Used by both Atlas-level and project-level Scripts tabs.
@@ -191,13 +191,16 @@ export function ScriptModal({
                     mono />
                 {!isEdit && slugSuggestions ? (
                     <Box>
-                        <Typography
+                        <SspartText
                             variant='caption2'
-                            sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
-                        >
+                            tone='secondary'
+                            sx={{
+                                display: 'block',
+                                mb: 0.5
+                            }}>
                             A project script with the same slug overrides the workspace script.
                             {slugSuggestions.length > 0 ? ' Override one:' : ''}
-                        </Typography>
+                        </SspartText>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                             {slugSuggestions.map((s) => (
                                 <SspartButton

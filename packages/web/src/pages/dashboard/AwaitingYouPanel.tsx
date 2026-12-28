@@ -2,16 +2,16 @@ import { useState, useMemo } from 'react';
 import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface IAwaitingYouPanelProps {
     rows: AwaitingItem[];
@@ -125,14 +125,17 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         }}>
                         <SspartIcon name='check-circle' size={48} />
                     </Box>
-                    <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.secondary, mb: 0.5 }}
-                    >
+                    <SspartText
+                        tone='secondary'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
                         Nothing awaiting your review
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Agents are handling everything in progress.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>
@@ -140,16 +143,16 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         <AwaitingYouRow key={row.id} row={row} />
                     ))}
                     {filter === 'all' && typeof total === 'number' && total > rows.length && (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            align='center'
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                pt: 1,
-                                textAlign: 'center',
-                            }}
-                        >
+                                pt: 1
+                            }}>
                             Showing {rows.length} of {total} — open Tasks to see the rest.
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             )}

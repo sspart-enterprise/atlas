@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     label: string;
@@ -13,18 +12,12 @@ export function AgentCategorySection({ label, count, children }: Props) {
     return (
         <Box sx={{ mb: 3 }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, mb: 1.5 }}>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                     {label}
-                </Typography>
-                <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary }}>
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     {count}
-                </Typography>
+                </SspartText>
             </Box>
             <Box
                 sx={{
