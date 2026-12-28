@@ -11,6 +11,8 @@ import { readLoadParams } from './tests/load/params.js';
 const params = readLoadParams(process.env);
 // globalSetup (create + migrate + run lock) reads DATABASE_URL from this process.
 process.env['DATABASE_URL'] = params.dbUrl;
+// One worker on the database itself, not a per-worker clone: the replicas read `params.dbUrl`.
+process.env['ATLAS_TEST_WORKERS'] = '1';
 
 // Spread, not mergeConfig: mergeConfig concatenates `include`, which would run the whole api suite.
 export default defineConfig({
@@ -18,7 +20,7 @@ export default defineConfig({
     test: {
         ...base.test,
         include: ['tests/load/**/*.load.ts'],
-        env: { ...base.test?.env, DATABASE_URL: params.dbUrl, ATLAS_EXECUTION: 'runner' },
+        env: { ...base.test?.env, DATABASE_URL: params.dbUrl, ATLAS_EXECUTION: 'runner', ATLAS_TEST_WORKERS: '1' },
         testTimeout: (params.warmupMin + params.durationMin + 15) * 60_000,
         hookTimeout: 120_000,
         fileParallelism: false,
