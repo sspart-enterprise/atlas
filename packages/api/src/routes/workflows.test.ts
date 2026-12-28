@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as WorktreeOrchestratorModule from '../services/worktree-orchestrator.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ const DELIVERY_AGENT_IDS = workflowsService.templateAgentIds('delivery');
 const templateVersion = (id: string): number =>
     workflowsService.listTemplates().find((t) => t.id === id)?.version ?? 0;
 
-let app: FastifyInstance;
+let app: App;
 
 const graph = {
     nodes: [

@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach, afterAll } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { buildTestApp, ensureTestSession, runAs, TEST_USER_ID } from '../../tests/_auth.js';
 import { __resetCliAvailabilityCacheForTest } from '../services/cli-availability.js';
 import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
@@ -10,7 +10,7 @@ import { resetRunnerGateway } from '../services/runner-rpc.js';
 // The real spawn path, pointed at binaries we control: the running node
 // binary answers `--version` like a real CLI would, and a missing path
 // stands in for an uninstalled one.
-let app: FastifyInstance;
+let app: App;
 const saved = {
     claude: process.env['ATLAS_CLAUDE_BINARY'],
     copilot: process.env['ATLAS_COPILOT_BINARY'],

@@ -1,5 +1,5 @@
 import { itemWorkCols, runSpendCols, spendScope, spendWhere, workWhere } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { sql, type RawBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -183,7 +183,7 @@ async function projectTaskRollup(projectId: string, limit: number, offset: numbe
     return { rows, total: Number(result.rows[0]?.total_rows ?? 0) };
 }
 
-export async function analyticsRoutes(app: FastifyInstance) {
+export async function analyticsRoutes(app: App) {
     app.get('/api/analytics/delivery', async (req, reply) => {
         reply.header('Cache-Control', ANALYTICS_CACHE_CONTROL);
         return reply.send(await deliveryAnalytics(AnalyticsQuerySchema.parse(req.query)));

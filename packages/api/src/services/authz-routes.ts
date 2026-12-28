@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -20,7 +20,7 @@ import { runProject } from './transcript-search.js';
 //   { project, min } — the role `min` on the project the resolver finds (no role → 404)
 
 /** The target's project id; null = an org-level row (no project); undefined = no such target. */
-type Resolver = (req: FastifyRequest) => Promise<string | null | undefined>;
+type Resolver = (req: Req) => Promise<string | null | undefined>;
 
 export interface IProjectRule {
     project: Resolver;
@@ -28,9 +28,9 @@ export interface IProjectRule {
     /** A project-less target: 'any' lets every principal write it (default: org admins only). */
     orphan?: 'any';
     /** Extra check once the role is known (own-Task rules). */
-    check?: (req: FastifyRequest, role: ProjectRole, subject: ISubject) => Promise<void>;
+    check?: (req: Req, role: ProjectRole, subject: ISubject) => Promise<void>;
     /** The item or run the route touches: below project admin, outside the caller's work scope is 404 (ADR 0058). */
-    scope?: (req: FastifyRequest) => Promise<IWorkTarget | undefined>;
+    scope?: (req: Req) => Promise<IWorkTarget | undefined>;
 }
 
 export type RouteRule =
@@ -44,11 +44,11 @@ export type RouteRule =
     | 'org_admin'
     | 'handler'
     | IProjectRule
-    | { custom: (req: FastifyRequest, subject: ISubject) => Promise<void> };
+    | { custom: (req: Req, subject: ISubject) => Promise<void> };
 
-const params = (req: FastifyRequest) => (req.params ?? {}) as Record<string, string | undefined>;
-const body = (req: FastifyRequest) => (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-const query = (req: FastifyRequest) => (req.query ?? {}) as Record<string, string | undefined>;
+const params = (req: Req) => (req.params ?? {}) as Record<string, string | undefined>;
+const body = (req: Req) => (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+const query = (req: Req) => (req.query ?? {}) as Record<string, string | undefined>;
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
 
 async function projectById(id: string | undefined): Promise<string | undefined> {
@@ -240,8 +240,8 @@ const agentRunT: Target = async (req) => {
 };
 
 /** A project member may stop, override or start runs on Tasks they own; project admins on any. */
-function ownTask(itemOf: (req: FastifyRequest) => Promise<string | null | undefined>) {
-    return async (req: FastifyRequest, role: ProjectRole, subject: ISubject): Promise<void> => {
+function ownTask(itemOf: (req: Req) => Promise<string | null | undefined>) {
+    return async (req: Req, role: ProjectRole, subject: ISubject): Promise<void> => {
         if (role === 'admin') return;
         const itemId = await itemOf(req);
         if (!itemId) return;
@@ -252,33 +252,33 @@ function ownTask(itemOf: (req: FastifyRequest) => Promise<string | null | undefi
     };
 }
 
-const runItem = async (req: FastifyRequest) => {
+const runItem = async (req: Req) => {
     const id = params(req)['id'];
     if (!id) return undefined;
     return (await db.selectFrom('workflow_runs').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id;
 };
 
-const agentRunItem = async (req: FastifyRequest) => {
+const agentRunItem = async (req: Req) => {
     const id = params(req)['id'];
     if (!id) return undefined;
     return (await db.selectFrom('agent_runs').select('item_id').where('id', '=', id).executeTakeFirst())?.item_id;
 };
 
 /** Status PATCH: `?override=` is the run-owner escape hatch. */
-const overrideOwnTask = async (req: FastifyRequest, role: ProjectRole, subject: ISubject) => {
+const overrideOwnTask = async (req: Req, role: ProjectRole, subject: ISubject) => {
     const o = query(req)['override'];
     if (o === '1' || o === 'true') await ownTask(async (r) => params(r)['id'])(req, role, subject);
 };
 
 /** Reassigning a Task owner is a project-admin move. */
-const ownerChangeIsAdmin = async (req: FastifyRequest, role: ProjectRole) => {
+const ownerChangeIsAdmin = async (req: Req, role: ProjectRole) => {
     if ('owner_user_id' in body(req) && role !== 'admin') {
         throw new ApiError('forbidden', 'Only a project admin can reassign the Task owner', 403);
     }
 };
 
 /** A person edits their own comment; project admins edit anyone's. */
-const ownComment = async (req: FastifyRequest, role: ProjectRole, subject: ISubject) => {
+const ownComment = async (req: Req, role: ProjectRole, subject: ISubject) => {
     if (role === 'admin') return;
     const row = await db.selectFrom('comments').select(['author_user_id', 'author', 'agent_id']).where('id', '=', Number(params(req)['id'])).executeTakeFirst();
     if (!row) return;
@@ -289,7 +289,7 @@ const ownComment = async (req: FastifyRequest, role: ProjectRole, subject: ISubj
 };
 
 /** Terminal sessions are personal: only their owner sees them. */
-const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
+const ownCliSession = async (req: Req, subject: ISubject) => {
     const id = params(req)['id'];
     if (!id) return;
     const row = await db.selectFrom('cli_sessions').select('user_id').where('id', '=', id).executeTakeFirst();
@@ -298,7 +298,7 @@ const ownCliSession = async (req: FastifyRequest, subject: ISubject) => {
 };
 
 /** A runner's user revokes it, and so may an org admin; a shared runner (no user) only an org admin. */
-const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
+const ownRunner = async (req: Req, subject: ISubject) => {
     const id = params(req)['id'];
     if (!id) return;
     const row = await db.selectFrom('runners').select('user_id').where('id', '=', id).executeTakeFirst();
@@ -308,13 +308,13 @@ const ownRunner = async (req: FastifyRequest, subject: ISubject) => {
 };
 
 /** A runner's folders are its user's alone: not an org admin's, not a run's. */
-const ownRunnerOnly = async (req: FastifyRequest, subject: ISubject) => {
+const ownRunnerOnly = async (req: Req, subject: ISubject) => {
     const row = await db.selectFrom('runners').select('user_id').where('id', '=', params(req)['id'] ?? '').executeTakeFirst();
     if (!row || subject.run || row.user_id !== subject.userId) throw new ApiError('not_found', 'Runner not found', 404);
 };
 
 /** An agent may write its own memory from its run; otherwise memory is org library (an org admin in person or through the Assistant). */
-const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
+const agentMemoryWrite = async (req: Req, subject: ISubject) => {
     if (subject.orgAdmin && (!subject.run || subject.run.via === 'assistant')) return;
     if (subject.run && subject.run.agent_id === params(req)['id']) return;
     throw new ApiError('forbidden', 'Org admins only', 403);
@@ -323,7 +323,7 @@ const agentMemoryWrite = async (req: FastifyRequest, subject: ISubject) => {
 /** A run is written under the project it is read under (D12); an org-level run by its starter or an org admin. */
 function agentRunWrite(min: ProjectRole, check?: IProjectRule['check']) {
     return {
-        custom: async (req: FastifyRequest, subject: ISubject) => {
+        custom: async (req: Req, subject: ISubject) => {
             const id = params(req)['id'];
             if (!id) return;
             const row = await db.selectFrom('agent_runs').select('triggered_by_user_id').where('id', '=', id).executeTakeFirst();
@@ -363,7 +363,7 @@ const bulkItemsMember: RouteRule = {
 
 const refuseRun =
     (why: string) =>
-    async (_req: FastifyRequest, _role: ProjectRole | null, s: ISubject): Promise<void> => {
+    async (_req: Req, _role: ProjectRole | null, s: ISubject): Promise<void> => {
         if (s.run) throw new ApiError('forbidden', why, 403);
     };
 
@@ -431,11 +431,7 @@ const OWN_ITEM = { scope: ITEM_T };
 export const ROUTE_RULES: Readonly<Record<string, RouteRule>> = {
     // Swagger UI and the spec (no data).
     'GET /api/docs': 'org_read',
-    'GET /api/docs/static/index.html': 'org_read',
-    'GET /api/docs/static/swagger-initializer.js': 'org_read',
-    'GET /api/docs/json': 'org_read',
-    'GET /api/docs/yaml': 'org_read',
-    'GET /api/docs/static/*': 'org_read',
+    'GET /api/openapi.json': 'org_read',
 
     // Identity and org administration.
     'POST /api/auth/logout': 'user',

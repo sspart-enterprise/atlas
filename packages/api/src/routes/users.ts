@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { AddProjectMemberSchema, AdminCreateUserSchema, AdminUpdateUserSchema, UpdateProjectMemberSchema } from '@atlas/shared';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ const AuditQuerySchema = z
 
 // Admin → Users, Admin → Audit log, Project Detail → Members.
 // Access rules live in services/authz-routes.ts.
-export async function usersRoutes(app: FastifyInstance) {
+export async function usersRoutes(app: App) {
     // People pickers (Task owner, project members): every active person.
     app.get('/api/users', async (_req, reply) => {
         return reply.send((await listUsers({ activeOnly: true })).map(toPublicUser));

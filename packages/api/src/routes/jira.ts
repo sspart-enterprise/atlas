@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import {
     CreateJiraSourceSchema,
     SetJiraUserQuerySchema,
@@ -21,7 +21,7 @@ import { ApiError } from '../utils/errors.js';
 // connects their own account, and each source syncs as its owner. The SOURCES
 // (query + workflow + repos) belong to a project and live under
 // /api/projects/:projectId/jira-sources.
-export async function jiraRoutes(app: FastifyInstance) {
+export async function jiraRoutes(app: App) {
     app.get('/api/me/jira', async (req, reply) => {
         return reply.send(await jiraSync.getConfig(requireUser(req).id));
     });

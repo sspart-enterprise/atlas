@@ -1,8 +1,8 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { CreateCliModelSchema, UpdateCliModelSchema } from '@atlas/shared';
 import { cliModelsService, ModelInUseError } from '../services/cli-models.js';
 
-export async function cliModelsRoutes(app: FastifyInstance) {
+export async function cliModelsRoutes(app: App) {
     app.get('/api/cli-models', async (_req, reply) => {
         return reply.send(await cliModelsService.list());
     });

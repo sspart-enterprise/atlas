@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { Transaction } from 'kysely';
 import type { ITeam, ITeamDetail, ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -67,7 +67,7 @@ export const teamsService = {
         }));
     },
 
-    async create(req: FastifyRequest, input: ITeamInput): Promise<ITeam> {
+    async create(req: Req, input: ITeamInput): Promise<ITeam> {
         const id = randomUUID();
         const idp_group = input.idp_group ?? null;
         await db.insertInto('teams').values({ id, name: input.name, idp_group }).execute().catch(conflictOr);
@@ -75,7 +75,7 @@ export const teamsService = {
         return teamOr404(id);
     },
 
-    async update(req: FastifyRequest, id: string, input: ITeamInput): Promise<ITeam> {
+    async update(req: Req, id: string, input: ITeamInput): Promise<ITeam> {
         const before = await teamOr404(id);
         const idp_group = input.idp_group === undefined ? before.idp_group : input.idp_group;
         await db.updateTable('teams').set({ name: input.name, idp_group }).where('id', '=', id).execute().catch(conflictOr);
@@ -163,7 +163,7 @@ export const teamsService = {
     },
 
     /** Its projects stay (team_id → null); its people lose what the team gave them. */
-    async delete(req: FastifyRequest, id: string): Promise<void> {
+    async delete(req: Req, id: string): Promise<void> {
         const team = await teamOr404(id);
         const people = await db.selectFrom('team_members').select('user_id').where('team_id', '=', id).execute();
         await db.deleteFrom('teams').where('id', '=', id).execute();
@@ -172,7 +172,7 @@ export const teamsService = {
     },
 
     /** Add a person or change their role. */
-    async setMember(req: FastifyRequest, teamId: string, userId: string, role: ProjectRole): Promise<void> {
+    async setMember(req: Req, teamId: string, userId: string, role: ProjectRole): Promise<void> {
         await teamOr404(teamId);
         const user = await db.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst();
         if (!user || user.status !== 'active') throw new ApiError('validation_error', 'No active user with that id', 400);
@@ -195,7 +195,7 @@ export const teamsService = {
         await accessChanged(userId);
     },
 
-    async removeMember(req: FastifyRequest, teamId: string, userId: string): Promise<void> {
+    async removeMember(req: Req, teamId: string, userId: string): Promise<void> {
         const gone = await db
             .deleteFrom('team_members')
             .where('team_id', '=', teamId)
@@ -214,7 +214,7 @@ export const teamsService = {
      * writes join that transaction and the audit and SSE refresh are queued in
      * `tx.after` to run once it has committed.
      */
-    async addIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
+    async addIdpMembers(req: Req, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
         const ids = [...new Set(userIds)];
         if (ids.length === 0) return;
         const q = tx?.trx ?? db;
@@ -262,7 +262,7 @@ export const teamsService = {
     },
 
     /** SCIM Groups: remove people (password-less accounts only, F11); `tx` as for `addIdpMembers`. */
-    async removeIdpMembers(req: FastifyRequest, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
+    async removeIdpMembers(req: Req, teamId: string, userIds: readonly string[], tx?: IIdpTx): Promise<void> {
         const ids = [...new Set(userIds)];
         if (ids.length === 0) return;
         const q = tx?.trx ?? db;

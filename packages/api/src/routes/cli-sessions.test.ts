@@ -1,6 +1,6 @@
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { describe, expect, it, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import type * as NodeChildProcess from 'node:child_process';
 import type * as EventsModule from '../routes/events.js';
 
@@ -352,7 +352,7 @@ const DEFAULT_FILE_PATCH = {
     byte_size: 58,
 };
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ logger: false });
@@ -1572,7 +1572,7 @@ describe('uniqueness invariant', () => {
             payload: { project_id: 'p1', branch_name: 'atlas/terminal/dup' },
         });
         // The unique partial index `cli_sessions_one_active_per_project_branch`
-        // rejects the second INSERT; Fastify maps the bubble-up to 500. (We
+        // rejects the second INSERT; Express maps the bubble-up to 500. (We
         // don't have route-side .catch handling for SQLSTATE 23505 yet -- the
         // user would normally see this as a server error and back off.)
         expect(second.statusCode).toBeGreaterThanOrEqual(400);
@@ -2900,7 +2900,7 @@ describe('POST /api/cli/sessions/standalone', () => {
 
     async function createStandalone(
         payload: Record<string, unknown> = {},
-    ): Promise<ReturnType<FastifyInstance['inject']>> {
+    ): Promise<ReturnType<App['inject']>> {
         return app.inject({
             method: 'POST',
             url: '/api/cli/sessions/standalone',

@@ -1,6 +1,6 @@
 import { runSpendCols, visibleProjectIds, visibleWhere, workScope, workWhere } from '../services/authz.js';
 import { auditFrom } from '../services/audit.js';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
 import {
@@ -13,7 +13,7 @@ import { actingUserId } from '../services/principal.js';
 import { executionMode, userRunner } from '../services/runner-exec.js';
 
 /** In runner mode the caller's runner does it (none online → 409). */
-async function callerRunner(req: FastifyRequest): Promise<string | null> {
+async function callerRunner(req: Req): Promise<string | null> {
     return executionMode() === 'runner' ? userRunner(await actingUserId(req)) : null;
 }
 import { compilePromptFor } from '../services/compile-prompt.js';
@@ -168,7 +168,7 @@ function defaultSince(days = PERFORMANCE_WINDOW_DAYS): string {
 const CompilePromptBodySchema = z.object({ issue_type: z.string().nullish(), issue_id: z.string().nullish() });
 const FleetQuerySchema = z.object({ days: z.enum(['30', '90']).default('90') }).strict();
 
-export async function agentsRoutes(app: FastifyInstance) {
+export async function agentsRoutes(app: App) {
     app.get('/api/agents', async (req, reply) => {
         // `?view=summary` drops `prompt_md` — most of the payload (a 22-agent
         // fleet is ~110 KB with prompts, ~20 KB without). The dashboard only
@@ -466,7 +466,7 @@ export async function agentsRoutes(app: FastifyInstance) {
         return reply.send(starterTests(agent.marketplace_source_id ?? id));
     });
 
-    // Registered as a static path, so Fastify matches it ahead of `/api/agents/:id`.
+    // Registered as a static path, so it is matched ahead of `/api/agents/:id`.
     app.get('/api/agents/performance', async (req, reply) => {
         const { days } = FleetQuerySchema.parse(req.query);
         return reply.send(await fleetPerformance({ since: defaultSince(Number(days)) }));
@@ -714,19 +714,10 @@ export async function agentsRoutes(app: FastifyInstance) {
         /* v8 ignore next */
         const ct = req.headers['content-type'] ?? '';
         if (ct.includes('multipart/form-data')) {
-            const part = await (
-                req as unknown as {
-                    file: () => Promise<{
-                        toBuffer: () => Promise<Buffer>;
-                        fields?: Record<string, unknown>;
-                    } | null>;
-                }
-            ).file();
+            const part = await req.file();
             if (!part) return reply.status(400).send({ error: 'no file uploaded' });
             data = await part.toBuffer();
-            const fields = part.fields as Record<string, unknown> | undefined;
-            const idField = fields?.['agent_id'] as { value?: string } | undefined;
-            agentId = idField?.value && idField.value.length > 0 ? idField.value : undefined;
+            agentId = part.fields['agent_id'] || undefined;
         } else {
             const raw = req.body;
             if (!raw || !(raw instanceof Buffer)) {

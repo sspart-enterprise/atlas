@@ -45,7 +45,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 
 ```
 packages/shared/    → Types, constants, status machine, Zod schemas. Zero runtime deps except zod.
-packages/api/       → Fastify server, Postgres DB, all business logic, REST routes, SSE.
+packages/api/       → Express server, Postgres DB, all business logic, REST routes, SSE.
 packages/web/       → React UI, `@sspart/ui` components, React Router, TanStack Query.
 packages/mcp/       → MCP server (the tools AI CLIs call). See packages/mcp/AGENTS.md.
 packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
@@ -67,7 +67,7 @@ Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGEN
 - `routes/` — One file per resource (`agents.ts`, `projects.ts`, etc.). No inline business logic in routes.
 - `services/` — Business logic, CLI spawning, external-notification transport. Called from routes, not the other way.
 - `db/` — DB singleton, migrations (`001_baseline.sql`, then numbered Knex `.ts` files), seed data.
-- Route files register as Fastify plugins. Validate inputs with Zod schemas from `@atlas/shared`.
+- Route files register on the `App` from `packages/api/src/http/app.ts`. Validate inputs with Zod schemas from `@atlas/shared`.
 
 ### Web (`packages/web/src/`)
 - `theme/` — Atlas's brand colour, status and label colours, passed to `SspartThemeProvider`. Everything else comes from `@sspart/ui`.
@@ -154,7 +154,7 @@ For full UI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`.
 - Do not add Prettier/ESLint ignores without a reason
 - Do not modify `pnpm-workspace.yaml` or `tsconfig.base.json` without asking
 - Do not add environment variables without updating the settings schema in `@atlas/shared`
-- Do not use `console.log` in production code (use Fastify's logger in API, suppress in web)
+- Do not use `console.log` in production code (use `app.log` / `req.log` in API, suppress in web)
 - Do not use `git commit --no-verify` to skip the secretlint pre-commit hook unless you have manually reviewed the staged diff for credentials — the hook is the last line of defense before history.
 
 ---

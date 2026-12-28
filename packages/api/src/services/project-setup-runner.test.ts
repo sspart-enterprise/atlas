@@ -35,7 +35,7 @@ vi.mock('node:child_process', () => ({
 }));
 
 // SSE / events-log mocks so the runner doesn't try to broadcast through a
-// real Fastify instance. Unused here today but defensive — phase 4 wires
+// real app. Unused here today but defensive — phase 4 wires
 // the runner into agent-runner.ts, which DOES broadcast.
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 vi.mock('./events-log.js', () => ({

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import JSZip from 'jszip';
 import type { IPublishedWorkflow, IPublishedWorkflowDetail, IWorkflow, IWorkflowGraph, IWorkflowImportResult } from '@atlas/shared';
 
@@ -11,7 +11,7 @@ import { workflowsService } from '../services/workflows.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 
-let app: FastifyInstance;
+let app: App;
 
 const pos = { x: 0, y: 0 };
 const buildGraph = {

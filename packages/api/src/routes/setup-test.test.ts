@@ -1,6 +1,6 @@
 // POST /api/projects/:id/repos/:repoId/setup-test (Wave 11, ADR 0049): a repo's setup script on the
 // caller's own runner, streamed back over `dry_run_*` SSE to the caller only. Driven with a fake runner.
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sse = vi.hoisted(() => ({ events: [] as Array<{ event: Record<string, unknown>; scope: unknown }> }));
@@ -18,7 +18,7 @@ import { resetRunnerGateway, runnerTimings } from '../services/runner-rpc.js';
 
 const SECRET = 'SECRET_VALUE_123';
 const PEM = '-----BEGIN KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nAB==\n-----END KEY-----';
-let app: FastifyInstance;
+let app: App;
 let user: { id: string; cookie: string };
 const savedGrace = runnerTimings.graceMs;
 

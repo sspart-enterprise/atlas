@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { App, InjectResponse } from '../http/app.js';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createTestUser, runAs, TEST_ORIGIN } from '../../tests/_auth.js';
@@ -16,7 +16,7 @@ import { buildApp } from '../server.js';
 // Wave 7 Tasks 7–9 and the final fix wave: SCIM tokens, Users and Groups, as
 // Okta and Entra drive them (ADR 0044).
 
-let app: FastifyInstance;
+let app: App;
 let admin: { id: string; cookie: string };
 let secret: string;
 
@@ -30,7 +30,7 @@ async function newToken(label = 'Okta'): Promise<{ id: string; secret: string }>
     return { id: body.token.id, secret: body.secret };
 }
 
-function scim(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, token = secret): Promise<LightMyRequestResponse> {
+function scim(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, token = secret): Promise<InjectResponse> {
     return app.inject({
         method,
         url: `/api/scim/v2${url}`,

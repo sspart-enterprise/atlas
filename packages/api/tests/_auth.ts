@@ -5,7 +5,7 @@
 // beforeEach without the test having to recreate them.
 
 import { createHash } from 'node:crypto';
-import type { FastifyInstance, FastifyServerOptions, InjectOptions } from 'fastify';
+import type { App, IAppOptions, InjectOptions } from '../src/http/app.js';
 import type { OrgRole } from '@atlas/shared';
 import { buildApp } from '../src/server.js';
 import { SESSION_COOKIE, createSession } from '../src/services/sessions.js';
@@ -64,8 +64,8 @@ export async function createTestUser(
  * header keeps it. `as: 'anonymous'` adds nothing.
  */
 export async function buildTestApp(
-    opts: FastifyServerOptions & { as?: OrgRole | 'anonymous' } = {},
-): Promise<FastifyInstance> {
+    opts: IAppOptions & { as?: OrgRole | 'anonymous' } = {},
+): Promise<App> {
     const { as = 'admin', ...appOpts } = opts;
     const app = await buildApp(appOpts);
     if (as === 'anonymous') return app;

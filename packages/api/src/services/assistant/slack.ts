@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { FastifyBaseLogger } from 'fastify';
+import type { Logger } from '../../http/app.js';
 import { sql } from 'kysely';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
@@ -18,7 +18,7 @@ import { backfillSlackTeamId, sendSlackText, slackApiBase, slackApp, slackCall, 
 // A Slack member is matched to the Atlas user with the same email (once,
 // then remembered in users.slack_user_id); anyone else is turned away.
 
-type Log = Pick<FastifyBaseLogger, 'warn' | 'info'>;
+type Log = Pick<Logger, 'warn' | 'info'>;
 
 interface ISlackFile {
     name?: string;

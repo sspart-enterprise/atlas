@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { BudgetScope, IBudget, IFailureHint } from '@atlas/shared';
 import type { ExpressionBuilder } from 'kysely';
 import { db } from '../db/kysely-client.js';
@@ -215,7 +215,7 @@ export const budgetsService = {
     },
 
     /** Replaces the target's budget (null removes it). A new row starts with no alert sent, so both thresholds re-arm (decision 7). */
-    async set(req: FastifyRequest, scope: BudgetScope, scopeId: string | null, monthlyUsd: number | null): Promise<void> {
+    async set(req: Req, scope: BudgetScope, scopeId: string | null, monthlyUsd: number | null): Promise<void> {
         const col = scope === 'project' ? 'project_id' : 'user_id';
         if (scope !== 'org') {
             const table = scope === 'project' ? 'projects' : 'users';

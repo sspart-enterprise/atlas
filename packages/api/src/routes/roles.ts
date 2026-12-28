@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { rolesService } from '../services/roles.js';
 import { SDLC_ROLES, SdlcRoleSchema, UpdateRoleSchema, type SdlcRole } from '@atlas/shared';
 
@@ -9,7 +9,7 @@ import { SDLC_ROLES, SdlcRoleSchema, UpdateRoleSchema, type SdlcRole } from '@at
 // catalog shape is defined by the `SdlcRole` enum in shared and only
 // changes via migration.
 
-export async function rolesRoutes(app: FastifyInstance) {
+export async function rolesRoutes(app: App) {
     app.get('/api/roles', async (_req, reply) => reply.send(await rolesService.list()));
 
     app.get('/api/roles/:id', async (req, reply) => {

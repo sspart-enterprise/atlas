@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
 import { buildTestApp, ensureTestSession } from '../../tests/_auth.js';
@@ -8,7 +8,7 @@ import { adminRunAs, runnerBearer, scimBearer } from '../../tests/_bearers.js';
 // Admin → Audit → Log streaming routes (ADR 0045); the service is in services/log-sinks.test.ts.
 
 const SECRET = 'a-webhook-secret-of-24ch';
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ logger: false });

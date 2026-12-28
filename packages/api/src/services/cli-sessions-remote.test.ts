@@ -1,6 +1,6 @@
 // The runner branch of the terminal routes (`terminal`), against a
 // fake runner socket. The reply is a stand-in that records status + body.
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Reply, Req } from '../http/app.js';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ICliSession, IGitOpPayload, IProjectRepo, ITerminalJobPayload } from '@atlas/shared';
 import { createTestUser } from '../../tests/_auth.js';
@@ -31,7 +31,7 @@ interface IFakeReply {
     status(n: number): IFakeReply;
     send(b: unknown): IFakeReply;
 }
-function fakeReply(): IFakeReply & FastifyReply {
+function fakeReply(): IFakeReply & Reply {
     const r: IFakeReply = {
         code: 200,
         body: undefined,
@@ -44,10 +44,10 @@ function fakeReply(): IFakeReply & FastifyReply {
             return this;
         },
     };
-    return r as IFakeReply & FastifyReply;
+    return r as IFakeReply & Reply;
 }
 const warnings: unknown[] = [];
-const req = { log: { warn: (o: unknown) => warnings.push(o) } } as unknown as FastifyRequest;
+const req = { log: { warn: (o: unknown) => warnings.push(o) } } as unknown as Req;
 
 type Job = { type: string; payload: Record<string, unknown> };
 type Handler = (job: Job) => unknown;

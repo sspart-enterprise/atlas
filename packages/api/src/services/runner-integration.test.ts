@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunnerCapabilities } from '@atlas/shared';
 import { configureRunner, startRunner, type IRunnerHandle, type IStartRunnerOptions } from '@atlas/runner';
@@ -37,7 +37,7 @@ const SIMULATED: IRunnerCapabilities = {
 const saved = { ...runnerTimings };
 const savedEnv = { ...process.env };
 
-let app: FastifyInstance;
+let app: App;
 let url = '';
 const runners: IRunnerHandle[] = [];
 

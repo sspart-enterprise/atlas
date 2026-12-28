@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { RUNNER_PROTOCOL_VERSION } from '@atlas/shared';
 import { closeTestDb } from '../../tests/_pg-db.js';
@@ -7,7 +7,7 @@ import { buildTestApp, ensureTestSession } from '../../tests/_auth.js';
 
 const ROOT_VERSION = (JSON.parse(readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ logger: false });

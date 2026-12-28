@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
@@ -8,7 +8,7 @@ import { checkBudgetAlerts } from '../services/budgets.js';
 
 // Admin → Budgets and Project → Setup → Monthly budget.
 
-let app: FastifyInstance;
+let app: App;
 let admin: { cookie: string; user: { id: string } };
 
 beforeAll(async () => {

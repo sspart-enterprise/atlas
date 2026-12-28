@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 // SSE + notifications are no-op in tests; the analytics routes don't
 // fire either, but the app boot wires them up so we mock anyway.
@@ -24,7 +24,7 @@ import { addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { seedFullTree, insertItem, insertProject, insertAgent } from '../../tests/_items.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
     // Close the previous app instance BEFORE truncating so the route pool

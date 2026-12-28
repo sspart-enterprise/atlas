@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { registerStaticWeb } from './static-web.js';
 
 // One origin — the API serves the built web bundle itself.
 
-let app: FastifyInstance;
+let app: App;
 const dist = mkdtempSync(join(tmpdir(), 'atlas-web-dist-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Atlas</title>');
 mkdirSync(join(dist, 'assets'));

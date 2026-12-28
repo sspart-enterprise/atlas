@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -12,7 +12,7 @@ import { TEST_USER_ID, buildTestApp, createTestUser } from '../../tests/_auth.js
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import type { IScratchPad } from '@atlas/shared';
 
-let app: FastifyInstance;
+let app: App;
 
 // P12 — REST tests for the Scratch Pad. The page autosaves while open, so
 // PATCH is the most exercised verb in real life; the GET/POST/DELETE round

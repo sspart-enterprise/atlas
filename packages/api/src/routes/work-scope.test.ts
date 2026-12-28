@@ -1,12 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { addMember, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 
 // ADR 0058 — a member sees their own work, a project admin their project, an org admin everything.
 
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
     if (app) await app.close();

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as OAuthConnections from '../services/oauth-connections.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 vi.mock('../services/oauth-connections.js', async (importOriginal) => ({
@@ -15,7 +15,7 @@ import { open } from '../services/user-preferences.js';
 
 // Linear routes (ADR 0046); the bridge itself is in services/linear-sync.test.ts.
 const KEY = 'lin_api_testkey0000000000000000000001';
-let app: FastifyInstance;
+let app: App;
 let refuseKey: boolean;
 
 const fakeFetch = vi.fn(async (_u: string, init: RequestInit) => {

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { ChangePasswordSchema, CreateScimTokenSchema, LoginSchema, SetupSchema, UpdateSsoSchema } from '@atlas/shared';
 import { changePassword, getAuthConfig, loginLocal, updateSso } from '../services/auth.js';
 import { writeAudit } from '../services/audit.js';
@@ -19,14 +19,14 @@ import { SsoLoginError } from '../services/sso-provision.js';
 import { SESSION_COOKIE, clearSessionCookie, deleteSession, readCookie, sessionCookie } from '../services/sessions.js';
 import { toPublicUser } from '../services/users.js';
 
-function requestMeta(req: FastifyRequest): { ip: string | null; user_agent: string | null } {
+function requestMeta(req: Req): { ip: string | null; user_agent: string | null } {
     const ua = req.headers['user-agent'];
     return { ip: req.ip, user_agent: typeof ua === 'string' ? ua : null };
 }
 
 // Identity routes. The public ones are listed in PUBLIC_ROUTES
 // (services/principal.ts); everything else needs a session like any route.
-export async function authRoutes(app: FastifyInstance) {
+export async function authRoutes(app: App) {
     app.get('/api/setup/status', async (_req, reply) => {
         return reply.send(await getSetupStatus());
     });
@@ -105,7 +105,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     // OIDC failures land on the login page with a code it has copy for; the
     // reason goes to the log, never the URL.
-    const toLogin = (err: unknown, req: FastifyRequest): string => {
+    const toLogin = (err: unknown, req: Req): string => {
         const code = err instanceof SsoLoginError ? err.code : 'oidc_failed';
         req.log.warn({ reason: err instanceof Error ? err.message : String(err), code }, '[auth] OIDC login failed');
         return `/login?error=${code}`;

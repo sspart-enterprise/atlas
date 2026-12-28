@@ -1,5 +1,5 @@
 import { visibleProjectIds, workScope } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom } from '../services/audit.js';
 import { subTasksService } from '../services/sub-tasks.js';
 import { tasksService } from '../services/tasks.js';
@@ -24,7 +24,7 @@ async function assertActiveAgent(agentId: string): Promise<string | null> {
     return null;
 }
 
-export async function subTasksRoutes(app: FastifyInstance) {
+export async function subTasksRoutes(app: App) {
     app.get('/api/sub-tasks', async (req, reply) => reply.send(await subTasksService.listAll(await visibleProjectIds(req), await workScope(req))));
 
     app.get('/api/tasks/:id/sub-tasks', async (req, reply) => {

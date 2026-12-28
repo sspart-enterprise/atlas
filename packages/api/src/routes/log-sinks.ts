@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { z } from 'zod';
 import { CreateLogSinkSchema, LogSinkDeadLetterActionSchema, UpdateLogSinkSchema } from '@atlas/shared';
 import { sendTestEvent } from '../services/log-sink-drain.js';
@@ -15,12 +15,12 @@ import { requireOrgAdmin } from '../services/principal.js';
 
 // Admin → Audit → Log streaming (ADR 0045). Access rules live in services/authz-routes.ts;
 // every write is a signed-in org admin's, never a run's.
-const actor = (req: FastifyRequest): Actor => ({ user_id: requireOrgAdmin(req).id, ip: req.ip });
-const idOf = (req: FastifyRequest) => (req.params as { id: string }).id;
+const actor = (req: Req): Actor => ({ user_id: requireOrgAdmin(req).id, ip: req.ip });
+const idOf = (req: Req) => (req.params as { id: string }).id;
 // An audit id (bigint): the last one of the previous page.
 const DeadLetterQuerySchema = z.object({ after: z.string().regex(/^\d{1,18}$/).optional() });
 
-export async function logSinksRoutes(app: FastifyInstance) {
+export async function logSinksRoutes(app: App) {
     app.get('/api/admin/log-sinks', async (_req, reply) => reply.send(await listLogSinks()));
 
     app.post('/api/admin/log-sinks', async (req, reply) => {

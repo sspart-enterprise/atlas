@@ -1,6 +1,6 @@
 // The terminal routes in runner mode: every lifecycle step goes
 // to the caller's runner, here a fake socket that answers each job.
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, ensureTestSession, TEST_USER_ID } from '../../tests/_auth.js';
 import { closeTestDb, truncateAll } from '../../tests/_pg-db.js';
@@ -8,7 +8,7 @@ import { insertProject } from '../../tests/_items.js';
 import { connectFake, makeRunner, makeSharedRunner, type FakeSocket } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 
-let app: FastifyInstance;
+let app: App;
 let sock: FakeSocket;
 let runnerId: string;
 const savedMode = process.env['ATLAS_EXECUTION'];

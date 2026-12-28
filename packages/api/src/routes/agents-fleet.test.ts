@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
@@ -16,7 +16,7 @@ import type { FleetPerformance, ProjectHealth } from '../services/agent-scorecar
 // the recording start is moved a day back once, and runs are seeded relative
 // to now rather than on a fixed date.
 
-let app: FastifyInstance;
+let app: App;
 let seq = 0;
 // One clock for the whole file, so durations between seeded rows are exact.
 const NOW = Date.now();

@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { FastifyBaseLogger } from 'fastify';
+import type { Logger } from '../../http/app.js';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
 import { claimTick } from '../cluster-lock.js';
@@ -114,7 +114,7 @@ async function onCallback(l: IListener, q: NonNullable<ITgUpdate['callback_query
 }
 
 /** One getUpdates for one person's bot; exported for tests. */
-export async function pollListener(l: IListener, log: Pick<FastifyBaseLogger, 'warn'>, pollSecs = POLL_SECS): Promise<void> {
+export async function pollListener(l: IListener, log: Pick<Logger, 'warn'>, pollSecs = POLL_SECS): Promise<void> {
     const updates = await telegramCall<ITgUpdate[]>(
         l.chat.token,
         'getUpdates',
@@ -141,7 +141,7 @@ export async function pollListener(l: IListener, log: Pick<FastifyBaseLogger, 'w
 }
 
 /** One poll window; exported for tests, which pass a `pause` that does not wait. */
-export async function pollCycle(log: Pick<FastifyBaseLogger, 'warn'>, pause: (ms: number) => Promise<unknown> = sleep, pollSecs = POLL_SECS): Promise<void> {
+export async function pollCycle(log: Pick<Logger, 'warn'>, pause: (ms: number) => Promise<unknown> = sleep, pollSecs = POLL_SECS): Promise<void> {
     if (!(await getAssistantSettings()).configured || !(await claimTick('assistant-telegram', CLAIM_GAP_MS))) {
         await pause(2000);
         return;
@@ -154,7 +154,7 @@ export async function pollCycle(log: Pick<FastifyBaseLogger, 'warn'>, pause: (ms
     await Promise.all(all.map((l) => pollListener(l, log, pollSecs).catch((err: unknown) => log.warn({ err, userId: l.userId }, '[assistant] Telegram poll failed'))));
 }
 
-export function startTelegramInbound(log: FastifyBaseLogger): void {
+export function startTelegramInbound(log: Logger): void {
     if (running) return;
     running = true;
     void (async () => {

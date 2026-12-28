@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -26,7 +26,7 @@ import { buildIssueTree } from './issue-tree.js';
 // carrying `is_test` so the web can tag it. The check stays in one file so a
 // listing that starts filtering test items again fails here, next to the reason.
 
-let app: FastifyInstance;
+let app: App;
 
 /** A real Task, plus a test Task and a test sub-task under its throwaway parent. */
 async function seed(): Promise<{ real: string; testTask: string; testParent: string; testSub: string }> {

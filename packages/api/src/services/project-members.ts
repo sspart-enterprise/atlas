@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { IProjectMember, ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -55,7 +55,7 @@ export const projectMembersService = {
         return row ? toMember(row) : undefined;
     },
 
-    async add(req: FastifyRequest, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
+    async add(req: Req, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
         const user = await db.selectFrom('users').select('status').where('id', '=', userId).executeTakeFirst();
         if (!user || user.status !== 'active') throw new ApiError('validation_error', 'No active user with that id', 400);
         if (await this.get(projectId, userId)) throw new ApiError('conflict', 'Already a member of this project', 409);
@@ -65,7 +65,7 @@ export const projectMembersService = {
         return (await this.get(projectId, userId)) as IProjectMember;
     },
 
-    async update(req: FastifyRequest, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
+    async update(req: Req, projectId: string, userId: string, role: ProjectRole): Promise<IProjectMember> {
         const before = await this.get(projectId, userId);
         if (!before) throw new ApiError('not_found', 'Not a member of this project', 404);
         await db
@@ -79,7 +79,7 @@ export const projectMembersService = {
         return { ...before, role };
     },
 
-    async remove(req: FastifyRequest, projectId: string, userId: string): Promise<void> {
+    async remove(req: Req, projectId: string, userId: string): Promise<void> {
         const before = await this.get(projectId, userId);
         if (!before) throw new ApiError('not_found', 'Not a member of this project', 404);
         await db.deleteFrom('project_members').where('project_id', '=', projectId).where('user_id', '=', userId).execute();

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { sql } from 'kysely';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
@@ -13,7 +13,7 @@ import { insertAgent, insertProject } from '../../tests/_items.js';
 // applies it on its own, so a Jira import (or any create without a
 // `workflow_id`) still lands as an unqueued draft (ADR 0016).
 
-let app: FastifyInstance;
+let app: App;
 
 const graph = {
     nodes: [

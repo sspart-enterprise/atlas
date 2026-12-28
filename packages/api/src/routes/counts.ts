@@ -1,11 +1,11 @@
 import { viewerOf, visibleProjectIds, workScope } from '../services/authz.js';
 import { actingUserId } from '../services/principal.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { countsService } from '../services/counts.js';
 import { workflowQueueService } from '../services/workflow-queue.js';
 import { normalizeTz } from '../services/analytics-window.js';
 
-export async function countsRoutes(app: FastifyInstance) {
+export async function countsRoutes(app: App) {
     app.get('/api/counts', async (req, reply) => {
         return reply.send(await countsService.getSidenavCounts(await actingUserId(req), await visibleProjectIds(req), await workScope(req)));
     });

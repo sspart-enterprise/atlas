@@ -1,7 +1,7 @@
 import type * as ChildProcess from 'node:child_process';
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 import type * as WorkflowEngineModule from '../services/workflow-engine.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 
@@ -117,7 +117,7 @@ async function insertTestCredential(id = 'cred-1'): Promise<void> {
         .execute();
 }
 
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
     await truncateAll();

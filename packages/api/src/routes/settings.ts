@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { testExternalNotification } from '../services/external-notifications.js';
 import { UpdateEmailSettingsSchema, UpdateOrgSettingsSchema, UpdatePreferencesSchema } from '@atlas/shared';
 import { isValidLogLevel } from '../server.js';
@@ -16,7 +16,7 @@ import { auditFrom } from '../services/audit.js';
 import { ApiError } from '../utils/errors.js';
 import { rescheduleWorkflows } from '../services/workflows.js';
 
-export async function settingsRoutes(app: FastifyInstance) {
+export async function settingsRoutes(app: App) {
     // Org settings: everyone reads them, org admins change them.
     app.get('/api/settings', async (_req, reply) => {
         return reply.send(await getOrgSettings());
@@ -114,7 +114,7 @@ export async function settingsRoutes(app: FastifyInstance) {
 // `.level` on every log call, so the new threshold is honoured starting
 // with the next log line. Multi-target transports inherit the change
 // automatically because the level check happens before targets fan out.
-function applyRuntimeLogLevel(app: FastifyInstance, level: string): void {
+function applyRuntimeLogLevel(app: App, level: string): void {
     try {
         (app.log as unknown as { level: string }).level = level;
         app.log.info(`[settings] live log level set to ${level}`);

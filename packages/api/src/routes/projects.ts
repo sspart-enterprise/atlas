@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { auditFrom, keyDiff } from '../services/audit.js';
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
@@ -60,7 +60,7 @@ function withoutUserinfo(url: string): string {
     }
 }
 
-export async function projectsRoutes(app: FastifyInstance) {
+export async function projectsRoutes(app: App) {
     app.get('/api/projects', async (req, reply) =>
         reply.send(keepVisible(await projectsService.list(), await visibleProjectIds(req), (p) => p.id)),
     );
@@ -134,7 +134,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     async function repoOr404(
         projectId: string,
         repoId: string,
-        reply: FastifyReply
+        reply: Reply
     ): Promise<IProjectRepo | null> {
         const repos = await projectReposService.list(projectId).catch(() => null);
         if (!repos) {
@@ -348,7 +348,7 @@ export async function projectsRoutes(app: FastifyInstance) {
 
     // A linked repo (git_path '') has no folder on the server: the server-side git routes below refuse it
     // rather than run git in the API's own working directory (`git -C ''` is the cwd).
-    function refuseNoServerClone(repo: IProjectRepo, reply: FastifyReply): boolean {
+    function refuseNoServerClone(repo: IProjectRepo, reply: Reply): boolean {
         if (repo.git_path) return false;
         void reply.status(409).send({
             error: `${repo.name} has no clone on the server: it is linked, and each runner clones it on its own machine.`,
@@ -585,7 +585,7 @@ export async function projectsRoutes(app: FastifyInstance) {
     type EnvStore = typeof projectEnvFileService;
     type EnvScope = { store: EnvStore; ownerId: string; projectId: string; meta: Record<string, string> };
 
-    async function projectEnvScope(id: string, reply: FastifyReply): Promise<EnvScope | null> {
+    async function projectEnvScope(id: string, reply: Reply): Promise<EnvScope | null> {
         const project = await projectsService.get(id);
         if (!project) {
             await reply.status(404).send({ error: 'Project not found' });
@@ -594,14 +594,14 @@ export async function projectsRoutes(app: FastifyInstance) {
         return { store: projectEnvFileService, ownerId: project.id, projectId: project.id, meta: { scope: 'project' } };
     }
 
-    async function repoEnvScope(id: string, repoId: string, reply: FastifyReply): Promise<EnvScope | null> {
+    async function repoEnvScope(id: string, repoId: string, reply: Reply): Promise<EnvScope | null> {
         // Only this project's repo: its secrets are admin(P)-gated on this project's id.
         const repo = await repoOr404(id, repoId, reply);
         if (!repo) return null;
         return { store: repoEnvFileService, ownerId: repo.id, projectId: id, meta: { scope: 'repo', repo_id: repo.id } };
     }
 
-    async function revealEnv(req: FastifyRequest, reply: FastifyReply, scope: EnvScope, key: string) {
+    async function revealEnv(req: Req, reply: Reply, scope: EnvScope, key: string) {
         if (!/^[A-Z][A-Z0-9_]*$/.test(key)) {
             return reply.status(400).send({
                 error: `Invalid key "${key}" — must be UPPER_SNAKE_CASE`,
@@ -617,7 +617,7 @@ export async function projectsRoutes(app: FastifyInstance) {
         return reply.send({ key, value });
     }
 
-    async function saveEnv(req: FastifyRequest, reply: FastifyReply, scope: EnvScope) {
+    async function saveEnv(req: Req, reply: Reply, scope: EnvScope) {
         const raw = req.body as { vars?: unknown };
         if (!raw || !Array.isArray(raw.vars)) {
             return reply.status(400).send({ error: 'Expected { vars: Array<{key,value}> }' });

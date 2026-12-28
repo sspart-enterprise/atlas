@@ -6,10 +6,10 @@
 // `ensureWorktree({item:null,branch})` + `cleanupWorktreeAfterPush({itemId:null,...})`
 // from the existing worktree-orchestrator (no new exports needed).
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { withCredit } from '../services/credit.js';
 import { auditFrom } from '../services/audit.js';
-import type { WebSocket } from '@fastify/websocket';
+import type { WebSocket } from 'ws';
 import type { ItemType } from '../db/types.js';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -170,7 +170,7 @@ function isStandalone(session: Pick<ICliSession, 'project_id'>): boolean {
  * the callers are told so explicitly rather than being handed a diff of the
  * Owner's own working tree that no button acts on.
  */
-function replyStandaloneConflict(reply: FastifyReply): FastifyReply {
+function replyStandaloneConflict(reply: Reply): Reply {
     return reply.status(409).send({
         error: 'standalone sessions have no worktree to review',
         kind: 'conflict',
@@ -321,16 +321,16 @@ async function hasCommitsBeyondBase(worktreePath: string, base: string): Promise
 // ── Route registration ─────────────────────────────────────────────────────
 
 /** The stream route's pre-upgrade lookup, handed to the (synchronous) socket handler. */
-const terminalRunner = new WeakMap<FastifyRequest, string | null>();
+const terminalRunner = new WeakMap<Req, string | null>();
 
-export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
+export async function cliSessionsRoutes(app: App): Promise<void> {
     // LIST -- optional ?project_id and ?standalone filters.
     //
     // `standalone` is a server-side filter rather than a client-side one
     // because the 200-row cap is applied here: with both kinds sharing the
     // table, a busy project could push every standalone session off the end
     // of the /terminal/standalone page's list.
-    app.get('/api/cli/sessions', async (req: FastifyRequest) => {
+    app.get('/api/cli/sessions', async (req: Req) => {
         const query = req.query as { project_id?: string; standalone?: string } | undefined;
         const projectId = query?.project_id;
         // Terminal sessions are personal: only the caller's own.
@@ -343,7 +343,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // GET ONE
-    app.get('/api/cli/sessions/:id', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.get('/api/cli/sessions/:id', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -351,7 +351,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // CREATE -- the hot path.
-    app.post('/api/cli/sessions', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.post('/api/cli/sessions', async (req: Req, reply: Reply) => {
         // Users only, checked before any worktree is created.
         const user = requireUser(req);
         // Local mode opens the PTY on the API host itself: org admins only, as for a standalone terminal.
@@ -575,7 +575,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         // the tmp git config directory returned by buildGitAuth would
         // orphan in /tmp forever — nothing else cleans it up because the
         // host session was never started. Clean the tmp dir on failure
-        // and re-throw so Fastify converts to a 500. See finding
+        // and re-throw so the error handler converts to a 500. See finding
         // cli-sessions.ts:406 in the 2026-07-03 audit.
         try {
             await db
@@ -682,7 +682,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // only an org admin may do that.
     app.post(
         '/api/cli/sessions/standalone',
-        async (req: FastifyRequest, reply: FastifyReply) => {
+        async (req: Req, reply: Reply) => {
             const user = requireUser(req);
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
             await assertWithinBudget({ userId: user.id, projectId: null });
@@ -828,7 +828,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     );
 
     // PAUSE
-    app.post('/api/cli/sessions/:id/pause', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.post('/api/cli/sessions/:id/pause', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -849,7 +849,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // RESUME
-    app.post('/api/cli/sessions/:id/resume', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.post('/api/cli/sessions/:id/resume', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -958,7 +958,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // PREFLIGHT STOP -- read-only inspection of the worktree state.
-    app.post('/api/cli/sessions/:id/preflight-stop', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.post('/api/cli/sessions/:id/preflight-stop', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -986,7 +986,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // separate from preflight-stop so a session touching hundreds of files
     // doesn't bloat the modal's first paint, and so the patch bodies below
     // can be fetched lazily one file at a time.
-    app.get('/api/cli/sessions/:id/diff', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.get('/api/cli/sessions/:id/diff', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -1014,7 +1014,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // DIFF FILE -- one file's unified patch, on demand.
-    app.get('/api/cli/sessions/:id/diff/file', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.get('/api/cli/sessions/:id/diff/file', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -1055,7 +1055,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // STOP -- the smart finalize. Optional commit + push + worktree teardown.
-    app.post('/api/cli/sessions/:id/stop', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.post('/api/cli/sessions/:id/stop', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const body = StopBodySchema.parse(req.body);
         const session = await loadSession(id);
@@ -1377,7 +1377,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // matching the "history is only for stopped sessions" rule). The handler
     // lazily ingests when the column is still NULL — covers pre-existing
     // closed rows and any close-side hook miss.
-    app.get('/api/cli/sessions/:id/transcript', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.get('/api/cli/sessions/:id/transcript', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) {
@@ -1418,7 +1418,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
 
     // DELETE -- destructive; intended for tests / cleanup. If the session is
     // still attached, we kill the PTY first.
-    app.delete('/api/cli/sessions/:id', async (req: FastifyRequest, reply: FastifyReply) => {
+    app.delete('/api/cli/sessions/:id', async (req: Req, reply: Reply) => {
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });
@@ -1445,13 +1445,12 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
     // page could otherwise type into the PTY). adds ownership:
     // only the user who started the session may attach. Checked before the
     // upgrade so a refusal is a plain HTTP 403/404.
-    app.get(
+    app.websocket(
         '/api/cli/sessions/:id/stream',
         {
-            websocket: true,
-            preValidation: async (req, reply) => {
+            preCheck: async (req, reply) => {
                 // Draining: refused before the upgrade, so the browser reconnects through the balancer to a live replica.
-                if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
+                if (replicaState() === 'draining') return reply.status(503).send({ error: 'draining' });
                 const { id } = req.params as { id: string };
                 const row = await db.selectFrom('cli_sessions').select(['user_id', 'runner_id']).where('id', '=', id).executeTakeFirst();
                 if (!row) return reply.status(404).send({ error: 'Session not found', kind: 'not_found' });
@@ -1461,7 +1460,7 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                 terminalRunner.set(req, row.runner_id);
             },
         },
-        (sock: WebSocket, req: FastifyRequest) => {
+        (sock: WebSocket, req: Req) => {
             const id = (req.params as { id: string }).id;
             // A runner-pinned PTY is relayed browser ↔ server ↔ runner.
             const runnerId = terminalRunner.get(req);

@@ -1,4 +1,4 @@
-import type { FastifyBaseLogger } from 'fastify';
+import type { Logger } from '../../http/app.js';
 import { sql } from 'kysely';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';
@@ -14,7 +14,7 @@ import { botToken, sendTeamsText, teamsCall, type ITeamsApp, type ITeamsChat } f
 // to the active Atlas user with the same email (from the conversation's member
 // record) once, then remembered with the chat the bot can answer in later.
 
-type Log = Pick<FastifyBaseLogger, 'warn'>;
+type Log = Pick<Logger, 'warn'>;
 
 interface ITeamsAttachment {
     contentType?: string;

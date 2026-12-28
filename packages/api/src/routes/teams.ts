@@ -1,10 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { SetTeamMemberSchema, TeamSchema } from '@atlas/shared';
 import { teamsService } from '../services/teams.js';
 
 // Admin → Teams, and the Team picker on Project Detail → Members.
 // Access rules live in services/authz-routes.ts.
-export async function teamsRoutes(app: FastifyInstance) {
+export async function teamsRoutes(app: App) {
     app.get('/api/teams', async (_req, reply) => reply.send(await teamsService.list()));
 
     app.get('/api/admin/teams', async (_req, reply) => reply.send(await teamsService.listDetail()));

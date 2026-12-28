@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import type { SSEEvent } from '@atlas/shared';
 import { publicOrigin, requireUser } from '../services/principal.js';
 import { busBroadcast } from '../services/replica-bus.js';
@@ -24,7 +24,7 @@ export function broadcastSSE(event: Omit<SSEEvent, 'timestamp'>, scope: SseScope
     send(scope);
 }
 
-export async function eventsRoutes(app: FastifyInstance) {
+export async function eventsRoutes(app: App) {
     app.get('/api/events', async (req, reply) => {
         const user = requireUser(req);
         const stream: IStream = {
@@ -37,20 +37,14 @@ export async function eventsRoutes(app: FastifyInstance) {
         };
         await loadScope(stream);
         // Draining: closeAllStreams may already have run, and a stream added now would hold server.close().
-        if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
-
-        // Hijack the reply so Fastify 5 stops managing this response — without
-        // this the handler's pending Promise keeps the framework waiting for a
-        // serializable payload, headers never flush, and EventSource never
-        // fires `onopen`. With hijack(), we own `reply.raw` end-to-end.
-        reply.hijack();
+        if (replicaState() === 'draining') return reply.status(503).send({ error: 'draining' });
 
         // The principal hook already required a session. Reflect Origin only
         // for ATLAS_PUBLIC_URL so no other page can read the stream.
         const origin = (req.headers['origin'] as string | undefined) ?? '';
         const trusted = origin === publicOrigin() ? origin : '';
 
-        reply.raw.writeHead(200, {
+        reply.writeHead(200, {
             'Content-Type': 'text/event-stream',
             'Cache-Control': 'no-cache',
             Connection: 'keep-alive',
@@ -62,24 +56,24 @@ export async function eventsRoutes(app: FastifyInstance) {
         // browsers + dev proxies. Without an early flush some clients buffer
         // until the first real message (or the 30-s heartbeat below) and the
         // UI sits in "connecting" forever.
-        reply.raw.write(': connected\n\n');
+        reply.write(': connected\n\n');
 
         stream.send = (event: SSEEvent) => {
-            reply.raw.write(`data: ${JSON.stringify(event)}\n\n`);
+            reply.write(`data: ${JSON.stringify(event)}\n\n`);
         };
         // Heartbeat every 30s to keep connection alive
         const heartbeat = setInterval(() => {
-            reply.raw.write(': heartbeat\n\n');
+            reply.write(': heartbeat\n\n');
         }, 30_000);
         // A deactivated user's open stream ends with their sessions; all end at shutdown.
         stream.close = () => {
             clearInterval(heartbeat);
             streams.delete(stream);
-            reply.raw.end();
+            reply.end();
         };
         streams.add(stream);
 
-        req.raw.on('close', () => {
+        req.on('close', () => {
             clearInterval(heartbeat);
             streams.delete(stream);
         });

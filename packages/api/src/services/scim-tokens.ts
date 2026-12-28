@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import { sql } from 'kysely';
 import type { IScimToken, IScimTokenCreated } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -63,7 +63,7 @@ export async function listScimTokens(): Promise<IScimToken[]> {
     return rows.map((r) => ({ ...r, created_at: isoAt(r.created_at), last_used_at: iso(r.last_used_at) }));
 }
 
-export async function createScimToken(req: FastifyRequest, label: string): Promise<IScimTokenCreated> {
+export async function createScimToken(req: Req, label: string): Promise<IScimTokenCreated> {
     const user = requireUser(req);
     const secret = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
     const row = await db
@@ -75,7 +75,7 @@ export async function createScimToken(req: FastifyRequest, label: string): Promi
     return { token: { ...row, created_at: isoAt(row.created_at), last_used_at: iso(row.last_used_at) }, secret };
 }
 
-export async function revokeScimToken(req: FastifyRequest, id: string): Promise<void> {
+export async function revokeScimToken(req: Req, id: string): Promise<void> {
     const row = await db
         .updateTable('scim_tokens')
         .set({ revoked_at: sql<string>`now()` })

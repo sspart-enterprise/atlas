@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { z } from 'zod';
 import {
     ChatApprovalDecisionSchema,
@@ -28,8 +28,8 @@ import { ApiError } from '../utils/errors.js';
 // Atlas Assistant (ADR 0050). The org's key is write-only, as Linear's is.
 // Conversations are a signed-in person's own: no run, terminal or chat token
 // reaches them (authz `user`), so the assistant cannot drive itself.
-export async function assistantRoutes(app: FastifyInstance) {
-    const auditKey = (req: FastifyRequest, from: boolean, to: boolean) =>
+export async function assistantRoutes(app: App) {
+    const auditKey = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, { assistant_api_key: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' } });
 
     app.get('/api/admin/assistant', async () => getAssistantSettings());
@@ -58,7 +58,7 @@ export async function assistantRoutes(app: FastifyInstance) {
     });
 
     // The org's Slack app (write-only tokens, like the provider key).
-    const auditSlack = (req: FastifyRequest, from: boolean, to: boolean) =>
+    const auditSlack = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, { slack_app: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' } });
 
     app.get('/api/admin/assistant/slack', async () => getSlackAppSettings());
@@ -81,7 +81,7 @@ export async function assistantRoutes(app: FastifyInstance) {
     });
 
     // ADR 0055 — the org's Azure Bot for Teams chat (write-only secret).
-    const auditTeams = (req: FastifyRequest, from: boolean, to: boolean) =>
+    const auditTeams = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, { teams_app: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' } });
 
     app.get('/api/admin/assistant/teams', async () => getTeamsAppSettings());
@@ -127,13 +127,12 @@ export async function assistantRoutes(app: FastifyInstance) {
     app.put('/api/me/assistant-digest', async (req) => setDigest(requireUser(req).id, SetAssistantDigestSchema.parse(req.body)));
 
     // Another person's conversation is a 404.
-    app.addHook('preHandler', async (req, reply) => {
-        if (!req.routeOptions.url?.startsWith('/api/chat/conversations/:id')) return;
+    app.preHandler(async (req, reply) => {
         const { id } = req.params as { id: string };
         if (!(await conversationsService.isOwnedBy(id, requireUser(req).id))) {
             return reply.status(404).send({ error: 'Conversation not found', kind: 'not_found' });
         }
-    });
+    }, '/api/chat/conversations/:id');
 
     app.get('/api/chat/conversations', async (req) => conversationsService.list(requireUser(req).id));
 
@@ -161,8 +160,7 @@ export async function assistantRoutes(app: FastifyInstance) {
     // ADR 0052 — upload one file for the next message; it is sent with attachment_ids.
     app.post('/api/chat/conversations/:id/attachments', async (req, reply) => {
         const { id } = req.params as { id: string };
-        type Part = { filename: string; mimetype: string; toBuffer: () => Promise<Buffer> };
-        const part = await (req as unknown as { file: (o: unknown) => Promise<Part | undefined> }).file({ limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } });
+        const part = await req.file(MAX_ATTACHMENT_BYTES);
         if (!part) throw new ApiError('validation_error', 'No file uploaded', 400);
         const data = await part.toBuffer().catch(() => {
             throw new ApiError('validation_error', 'Files can be at most 10 MB', 400);

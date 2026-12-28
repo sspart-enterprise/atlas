@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { createApp, type App } from '../../http/app.js';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -40,8 +40,8 @@ const call = (name: string, args: Record<string, unknown>) => new AIMessage({ co
 const ADMIN = TEST_USER_ID.admin;
 const APP_ID = '11111111-2222-4333-8444-555555555555';
 const TENANT = '99999999-8888-4777-9666-555555555555';
-let app: FastifyInstance;
-let ms: FastifyInstance;
+let app: App;
+let ms: App;
 let base = '';
 let posts: Array<{ path: string; auth: string; body: Record<string, unknown> }> = [];
 let members: Record<string, { email?: string; userPrincipalName?: string }> = {};
@@ -62,12 +62,12 @@ const now = () => Math.floor(Date.now() / 1000);
 const good = (over: Record<string, unknown> = {}) => ({ iss: 'https://api.botframework.com', aud: APP_ID, exp: now() + 600, nbf: now() - 10, serviceurl: `${base}/svc/`, ...over });
 
 beforeAll(async () => {
-    ms = Fastify();
+    ms = createApp({ logger: false });
     ms.get('/v1/.well-known/openidconfiguration', async () => ({ jwks_uri: `${base}/v1/.well-known/keys` }));
     ms.get('/v1/.well-known/keys', async () => ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1', ...(endorse ? { endorsements: endorse } : {}) }] }));
-    ms.post('/:tenant/oauth2/v2.0/token', async (req, reply) => {
+    ms.post('/:tenant/oauth2/v2.0/token', { form: true }, async (req, reply) => {
         const { tenant } = req.params as { tenant: string };
-        const body = new URLSearchParams(String(req.body));
+        const body = new URLSearchParams(req.body as Record<string, string>);
         if (tokenMode === 'html') return reply.status(502).type('text/html').send('<html>bad gateway</html>');
         if (tokenMode === 'noexp') return { access_token: 'bot-token' };
         if (tokenFails || body.get('client_secret') !== 'shh' || tenant !== TENANT) {
@@ -75,7 +75,6 @@ beforeAll(async () => {
         }
         return { access_token: 'bot-token', expires_in: 3600 };
     });
-    ms.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_r, b, done) => done(null, b));
     ms.get('/svc/v3/conversations/:conv/members/:id', async (req) => members[(req.params as { id: string }).id] ?? {});
     ms.post('/svc/v3/conversations/:conv/activities', async (req) => {
         posts.push({ path: req.url, auth: String(req.headers.authorization), body: req.body as Record<string, unknown> });

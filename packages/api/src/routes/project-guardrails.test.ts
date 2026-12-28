@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -12,9 +12,9 @@ import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 
-let app: FastifyInstance;
+let app: App;
 
-// Build the Fastify app once for the whole file — every test only needs
+// Build the app once for the whole file — every test only needs
 // a fresh DB state, not a fresh server. Matches the pattern in other
 // route test files (e.g. comments.test.ts, schedules.test.ts).
 beforeEach(async () => {

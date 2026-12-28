@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -15,9 +15,9 @@ import { commentsService } from '../services/comments.js';
 import { externalLinks } from '../services/external-links.js';
 import type { IComment, IActivityItem } from '@atlas/shared';
 
-let app: FastifyInstance;
+let app: App;
 
-// Build the Fastify app once for the whole file — every test only needs
+// Build the app once for the whole file — every test only needs
 // a fresh DB state, not a fresh server. This shaves ~2-3s/case under
 // load (sibling worktrees pressuring the same PG) and matches the
 // pattern in `settings.test.ts`.

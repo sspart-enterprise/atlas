@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -28,8 +28,8 @@ type Principal =
     | { kind: 'runner'; runner: RunnerRow }
     | { kind: 'scim'; token: ScimTokenRow };
 
-declare module 'fastify' {
-    interface FastifyRequest {
+declare module '../http/app.js' {
+    interface Req {
         principal: Principal | null;
     }
 }
@@ -78,7 +78,7 @@ const CHANGE_PASSWORD: ApiErrorBody = { error: 'Choose a new password first', ki
 /** All a person whose password an admin set may do until they replace it. */
 const PASSWORD_CHANGE_ROUTES: ReadonlySet<string> = new Set(['GET /api/auth/me', 'POST /api/auth/password', 'POST /api/auth/logout']);
 
-function decodedPath(url: string): string {
+export function decodedPath(url: string): string {
     const path = url.split('?')[0] ?? '';
     try {
         return decodeURIComponent(path);
@@ -97,14 +97,12 @@ export function publicOrigin(): string {
     return new URL(process.env['ATLAS_PUBLIC_URL'] ?? 'http://localhost:4000').origin;
 }
 
-const routeTables = new WeakMap<FastifyInstance, Array<{ method: string; url: string }>>();
-
-/** Every route registered after the hook, for the route-enumeration auth test. */
-export function listRoutes(app: FastifyInstance): ReadonlyArray<{ method: string; url: string }> {
-    return routeTables.get(app) ?? [];
+/** Every registered route, for the route-enumeration auth test. */
+export function listRoutes(app: App): ReadonlyArray<{ method: string; url: string }> {
+    return app.routes ?? [];
 }
 
-async function resolve(req: FastifyRequest): Promise<Principal | null> {
+async function resolve(req: Req): Promise<Principal | null> {
     const auth = req.headers['authorization'];
     if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
         const token = auth.slice(7).trim();
@@ -129,19 +127,13 @@ async function resolve(req: FastifyRequest): Promise<Principal | null> {
     return user ? { kind: 'user', user } : null;
 }
 
-export function registerPrincipalHook(app: FastifyInstance): void {
-    const table: Array<{ method: string; url: string }> = [];
-    routeTables.set(app, table);
-    app.addHook('onRoute', (r) => {
-        for (const method of Array.isArray(r.method) ? r.method : [r.method]) table.push({ method, url: r.url });
-    });
-    app.decorateRequest('principal', null);
-
-    app.addHook('onRequest', async (req, reply) => {
+export function registerPrincipalHook(app: App): void {
+    app.onRequest(async (req, reply) => {
         req.principal = null;
-        // Decide on what the router matched, never the raw URL: find-my-way
-        // decodes the path, so `/%61pi/tasks` reaches the `/api/tasks` handler.
-        const route = req.routeOptions.url;
+        // Decide on what the router matched, never the raw URL: an
+        // encoded path (`/%61pi/tasks`) that matched nothing is decoded first, so it
+        // gets the 401 of the path it stands for.
+        const route = (req.route as { path: string } | undefined)?.path;
         if (!isGatedPath(route ?? decodedPath(req.url))) return;
         const isPublic = route !== undefined && PUBLIC_ROUTES.has(`${req.method} ${route}`);
         req.principal = await resolve(req);
@@ -161,18 +153,18 @@ export function registerPrincipalHook(app: FastifyInstance): void {
     });
 }
 
-export function requireUser(req: FastifyRequest): UserRow {
+export function requireUser(req: Req): UserRow {
     if (req.principal?.kind !== 'user') throw new ApiError('forbidden', 'A signed-in user is required', 403);
     return req.principal.user;
 }
 
-export function requireOrgAdmin(req: FastifyRequest): UserRow {
+export function requireOrgAdmin(req: Req): UserRow {
     const user = requireUser(req);
     if (user.org_role !== 'admin') throw new ApiError('forbidden', 'Org admins only', 403);
     return user;
 }
 
-export function principalAgentId(req: FastifyRequest): string | null {
+export function principalAgentId(req: Req): string | null {
     // A terminal session's token carries no agent (empty agent_id).
     return req.principal?.kind === 'run' ? req.principal.run.agent_id || null : null;
 }
@@ -181,7 +173,7 @@ export function principalAgentId(req: FastifyRequest): string | null {
  * The person a write is attributed to and a personal read is for. A run acts
  * for its user; a run nobody started acts for its Task's owner.
  */
-export async function actingUserId(req: FastifyRequest): Promise<string> {
+export async function actingUserId(req: Req): Promise<string> {
     // F26: SCIM acts for no one; never credit its writes to an admin.
     if (req.principal?.kind === 'scim') throw new ApiError('forbidden', 'A SCIM token only opens /api/scim/v2', 403);
     if (req.principal?.kind === 'user') return req.principal.user.id;

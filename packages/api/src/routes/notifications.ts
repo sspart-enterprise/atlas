@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { NotificationFilterSchema } from '@atlas/shared';
 import { z } from 'zod';
 import { notificationsService } from '../services/notifications.js';
@@ -42,7 +42,7 @@ const ListQuerySchema = NotificationFilterSchema.extend({
         .optional(),
 });
 
-export async function notificationsRoutes(app: FastifyInstance) {
+export async function notificationsRoutes(app: App) {
     app.get('/api/notifications', async (req, reply) => {
         /* v8 ignore next */
         const filter = ListQuerySchema.parse(req.query ?? {});

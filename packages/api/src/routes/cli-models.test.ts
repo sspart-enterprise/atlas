@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { sql } from 'kysely';
 
 vi.mock('../routes/events.js', () => ({
@@ -13,7 +13,7 @@ import { buildTestApp } from '../../tests/_auth.js';
 import { insertAgent } from '../../tests/_items.js';
 import { truncateAll, testDb, closeTestDb } from '../../tests/_pg-db.js';
 
-let app: FastifyInstance;
+let app: App;
 
 // cli_models is NOT in truncateAll() — it's a registry table seeded by migrations.
 // This file truncates it explicitly so tests start with an empty registry and
@@ -149,7 +149,7 @@ describe('POST /api/cli-models', () => {
             url: '/api/cli-models',
             payload: VALID_MODEL,
         });
-        // Fastify catches the re-thrown error and returns 500
+        // Express catches the re-thrown error and returns 500
         expect(res.statusCode).toBe(500);
         spy.mockRestore();
     });
@@ -170,7 +170,7 @@ describe('POST /api/cli-models', () => {
             url: '/api/cli-models',
             payload: VALID_MODEL,
         });
-        // /unique/i.test('') = false → throw err → Fastify catches and returns 500
+        // /unique/i.test('') = false → throw err → Express catches and returns 500
         expect(res.statusCode).toBe(500);
         spy.mockRestore();
     });

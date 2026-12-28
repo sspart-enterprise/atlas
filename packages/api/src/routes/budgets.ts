@@ -1,10 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { SetBudgetSchema, SetProjectBudgetSchema } from '@atlas/shared';
 import { budgetsService } from '../services/budgets.js';
 
 // Admin → Budgets, and Project → Setup → Monthly budget.
 // Access rules live in services/authz-routes.ts.
-export async function budgetsRoutes(app: FastifyInstance) {
+export async function budgetsRoutes(app: App) {
     app.get('/api/budgets', async (_req, reply) => reply.send(await budgetsService.list()));
 
     app.put('/api/budgets', async (req, reply) => {

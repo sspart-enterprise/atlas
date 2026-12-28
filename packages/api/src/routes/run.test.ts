@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 // Mock SSE and notifications — the route under test only spawns runs; we
 // don't want either side effect leaking across tests. Pattern mirrors
@@ -36,10 +36,10 @@ import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 import { insertProject, insertAgent, insertItem } from '../../tests/_items.js';
 import { replicaId } from '../services/replica.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
-    // Real timers — Fastify's `app.ready()` awaits internal timers that fake
+    // Real timers — Express's `app.ready()` awaits internal timers that fake
     // timers would freeze. The 202 case schedules a 400ms simulated-CLI tick
     // inside the runner; it fires after the test asserts on the response,
     // which is harmless (the agent_runs row is already inserted; later state
@@ -113,7 +113,7 @@ describe('POST /api/run — ad-hoc agent runs (ADR 0014)', () => {
 
 // W4 — Typed error envelope. Every non-2xx response from a route that
 // throws ApiError (or that the setErrorHandler classifies via Zod /
-// Fastify validation) must carry both `error` (back-compat string) and
+// Express validation) must carry both `error` (back-compat string) and
 // `kind` (machine code the web client switches on). The depends_on path
 // also keeps `blockers` top-level for back-compat — exercised above.
 describe('POST /api/run — typed error envelope (W4)', () => {

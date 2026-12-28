@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { CreateAsanaSourceSchema, SetAsanaConnectionSchema, SetAsanaUserQuerySchema, TestAsanaUserQuerySchema, UpdateAsanaSourceSchema } from '@atlas/shared';
 import { asanaSync } from '../services/asana-sync.js';
 import { auditFrom } from '../services/audit.js';
@@ -7,8 +7,8 @@ import { projectsService } from '../services/projects.js';
 
 // Asana bridge (ADR 0053), the Linear routes' twin. The org's one token is
 // write-only: no route returns it, and its audit row says only set/unset.
-export async function asanaRoutes(app: FastifyInstance) {
-    const auditToken = (req: FastifyRequest, from: boolean, to: boolean) =>
+export async function asanaRoutes(app: App) {
+    const auditToken = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, {
             asana_token: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' },
         });
@@ -32,7 +32,7 @@ export async function asanaRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    async function projectExists(projectId: string, reply: FastifyReply): Promise<boolean> {
+    async function projectExists(projectId: string, reply: Reply): Promise<boolean> {
         if (await projectsService.get(projectId)) return true;
         await reply.status(404).send({ error: 'Project not found', kind: 'not_found' });
         return false;

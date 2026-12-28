@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -23,7 +23,7 @@ import { insertProject } from '../../tests/_items.js';
 
 // ADR 0023 phase 3 / ATL-173 over HTTP.
 
-let app: FastifyInstance;
+let app: App;
 
 const body = {
     project_id: 'p1',

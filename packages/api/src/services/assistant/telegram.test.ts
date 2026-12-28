@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../http/app.js';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -37,7 +37,7 @@ const call = (name: string, args: Record<string, unknown>) => new AIMessage({ co
 
 const ADMIN = TEST_USER_ID.admin;
 const CHAT = '42';
-let app: FastifyInstance;
+let app: App;
 let updates: unknown[] = [];
 let sent: Array<{ method: string; body: Record<string, unknown> }> = [];
 let failSend = false;

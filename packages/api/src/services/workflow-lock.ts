@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { db } from '../db/kysely-client.js';
 
 // ADR 0014 — while a workflow run is actively working an item, the engine is
@@ -20,8 +20,8 @@ async function runningWorkflowRunOnItem(itemId: string): Promise<string | null> 
     return row?.id ?? null;
 }
 
-export function registerWorkflowItemLock(app: FastifyInstance): void {
-    app.addHook('preHandler', async (req, reply) => {
+export function registerWorkflowItemLock(app: App): void {
+    app.preHandler(async (req, reply) => {
         if (req.method !== 'PATCH') return;
         const match = ITEM_ROUTING_URL.exec(req.url);
         if (!match?.[1]) return;

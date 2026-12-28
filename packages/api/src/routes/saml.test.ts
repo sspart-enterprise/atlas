@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as SsoProvisionModule from '../services/sso-provision.js';
-import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { App, InjectResponse } from '../http/app.js';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { ALG, makeKeyPair, makeSamlIdp, readAuthnRequest, SP_ACS, TRANSIENT, type IResponseOpts, type ISignedResponse } from '../../tests/_mock-saml.js';
@@ -29,7 +29,7 @@ vi.mock('../services/sso-provision.js', async (orig) => {
 
 const idp = makeSamlIdp();
 const logs: string[] = [];
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildApp({ logger: { level: 'warn', stream: { write: (l: string) => void logs.push(l) } } });
@@ -57,7 +57,7 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-const setCookies = (res: LightMyRequestResponse): string[] => {
+const setCookies = (res: InjectResponse): string[] => {
     const h = res.headers['set-cookie'];
     return h === undefined ? [] : Array.isArray(h) ? h : [String(h)];
 };
@@ -71,7 +71,7 @@ async function start(): Promise<{ id: string; cookie: string; location: string }
     return { id: readAuthnRequest(location).id, cookie, location };
 }
 
-function acs(resp: ISignedResponse | string, cookie?: string, inj: FastifyInstance = app): Promise<LightMyRequestResponse> {
+function acs(resp: ISignedResponse | string, cookie?: string, inj: App = app): Promise<InjectResponse> {
     const b64 = typeof resp === 'string' ? resp : resp.b64;
     return inj.inject({
         method: 'POST',
@@ -82,18 +82,18 @@ function acs(resp: ISignedResponse | string, cookie?: string, inj: FastifyInstan
 }
 
 /** Start, then post the IdP's answer to that request. */
-async function login(o: IResponseOpts = {}): Promise<LightMyRequestResponse> {
+async function login(o: IResponseOpts = {}): Promise<InjectResponse> {
     const s = await start();
     return acs(idp.response({ inResponseTo: s.id, ...o }), s.cookie);
 }
 
-function signedIn(res: LightMyRequestResponse): void {
+function signedIn(res: InjectResponse): void {
     expect(res.statusCode).toBe(303);
     expect(res.headers['location']).toBe('/');
     expect(setCookies(res).some((c) => c.startsWith('atlas_session=') && !c.startsWith('atlas_session=;'))).toBe(true);
 }
 
-function refused(res: LightMyRequestResponse, code = 'sso_failed'): void {
+function refused(res: InjectResponse, code = 'sso_failed'): void {
     expect(res.statusCode).toBe(303);
     expect(res.headers['location']).toBe(`/login?error=${code}`);
     expect(setCookies(res).some((c) => c.startsWith('atlas_session='))).toBe(false);

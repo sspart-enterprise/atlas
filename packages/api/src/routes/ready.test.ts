@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb } from '../../tests/_pg-db.js';
 import { buildApp } from '../server.js';
 import { replicaId, setReplicaState } from '../services/replica.js';
 import { startBus, stopBus } from '../services/replica-bus.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildApp({ logger: false });

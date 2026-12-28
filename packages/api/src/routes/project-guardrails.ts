@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom } from '../services/audit.js';
 import { projectGuardrailsService } from '../services/projectGuardrails.js';
 import {
@@ -17,7 +17,7 @@ async function projectExists(projectId: string): Promise<boolean> {
     return Boolean(row);
 }
 
-export async function projectGuardrailsRoutes(app: FastifyInstance) {
+export async function projectGuardrailsRoutes(app: App) {
     app.get('/api/projects/:projectId/guardrails', async (req, reply) => {
         const { projectId } = req.params as { projectId: string };
         if (!(await projectExists(projectId)))

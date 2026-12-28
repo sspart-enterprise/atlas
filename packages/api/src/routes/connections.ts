@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { UpdateOAuthAppsSchema } from '@atlas/shared';
 import {
     OAUTH_FLOW_COOKIE,
@@ -29,7 +29,7 @@ function providerOf(params: unknown) {
     return provider;
 }
 
-export async function connectionsRoutes(app: FastifyInstance) {
+export async function connectionsRoutes(app: App) {
     app.get('/api/me/connections', async (req, reply) => {
         return reply.send(await listConnections(requireUser(req).id));
     });

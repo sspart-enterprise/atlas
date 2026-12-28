@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { IRunner, IRunnerCheckoutInfo, IRunnerConnectRequest, IRunnerDetail, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, IRunnerRecentRun, UpdateRunnerInput, WorkflowRunStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
@@ -336,7 +336,7 @@ export async function updateRunner(id: string, patch: UpdateRunnerInput, actorUs
 
 /** Revoke: the token stops working and a live connection is closed (My runners → Revoke). */
 /** With `req`, audited as that request's principal (a SCIM deactivation is marked `via: 'scim'`). */
-export async function revokeRunner(id: string, actorUserId: string | null, ip: string | null, req?: FastifyRequest): Promise<boolean> {
+export async function revokeRunner(id: string, actorUserId: string | null, ip: string | null, req?: Req): Promise<boolean> {
     const updated = await db
         .updateTable('runners')
         .set({ revoked_at: new Date().toISOString(), status: 'offline' })
@@ -352,7 +352,7 @@ export async function revokeRunner(id: string, actorUserId: string | null, ip: s
 }
 
 /** Deactivating a user revokes their runners. */
-export async function revokeRunnersOf(userId: string, req: FastifyRequest): Promise<void> {
+export async function revokeRunnersOf(userId: string, req: Req): Promise<void> {
     const rows = await db.selectFrom('runners').select('id').where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
     for (const r of rows) await revokeRunner(r.id, null, null, req);
 }

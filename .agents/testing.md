@@ -119,7 +119,7 @@ Two rules:
 Some api files are intentionally excluded from `coverage.include`:
 
 - **Subprocess wrappers**: `agent-runner`. The others (`clone-runner`, `delete-runner`, `reclone-runner`, `git-status`, `git-verify`) are back in the gate with mock-based tests; see [What's deferred](#whats-deferred). It `spawn()`s an OS-specific external process (PowerShell, git, CLI tools). Correctness is verified by manual smoke; unit-testing the orchestration via `vi.mock('node:child_process')` proves only that the args were assembled correctly, not that the subprocess does the right thing.
-- **Routes** (`src/routes/**`): Fastify glue layers (schema parse â†’ service call â†’ response shape). The E2E lifecycle test exercises them end-to-end via `app.inject`; per-route integration tests would duplicate that surface. A dedicated route-test session could lift them into the gate.
+- **Routes** (`src/routes/**`): thin glue layers (schema parse â†’ service call â†’ response shape). The E2E lifecycle test exercises them end-to-end via `app.inject`; per-route integration tests would duplicate that surface. A dedicated route-test session could lift them into the gate.
 - `server.ts`, `main.ts`, `scripts/**`, `db/migrations/**`, `db/seed.ts` â€” entrypoints and data, not business logic.
 
 ## CI

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
@@ -15,7 +15,7 @@ import { busHooks, startBus, stopBus } from '../services/replica-bus.js';
 // A member receives the project's events, a non-member none;
 // a user-scoped event reaches only that user; an unscoped one only admins.
 
-let app: FastifyInstance;
+let app: App;
 let base: string;
 
 beforeAll(async () => {

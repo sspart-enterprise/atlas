@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser } from '../../tests/_auth.js';
@@ -9,7 +9,7 @@ import { notificationsService } from '../services/notifications.js';
 // Teams: a person's role on a team reaches every project of that team; the
 // effective project role is the higher of the direct and the team grant.
 
-let app: FastifyInstance;
+let app: App;
 let admin: { cookie: string; user: { id: string } };
 
 beforeAll(async () => {

@@ -1,5 +1,5 @@
 import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import type { AuditAction, IAuditEntry, IAuditEvent, IAuditPage } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { listUsers } from './users.js';
@@ -32,7 +32,7 @@ export async function writeAudit(
 
 /** Audit an action taken by the request's principal (a run acts for its user). */
 export async function auditFrom(
-    req: FastifyRequest,
+    req: Req,
     action: AuditAction,
     target: { type: string; id: string },
     detail: Record<string, unknown> = {},

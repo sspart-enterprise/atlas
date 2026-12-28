@@ -8,7 +8,7 @@ import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freePort, until } from './_replicas.js';
 import { fileURLToPath } from 'node:url';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../src/http/app.js';
 import { expect } from 'vitest';
 import { TEST_ORIGIN } from '../_auth.js';
 import { testDb } from '../_pg-db.js';
@@ -150,7 +150,7 @@ export interface IRegistered {
 }
 
 /** `atlas-runner configure` → code on stdout → the user approves (on `app`) → token saved; then `atlas-runner run`. */
-export async function register(app: FastifyInstance, cookie: string, name: string, m: IMachine, serverUrl: string, shared?: { labels: string[] }): Promise<IRegistered> {
+export async function register(app: App, cookie: string, name: string, m: IMachine, serverUrl: string, shared?: { labels: string[] }): Promise<IRegistered> {
     const configure = new RunnerProcess(['configure', '--url', serverUrl, '--name', name, '--workspace', m.workspace, '--proxy-port', String(m.proxyPort)], m);
     const code = await until('the device code on stdout', () => /enter code\s+(\S+)/.exec(configure.out)?.[1]);
     const payload = { user_code: code, approve: true, ...(shared ? { shared: true, labels: shared.labels } : {}) };

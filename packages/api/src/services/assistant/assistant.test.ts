@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../http/app.js';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -40,7 +40,7 @@ class ScriptedModel extends BaseChatModel {
 const call = (name: string, args: Record<string, unknown>, id = `call-${name}`) =>
     new AIMessage({ content: '', tool_calls: [{ id, name, args, type: 'tool_call' }] });
 
-let app: FastifyInstance;
+let app: App;
 const ADMIN = TEST_USER_ID.admin;
 
 function useScript(...script: AIMessage[]): ScriptedModel {

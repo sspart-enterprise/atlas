@@ -2,7 +2,7 @@
 // requests: the edges a real route cannot reach (a missing param, a target
 // that vanished) and the subject variants (run tokens, org admins, owners).
 // `routes/auth-matrix.test.ts` covers the table end to end over HTTP.
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -11,11 +11,11 @@ import { ROUTE_RULES, type IProjectRule } from './authz-routes.js';
 import type { ISubject } from './authz.js';
 import type { IRunClaims } from './principal.js';
 
-type Custom = { custom: (req: FastifyRequest, s: ISubject) => Promise<void> };
+type Custom = { custom: (req: Req, s: ISubject) => Promise<void> };
 
 const project = (key: string) => ROUTE_RULES[key] as IProjectRule;
 const custom = (key: string) => ROUTE_RULES[key] as Custom;
-const rq = (r: { params?: unknown; body?: unknown; query?: unknown }) => r as unknown as FastifyRequest;
+const rq = (r: { params?: unknown; body?: unknown; query?: unknown }) => r as unknown as Req;
 const user = (userId: string, orgAdmin = false): ISubject => ({ userId, orgAdmin, run: null });
 const run = (over: Partial<IRunClaims> = {}, userId: string | null = null, orgAdmin = false): ISubject => ({
     userId,

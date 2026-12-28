@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { z } from 'zod';
 import { db } from '../db/kysely-client.js';
 import { getVapidPublicKey, sendTestPush } from '../services/web-push.js';
@@ -16,7 +16,7 @@ const UnsubscribeSchema = z.object({
     endpoint: z.string().url(),
 });
 
-export async function pushSubscriptionsRoutes(app: FastifyInstance) {
+export async function pushSubscriptionsRoutes(app: App) {
     // Any signed-in reader (`org_read`): the browser fetches this BEFORE it
     // can call subscribe(). The VAPID public key is public by design.
     app.get('/api/push-subscriptions/vapid-public-key', async (_req, reply) => {
