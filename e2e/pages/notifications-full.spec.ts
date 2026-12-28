@@ -75,6 +75,8 @@ test.afterAll(async ({ request }) => {
 const feedCard = (page: Page, message: string) => page.getByTestId('notification-card').filter({ hasText: message });
 const logRow = (page: Page, message: string) => page.getByTestId('notification-log-row').filter({ hasText: message });
 const badge = (page: Page) => page.getByTestId('nav-item-notifications');
+/** MUI keeps the last number in a hidden badge while it shrinks away. */
+const shownBadge = (page: Page) => badge(page).locator('.MuiBadge-badge:not(.MuiBadge-invisible)');
 
 // Every event_type a producer writes (grep `notificationsService.create` in
 // packages/api/src/services) + an unknown one, with the link it carries or
@@ -135,7 +137,7 @@ test.describe('/notifications — every event type', () => {
         await page.getByRole('tab', { name: 'In-App Feed' }).click();
         await expect(page).toHaveURL(/tab=in-app/);
         await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
     });
 });
 
@@ -401,7 +403,7 @@ test.describe('/notifications — badge, popover, Mark All Read', () => {
 
         await page.getByRole('button', { name: 'Mark All Read' }).click();
         await expect(page.getByText('Marked 3 notifications read')).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Unread:/ })).toHaveCount(0);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await expect(pop.getByTestId('popover-unread')).toHaveText('No unread notifications');
@@ -437,7 +439,7 @@ test.describe('/notifications — live', () => {
     test('a workflow park arrives over SSE with the badge; the reply that moves the item on drops it', async ({ page, request }) => {
         await goto(page, '/notifications?tab=in-app');
         await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
 
         const stamp = Date.now();
         const wf = await createWorkflow(request, `E2E park ${stamp}`, chainGraph({ type: 'owner' }));
