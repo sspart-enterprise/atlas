@@ -65,7 +65,7 @@ export const ProjectHeader = memo(function ProjectHeader({
     const { canAdmin } = useProjectRole(project.id);
     return (
         <Box sx={{ mb: 2.5 }}>
-            {/* MobileAppBar already shows the project name + "Project" subtitle;
+            {/* the phone's top bar already shows the project name + "Project" subtitle;
                 the breadcrumb's last segment would repeat that. Hide on small. */}
             <Box sx={{ display: { xs: 'none', md: 'block' } }}>
                 <Breadcrumb
@@ -88,7 +88,7 @@ export const ProjectHeader = memo(function ProjectHeader({
                             as='h1'
                             sx={(theme) => ({
                                 ...PAGE_TITLE_SX,
-                                // Out of sight on mobile — MobileAppBar already shows the project
+                                // Out of sight on mobile — the phone's top bar already shows the project
                                 // name — but still the page's h1 for screen readers (display:none
                                 // left the phone page with no heading at all).
                                 [theme.breakpoints.down('md')]: VISUALLY_HIDDEN,

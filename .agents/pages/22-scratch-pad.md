@@ -1,13 +1,13 @@
 # Scratch Pad
 
-**Route:** `/scratch-pad` • **Component:** `packages/web/src/pages/ScratchPad.tsx` • **Sidenav:** under WORKSPACE, immediately below Dashboard.
+**Route:** `/scratch-pad` • **Component:** `packages/web/src/pages/ScratchPad.tsx` • **Sidebar:** under WORKSPACE, immediately below Dashboard.
 
 ## Purpose
 A free-form markdown-tile workspace for the Owner. Use it to capture half-formed thoughts, meeting notes, or rough ideas before they become a Task. Each tile is a standalone markdown document — no linkage to projects, items, or agents.
 
 ## States
 - Loading — no loader chrome; React Query stale-while-revalidate keeps the page populated across navigations.
-- Empty — `HeroEmptyState` "No scratch pad tiles yet" with copy: "Use New tile to capture a thought. Tiles autosave every 5 seconds while open."
+- Empty — `SspartEmptyState` "No scratch pad tiles yet" with copy: "Use New tile to capture a thought. Tiles autosave every 5 seconds while open."
 - Populated — responsive CSS grid (`auto-fill, minmax(260px, 1fr)`) of tile cards, sorted newest-first by `updated_at`.
 
 ## UI elements

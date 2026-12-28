@@ -225,8 +225,6 @@ export function getRuntimeStats(runs: readonly IAgentRun[] | undefined): AgentRu
     };
 }
 
-// Mercury collapses brand-hue slots (`green`, `gold`) to neutral accent, so
-// the live-state indicator uses the functional success/warning/error slots.
 export function agentStatusColor(label: AgentStatusLabel): string {
     if (label === 'Paused') return COLOR.text.secondary;
     if (label === 'Failed') return COLOR.error.fg;

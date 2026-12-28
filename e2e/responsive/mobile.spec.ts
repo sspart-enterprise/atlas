@@ -32,11 +32,12 @@ test.describe('mobile responsive @mobile', () => {
         await expect(page).toHaveURL(/\/queue/);
     });
 
-    test('More tab opens MoreSheet @mobile', async ({ page }) => {
+    test('the menu drawer reaches the pages outside the bottom bar @mobile', async ({ page }) => {
         await goto(page, '/');
-        await page.getByText('More', { exact: true }).first().click();
-        // MoreSheet is an MUI Drawer rendered with role="presentation".
-        await expect(page.getByRole('presentation').first()).toBeVisible();
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Workflows' }).click();
+        await expect(page).toHaveURL(/\/workflows$/);
+        await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
     });
 
     // The workflow pages (ADR 0015): lists, the Workflow Marketplace and the

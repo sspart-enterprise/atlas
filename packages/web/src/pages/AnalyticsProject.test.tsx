@@ -606,7 +606,7 @@ describe('AnalyticsProject page', () => {
 
     it('renders unknown item type using the raw type string as fallback', async () => {
         // byKind with an unrecognised type exercises `ITEM_TYPE_LABEL[k.type] ?? k.type`
-        // and `ITEM_TYPE_COLORS[k.type] ?? ATLAS_PALETTE.slate40` (the ?? branches).
+        // and `ITEM_TYPE_COLORS[k.type] ?? slate40` (the ?? branches).
         server.use(
             http.get(`${BASE}/analytics/project/p1`, () =>
                 HttpResponse.json({

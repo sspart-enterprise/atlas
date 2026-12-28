@@ -300,7 +300,7 @@ describe('CommentRow — saveEdit early-return branch', () => {
 describe('CommentRow — agent color fallback branch', () => {
     it('agent comment with unknown agent_id renders with "Agent" name fallback', async () => {
         // When agent_id is set but agentsById has no match, agent is null.
-        // color = agent?.accent_color ?? ATLAS_PALETTE.slate — hits the ?? branch.
+        // color = agent?.accent_color ?? slate — hits the ?? branch.
         // name = agent?.name ?? 'Agent' — hits the ?? branch.
         const comment = makeComment({
             id: 204,

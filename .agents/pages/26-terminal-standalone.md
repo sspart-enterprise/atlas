@@ -15,7 +15,7 @@ Spend is still tracked: `ingestTranscript` resolves the CLI's on-disk JSONL from
 ## UI elements
 
 **Header**
-- `h1` "Standalone" with a 36px `FolderOpenRounded` tinted `ATLAS_PALETTE.green`.
+- `h1` "Standalone".
 - Stats line in JetBrains Mono: `{total} sessions · {active} active · {paused} paused · {spend} spent`.
 - **Open folder** button → opens `<StartStandaloneSessionDialog>`. On a runner any signed-in user may open one; with `ATLAS_EXECUTION=local` (folder on the API host) the server answers 403 for anyone but an org admin.
 

@@ -1072,7 +1072,7 @@ describe('SubTaskDetail page', () => {
     });
 
     it('ownerName/ownerAccent ?? fallback (L147/L148): settings returns null owner_name and accent_color', async () => {
-        // settings?.owner_name ?? 'Owner' and settings?.accent_color ?? ATLAS_PALETTE.slate
+        // settings?.owner_name ?? 'Owner' and settings?.accent_color ?? slate
         // Both false branches fire when values are null.
         server.use(
             ...mountHandlers('T_OWN', {

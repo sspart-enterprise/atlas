@@ -93,7 +93,7 @@ export function TerminalSession() {
             sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                height: 'calc(100vh - 64px)',
+                height: '100%',
                 px: { xs: 1.5, md: 4 },
                 py: 2,
                 gap: 1,

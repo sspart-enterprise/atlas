@@ -9,10 +9,7 @@ import { font } from '@sspart/core/tokens';
 // Task-ready label and styling, and `cloning` / `pending` would fall through to
 // `DEFAULT_STATUS_PALETTE_ENTRY`.
 //
-// Uses the functional status tokens rather than the brand slots the old inline
-// map reached for: in Mercury every brand hue collapses to the same accent, so
-// `green` and `brandBlue` are both #4F46E5 and `ready` was indistinguishable
-// from `cloning`.
+// Status colours, not brand ones, so `ready` and `cloning` can be told apart.
 const CLONE_STATUS_CONFIG: Record<CloneStatus, { label: string; bg: string; color: string }> = {
     // successFg, not success: #46A56A on this fill is 2.6:1, under WCAG AA's 4.5:1.
     ready: { label: 'Ready', bg: 'rgba(70,165,106,.16)', color: COLOR.success.text },

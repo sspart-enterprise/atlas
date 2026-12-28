@@ -1,6 +1,6 @@
 ﻿# Routes Map
 
-One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages/web/src/App.tsx:98-272`, `packages/web/src/components/Sidenav.tsx:24-69`.
+One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages/web/src/App.tsx:98-272`, `packages/web/src/components/shell/AppShell.tsx`.
 
 ---
 
@@ -69,21 +69,21 @@ One row per web route. Cross-link to `pages/*.md` for detail. Sources: `packages
 
 ## Global app-shell GETs (every page)
 
-These fire from `AppShell` / `Sidenav` / `Topbar` / `ReportBugLink` regardless of which page is mounted. They are intentionally NOT listed in the per-page "Main API endpoints" column because they're not page-specific. Captured here so the routes-map can be diffed against actual network captures without flagging them as drift.
+These fire from `AppShell` / `HeaderStatus` / `ReportBugLink` regardless of which page is mounted. They are intentionally NOT listed in the per-page "Main API endpoints" column because they're not page-specific. Captured here so the routes-map can be diffed against actual network captures without flagging them as drift.
 
 | Endpoint | Origin | Caching |
 |---|---|---|
-| `GET /api/setup/status`, `GET /api/auth/me` | `AuthGate` — every shell route; `useCurrentUser()` (Sidenav `UserMenu`, owner/assignee chips, Settings) | `staleTime: Infinity`; a 401 from `/auth/me` redirects to `/login` |
-| `GET /api/me/preferences` | `usePreferences()` — Topbar notifications pill, Notifications page, Reminders (timezone) | default (30 s) |
-| `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`) for Topbar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
-| `GET /api/counts` | `useSidenavCounts()` â€” Sidenav badges Counts ALL agents since 2026-09-12 (was `status='active'`, which disagreed with both `/agents` and `/queue`). | `staleTime: Infinity`, `refetchOnMount: false`, SSE-invalidated |
-| `GET /api/run?limit=500` | `useActiveRuns()` via `HeaderMascot` (Topbar) | `staleTime: 30_000`, `refetchOnMount: false` (post-2026-06-09 B2 fix), SSE-invalidated |
+| `GET /api/setup/status`, `GET /api/auth/me` | `AuthGate` — every shell route; `useCurrentUser()` (`AppShell`'s account menu, owner/assignee chips, Settings) | `staleTime: Infinity`; a 401 from `/auth/me` redirects to `/login` |
+| `GET /api/me/preferences` | `usePreferences()` — the top bar's Notifications button, Notifications page, Reminders (timezone) | default (30 s) |
+| `GET /api/settings` | `useSettings()` — org settings (`ai_enabled`, `org_name`) for the top bar / Settings | `staleTime: Infinity`, `refetchOnMount: false`, `refetchOnWindowFocus: true` |
+| `GET /api/counts` | `useSidenavCounts()` â€” sidebar counts Counts ALL agents since 2026-09-12 (was `status='active'`, which disagreed with both `/agents` and `/queue`). | `staleTime: Infinity`, `refetchOnMount: false`, SSE-invalidated |
+| `GET /api/run?limit=500` | `useActiveRuns()` via `HeaderMascot` (top bar) | `staleTime: 30_000`, `refetchOnMount: false` (post-2026-06-09 B2 fix), SSE-invalidated |
 
 ---
 
-## Sidenav structure
+## Sidebar structure
 
-Source: `packages/web/src/components/Sidenav.tsx:24-69`. Counts via `useSidenavCounts()` â†’ `GET /counts`.
+Source: `packages/web/src/components/shell/AppShell.tsx`. Counts via `useSidenavCounts()` â†’ `GET /counts`.
 
 ```
 WORKSPACE
@@ -111,7 +111,7 @@ ALERTS & ADMIN
   Guard-rails         /guardrails
   Preferences         /settings
   About               /about
-  Admin               /admin   (org admins only — members never see it; also in the mobile More sheet for admins;
+  Admin               /admin   (org admins only — members never see it; also in the phone's menu drawer;
                                 lit on every /admin/* page; App.tsx `AdminOnly` renders Not found for members on every /admin/* URL)
 
 ADMIN HUB (pages/AdminLayout.tsx — "Admin" header + a scrollable section tab row above the page, like Preferences; /admin → /admin/org)
@@ -131,25 +131,28 @@ ADMIN HUB (pages/AdminLayout.tsx — "Admin" header + a scrollable section tab r
   Audit log           /admin/audit
 
 FOOTER
-  UserMenu            avatar (accent_color) + display name + Admin/Member
-                      menu: Preferences → /settings ·
+  SSPART attribution · collapse chevron
+
+TOP BAR
+  Account menu        avatar + display name
+                      Preferences → /settings ·
                       Sign out → POST /auth/logout, then /login
 ```
 
-The shell's scrolling content area is the page's `main` landmark (`App.tsx`). Sidenav entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab — they were `Box onClick` rows the keyboard could not reach). The Topbar (`packages/web/src/components/Topbar.tsx`) holds the Notifications status indicator (popover: active provider, unread count, links to Notifications and Preferences — see [17-notifications.md](pages/17-notifications.md)) and the shortcuts (`?`) icon that opens `ShortcutsDialog` (Cmd/Ctrl+?).
+The shell is `SspartAppShell` from `@sspart/ui`, set up in `components/shell/AppShell.tsx`. Its scrolling content area is the page's `main` landmark. Sidebar entries are real links (`<a href>`; Tab reaches them, Enter follows, a modified click opens a new tab). The top bar (`components/shell/HeaderStatus.tsx`) holds the run mascot, the live badge, the Notifications button (popover: active provider, unread count, links to Notifications and Preferences — see [17-notifications.md](pages/17-notifications.md)) and the Shortcuts button that opens `ShortcutsDialog` (Cmd/Ctrl+?).
 
-**Unsaved-draft guard.** `DraftGuardProvider` (`packages/web/src/hooks/useDraftGuard.tsx`) wraps `AppShell`. Sidenav rows, BottomNav tabs, MoreSheet rows and the `g`+`<key>` shortcuts navigate through `useConfirmLeave()`. When a mounted form has called `useDraftGuard(true)` (TaskNew, Task Detail's Add sub-task form), they open a **Discard draft?** dialog instead of navigating.
+**Unsaved-draft guard.** `DraftGuardProvider` (`packages/web/src/hooks/useDraftGuard.tsx`) wraps `AppShell`. Sidebar and drawer links, the phone's bottom tabs and the `g`+`<key>` shortcuts navigate through `useConfirmLeave()`. When a mounted form has called `useDraftGuard(true)` (TaskNew, Task Detail's Add sub-task form), they open a **Discard draft?** dialog instead of navigating.
 
 ### Mobile behavior
 
-Below the MUI `md` breakpoint (`<900px`, via `useIsMobile()` in `packages/web/src/hooks/useIsMobile.ts`):
+Below the `md` breakpoint (`<900px`, via `useIsMobile()` in `packages/web/src/hooks/useIsMobile.ts`):
 
-- The inline Sidenav is replaced with a temporary `Drawer` (left-anchored, 240px wide). The drawer opens via a hamburger `IconButton` in the mobile `AppBar` and closes on backdrop tap or when a nav link is clicked (via `onNavigate` prop on `Sidenav`).
-- The desktop `Topbar` is replaced by `MobileAppBar` (`packages/web/src/components/shell/MobileAppBar.tsx`), which renders: `â‰¡` hamburger Â· page title (set per-page via `useSetPageTitle()` from `PageTitleContext`) Â· optional trailing icon slot. 56pt tall, respects `env(safe-area-inset-top)`.
-- A persistent `BottomNav` (`packages/web/src/components/shell/BottomNav.tsx`) renders 4 destinations: **Home** (`/`), **Tasks** (`/tasks`, also active on `/sub-tasks/:id`), **Queue** (`/queue`), **More**. The More tab opens a bottom `Drawer` (`MoreSheet`) listing every secondary sidenav destination so phone users can reach the same routes the desktop sidenav offers: Scratch Pad, Chat, Projects, Search, Analytics, Terminal, Standalone, Workflows, Agents, Marketplace, MCP Tools, Notifications, Reminders, Guard-rails, Preferences, About, and Admin (org admins only; the hub's tab row then reaches every section).
-- The Shortcuts pill hides below `md` (no keyboard on touch devices).
+- The sidebar moves into a drawer, opened by the top bar's "Open navigation" button. It lists every destination, with the SSPART attribution at its foot, and closes when a link is followed.
+- The top bar shows the page title (set per page via `useSetPageTitle()` from `PageTitleContext`) in place of the logo, and respects `env(safe-area-inset-top)`.
+- A bottom bar holds four destinations: **Dashboard** (`/`), **Tasks** (`/tasks`, also active on `/sub-tasks/:id`), **Queue** (`/queue`) and **Notifications** (`/notifications`).
+- The Shortcuts button hides below `md` (no keyboard on touch devices).
 - List pages (Projects, Tasks, Agents, Credentials) hide their top-right "+ New X" button on mobile and mount a `PageFab` instead, positioned above the bottom nav (`bottom: calc(80px + env(safe-area-inset-bottom))`).
-- Tables (`WorkItemTable`, `TaskTable`) render as 2-line MUI list rows (`MobileWorkItemList` / `MobileTaskList`) below `md`.
+- Tables (`WorkItemTable`, `TaskTable`) render as 2-line list rows (`MobileWorkItemList` / `MobileTaskList`) below `md`.
 - Filter-chip rows on Projects, Tasks, Agents scroll horizontally with no wrap on mobile.
 - Dialog-based modals stay centered on every breakpoint and self-constrain via `PaperProps.sx` (`m: { xs: 2, sm: 4 }` + `maxHeight: 'calc(100% - 32px/64px)'`). `fullScreen={isMobile}` was removed across the modal surface (`ConfirmDeleteModal`, `Confirm*`, `RenameProjectModal`, `NewProjectModal`, `DeleteProjectModal`, `RecloneProjectModal`, `DuplicateAgentModal`, `ProjectEnvSecretsModal`, `ResetWorkspaceModal`, `ShortcutsDialog`, the Handoffs inline delete confirm) because the edge-to-edge mobile sheet broke visual continuity with the parent UI and made small confirms look like separate pages.
 - Sticky bottom action bars (Guardrails Save bar, TaskNew Draft/Submit footer) sit above the bottom nav via `bottom: calc(56px + env(safe-area-inset-bottom))`.

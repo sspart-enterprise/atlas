@@ -7,7 +7,7 @@ type SemanticColor = 'success' | 'warning' | 'error' | 'info';
 interface Props {
     size?: number | undefined;
     label?: string | undefined;
-    /** Semantic color slot; resolved against `ATLAS_PALETTE`. Default success. */
+    /** Semantic color slot. Default success. */
     color?: SemanticColor | undefined;
     /** Override with a literal hex when the semantic slots don't fit. */
     hex?: string | undefined;

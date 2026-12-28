@@ -79,7 +79,7 @@ describe('TopRunsTable', () => {
     });
 
     it('renders rank > 3 rows with slate40 color (isPodium false branch)', () => {
-        // Need at least 4 runs so rank 4 hits isPodium=false → ATLAS_PALETTE.slate40 color
+        // Need at least 4 runs so rank 4 hits isPodium=false → slate40 color
         const manyRuns = [
             runs[0]!,
             runs[1]!,

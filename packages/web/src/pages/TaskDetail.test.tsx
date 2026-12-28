@@ -263,7 +263,7 @@ describe('TaskDetail page', () => {
         renderTask('E3');
         await screen.findByText('Task One');
 
-        // RowActionMenu kebab → aria-label "Task actions".
+        // SspartRowMenu kebab → aria-label "Task actions".
         fireEvent.click(screen.getByRole('button', { name: /Task actions/i }));
         fireEvent.click(await screen.findByText(/Delete this task…/i));
         // The ConfirmDeleteModal mounts — onClose-via-Cancel triggers the
@@ -685,7 +685,7 @@ describe('TaskDetail page', () => {
     }, 15000);
 
     it('accent_color non-null → ownerAccent = settings.accent_color (L108 left branch)', async () => {
-        // All other tests omit accent_color → right branch fires (ATLAS_PALETTE.slate).
+        // All other tests omit accent_color → right branch fires (slate).
         // This test provides accent_color so the left branch fires.
         stubTaskFull('E_ACCENT', {
             task: makeTask({ id: 'E_ACCENT' }),

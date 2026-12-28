@@ -11,9 +11,7 @@
 // below), so without this export the 15 loader functions would show as
 // uncovered even though they behave correctly under the guard.
 export const routes: Record<string, () => Promise<unknown>> = {
-    // Sidenav and MoreSheet use `dashboard`; BottomNav uses `home`. Same chunk.
     dashboard: () => import('../pages/Dashboard.js'),
-    home: () => import('../pages/Dashboard.js'),
     'scratch-pad': () => import('../pages/ScratchPad.js'),
     projects: () => import('../pages/Projects.js'),
     tasks: () => import('../pages/Tasks.js'),
@@ -40,7 +38,7 @@ export function prefetchRoute(key: string): void {
     primed.add(key);
     // Vitest tears down the module registry between test files. A
     // fire-and-forget dynamic import kicked off from a component test
-    // (e.g. BottomNav) resolves AFTER teardown and trips
+    // (e.g. AppShell) resolves AFTER teardown and trips
     // EnvironmentTeardownError. Skip the real import in test mode;
     // production and dev still prime the chunk normally.
     if (import.meta.env.MODE === 'test') return;

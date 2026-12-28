@@ -85,7 +85,7 @@ export function TerminalHistory() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.5,
-                minHeight: 'calc(100vh - 64px)',
+                minHeight: '100%',
             }}
         >
             <Box>

@@ -20,7 +20,7 @@ vi.mock('../../hooks/useSSE.js', async (importOriginal) => {
 
 const BASE = 'http://localhost:3000/api';
 
-// HeaderMascot inside the Topbar polls /api/run for "active runs" — register
+// HeaderMascot polls /api/run for "active runs" — register
 // a default empty handler so MSW doesn't yell about unhandled requests.
 function topbarHandlers() {
     return [http.get(`${BASE}/run`, () => HttpResponse.json([])), ...defaultHandlers];

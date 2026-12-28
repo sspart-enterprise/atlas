@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { goto } from '../helpers/nav.js';
 
 // ShortcutsDialog (mounted in App.tsx) opens on Ctrl/Cmd+K or "?"
-// (hooks/useGlobalShortcuts.ts) and from the Topbar "Shortcuts" pill.
+// (hooks/useGlobalShortcuts.ts) and from the top bar's Shortcuts button.
 
 // The pill's accessible name comes from its "Ctrl + K" tooltip.
 const pillOf = (page: Page) =>
@@ -32,7 +32,7 @@ test.describe('ShortcutsDialog', () => {
         await expect(dialogOf(page)).toBeVisible();
     });
 
-    test('the Topbar Shortcuts pill opens it', async ({ page }) => {
+    test('the top bar Shortcuts button opens it', async ({ page }) => {
         await pillOf(page).click();
         await expect(dialogOf(page)).toBeVisible();
     });

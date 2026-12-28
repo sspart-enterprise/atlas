@@ -116,7 +116,7 @@ When code change → doc change. Same commit, same PR. No exceptions.
 | A new coming-soon stub appeared | Add a row to `coming-soon.md` and reference it from the page doc |
 | A UI file is deleted (component / hook / tab) | Sweep `coming-soon.md` for stubs whose `Location` column points at the deleted file; delete those rows. Sweep `.agents/pages/*.md` for references to the deleted component, hook, or route; strip them. Audit `.agents/api-surface.md` for related route catalog rows. (Lesson from B14 / Foundation autonomous-tab rip-out: code was deleted cleanly, docs drifted for weeks.) |
 | An SSE event added / removed | `api-surface.md` (SSE catalogue) + `architecture.md` (SSE flow) |
-| Sidenav / Topbar / AppShell | `routes-map.md` (sidenav structure section) |
+| Sidebar / top bar / AppShell | `routes-map.md` (sidebar structure section) |
 | A new service or runner | `api-surface.md` (services index) + relevant page docs |
 | A migration added | `api-surface.md` (migrations index) |
 

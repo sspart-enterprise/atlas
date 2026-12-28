@@ -7,7 +7,7 @@ import { useSspartMode } from '@sspart/ui/theme';
 //   - Light theme  → `/atlas_dark.png` (dark mark, visible on light bg)
 //   - Dark theme   → `/atlas.png`      (light mark, visible on dark bg)
 //
-// Centralised so every consumer (Sidenav, Onboarding, BrandedFallback, etc.)
+// Centralised so every consumer (AppShell, Onboarding, BrandedFallback, etc.)
 // picks the right asset without each site duplicating the mode switch.
 
 interface AtlasLogoProps {

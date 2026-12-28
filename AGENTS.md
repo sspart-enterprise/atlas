@@ -46,7 +46,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 ```
 packages/shared/    → Types, constants, status machine, Zod schemas. Zero runtime deps except zod.
 packages/api/       → Fastify server, Postgres DB, all business logic, REST routes, SSE.
-packages/web/       → React UI, MUI components, React Router, TanStack Query.
+packages/web/       → React UI, `@sspart/ui` components, React Router, TanStack Query.
 packages/mcp/       → MCP server (the tools AI CLIs call). See packages/mcp/AGENTS.md.
 packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
 ```
@@ -70,8 +70,8 @@ Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGEN
 - Route files register as Fastify plugins. Validate inputs with Zod schemas from `@atlas/shared`.
 
 ### Web (`packages/web/src/`)
-- `theme/` — MUI theme + tokens. The ONLY place colors, spacing, and motion values are defined.
-- `components/` — Shared UI components. Must use MUI components, not raw HTML+CSS.
+- `theme/` — Atlas's brand colour, status and label colours, passed to `SspartThemeProvider`. Everything else comes from `@sspart/ui`.
+- `components/` — Shared UI components, built from `@sspart/ui` parts, not raw HTML+CSS.
 - `pages/` — One folder per route. Route-level components only.
 - `hooks/` — Custom hooks (`useAgents`, `useSSE`, etc.). Data fetching lives here, not in components.
 - `api/api.ts` — Typed fetch wrapper. All API calls go through this file.
@@ -90,13 +90,14 @@ Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGEN
 
 ---
 
-## MUI Usage Rules (Web only)
-- Use MUI `sx` prop over CSS modules or styled-components
+## UI Rules (Web only)
+- Components come from `@sspart/ui`; from MUI, only `Box` and types (ESLint enforces it, ADR 0063)
+- Use the `sx` prop over CSS modules or styled-components
 - Use `theme.palette.*` and `theme.spacing()` — never hardcode `#hex` or `px` values
-- Use tokens from `packages/web/src/theme/tokens.ts` for any value not in MUI's palette
+- Colours come from `COLOR` in `packages/web/src/theme/colors.ts`; other Atlas values from `theme/tokens.ts`
 - No Tailwind, no raw CSS files, no inline `style` attributes (except for dynamic `fontVariationSettings`)
 
-For full MUI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`.
+For full UI/data-fetching/status-display patterns, see `packages/web/AGENTS.md`.
 
 ---
 
@@ -193,7 +194,7 @@ When you change code that alters page functionality, you **must** update the cor
 | An SSE event added / removed | `.agents/api-surface.md` (SSE catalogue) + `.agents/architecture.md` (SSE flow) |
 | A new service or runner | `.agents/api-surface.md` (services index) + any pages it affects |
 | A migration added | `.agents/api-surface.md` (migrations index) |
-| Sidenav / Topbar / AppShell | `.agents/routes-map.md` (sidenav structure section) |
+| Sidebar / top bar / AppShell | `.agents/routes-map.md` (sidebar structure section) |
 
 If you genuinely cannot update the doc in the same change, leave a single-line `TODO(.agents):` comment pointing at the file to update. Reviewers should flag any bare `TODO(.agents):` older than a week.
 
@@ -207,4 +208,4 @@ Detailed maintenance protocol lives in `.agents/conventions.md`.
 - About to change a page? Read `.agents/pages/<NN-slug>.md` first.
 - About to add an endpoint? Update `.agents/api-surface.md` in the same change.
 - Found a stubbed feature? Cross-check `.agents/coming-soon.md` before "fixing" it — it may be intentional and tracked.
-- Per-package coding patterns (MUI, hooks, data fetching, etc.): `packages/<pkg>/AGENTS.md`.
+- Per-package coding patterns (UI, hooks, data fetching, etc.): `packages/<pkg>/AGENTS.md`.

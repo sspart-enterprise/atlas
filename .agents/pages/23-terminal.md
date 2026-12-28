@@ -16,7 +16,7 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, Gemini, OpenCode, or O
 ## UI elements
 
 **Header**
-- `h1` "Terminal" with a 36px `TerminalRounded` icon tinted with `ATLAS_PALETTE.green`.
+- `h1` "Terminal".
 - Stats line in JetBrains Mono: `{total} sessions · {active} active · {paused} paused`.
 - **Start Session** button (right) → opens `<StartSessionDialog>`.
 
@@ -28,7 +28,7 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, Gemini, OpenCode, or O
 - Filter state persists to `localStorage` under `atlas.terminal-filters.v1` so a reload preserves the chip configuration.
 
 **Card grid (`SessionCard`)** — `gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' }`, fixed `height: 200`, hover-lift transform.
-- Row 1: CLI icon from `utils/cliIcons.ts` (TerminalRounded for Claude, SmartToyRounded for Copilot, MemoryRounded for Ollama, CodeRounded for Codex, GridViewRounded for Gemini, DataObjectRounded for OpenCode) + truncated title.
+- Row 1: CLI icon from `utils/cliIcons.ts` + truncated title.
 - Row 2: status chip (colored), CLI chip (outlined), optional item-id chip (monospace, outlined).
 - Row 3 (bottom-anchored): project name (mono), branch · model line, "last active …" timestamp.
 - Click anywhere on the `CardActionArea` → `navigate('/terminal/:id')`.
@@ -68,7 +68,7 @@ List every PTY-backed Claude Code, GitHub Copilot, Codex, Gemini, OpenCode, or O
 ## Edge cases / quirks
 - Filter state lives in `localStorage` with a versioned key (`v1`). Bumping the shape later requires bumping the key and clearing stale state on first load.
 - `relativeAgo` returns `''` for non-finite or future timestamps to avoid noisy "NaN ago" strings.
-- The Copilot (`SmartToyRounded`) and Ollama (`MemoryRounded`) icons are stand-ins — MUI ships no mark for either. All three live in `utils/cliIcons.ts`.
+- The CLI icons in `utils/cliIcons.ts` are generic stand-ins, not vendor marks.
 
 ## Connectivity
 - **Pages**: `/terminal/:id` (`TerminalSession.tsx`) — single-session deep link target; no dedicated page doc yet, see the route row in [routes-map](../routes-map.md). Its live pane is the shared `TerminalXterm` documented in [Terminal Layout](24-terminal-layout.md). [Terminal — Standalone](26-terminal-standalone.md) is the sibling surface for folder-scoped sessions.

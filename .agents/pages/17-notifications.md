@@ -53,7 +53,7 @@ Two-tab notifications hub. The **Notification Log** tab is the delivery queue (s
 - **Top alert for `needs_you > 0`** â€” Surfaces urgency without forcing a row scan; matches the dashboard's "awaiting you" signal.
 - **Mark All Read** â€” In-app feeds accumulate update/system rows the Owner already saw elsewhere; bulk-clear avoids per-row dismissal.
 
-## Topbar Notifications pill (every desktop page)
+## Top bar Notifications button (every desktop page)
 - The pill's dot is green when the active provider is connected (`isExternalChannelConnected`), red when not. Click / Enter / Space opens `NotificationStatusPopover` (`role=dialog`, "Notifications status"): **Sending via Telegram | Microsoft Teams | Slack | Email** (or **No external channel**), "Connected to <endpoint>." / "Set up, not tested yet.", the unread count from `/api/counts` ("N unread notifications" / "No unread notifications" — the same number as the sidenav badge, so Mark All Read empties both), and two links: **Open notifications** (`/notifications?tab=in-app`) and **Settings** (`/settings?tab=notifications`). Escape closes it. Before 2026-10-16 it said "Teams is the only supported channel" whatever the provider.
 
 ## Modals / drawers

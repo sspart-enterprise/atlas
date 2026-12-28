@@ -437,7 +437,7 @@ export function TerminalLayout() {
             sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                height: 'calc(100vh - 64px)',
+                height: '100%',
                 background: COLOR.bg.surface,
                 overflow: 'hidden',
             }}

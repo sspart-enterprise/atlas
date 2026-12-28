@@ -37,11 +37,6 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartText } from '@sspart/ui/layout';
 
-// Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
-// pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
-// that collapsed to black/white. Now centralised in `runStatusPalette.ts`
-// as `{ bg, fg }` pairs so every run surface stays in sync.
-
 const RUN_STATUS_LABEL: Record<RunStatus, string> = {
     queued: 'Queued',
     in_progress: 'In progress',

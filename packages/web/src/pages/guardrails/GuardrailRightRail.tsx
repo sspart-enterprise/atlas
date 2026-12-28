@@ -23,10 +23,7 @@ export function GuardrailRightRail() {
                 {/* Always-dark "terminal" code block — both light and dark
                     themes show the same fixed dark surface so the example
                     reads as a markdown/config snippet, not as theme chrome.
-                    The previous `ATLAS_PALETTE.slate` bg flipped to near-
-                    white in dark mode, making the bright `#A3F7BF` green
-                    text unreadable. Now: dark slate bg, muted gray body,
-                    accent green ONLY on the `[BLOCK]` severity token. */}
+                    Accent green ONLY on the `[BLOCK]` severity token. */}
                 <Box
                     sx={{
                         bgcolor: '#0F172A',

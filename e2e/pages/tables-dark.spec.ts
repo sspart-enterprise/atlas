@@ -5,7 +5,7 @@ import { getMe } from '../helpers/api.js';
 
 // Phase C — table username visibility in dark mode. AgentChip's
 // stacked layout (used in TaskTable + WorkItemTable) now renders the
-// name in ATLAS_PALETTE.slate (flipping var) rather than the brand
+// name in the primary text colour rather than the brand
 // accent. This test asserts the signed-in user's name is rendered
 // and visible on the Tasks table in dark mode.
 

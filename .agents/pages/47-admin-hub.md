@@ -10,7 +10,7 @@ One sidenav entry, **Admin** (icon `policy`, org admins only), instead of a ten-
   Org settings `/admin/org` · Users `/admin/users` · Teams `/admin/teams` · SSO `/admin/sso` · Email `/admin/email` · OAuth apps `/admin/oauth-apps` · Config repo `/admin/config-repo` · Runners `/admin/runners` · Budgets `/admin/budgets` · Service credentials `/admin/credentials` · Shared secrets `/admin/secrets` · Model registry `/admin/models` · Audit log `/admin/audit`
 - **Every width**: laid out like Preferences: the `PageHeader` ("Admin"), then a horizontal, scrollable tab row (`PAGE_TABS_SX`, shared with Preferences), then the section. The layout provides `SectionHeaderContext`, so each section's own `PageHeader` renders one size down as an `h2`. Section bodies sit in the same white `SettingsSection` card as Preferences (Org, SSO, Email forms; the Users and Budgets tables).
 - The page area has its own `Suspense`, so the list stays on screen while a section's chunk loads.
-- Sidenav **Admin** is lit on every `/admin/*` page; the mobile More sheet has the same single **Admin** row for org admins.
+- Sidenav **Admin** is lit on every `/admin/*` page; the phone's menu drawer has the same single **Admin** row for org admins.
 
 ## Permissions / guards
 - The hub sits inside `AdminOnly` (`App.tsx`): a member gets Not found on `/admin` and every section, before anything mounts, and never sees the sidenav / More-sheet entry.

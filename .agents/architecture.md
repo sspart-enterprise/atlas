@@ -453,7 +453,7 @@ If you add a new mutation in the API, you MUST `broadcastSSE()` after the DB wri
 
 ### Page-chunk prefetch on hover
 
-`packages/web/src/utils/prefetchRoute.ts` exposes `prefetchRoute(key)` which dynamically imports the page's lazy chunk. `Sidenav`, `BottomNav`, and `MoreSheet` call it from `onPointerEnter` on each nav item, so by the time the user actually clicks, the chunk is already resolved. Each chunk is primed at most once per session. Combined with Vite's `optimizeDeps.include` (which pre-bundles MUI, react-router, react-query and the React runtime), this turns subsequent navigations into pure render exercises rather than module-fetch waterfalls.
+`packages/web/src/utils/prefetchRoute.ts` exposes `prefetchRoute(key)` which dynamically imports the page's lazy chunk. `components/shell/AppShell.tsx` calls it from `onPointerEnter` on each nav link, so by the time the user actually clicks, the chunk is already resolved. Each chunk is primed at most once per session. Combined with Vite's `optimizeDeps.include` (which pre-bundles MUI, react-router, react-query and the React runtime), this turns subsequent navigations into pure render exercises rather than module-fetch waterfalls.
 
 ---
 

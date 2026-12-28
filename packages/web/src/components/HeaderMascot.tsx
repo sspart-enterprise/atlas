@@ -281,7 +281,7 @@ export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
     // animation loads or if assets fail. Active ring is green `success` in
     // light mode and warm amber `warning` in dark — both stay brand-distinct
     // and visible against their canvas (the previous brand-blue collapsed to
-    // monochrome in Mercury and disappeared in dark). Muted slate for idle.
+    // monochrome and disappeared in dark). Muted slate for idle.
     const activeRingColor = mode === 'light' ? COLOR.success.mark : COLOR.warning.mark;
     const ringColor = hasActiveRuns ? activeRingColor : COLOR.border.control;
     const ringGlow = hasActiveRuns

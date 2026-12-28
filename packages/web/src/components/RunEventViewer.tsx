@@ -259,7 +259,7 @@ function extractPreview(obj: Record<string, unknown>, source: RunEventSource): s
 }
 
 // Color-code event headers so the Owner can scan the stream and spot
-// what's worth expanding. Mercury palette: status colors for result/error,
+// what's worth expanding. Status colors for result/error,
 // muted neutrals for everything else.
 function eventColor(header: string): string {
     if (header.startsWith('assistant')) return COLOR.text.secondary;

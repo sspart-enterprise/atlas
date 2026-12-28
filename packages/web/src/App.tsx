@@ -22,7 +22,7 @@ import { lazyNamed } from './utils/lazyNamed.js';
 
 // Toasts wait in a store until this mounts, just after the shell paints.
 const SspartToaster = lazy(async () => ({ default: (await import('@sspart/ui/feedback')).SspartToaster }));
-// Opens only on `?` or the Topbar button, so it stays out of the startup bundle.
+// Opens only on `?` or the top bar button, so it stays out of the startup bundle.
 const ShortcutsDialog = lazyNamed(() => import('./components/ShortcutsDialog.js'), 'ShortcutsDialog');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');

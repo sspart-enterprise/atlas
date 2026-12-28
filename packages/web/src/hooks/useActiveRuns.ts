@@ -7,7 +7,7 @@ import { api } from '../api/api.js';
 // `run_queued`, `agent_status`, `run_completed` and `run_error`, so the state
 // flips live without polling.
 //
-// Audit 2026-06-09 (B2) — `refetchOnMount: false`. Topbar mounts once per
+// Audit 2026-06-09 (B2) — `refetchOnMount: false`. HeaderMascot mounts once per
 // session; child component remounts during page navigation were re-firing
 // the fetch on every page despite staleTime. SSE keeps the cache fresh via
 // invalidation on run lifecycle events, so the no-mount-refetch path is safe.

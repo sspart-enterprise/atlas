@@ -154,7 +154,7 @@ export function Guardrails() {
     const publishedAt = data.published_at;
 
     return (
-        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, pb: 12, position: 'relative' }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, pt: 2 }}>
             <PageHeader
                 icon="shield"
                 title="Guard-rails"
@@ -232,10 +232,9 @@ export function Guardrails() {
                     {/* Sticky bottom action bar */}
                     <Box
                         sx={{
-                            position: 'fixed',
-                            // Sidenav is hidden below md (drawer); inline 240px above md.
-                            left: { xs: 0, md: 240 },
-                            right: 0,
+                            position: 'sticky',
+                            mt: 3,
+                            mx: { xs: -1.5, md: -4 },
                             bottom: {
                                 xs: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
                                 md: 0,

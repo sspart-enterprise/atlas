@@ -28,7 +28,7 @@ const DraftGuardContext = createContext<IDraftGuardContext>({
 });
 
 // The app runs on <BrowserRouter>, so react-router's useBlocker is unavailable.
-// App-level navigations (g+<key> shortcuts, Sidenav, mobile nav) route through
+// App-level navigations (g+<key> shortcuts, the shell's links) route through
 // useConfirmLeave instead; in-page links on a draft form stay deliberate exits.
 export function DraftGuardProvider({ children }: { children: ReactNode }) {
     const dirtyIds = useRef(new Set<string>()).current;

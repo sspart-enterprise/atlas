@@ -43,7 +43,6 @@ export const TOUCH = {
 } as const;
 
 export const MOBILE_SHELL = {
-    appBarHeight: 56,
     bottomNavHeight: 56,
     fabBottomOffset: 80,
 } as const;
@@ -101,7 +100,7 @@ export const DEFAULT_STATUS_PALETTE_ENTRY: StatusPaletteEntry = { label: '', ...
 // =====================================================================
 // LABEL_COLORS — 10-colour palette for user-assigned labels.
 // Consolidated source (was duplicated in LabelsRailRow + LabelsFormField).
-// Mercury allows colour for user content; each colour has light + dark pair.
+// Each colour has a light + dark pair.
 // =====================================================================
 
 export interface LabelColorPair {

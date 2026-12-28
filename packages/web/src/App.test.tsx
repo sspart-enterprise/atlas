@@ -146,7 +146,7 @@ describe('App', () => {
         }
     });
 
-    it('AppShell: opens/closes ShortcutsDialog when Topbar shortcutsOpen button clicked', async () => {
+    it('AppShell: opens/closes ShortcutsDialog when the Shortcuts button is clicked', async () => {
         server.use(
             ...defaultHandlers
         );
@@ -159,8 +159,8 @@ describe('App', () => {
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
     });
 
-    it('AppShell (desktop): onShortcutsOpen — Topbar Shortcuts button opens ShortcutsDialog (L138)', async () => {
-        // Desktop mode: isMobile = false → Topbar renders (not MobileAppBar)
+    it('AppShell (desktop): onShortcutsOpen — the Shortcuts button opens ShortcutsDialog (L138)', async () => {
+        // Desktop mode: isMobile = false → the desktop top bar renders
         isMobileOverride = false;
         server.use(
             ...defaultHandlers
@@ -174,7 +174,7 @@ describe('App', () => {
         // Wait for settings to resolve and shell to mount
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
 
-        // The Topbar renders a role="button" with tooltip "Ctrl + K" for shortcuts.
+        // The Shortcuts button has the tooltip "Ctrl + K".
         // Find it by its aria-haspopup="dialog" + child text "Shortcuts".
         // It may not be visible due to display:{xs:'none',md:'flex'} in jsdom
         // but it is still in the DOM. Use getAllByRole to find it.
@@ -267,8 +267,8 @@ describe('App', () => {
             </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
-        // In desktop mode (isMobile=false), the Topbar is rendered; its "Shortcuts" pill is in the DOM.
-        // Verify the Topbar's shortcuts pill is present (desktop-only element)
+        // In desktop mode (isMobile=false), the top bar's Shortcuts button is in the DOM.
+        // Verify the Shortcuts button is present (desktop-only element)
         expect(document.body.textContent).toContain('Shortcuts');
     });
 });
