@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
+import { atlasMcpConfigJson, CLI_DIALECT, CLI_DIALECTS, copilotFinalReport, type IAgentRunPayload, type IAgentRunResult, type ICliDialectSpec } from '@atlas/shared';
 import { killTree, redact } from './command.js';
 import { lineBuffer, longestMaskedValue, maskEnvText, withJobEnv } from './env-file.js';
 import { ensureGeminiAtlasServer } from './gemini-home.js';
@@ -234,6 +234,11 @@ function spawnCli(payload: IAgentRunPayload, cwd: string, ctx: IAgentRunContext,
             if (grace) clearTimeout(grace);
             stderr.end();
             if (buf.trim()) emit('stdout', buf);
+            if (exit === 0 && agent.cli === 'copilot') {
+                const home = process.env['COPILOT_HOME']?.trim() || join(homedir(), '.copilot');
+                const report = copilotFinalReport(output.join('\n'), (id) => readFileSync(join(home, 'session-state', id, 'events.jsonl'), 'utf8'));
+                if (report) emit('stdout', report);
+            }
             resolve({ exit, output: output.join('\n') });
         };
         ctx.signal.addEventListener('abort', () => {

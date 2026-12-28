@@ -37,12 +37,16 @@ describe('CLI_DIALECTS', () => {
 
     it('d) copilot item run denies the built-in server and each user server once', () => {
         expect(CLI_DIALECTS.copilot.agentRun({ ...base, cli: 'copilot', userMcpServers: ['jira', 'github-mcp-server'] })).toEqual({
-            args: ['-p', 'Execute the atlas-coder agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.',
+            args: ['-p', 'Execute the atlas-coder agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work. Your final summary (task_complete) must be the `atlas-outcome` block that .atlas/outcome.md describes.',
                 '--agent', 'atlas-r1', '--model', 'm', '--effort', 'high', '--allow-all-tools', '--additional-mcp-config', '@/s/mcp.json',
                 '--deny-tool', 'github-mcp-server', '--deny-tool', 'jira',
                 '--autopilot', '--max-autopilot-continues', '30', '--add-dir', '/w', '--no-color'],
             stdin: null,
         });
+    });
+
+    it('copilot `auto` passes no --effort, which it rejects', () => {
+        expect(CLI_DIALECTS.copilot.agentRun({ ...base, cli: 'copilot', model: 'auto', userMcpServers: [] }).args).not.toContain('--effort');
     });
 
     it('e) copilot run with no item denies nothing and passes inline JSON bare', () => {

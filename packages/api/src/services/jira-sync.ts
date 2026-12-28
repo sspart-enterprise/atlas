@@ -1380,6 +1380,7 @@ async function digestSince(taskId: string, pushedCommentId: number, imported: Re
             'i.id as item_id',
             'i.type',
             'i.title',
+            'c.agent_name as written_as',
             'a.name as agent_name',
         ])
         .where((eb) => eb.or([eb('c.item_id', '=', taskId), eb('i.parent_id', '=', taskId)]))
@@ -1396,7 +1397,7 @@ async function digestSince(taskId: string, pushedCommentId: number, imported: Re
         maxId = Math.max(maxId, id);
         if (imported.has(id)) continue;
         const who =
-            r.author === 'owner' ? 'Owner' : r.agent_id ? (r.agent_name ?? 'Agent') : 'Workflow';
+            r.author === 'owner' ? 'Owner' : (r.agent_name ?? r.written_as ?? 'Workflow');
         const where = r.type === 'sub_task' ? ` on ${r.item_id} "${r.title}"` : '';
         const body = flatten(r.body);
         const text = `: ${body.length > DIGEST_LINE_CHARS ? body.slice(0, DIGEST_LINE_CHARS) + '…' : body}`;

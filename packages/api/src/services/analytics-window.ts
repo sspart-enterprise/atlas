@@ -6,12 +6,37 @@ import { iso } from '../utils/iso.js';
 // Allow `Area/Location` style IANA names plus UTC. Anything else falls back to UTC.
 const TZ_RE = /^[A-Za-z_+\-/]{1,64}$/;
 
+// Browsers and Node report these zones by their old names, and Debian 13's
+// tzdata (the Postgres image) ships only the new ones: `AT TIME ZONE` throws.
+// The list is `Intl.supportedValuesOf('timeZone')` minus `pg_timezone_names`.
+const RENAMED_ZONES: Record<string, string> = {
+    'Africa/Asmera': 'Africa/Asmara',
+    'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+    'America/Catamarca': 'America/Argentina/Catamarca',
+    'America/Cordoba': 'America/Argentina/Cordoba',
+    'America/Godthab': 'America/Nuuk',
+    'America/Indianapolis': 'America/Indiana/Indianapolis',
+    'America/Jujuy': 'America/Argentina/Jujuy',
+    'America/Louisville': 'America/Kentucky/Louisville',
+    'America/Mendoza': 'America/Argentina/Mendoza',
+    'Asia/Calcutta': 'Asia/Kolkata',
+    'Asia/Katmandu': 'Asia/Kathmandu',
+    'Asia/Rangoon': 'Asia/Yangon',
+    'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+    'Atlantic/Faeroe': 'Atlantic/Faroe',
+    'Europe/Kiev': 'Europe/Kyiv',
+    'Pacific/Enderbury': 'Pacific/Kanton',
+    'Pacific/Ponape': 'Pacific/Pohnpei',
+    'Pacific/Truk': 'Pacific/Chuuk',
+};
+const pgZone = (tz: string): string => RENAMED_ZONES[tz] ?? tz;
+
 export function normalizeTz(raw: unknown): string {
     if (typeof raw !== 'string' || !TZ_RE.test(raw)) return 'UTC';
     // A well-formed but unknown zone would otherwise reach Postgres as a 500.
     try {
         new Intl.DateTimeFormat('en-GB', { timeZone: raw });
-        return raw;
+        return pgZone(raw);
     } catch {
         return 'UTC';
     }
@@ -32,10 +57,11 @@ const DAYS: Record<Exclude<AnalyticsWindow, 'month'>, number> = { '7d': 7, '30d'
  * `now` is a parameter so tests can pin the clock.
  */
 export async function resolveWindow(
-    tz: string,
+    zone: string,
     window: AnalyticsWindow,
     now: Date = new Date(),
 ): Promise<IAnalyticsPeriod> {
+    const tz = pgZone(zone);
     const n = now.toISOString();
     const days = window === 'month' ? 0 : DAYS[window];
     const res = await sql<{ start: unknown; prev_start: unknown; prev_end: unknown }>`

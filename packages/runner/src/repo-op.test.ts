@@ -96,6 +96,28 @@ describe('repo.op testScript masking (W11 fix round I2)', () => {
         expect(split.output).toBe('a *** b');
     });
 
+    it.skipIf(process.platform === 'win32')('on Windows the script runs with the bash Git ships, else the one on PATH', async () => {
+        const bin = join(root, 'fake-bin');
+        const install = join(root, 'Git');
+        mkdirSync(bin);
+        mkdirSync(join(install, 'bin'), { recursive: true });
+        writeFileSync(join(bin, 'git'), `#!/bin/sh\necho '${join(install, 'mingw64', 'libexec', 'git-core')}'\n`, { mode: 0o755 });
+        writeFileSync(join(install, 'bin', 'bash.exe'), '#!/bin/sh\necho git-bash; exit 1\n', { mode: 0o755 });
+        const check = () => repoOp(workspace, { op: 'testScript', body_sh: 'echo path-bash; exit 1', evidence: {} }, noLog);
+        const realPlatform = process.platform;
+        process.env['PATH'] = `${bin}:${saved['PATH']}`;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            expect(await check()).toEqual({ kind: 'failed', output: 'git-bash' });
+            rmSync(join(install, 'bin', 'bash.exe'));
+            expect(await check()).toEqual({ kind: 'failed', output: 'path-bash' });
+            process.env['PATH'] = join(root, 'no-bin');
+            expect(await check()).toMatchObject({ kind: 'errored', reason: expect.stringMatching(/^could not run bash/) });
+        } finally {
+            Object.defineProperty(process, 'platform', { value: realPlatform });
+        }
+    });
+
     it('the script env carries the env file', async () => {
         setEnvFile({ path: '/p/env', env: { REPO_OP_FOO: 'bar' }, keys: ['REPO_OP_FOO'], warnings: [] });
         expect(await repoOp(workspace, { op: 'testScript', body_sh: 'echo "foo=$REPO_OP_FOO"; exit 1', evidence: {} }, noLog)).toEqual({ kind: 'failed', output: 'foo=bar' });

@@ -63,7 +63,8 @@ test.describe('Generic git delivery', () => {
             use_worktree: true,
             push_code: true,
             raises_pr: true,
-            graph: chainGraph({ type: 'agent', agent_id: 'agent-po-writer' }),
+            // Simulated agents change nothing, and a Task that changes nothing gets no PR.
+            graph: chainGraph({ type: 'script', label: 'Change', command: 'echo 1.0.0 > VERSION' }, { type: 'agent', agent_id: 'agent-po-writer' }),
         });
         const task = await apiPost<{ id: string }>(request, '/api/tasks', { project_id: project.id, title: 'Add a --version flag' });
         const queued = await request.put(`${API}/api/items/${task.id}/workflow`, { data: { workflow_id: wf.id } });

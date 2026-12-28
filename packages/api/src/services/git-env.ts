@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 /**
  * Per-invocation env for every orchestrator git/gh shell-out.
  *
@@ -83,4 +87,19 @@ export function gitInvokeEnv(
         // that lives in `http.extraheader` keeps both tools in sync.
         ...(ghToken ? { GH_TOKEN: ghToken, GITHUB_TOKEN: ghToken } : {}),
     };
+}
+
+/**
+ * The bash to spawn. On Windows a bare `bash` is often WSL's launcher (first on
+ * PATH wherever Docker Desktop is), which cannot use the Windows paths it is
+ * given; Git is required, so use the one it ships: `<git>/bin/bash.exe`.
+ */
+export function gitBash(): string {
+    if (process.platform !== 'win32') return 'bash';
+    try {
+        const exe = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).trim(), '..', '..', '..', 'bin', 'bash.exe');
+        return existsSync(exe) ? exe : 'bash';
+    } catch {
+        return 'bash';
+    }
 }

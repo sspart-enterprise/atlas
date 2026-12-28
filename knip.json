@@ -39,6 +39,7 @@
     },
     "ignoreBinaries": [
         "where.exe",
+        "powershell.exe",
         "icacls",
         "openssl"
     ]

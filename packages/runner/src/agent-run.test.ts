@@ -196,6 +196,23 @@ describe('agent.run with the real CLI', () => {
         // On Windows the prompt (spaces) is quoted for cmd.exe.
         if (isWin) expect(args[1]?.startsWith('"Execute the atlas-coder agent')).toBe(true);
 
+        // Autopilot writes its final report to the session log only: a run that ends well gets it back, masked.
+        const session = '0f8fad5b-d9cb-469f-a165-70867728950e';
+        mkdirSync(join(copilotHome, 'session-state', session), { recursive: true });
+        writeFileSync(
+            join(copilotHome, 'session-state', session, 'events.jsonl'),
+            JSON.stringify({ type: 'session.task_complete', data: { summary: 'outcome: done pw-SECRET3' } }),
+        );
+        h.script = (c) => {
+            c.stderr.emit('data', `Resume copilot --resume=${session}\n`);
+            c.emit('exit', 0);
+        };
+        const reported = await runAgent(context, payload({ redact: ['pw-SECRET3'], agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));
+        expect(reported).toMatchObject({ exit: 0, output: expect.stringMatching(/outcome: done \*\*\*$/) });
+        h.calls.length = 0;
+        h.calls.push(null as never);
+        h.script = (c) => c.emit('exit', 3);
+
         // No config file: only the built-in server is denied. Not an item run: nothing is.
         process.env['COPILOT_HOME'] = join(root, 'nowhere');
         await runAgent(context, payload({ agent: { id: 'a', slug: 'coder', cli: 'copilot', model: 'gpt-5', effort: null } }));

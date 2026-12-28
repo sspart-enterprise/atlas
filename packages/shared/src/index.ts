@@ -4,6 +4,7 @@
 export * from './types/index.js';
 export * from './cli/index.js';
 export * from './cli/dialects.js';
+export * from './cli/copilot-report.js';
 export * from './constants/index.js';
 export * from './status-machine/index.js';
 export * from './status-machine/blockers.js';

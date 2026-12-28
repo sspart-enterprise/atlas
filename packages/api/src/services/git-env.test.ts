@@ -5,8 +5,11 @@
  * `gitConfigPath !== null ? { GIT_CONFIG_GLOBAL: path } : {}`.
  */
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { gitInvokeEnv, hostEnv } from './git-env.js';
+import { describe, it, expect, afterAll, afterEach, vi } from 'vitest';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gitBash, gitInvokeEnv, hostEnv } from './git-env.js';
 
 describe('gitInvokeEnv', () => {
     it('returns GCM-silencing env vars without GIT_CONFIG_GLOBAL when path is null', () => {
@@ -55,5 +58,35 @@ describe('gitInvokeEnv', () => {
         expect(env['ATLAS_EXECUTION']).toBe('local');
         expect(env['PATH']).toBe(process.env['PATH']);
         expect(gitInvokeEnv(null)['DATABASE_URL']).toBeUndefined();
+    });
+});
+
+describe.skipIf(process.platform === 'win32')('gitBash', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-git-bash-'));
+    const realPlatform = process.platform;
+    const path = process.env['PATH'];
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: realPlatform });
+        process.env['PATH'] = path;
+    });
+    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+    it('is plain bash off Windows', () => {
+        expect(gitBash()).toBe('bash');
+    });
+
+    it('on Windows is the bash Git ships, else the one on PATH', () => {
+        const exe = join(dir, 'install', 'bin', 'bash.exe');
+        mkdirSync(join(dir, 'install', 'bin'), { recursive: true });
+        writeFileSync(exe, '');
+        writeFileSync(join(dir, 'git'), `#!/bin/sh\necho '${join(dir, 'install', 'mingw64', 'libexec', 'git-core')}'\n`);
+        chmodSync(join(dir, 'git'), 0o755);
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        process.env['PATH'] = `${dir}:${path}`;
+        expect(gitBash()).toBe(exe);
+        rmSync(exe);
+        expect(gitBash()).toBe('bash');
+        process.env['PATH'] = join(dir, 'nowhere');
+        expect(gitBash()).toBe('bash');
     });
 });
