@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useState, type MouseEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
@@ -13,6 +13,9 @@ import type { SidenavCounts } from '../api/types.js';
 import { UserMenu } from './UserMenu.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
+
+// The artwork is 11 kB: loads after the shell paints.
+const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
 
 interface NavItem {
     key: string;
@@ -471,36 +474,11 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
             </Box>
 
             {!collapsed && (
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        color: COLOR.text.tertiary,
-                        textAlign: 'center',
-                        px: 2,
-                        py: 1.5,
-                        lineHeight: 1.5,
-                    }}
-                >
-                    Developed by{' '}
-                    <Box
-                        component="button"
-                        type="button"
-                        onClick={() => go('/about')}
-                        sx={{
-                            color: COLOR.text.secondary,
-                            fontWeight: 500,
-                            background: 'none',
-                            border: 'none',
-                            padding: 0,
-                            font: 'inherit',
-                            cursor: 'pointer',
-                            textDecoration: 'none',
-                            '&:hover': { textDecoration: 'underline' },
-                        }}
-                    >
-                        sspart
-                    </Box>
-                </Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'center', minHeight: 28, py: 0.75 }}>
+                    <Suspense fallback={null}>
+                        <SspartAttribution />
+                    </Suspense>
+                </Box>
             )}
 
             <Divider sx={{ borderColor: COLOR.border.base }} />
