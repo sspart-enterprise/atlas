@@ -44,14 +44,23 @@ describe('emailTransport', () => {
         expect(options()).toMatchObject({ port: 25, secure: false, requireTLS: false, ignoreTLS: true, auth: undefined });
     });
 
-    it('b) sends plain text from "Atlas" to the user address, with the footer and no html', async () => {
+    it('b) sends from "Atlas" to the user address, with the footer and the SSPART logo in the HTML copy', async () => {
         await emailTransport.send('Delivery finished ATL-2. PR: https://github.com/acme/core/pull/7', channel);
         expect(mocks.sendMail).toHaveBeenCalledWith({
             from: { name: 'Atlas', address: 'atlas@acme.test' },
             to: 'pat@acme.test',
             subject: 'Atlas: Delivery finished ATL-2. PR: https://github.com/acme/core/pull/7',
-            text: 'Delivery finished ATL-2. PR: https://github.com/acme/core/pull/7\n\n--\nSent by Atlas. Change what you receive under Preferences → Notifications.',
+            text: 'Delivery finished ATL-2. PR: https://github.com/acme/core/pull/7\n\n--\nSent by Atlas. Change what you receive under Preferences → Notifications.\n\nAtlas, by SSPART: https://sspart-enterprise.com',
+            html: expect.stringContaining('alt="SSPART"') as unknown,
+            attachments: [expect.objectContaining({ cid: 'sspart-logo', encoding: 'base64' })],
         });
+    });
+
+    it('b2) the HTML copy escapes the message: a Task title cannot add markup', async () => {
+        await sendMail(smtp, 'pat@acme.test', 's', '<img src=x onerror="a()"> & more');
+        const { html } = mocks.sendMail.mock.calls[0]![0] as { html: string };
+        expect(html).toContain('&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; more');
+        expect(html.match(/<img/g)).toHaveLength(1);
     });
 
     it('c) the subject is the first line only, whitespace collapsed, at most 127 characters', () => {
@@ -96,7 +105,7 @@ describe('emailTransport', () => {
     it('test() sends the test text and labels the endpoint with the address', async () => {
         await expect(emailTransport.test(channel)).resolves.toEqual({ ok: true, endpoint_label: 'Email (pat@acme.test)' });
         expect(mocks.sendMail).toHaveBeenCalledWith(
-            expect.objectContaining({ to: 'pat@acme.test', subject: 'Atlas: test notification', text: 'Atlas test notification — external channel is connected.' }),
+            expect.objectContaining({ to: 'pat@acme.test', subject: 'Atlas: test notification', text: 'Atlas test notification — external channel is connected.\n\nAtlas, by SSPART: https://sspart-enterprise.com' }),
         );
     });
 

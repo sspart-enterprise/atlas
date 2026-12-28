@@ -1,5 +1,12 @@
 # Atlas
 
+<a href="https://sspart-enterprise.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sspart-dark.svg">
+    <img src="docs/assets/sspart-light.svg" alt="By SSPART" height="40">
+  </picture>
+</a>
+
 AI coding agents that run on machines you control.
 
 - **Your machines:** Tasks run on `atlas-runner` on your laptop, a build box or a shared server, with

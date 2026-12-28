@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SspartAppShell, type ShellNavGroup } from '@sspart/ui/shell';
 import { SspartStack, SspartText } from '@sspart/ui/layout';
@@ -11,11 +11,9 @@ import { iconFor } from '../../theme/icons.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { AtlasLogo } from '../AtlasLogo.js';
 import { HeaderMascot } from '../HeaderMascot.js';
+import { Attribution } from '../Attribution.js';
 import { HeaderStatus } from './HeaderStatus.js';
 import { usePageTitle } from './PageTitleContext.js';
-
-// The artwork is 11 kB: loads after the shell paints.
-const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
 
 interface NavItem {
     key: string;
@@ -250,11 +248,7 @@ export function AppShell({
                     {body}
                 </a>
             )}
-            navFooter={
-                <Suspense fallback={null}>
-                    <SspartAttribution />
-                </Suspense>
-            }
+            navFooter={<Attribution />}
             showThemeToggle={false}
             actions={
                 isMobile ? (

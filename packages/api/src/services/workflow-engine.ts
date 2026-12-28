@@ -47,6 +47,7 @@ import {
     type WorkflowRunStatus,
 } from '@atlas/shared';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
+import { withCredit } from './credit.js';
 import { db } from '../db/kysely-client.js';
 import type { DB } from '../db/types.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -2403,7 +2404,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                 }
             }
         } else if (wantsPr) {
-            const pr = await ops.openPr(repo, path, { branch, base, title, body });
+            const pr = await ops.openPr(repo, path, { branch, base, title, body: withCredit(body) });
             if (pr.url) {
                 opened.push({ repo, path, base, url: pr.url });
                 log.push(`${tag}pr: ${pr.url}`);
@@ -2464,7 +2465,7 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     if (opened.length > 1) {
         for (const o of opened) {
             const siblings = opened.filter((x) => x !== o).map((x) => `- ${x.repo.name}: ${x.url}`);
-            await ops.openPr(o.repo, o.path, { branch, base: o.base, title, body: [body, '', '**Also part of this Task:**', ...siblings].join('\n') });
+            await ops.openPr(o.repo, o.path, { branch, base: o.base, title, body: withCredit([body, '', '**Also part of this Task:**', ...siblings].join('\n')) });
         }
     }
 

@@ -41,6 +41,7 @@ function sh(cmd: string, args: string[], opts: { input?: string; interactive?: b
 
 async function runRunner(name: string): Promise<void> {
     const config = loadConfig(name);
+    process.stdout.write('Atlas runner, by SSPART (https://sspart-enterprise.com)\n');
     const runner = await startRunner({
         url: config.url,
         token: config.token,
