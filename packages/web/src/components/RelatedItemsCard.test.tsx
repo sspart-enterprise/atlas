@@ -40,7 +40,7 @@ describe('RelatedItemsCard', () => {
         expect(container).toBeInTheDocument();
     });
 
-    it('renders depends_on rows under the "Blocked by" section', () => {
+    it('renders depends_on rows under the "Blocked by" section', async () => {
         server.use(...defaultHandlers);
         const links = [
             makeLink({ id: 10, relation_type: 'depends_on', short_id: 'ATL-9', title: 'Blocker' }),
@@ -54,7 +54,7 @@ describe('RelatedItemsCard', () => {
                 onOpenPicker={vi.fn()}
             />
         );
-        expect(screen.getByText('Blocker')).toBeInTheDocument();
+        expect(await screen.findByText('Blocker')).toBeInTheDocument();
     });
 
     it('renders tested_by rows under the "Tested by" / "Tests" / "Test coverage" titles', () => {
@@ -752,7 +752,7 @@ describe('RelatedItemsCard', () => {
             </>
         );
         // Named by the item it unlinks, not a bare "Unlink".
-        fireEvent.click(screen.getByRole('button', { name: 'Unlink ATL-51' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Unlink Dep Toast' }));
         await screen.findByText(/Removed dependency on ATL-51/);
     });
 

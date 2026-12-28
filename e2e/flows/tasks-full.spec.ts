@@ -39,7 +39,7 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(async ({ request }) => cleanup(request));
 
-const rows = (page: Page) => page.locator('main [role="button"]').filter({ has: page.locator('text=/^WTK-\\d+$/') });
+const rows = (page: Page) => page.locator('main [role="row"]').filter({ has: page.locator('text=/^WTK-\\d+$/') });
 const subtitle = (page: Page) => page.locator('main header');
 const visible = (where = 'true') =>
     sql(`SELECT id, status FROM items_live WHERE project_id = '${projectId}' AND type = 'task' AND (status <> 'done' OR updated_at >= now() - interval '7 days') AND ${where} ORDER BY id`);
@@ -58,7 +58,8 @@ test.describe('/tasks table', () => {
         const all = visible();
         expect(all).toHaveLength(COUNT - 1);
         await expect(subtitle(page)).toContainText(sub(all));
-        await page.getByLabel('Rows').selectOption('50');
+        await page.getByLabel('Rows').click();
+        await page.getByRole('option', { name: '50', exact: true }).click();
         await expect(rows(page)).toHaveCount(all.length);
         // The pick shows a check in the menu, and Any clears it.
         await chip.click();
@@ -115,31 +116,34 @@ test.describe('/tasks table', () => {
     test('sort by Task / ID / Updated, and 20-row pages with the footer', async ({ page }) => {
         await goto(page, `/tasks?project=${encodeURIComponent(NAME)}`);
         const n = visible().length;
-        await expect(page.getByText(`${n} tasks · page 1 of 2`)).toBeVisible();
+        const header = (name: string) => page.getByRole('columnheader', { name: new RegExp(`^${name}`) });
+        await expect(page.getByText(`Showing 1–20 of ${n}`)).toBeVisible();
         await expect(rows(page)).toHaveCount(20);
         // Default: newest update first, which here is id order.
         await expect(rows(page).first()).toContainText('WTK-1');
-        await expect(page.getByRole('button', { name: 'Updated, sorted descending' })).toBeVisible();
+        await expect(header('Updated')).toHaveAttribute('aria-sort', 'descending');
 
-        await page.getByRole('button', { name: 'Sort by Task' }).click();
-        await expect(page.getByRole('button', { name: 'Task, sorted ascending' })).toBeVisible();
+        await header('Task').click();
+        await expect(header('Task')).toHaveAttribute('aria-sort', 'ascending');
         await expect(rows(page).first()).toContainText('Wombat A task');
-        await page.getByRole('button', { name: 'Task, sorted ascending' }).click();
+        await header('Task').click();
         await expect(rows(page).first()).toContainText('Wombat V task');
 
-        await page.getByRole('button', { name: 'Sort by ID' }).click();
+        await header('ID').click();
+        await expect(header('ID')).toHaveAttribute('aria-sort', 'ascending');
         // Numeric-aware: WTK-2 before WTK-10.
         const ids = (await rows(page).allInnerTexts()).map((t) => /WTK-\d+/.exec(t)?.[0]);
         expect(ids.slice(0, 3)).toEqual(['WTK-1', 'WTK-2', 'WTK-3']);
 
-        await page.getByRole('button', { name: 'Next page' }).click();
-        await expect(page.getByText(`${n} tasks · page 2 of 2`)).toBeVisible();
+        await page.getByRole('button', { name: 'Go to next page' }).click();
+        await expect(page.getByText(`Showing 21–${n} of ${n}`)).toBeVisible();
         await expect(rows(page)).toHaveCount(n - 20);
-        await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
-        await page.getByRole('button', { name: 'First page' }).click();
-        await expect(page.getByText(`${n} tasks · page 1 of 2`)).toBeVisible();
-        await page.getByLabel('Rows').selectOption('all');
-        await expect(page.getByText(`${n} tasks · page 1 of 1`)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Go to next page' })).toBeDisabled();
+        await page.getByRole('button', { name: 'Go to page 1' }).click();
+        await expect(page.getByText(`Showing 1–20 of ${n}`)).toBeVisible();
+        await page.getByLabel('Rows').click();
+        await page.getByRole('option', { name: '50', exact: true }).click();
+        await expect(page.getByText(`Showing 1–${n} of ${n}`)).toBeVisible();
         await expect(rows(page)).toHaveCount(n);
     });
 
@@ -227,7 +231,7 @@ test.describe('/tasks/new', () => {
         await expect(page.getByRole('button', { name: /^Status/ })).toContainText('Ready');
         // It is on the project's Tasks tab and the list.
         await goto(page, `/projects/${projectId}?tab=tasks`);
-        await expect(page.getByRole('button', { name: new RegExp(id) })).toContainText('Wombat submitted');
+        await expect(page.getByRole('row').filter({ hasText: new RegExp(id) })).toContainText('Wombat submitted');
     });
 
     test('Save as draft lands Draft, with the priority picked', async ({ page, request }) => {

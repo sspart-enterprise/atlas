@@ -2,7 +2,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import { SspartPagination, SspartText } from '@sspart/ui/layout';
 import { BrandedFallback } from '../components/BrandedFallback.js';
 import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
@@ -29,6 +28,7 @@ import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+import { PageFooter } from '../components/PageFooter.js';
 
 const ROW_OPTIONS = [10, 20, 50, 100] as const;
 
@@ -276,7 +276,6 @@ export function Projects() {
     // empty→populated transition. If it sat inside the empty branch only,
     // React would remount it after the first successful clone and wipe the
     // success view.
-    const pageCount = Math.max(1, Math.ceil(totalProjects / limit));
 
     return (
         <>
@@ -394,41 +393,13 @@ export function Projects() {
 
                     {/* Pagination footer — only renders when there's more than one page. */}
                     {totalProjects > limit && !categoryFilter && (
-                        <Box
-                            sx={{
-                                mt: 3,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 1.5,
-                                flexWrap: 'wrap',
-                            }}
-                        >
-                            <SspartText variant='caption' tone='secondary' mono as='p'>
-                                Showing {(page - 1) * limit + 1}–
-                                {Math.min(page * limit, totalProjects)} of {totalProjects}
-                            </SspartText>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                <Box
-                                    sx={{
-                                        minWidth: 110
-                                    }}>
-                                    <SspartSelect
-                                        label="Rows"
-                                        value={limit}
-                                        onChange={(v) => {
-                                            setPaging(1, Number(v));
-                                        }}
-                                        options={ROW_OPTIONS.map((n) => (
-                                            ({
-                                                value: n,
-                                                label: String(n)
-                                            })
-                                        ))} />
-                                </Box>
-                                <SspartPagination page={page} pageCount={pageCount} onChange={(v) => setPaging(v)} />
-                            </Box>
-                        </Box>
+                        <PageFooter
+                            page={page}
+                            limit={limit}
+                            total={totalProjects}
+                            options={ROW_OPTIONS}
+                            onChange={setPaging}
+                        />
                     )}
                 </Box>
             )}

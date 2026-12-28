@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import type { IRunner } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -6,72 +6,26 @@ import { PageHeader } from '../components/PageHeader.js';
 import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines } from '../components/RunnerInstallCommands.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
+import { useRevokeRunner, useRunners } from '../hooks/useRunners.js';
 import { COLOR } from '../theme/colors.js';
-import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { RowLink } from '../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
-import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+const EditRunnerDialog = lazyNamed(() => import('./EditRunnerDialog.js'), 'EditRunnerDialog');
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
 function statusOf(r: IRunner): { label: string; tone: 'success' | 'neutral' | 'error' } {
     if (r.revoked_at) return { label: 'Revoked', tone: 'error' };
     return r.status === 'online' ? { label: 'Online', tone: 'success' } : { label: 'Offline', tone: 'neutral' };
-}
-
-/** Org admins only: labels steer workflows to this runner; Tasks at once is `max_parallel_jobs`. */
-function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
-    const update = useUpdateRunner();
-    const [labelsText, setLabelsText] = useState(formatRunnerLabels(r.labels));
-    const [slots, setSlots] = useState(String(r.max_parallel_jobs));
-    const labels = parseRunnerLabels(labelsText);
-    const labelsBad = !runnerLabelsValid(labels);
-    const n = Number(slots);
-    const slotsBad = !Number.isInteger(n) || n < 1 || n > 32;
-    return (
-        <SspartDialog
-            open
-            onClose={onClose}
-            title={<>Edit runner{' '}{r.name}</>}
-            size="xs"
-            actions={<>
-                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
-                <SspartButton
-                    disabled={labelsBad || slotsBad || update.isPending}
-                    onClick={() => update.mutate({ id: r.id, data: { labels, max_parallel_jobs: n } }, { onSuccess: onClose })}>
-                    Save
-                </SspartButton>
-            </>}>
-            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
-                {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
-                <SspartTextField
-                    label="Labels"
-                    value={labelsText}
-                    error={labelsBad ? RUNNER_LABELS_RULE : null}
-                    hint={RUNNER_LABELS_HELP}
-                    onChange={setLabelsText} />
-                <SspartTextField
-                    label="Tasks at once"
-                    type="number"
-                    value={slots}
-                    error={slotsBad ? 'A whole number from 1 to 32' : null}
-                    hint='Queued Tasks this runner works on at the same time'
-                    onChange={setSlots}
-                    min={1}
-                    max={32}
-                    step={1} />
-            </SspartStack>
-        </SspartDialog>
-    );
 }
 
 function RunnersTable({ runners, scope }: { runners: IRunner[]; scope: 'mine' | 'all' }) {
@@ -155,7 +109,11 @@ function RunnersTable({ runners, scope }: { runners: IRunner[]; scope: 'mine' | 
                     setRevoking(null);
                 }}
             />
-            {editing && <EditRunnerDialog r={editing} onClose={() => setEditing(null)} />}
+            {editing && (
+                <Suspense fallback={null}>
+                    <EditRunnerDialog r={editing} onClose={() => setEditing(null)} />
+                </Suspense>
+            )}
         </>
     );
 }
