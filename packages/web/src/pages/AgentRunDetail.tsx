@@ -351,7 +351,7 @@ export function AgentRunDetail() {
             return;
         }
         downloadFile(api.run.transcriptUrl(runId), `run-${runId}.ndjson`).catch((err: unknown) =>
-            toast.show({ message: err instanceof Error ? err.message : 'Download failed' })
+            toast.show({ tone: 'error', message: err instanceof Error ? err.message : 'Download failed' })
         );
     }
 

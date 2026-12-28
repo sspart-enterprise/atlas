@@ -125,7 +125,7 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                                                   ? 'Azure DevOps disconnected. To remove Atlas there too, open myapps.microsoft.com.'
                                                   : `${copy.title} disconnected`,
                                     }),
-                                onError: (e) => toast.show({ message: e.message }),
+                                onError: (e) => toast.show({ tone: 'error', message: e.message }),
                             })
                         }
                     >

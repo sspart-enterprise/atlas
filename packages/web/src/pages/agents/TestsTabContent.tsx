@@ -334,7 +334,7 @@ function Qualification({
                                     projectId ? { project_id: projectId, repo_id: repoId || null } : { sandbox: true },
                                     {
                                         onSuccess: () => toast.show({ message: `${q.fixtures} tests started` }),
-                                        onError: (e) => toast.show({ message: (e as Error).message }),
+                                        onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
                                     },
                                 )
                             }>
@@ -482,7 +482,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
             },
             {
                 onSuccess: () => toast.show({ message: samples > 1 ? `${samples} runs started` : 'Test started' }),
-                onError: (e) => toast.show({ message: (e as Error).message }),
+                onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
             },
         );
     };

@@ -56,7 +56,7 @@ async function cleanup(request: APIRequestContext) {
 
 test.afterAll(async ({ request }) => cleanup(request));
 
-const tile = (page: Page, label: string | RegExp) => page.locator('.MuiPaper-root').filter({ has: page.getByTitle(label) });
+const tile = (page: Page, label: string | RegExp) => page.locator('.MuiPaper-root').filter({ has: page.getByText(label, { exact: true }) });
 const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
 const toast = (page: Page, text: string | RegExp) => page.getByText(text).first();
 

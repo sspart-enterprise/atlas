@@ -134,7 +134,7 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
                             { testId: fixture.id },
                             {
                                 onSuccess: () => toast.show({ message: 'Eval started' }),
-                                onError: (e) => toast.show({ message: (e as Error).message }),
+                                onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
                             },
                         )
                     }>

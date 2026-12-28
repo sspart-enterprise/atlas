@@ -78,7 +78,7 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: 'Source deleted' });
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not delete the source') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not delete the source') });
         }
         setRemoving(null);
     }
@@ -87,7 +87,7 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
         try {
             await clearKey.mutateAsync();
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not disconnect Linear') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not disconnect Linear') });
         }
         setDisconnecting(false);
     }
@@ -99,7 +99,7 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 message: `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}, ${r.comments_posted} comment(s) out.`,
             });
         } catch (e) {
-            toast.show({ message: errText(e, 'Sync failed') });
+            toast.show({ tone: 'error', message: errText(e, 'Sync failed') });
         }
     }
 

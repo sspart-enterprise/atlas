@@ -57,7 +57,7 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
         try {
             done?.(await fn());
         } catch (e) {
-            toast.show({ message: e instanceof Error ? e.message : 'Something went wrong' });
+            toast.show({ tone: 'error', message: e instanceof Error ? e.message : 'Something went wrong' });
         } finally {
             setBusy(null);
         }

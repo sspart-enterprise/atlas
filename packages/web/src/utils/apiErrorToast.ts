@@ -1,5 +1,6 @@
 import type { IFailureHint } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
+import type { Toast } from '../hooks/useToast.js';
 
 /** The `details.hint` an API error carries (no_runner, runner_offline, over budget; ADR 0049), else null. */
 export function hintOf(err: unknown): IFailureHint | null {
@@ -16,11 +17,12 @@ export function toastFromError(
     err: unknown,
     navigate: (to: string) => void,
     title = 'Something went wrong',
-): { message: string; detail?: string; action?: { label: string; onClick: () => void } } {
+): Toast {
     const hint = hintOf(err);
-    if (!hint) return { message: title, detail: err instanceof Error ? err.message : String(err) };
+    if (!hint) return { tone: 'error', message: title, detail: err instanceof Error ? err.message : String(err) };
     const link = hint.link;
     return {
+        tone: 'error',
         message: hint.message,
         detail: hint.command ? `${hint.fix} Run: ${hint.command}` : hint.fix,
         ...(link ? { action: { label: link.label, onClick: () => navigate(link.href) } } : {}),

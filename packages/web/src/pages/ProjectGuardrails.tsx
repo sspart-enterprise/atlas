@@ -214,7 +214,7 @@ function RuleDialog({
             }
             onClose();
         } catch (err) {
-            toast.show({ message: (err as Error).message });
+            toast.show({ tone: 'error', message: (err as Error).message });
         }
     }
 

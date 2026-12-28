@@ -54,7 +54,7 @@ test.describe('Admin → Budgets', () => {
         const card = page.getByRole('region', { name, exact: true });
         await card.getByRole('button', { name: 'Start now' }).click();
         // The toast carries the API's refusal; the queue card's wait reason is the same sentence without the advice.
-        await expect(page.getByText(/^Over budget: the organisation's monthly budget is used up\. New work starts next month/)).toBeVisible();
+        await expect(page.getByText(/Over budget: the organisation's monthly budget is used up\. New work starts next month/)).toBeVisible();
 
         await goto(page, '/admin/budgets');
         await rowMenu(page.getByRole('table', { name: 'Budgets' }).getByRole('row', { name: /Organisation/ }), 'Remove');

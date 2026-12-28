@@ -59,11 +59,11 @@ test.describe('Admin → Org settings', () => {
         expect(one(`SELECT scheduling_timezone FROM org_settings WHERE id = 1`)).toBe('UTC');
     });
 
-    test('the mobile More sheet lists it for an org admin', async ({ page }) => {
+    test('the phone menu lists it for an org admin', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await goto(page, '/');
-        await page.getByText('More', { exact: true }).first().click();
-        await page.getByText('Admin', { exact: true }).click();
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Admin' }).click();
         await expect(page).toHaveURL(/\/admin\/org$/);
         await expect(page.getByLabel(/Organisation name/)).toBeVisible();
     });
