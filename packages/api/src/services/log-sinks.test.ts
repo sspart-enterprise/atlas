@@ -31,9 +31,10 @@ async function session(): Promise<pg.Client> {
 }
 
 /** Waits until some backend is waiting on a lock of `mode` on `table`; returns its pid. */
+// pg_locks covers the whole server: without the database filter this can cancel another worker's query.
 async function waiter(table: string, mode?: string): Promise<number> {
     for (let i = 0; i < 200; i++) {
-        const r = await sql<{ pid: number }>`SELECT l.pid FROM pg_locks l LEFT JOIN pg_class c ON c.oid = l.relation
+        const r = await sql<{ pid: number }>`SELECT l.pid FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid AND a.datname = current_database() LEFT JOIN pg_class c ON c.oid = l.relation
             WHERE NOT l.granted AND (c.relname = ${table} OR l.locktype IN ('transactionid', 'tuple')) ${mode ? sql`AND l.mode = ${mode}` : sql``}
             LIMIT 1`.execute(testDb);
         if (r.rows[0]) return r.rows[0].pid;
@@ -272,7 +273,7 @@ describe('locks (fix round I1–I3)', () => {
         ]);
         await b.query('COMMIT');
         expect(done).toBe('updated');
-        const forUpdate = await sql<{ n: string }>`SELECT count(*) AS n FROM pg_locks WHERE mode = 'RowShareLock' AND relation = 'log_sinks'::regclass`.execute(testDb);
+        const forUpdate = await sql<{ n: string }>`SELECT count(*) AS n FROM pg_locks WHERE mode = 'RowShareLock' AND relation = 'log_sinks'::regclass AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`.execute(testDb);
         expect(Number(forUpdate.rows[0]?.n)).toBe(0);
     });
 

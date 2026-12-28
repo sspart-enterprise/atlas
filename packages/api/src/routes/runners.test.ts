@@ -258,7 +258,7 @@ describe('shared runners', () => {
             await trx.insertInto('runners').values({ id: 'rival', user_id: null, name: 'build-01', token_hash: 'h-rival' }).execute();
             const pending = approve(cookie, code.user_code, true, shared()).then((r) => (res = r));
             await until(async () => {
-                const { rows } = await sql<{ n: number }>`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'insert into "runners"%'`.execute(testDb);
+                const { rows } = await sql<{ n: number }>`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike 'insert into "runners"%'`.execute(testDb);
                 return rows[0]!.n > 0;
             }, 'the approval to wait on the rival row');
             void pending;
