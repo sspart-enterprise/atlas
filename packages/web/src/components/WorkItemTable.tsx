@@ -1,47 +1,22 @@
-import { memo, useCallback, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import type { IssueStatus, IssueType, SubTaskStatus } from '@atlas/shared';
-import { StatusChip } from './StatusChip.js';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
+import type { SspartColumn, SspartRowAction } from '@sspart/ui/table';
+import type { AgentSummary } from '../api/types.js';
+import { useIsMobile } from '../hooks/useIsMobile.js';
+import { relativeTime } from '../utils/time.js';
+import { itemPath } from '../utils/itemPath.js';
 import { AgentChip } from './AgentChip.js';
 import { KindIcon } from './KindIcon.js';
+import { LazyTable } from './LazyTable.js';
 import { LiveDot } from './LiveDot.js';
-import { SortableHeader, type SortDir } from './filterPrimitives.js';
-import { COLOR } from '../theme/colors.js';
-import { useIsMobile } from '../hooks/useIsMobile.js';
-import { MobileWorkItemList } from './MobileWorkItemList.js';
-import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
-import type { AgentSummary } from '../api/types.js';
-import { SspartBadge } from '@sspart/ui/data';
-import { SspartText, SspartPressable } from '@sspart/ui/layout';
+import { RowLink } from './RouterLink.js';
+import { StatusChip } from './StatusChip.js';
 
-// Fixed column widths so virtualised rows (which fall outside the parent
-// grid context) align with the header. The previous design used
-// `gridTemplateColumns: subgrid` to share `auto` tracks across the header
-// and body, but virtualisation requires absolutely-positioned rows that
-// cannot participate in the parent grid.
-function buildGridTemplate(showLiveDot: boolean, hasAction: boolean): string {
-    const cols: string[] = [];
-    if (showLiveDot) cols.push('24px');
-    cols.push('88px'); // ID
-    cols.push('1fr'); // Title
-    cols.push('140px'); // Reporter — bumped from 110px; longer agent
-    cols.push('140px'); // Assignee — labels (e.g. "Architect Reviewer ·
-    cols.push('100px'); // Status   — Software Architect") were overflowing
-    cols.push('80px'); // Updated  — into the Status column.
-    if (hasAction) cols.push('32px');
-    return cols.join(' ');
-}
-
-const ROW_HEIGHT_PX = 56;
-const VIRTUALIZE_THRESHOLD = 60;
-
-const HEADER_SX = {
-    fontSize: 11,
-    fontWeight: 600,
-    color: COLOR.text.secondary
-};
-
-export type WorkItemSortKey = 'id' | 'title' | 'updated' | 'status';
+const PAGE_SIZE = 50;
 
 export interface WorkItemTableRow {
     id: string;
@@ -53,269 +28,19 @@ export interface WorkItemTableRow {
     reporter_agent_id: string | null;
     updated_at: string;
     labels?: string[] | undefined;
-    // When true, this row is rendered as a child of the previous top-level row
-    // (sub-task under a task): indented with a horizontal connector line and
-    // a slightly tinted background.
-    isChild?: boolean;
-}
-
-interface SortSpec {
-    current: WorkItemSortKey;
-    dir: SortDir;
-    onChange: (k: WorkItemSortKey) => void;
-    sortable: ReadonlySet<WorkItemSortKey>;
 }
 
 interface Props {
-    title?: string;
+    title: string;
     rows: WorkItemTableRow[];
     agentsById: Map<string, AgentSummary>;
     ownerName: string;
     ownerAccent: string;
-    onRowClick: (row: WorkItemTableRow) => void;
-    formatRelative: (iso: string) => string;
-    emptyMessage?: string | undefined;
     headerRight?: ReactNode;
-    rowAction?: (row: WorkItemTableRow) => ReactNode;
-    showLiveDot?: boolean;
-    sort?: SortSpec;
-    /** Render nothing when `rows.length === 0`. Used on detail pages where
-     *  the parent's `+` menu provides the add path, so an empty
-     *  sub-items / blocked-by / relates-to section just adds noise. */
+    /** Desktop only: a phone card is one button, and a button can't hold another. */
+    rowActions?: ((row: WorkItemTableRow) => readonly SspartRowAction[]) | undefined;
+    /** Render nothing when there are no rows: the page's `+` menu is the add path. */
     hideWhenEmpty?: boolean;
-}
-
-// Memo'd row — only re-renders when its own props change. Parent re-renders
-// (sort change, sibling state, SSE invalidation of an unrelated query) no
-// longer reconcile every row's children.
-interface WorkItemRowProps {
-    row: WorkItemTableRow;
-    reporter: AgentSummary | null;
-    assignee: AgentSummary | null;
-    ownerName: string;
-    ownerAccent: string;
-    showLiveDot: boolean;
-    rowAction: ((row: WorkItemTableRow) => ReactNode) | undefined;
-    onClick: (row: WorkItemTableRow) => void;
-    formatRelative: (iso: string) => string;
-    gridTemplate: string;
-    // When set, absolutely positions the row at the given `translateY` for
-    // the window-virtualiser. Omitted for non-virtualised render paths.
-    /** Set in a virtualised body: the row's Y offset. A number, not a style
-     *  object, so the memo holds while the list scrolls. */
-    offsetY?: number | undefined;
-}
-
-const WorkItemRow = memo(function WorkItemRow({
-    row,
-    reporter,
-    assignee,
-    ownerName,
-    ownerAccent,
-    showLiveDot,
-    rowAction,
-    onClick,
-    formatRelative,
-    gridTemplate,
-    offsetY,
-}: WorkItemRowProps) {
-    const isLive = row.status === 'in_progress';
-    const isChild = row.isChild === true;
-    // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too.
-    return (
-        <SspartPressable
-            component="div"
-            disableRipple
-            onClick={() => onClick(row)}
-            style={
-                offsetY === undefined
-                    ? undefined
-                    : {
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          transform: `translateY(${offsetY}px)`,
-                      }
-            }
-            sx={{
-                display: 'grid',
-                gridTemplateColumns: gridTemplate,
-                columnGap: 1.5,
-                alignItems: 'center',
-                px: 2.5,
-                height: ROW_HEIGHT_PX,
-                borderBottom: `1px solid ${COLOR.border.base}`,
-                cursor: 'pointer',
-                background: isChild ? 'rgba(46,46,46,.015)' : COLOR.bg.elevated,
-                transition: 'background 120ms ease',
-                width: '100%',
-                textAlign: 'left',
-                '&:hover, &.Mui-focusVisible': { background: COLOR.neutral.bg },
-            }}
-        >
-            {showLiveDot ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {isLive && <LiveDot />}
-                </Box>
-            ) : null}
-
-            <SspartText variant='caption' tone='secondary' mono as='p'>
-                {row.shortId}
-            </SspartText>
-
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    minWidth: 0,
-                    pl: isChild ? 2 : 0,
-                }}
-            >
-                {isChild && (
-                    <Box
-                        component="span"
-                        sx={{
-                            width: 12,
-                            height: 1,
-                            background: COLOR.neutral.bg,
-                            flexShrink: 0,
-                        }}
-                    />
-                )}
-                <KindIcon kind={row.kind} size={14} />
-                <SspartText weight={500} truncate>
-                    {row.title}
-                </SspartText>
-                {row.labels?.map((l) => (
-                    <Box
-                        key={l}
-                        sx={{
-                            flexShrink: 0
-                        }}>
-                        <SspartBadge variant='outline'>{l}</SspartBadge>
-                    </Box>
-                ))}
-            </Box>
-
-            <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
-                {reporter ? (
-                    <AgentChip agent={reporter} size="sm" layout="stacked" />
-                ) : (
-                    <AgentChip
-                        agent={{ name: ownerName, accent_color: ownerAccent }}
-                        size="sm"
-                        layout="stacked"
-                    />
-                )}
-            </Box>
-
-            <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
-                {assignee ? (
-                    <AgentChip agent={assignee} size="sm" layout="stacked" />
-                ) : (
-                    <AgentChip
-                        agent={{ name: ownerName, accent_color: ownerAccent }}
-                        size="sm"
-                        layout="stacked"
-                    />
-                )}
-            </Box>
-
-            <Box>
-                <StatusChip status={row.status} size="sm" />
-            </Box>
-
-            <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
-                {formatRelative(row.updated_at)}
-            </SspartText>
-
-            {rowAction ? (
-                <Box
-                    sx={{ display: 'flex', justifyContent: 'flex-end' }}
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    {rowAction(row)}
-                </Box>
-            ) : null}
-        </SspartPressable>
-    );
-});
-
-// Virtualised body — used only when rows.length >= VIRTUALIZE_THRESHOLD.
-// Renders only the rows currently in view (+ overscan), positioned absolutely
-// inside a tall placeholder element. Keeps the page as the scroll container
-// so the rest of the page chrome is unaffected.
-interface VirtualBodyProps {
-    rows: WorkItemTableRow[];
-    agentsById: Map<string, AgentSummary>;
-    ownerName: string;
-    ownerAccent: string;
-    showLiveDot: boolean;
-    rowAction: ((row: WorkItemTableRow) => ReactNode) | undefined;
-    onRowClick: (row: WorkItemTableRow) => void;
-    formatRelative: (iso: string) => string;
-    gridTemplate: string;
-}
-
-function VirtualBody({
-    rows,
-    agentsById,
-    ownerName,
-    ownerAccent,
-    showLiveDot,
-    rowAction,
-    onRowClick,
-    formatRelative,
-    gridTemplate,
-}: VirtualBodyProps) {
-    const { parentRef, virtualizer, scrollMargin } = useShellVirtualizer(
-        rows.length,
-        ROW_HEIGHT_PX
-    );
-
-    const items = virtualizer.getVirtualItems();
-    const totalHeight = virtualizer.getTotalSize();
-
-    return (
-        <Box
-            ref={parentRef}
-            sx={{
-                position: 'relative',
-                height: totalHeight,
-                width: '100%',
-            }}
-        >
-            {items.map((vi) => {
-                const row = rows[vi.index];
-                /* v8 ignore next -- the virtualizer only ever yields indices within [0, count), so rows[vi.index] is always defined; defensive guard against a future virtualizer version changing that invariant. */
-                if (!row) return null;
-                const reporter = row.reporter_agent_id
-                    ? (agentsById.get(row.reporter_agent_id) ?? null)
-                    : null;
-                const assignee = row.assignee_agent_id
-                    ? (agentsById.get(row.assignee_agent_id) ?? null)
-                    : null;
-                return (
-                    <WorkItemRow
-                        key={`${row.kind}-${row.id}`}
-                        row={row}
-                        reporter={reporter}
-                        assignee={assignee}
-                        ownerName={ownerName}
-                        ownerAccent={ownerAccent}
-                        showLiveDot={showLiveDot}
-                        rowAction={rowAction}
-                        onClick={onRowClick}
-                        formatRelative={formatRelative}
-                        gridTemplate={gridTemplate}
-                        offsetY={vi.start - scrollMargin}
-                    />
-                );
-            })}
-        </Box>
-    );
 }
 
 export function WorkItemTable({
@@ -324,165 +49,133 @@ export function WorkItemTable({
     agentsById,
     ownerName,
     ownerAccent,
-    onRowClick,
-    formatRelative,
-    emptyMessage,
     headerRight,
-    rowAction,
-    showLiveDot,
-    sort,
+    rowActions,
     hideWhenEmpty,
 }: Props) {
+    const navigate = useNavigate();
     const isMobile = useIsMobile();
-    const gridTemplate = buildGridTemplate(showLiveDot === true, rowAction !== undefined);
+    const [wanted, setPage] = useState(1);
+    const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
 
-    // Stable click handler so memo'd rows bail across parent re-renders.
-    // Hooks must run before any early return, otherwise the hook count
-    // changes when `hideWhenEmpty` flips from "empty → null" to "non-empty →
-    // table" (e.g. after a link is added) and React aborts the page.
-    const handleRowClick = useCallback((row: WorkItemTableRow) => onRowClick(row), [onRowClick]);
+    const columns = useMemo((): SspartColumn<WorkItemTableRow>[] => {
+        const person = (id: string | null) =>
+            agentsById.get(id ?? '') ?? { name: ownerName, accent_color: ownerAccent };
+        return [
+            {
+                field: 'shortId',
+                header: 'ID',
+                width: 100,
+                mobile: 'meta',
+                render: (row) => (
+                    <SspartText variant="caption" tone="secondary" mono>
+                        {row.shortId}
+                    </SspartText>
+                ),
+            },
+            {
+                field: 'kind',
+                header: '',
+                desktop: false,
+                mobile: 'leading',
+                render: (row) => <KindIcon kind={row.kind} size={18} />,
+            },
+            {
+                field: 'title',
+                header: 'Item',
+                minWidth: 220,
+                mobile: 'title',
+                render: (row) => (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                        <KindIcon kind={row.kind} size={14} />
+                        <SspartText truncate sx={{ minWidth: 0 }}>
+                            <RowLink href={itemPath(row.kind, row.id)}>{row.title}</RowLink>
+                        </SspartText>
+                        {row.labels?.map((l) => (
+                            <Box key={l} sx={{ flexShrink: 0 }}>
+                                <SspartBadge variant="outline">{l}</SspartBadge>
+                            </Box>
+                        ))}
+                    </Box>
+                ),
+                // No link: the whole card is the button.
+                renderMobile: (row) => (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <span>{row.title}</span>
+                        {row.status === 'in_progress' && <LiveDot size={8} />}
+                    </Box>
+                ),
+            },
+            {
+                field: 'reporter',
+                header: 'Reporter',
+                width: 140,
+                mobile: 'hidden',
+                render: (row) => <AgentChip agent={person(row.reporter_agent_id)} size="sm" layout="stacked" />,
+            },
+            {
+                field: 'assignee',
+                header: 'Assignee',
+                width: 140,
+                mobile: 'meta',
+                render: (row) => <AgentChip agent={person(row.assignee_agent_id)} size="sm" layout="stacked" />,
+                renderMobile: (row) => <AgentChip agent={person(row.assignee_agent_id)} size="xs" showName={false} />,
+            },
+            {
+                field: 'status',
+                header: 'Status',
+                width: 130,
+                mobile: 'value',
+                render: (row) => <StatusChip status={row.status} size="sm" />,
+            },
+            {
+                field: 'updated_at',
+                header: 'Updated',
+                width: 100,
+                align: 'right',
+                mobile: 'hidden',
+                render: (row) => (
+                    <SspartText variant="caption" tone="secondary" mono>
+                        {relativeTime(row.updated_at)}
+                    </SspartText>
+                ),
+            },
+        ];
+    }, [agentsById, ownerName, ownerAccent]);
 
-    if (hideWhenEmpty === true && rows.length === 0) return null;
-
-    if (isMobile) {
-        return (
-            <MobileWorkItemList
-                {...(title !== undefined ? { title } : {})}
-                rows={rows}
-                agentsById={agentsById}
-                ownerName={ownerName}
-                ownerAccent={ownerAccent}
-                onRowClick={onRowClick}
-                emptyMessage={emptyMessage}
-                headerRight={headerRight}
-            />
-        );
-    }
-
-    function renderHeader(key: WorkItemSortKey, label: string, align?: 'left' | 'right') {
-        if (sort && sort.sortable.has(key)) {
-            return (
-                <SortableHeader<WorkItemSortKey>
-                    label={label}
-                    sortKey={key}
-                    current={sort.current}
-                    dir={sort.dir}
-                    onChange={sort.onChange}
-                    align={align}
-                />
-            );
-        }
-        return (
-            <SspartText sx={{
-                ...HEADER_SX,
-                textAlign: align ?? 'left'
-            }}>{label}</SspartText>
-        );
-    }
-
-    const shouldVirtualize = rows.length >= VIRTUALIZE_THRESHOLD;
+    if (hideWhenEmpty && rows.length === 0) return null;
 
     return (
-        <Box
-            sx={{
-                background: COLOR.bg.elevated,
-                border: `1px solid ${COLOR.border.base}`,
-                borderRadius: '12px',
-                overflow: 'hidden',
-            }}
-        >
-            {title !== undefined && (
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        px: 2.5,
-                        py: 1.5,
-                        borderBottom: `1px solid ${COLOR.border.base}`,
-                    }}
-                >
-                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
-                        {title}
-                    </SspartText>
-                    <SspartText variant='caption' tone='secondary' mono as='p'>
-                        · {rows.length}
-                    </SspartText>
-                    {headerRight ? <Box sx={{ ml: 'auto' }}>{headerRight}</Box> : null}
-                </Box>
-            )}
-
-            <Box sx={{ overflowX: 'auto' }}>
-                <Box sx={{ minWidth: showLiveDot ? 880 : 800 }}>
-                    {/* Header row — fixed widths matching the body rows. */}
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: gridTemplate,
-                            columnGap: 1.5,
-                            alignItems: 'center',
-                            px: 2.5,
-                            py: 1.25,
-                            background: COLOR.neutral.bg,
-                            borderBottom: `1px solid ${COLOR.border.base}`,
-                        }}
-                    >
-                        {showLiveDot ? <Box /> : null}
-                        {renderHeader('id', 'ID')}
-                        {renderHeader('title', 'Item')}
-                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
-                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
-                        {renderHeader('status', 'Status')}
-                        {renderHeader('updated', 'Updated', 'right')}
-                        {rowAction ? <Box /> : null}
-                    </Box>
-
-                    {rows.length === 0 ? (
-                        <Box sx={{ py: 7, textAlign: 'center' }}>
-                            <SspartText variant='body3' tone='secondary'>
-                                {emptyMessage ??
-                                    (title ? `No ${title.toLowerCase()} yet.` : 'No items.')}
-                            </SspartText>
-                        </Box>
-                    ) : shouldVirtualize ? (
-                        <VirtualBody
-                            rows={rows}
-                            agentsById={agentsById}
-                            ownerName={ownerName}
-                            ownerAccent={ownerAccent}
-                            showLiveDot={showLiveDot === true}
-                            rowAction={rowAction}
-                            onRowClick={handleRowClick}
-                            formatRelative={formatRelative}
-                            gridTemplate={gridTemplate}
-                        />
-                    ) : (
-                        rows.map((row) => {
-                            const reporter = row.reporter_agent_id
-                                ? (agentsById.get(row.reporter_agent_id) ?? null)
-                                : null;
-                            const assignee = row.assignee_agent_id
-                                ? (agentsById.get(row.assignee_agent_id) ?? null)
-                                : null;
-                            return (
-                                <WorkItemRow
-                                    key={`${row.kind}-${row.id}`}
-                                    row={row}
-                                    reporter={reporter}
-                                    assignee={assignee}
-                                    ownerName={ownerName}
-                                    ownerAccent={ownerAccent}
-                                    showLiveDot={showLiveDot === true}
-                                    rowAction={rowAction}
-                                    onClick={handleRowClick}
-                                    formatRelative={formatRelative}
-                                    gridTemplate={gridTemplate}
-                                />
-                            );
-                        })
-                    )}
-                </Box>
+        <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, pb: 1 }}>
+                <SspartText variant="caption2" tone="secondary" weight={600} as="p">
+                    {title}
+                </SspartText>
+                <SspartText variant="caption" tone="secondary" mono as="p">
+                    · {rows.length}
+                </SspartText>
+                {headerRight ? <Box sx={{ ml: 'auto' }}>{headerRight}</Box> : null}
             </Box>
+            <LazyTable
+                label={title}
+                radius="md"
+                ribbon={false}
+                sortable={false}
+                variant={rows.length > PAGE_SIZE ? 'paginated' : 'plain'}
+                rows={rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+                rowCount={rows.length}
+                pageSize={PAGE_SIZE}
+                page={page}
+                onPageChange={setPage}
+                columns={columns}
+                getRowId={(row) => `${row.kind}-${row.id}`}
+                rowHeight={56}
+                forceMobile={isMobile}
+                cardWrap
+                {...(rowActions && !isMobile ? { rowActions } : {})}
+                onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
+                empty={{ titleAs: 'p', title: `No ${title.toLowerCase()} yet.` }}
+            />
         </Box>
     );
 }

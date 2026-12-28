@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
     useInfiniteQuery,
     useMutation,
@@ -29,8 +30,10 @@ export function useUsers() {
 /** id → the person's name and accent colour, for owner chips. */
 export function useUserChips(): (id: string | null | undefined) => { name: string; accent_color: string } | null {
     const { data } = useUsers();
-    const byId = new Map((data ?? []).map((u: IUser) => [u.id, { name: u.display_name, accent_color: u.accent_color }]));
-    return (id) => (id ? (byId.get(id) ?? null) : null);
+    return useMemo(() => {
+        const byId = new Map((data ?? []).map((u: IUser) => [u.id, { name: u.display_name, accent_color: u.accent_color }]));
+        return (id) => (id ? (byId.get(id) ?? null) : null);
+    }, [data]);
 }
 
 /** id → display name, for "who did it" in activity and owner chips. */

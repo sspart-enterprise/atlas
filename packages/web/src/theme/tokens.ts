@@ -36,12 +36,6 @@ export const MOTION_EASING = {
     accelerate: 'cubic-bezier(0.4, 0, 1, 1)',
 } as const;
 
-export const TOUCH = {
-    rowMin: 56,
-    iconButton: 40,
-    cta: 44,
-} as const;
-
 export const MOBILE_SHELL = {
     bottomNavHeight: 56,
     fabBottomOffset: 80,

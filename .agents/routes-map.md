@@ -152,7 +152,7 @@ Below the `md` breakpoint (`<900px`, via `useIsMobile()` in `packages/web/src/ho
 - A bottom bar holds four destinations: **Dashboard** (`/`), **Tasks** (`/tasks`, also active on `/sub-tasks/:id`), **Queue** (`/queue`) and **Notifications** (`/notifications`).
 - The Shortcuts button hides below `md` (no keyboard on touch devices).
 - List pages (Projects, Tasks, Agents, Credentials) hide their top-right "+ New X" button on mobile and mount a `PageFab` instead, positioned above the bottom nav (`bottom: calc(80px + env(safe-area-inset-bottom))`).
-- Tables (`WorkItemTable`, `TaskTable`) render as 2-line list rows (`MobileWorkItemList` / `MobileTaskList`) below `md`.
+- Tables (`WorkItemTable`, `TaskTable`) draw a card per row below `md`, from the same columns.
 - Filter-chip rows on Projects, Tasks, Agents scroll horizontally with no wrap on mobile.
 - Dialog-based modals stay centered on every breakpoint and self-constrain via `PaperProps.sx` (`m: { xs: 2, sm: 4 }` + `maxHeight: 'calc(100% - 32px/64px)'`). `fullScreen={isMobile}` was removed across the modal surface (`ConfirmDeleteModal`, `Confirm*`, `RenameProjectModal`, `NewProjectModal`, `DeleteProjectModal`, `RecloneProjectModal`, `DuplicateAgentModal`, `ProjectEnvSecretsModal`, `ResetWorkspaceModal`, `ShortcutsDialog`, the Handoffs inline delete confirm) because the edge-to-edge mobile sheet broke visual continuity with the parent UI and made small confirms look like separate pages.
 - Sticky bottom action bars (Guardrails Save bar, TaskNew Draft/Submit footer) sit above the bottom nav via `bottom: calc(56px + env(safe-area-inset-bottom))`.

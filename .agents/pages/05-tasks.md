@@ -8,13 +8,13 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 ## States
 - **Loading**: skeleton rows (`Tasks.tsx:216`)
 - **No projects**: `projects.length === 0` → `EmptyState` "No projects yet" / "Tasks belong to a project. Admins add projects; members join one." with one action: org admins **New project** (lazy `NewProjectModal`), members **Projects** → `/projects`
-- **Empty filter result**: `TaskTable` shows "No tasks match this view." (`TaskTable.tsx:459`)
+- **Empty filter result**: `TaskTable` shows "No tasks match this view." 
 - **Populated**: `TaskTable` (`Tasks.tsx:297`) or `WorkItemKanban` (`Tasks.tsx:259`)
 
 ## UI elements
-- **Test tag** — a row made by an agent test run (`is_test`) shows a small `TEST` pill (science icon, tooltip "Created by an agent test run") after the title, in the table and the mobile list. Test items are listed, not hidden (migration 002).
+- **Test tag** — a row made by an agent test run (`is_test`) shows a small `TEST` pill (science icon, tooltip "Created by an agent test run") after the title, in the table and on the phone cards. Test items are listed, not hidden (migration 002).
 
-- **Bulk queue** (table view, desktop only) — `TaskTable` gets a leading checkbox column (`aria-label="Select <id>"`; it sits beside the row's button, not inside it, so a click does not open the row and axe's nested-interactive stays clean) on draft and ready rows where the caller can write (dispatch runs only those; the API refuses the rest per id). With one or more selected, a `role="region"` "Bulk actions" bar sits above the table: `N selected` (mono) · **Workflow** select (the `input_kind === 'item'` workflows that are global or the selection's project's) · **Queue** (disabled until a workflow is picked, and while pending) · **Clear**. Selection spanning projects shows `Select Tasks from one project to queue them together.` and no picker (the picker lists one project's workflows). Toast: all queued → `Queued N Tasks for <workflow name>` and the selection clears; some failed → `Queued N of M. <first failed id>: <its error>` and only the failed ids stay selected. Draft Tasks become Ready (as `PUT /api/items/:id/workflow` does).
+- **Bulk queue** (table view, desktop only) — `TaskTable` gets a leading **Select** checkbox column (`aria-label="Select <id>"`; a click on it does not open the row) on draft and ready rows where the caller can write (dispatch runs only those; the API refuses the rest per id). With one or more selected, a `role="region"` "Bulk actions" bar sits above the table: `N selected` (mono) · **Workflow** select (the `input_kind === 'item'` workflows that are global or the selection's project's) · **Queue** (disabled until a workflow is picked, and while pending) · **Clear**. Selection spanning projects shows `Select Tasks from one project to queue them together.` and no picker (the picker lists one project's workflows). Toast: all queued → `Queued N Tasks for <workflow name>` and the selection clears; some failed → `Queued N of M. <first failed id>: <its error>` and only the failed ids stay selected. Draft Tasks become Ready (as `PUT /api/items/:id/workflow` does).
 
 **Header**
 - "Tasks" title + subtitle: `N tasks` · project name (when `?project=`) · `M ready` — both counts are of the rows listed, so they follow every filter and search (no longer `GET /api/tasks/stats`, which counted archived Tasks and ignored filters)
@@ -28,8 +28,8 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - State lives in the URL (`?project` by name — an id also works, `?status`, `?filter`, `?q`)
 
 **TaskTable**
-- Columns: ID, Task, Sub-tasks (`sub_task_count`), Reporter, Assignee, Status, Updated; ID / Task / Updated sortable. A human Reporter / Assignee chip names the row's Task owner (`owner_user_id` via `useUserNames`, falling back to the viewer), not the viewer, in `TaskTable` and `MobileTaskList`, because an admin's list holds other people's Tasks (ADR 0058)
-- Row click (or Enter / Space on the focused row) → `/tasks/:id`; sort headers are buttons named "Sort by X" / "X, sorted ascending|descending"; client-side pagination footer (default 20 rows; **First / Previous / Next / Last page** buttons). **Rows: All** with 60+ rows virtualises against the app shell's scroller (`useShellVirtualizer`); until 2026-09-28 it listened to `window`, which never scrolls here, and everything past the first screen was blank.
+- Columns: ID, Task, Sub-tasks (`sub_task_count`), Reporter, Assignee, Status, Updated; ID / Task / Updated sortable. A human Reporter / Assignee chip names the row's Task owner (`owner_user_id` via `useUserNames`, falling back to the viewer), not the viewer, because an admin's list holds other people's Tasks (ADR 0058)
+- `SspartTable` through `LazyTable` (ADR 0063). Row click → `/tasks/:id`; the title is a link, for the keyboard. Sort by clicking a header (up, down, then off). 20 / 50 / 100 rows a page; the footer (`PageFooter`: "Showing 1–20 of 45", **Rows**, page buttons) shows past 20 rows.
 
 **Kanban view**
 - `WorkItemKanban`, one column per status; card = kind icon + Task id, title, assignee chip, live dot while `in_progress`
@@ -37,7 +37,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - Card click (or Enter / Space on the focused card) → `/tasks/:id`. A refused move shows **one** toast from `useTransitionTask` (the closure-rule toast, the "Close them too" offer, or "Couldn't move <id>" with the API's reason).
 - A column draws its first 50 cards; **Show N more · M hidden** adds 100 at a time (the header count is the full total). A 2,000-Task kanban used to draw every card — 24k DOM nodes.
 
-**Mobile** — `PageFab` "New task" replaces the header button and the Kanban toggle is dropped. The table renders as `MobileTaskList`, in the table's sort order.
+**Mobile** — `PageFab` "New task" replaces the header button and the Kanban toggle is dropped. The table draws a card per Task from the same columns (title, ID, assignee, project, status), newest update first, with the same paging. No checkboxes.
 
 ## Why these affordances exist
 - **Global New Task** — the project is picked inside the form, so the Owner doesn't have to open a project first.

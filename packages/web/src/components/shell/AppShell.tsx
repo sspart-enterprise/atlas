@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SspartAppShell, type ShellNavGroup } from '@sspart/ui/shell';
 import { SspartStack, SspartText } from '@sspart/ui/layout';
@@ -192,11 +192,9 @@ function Title() {
 
 export function AppShell({
     onShortcutsOpen,
-    mainRef,
     children,
 }: {
     onShortcutsOpen: () => void;
-    mainRef?: Ref<HTMLElement>;
     children: ReactNode;
 }) {
     const navigate = useNavigate();
@@ -215,7 +213,6 @@ export function AppShell({
         <SspartAppShell
             fill
             flush
-            {...(mainRef ? { mainRef } : {})}
             collapsible
             collapsed={collapsed}
             onCollapsedChange={(next) => {

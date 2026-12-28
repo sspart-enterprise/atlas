@@ -53,7 +53,7 @@ import { COLOR } from '@/theme/colors';
 ```
 
 ### Component rules
-- Components come from `@sspart/ui/<entry>`: `SspartText`, `SspartStack`, `SspartCard`, `SspartButton`, `SspartTextField`, `SspartDialog`, `SspartSimpleTable`… From MUI, only `Box` and types; ESLint enforces it (ADR 0063).
+- Components come from `@sspart/ui/<entry>`: `SspartText`, `SspartStack`, `SspartCard`, `SspartButton`, `SspartTextField`, `SspartDialog`, `SspartSimpleTable`… A list that needs phone cards uses `SspartTable` through `components/LazyTable.tsx`, at most 100 rows a page (the data grid draws no more). From MUI, only `Box` and types; ESLint enforces it (ADR 0063).
 - Something generic that is missing goes into sspart-lib, not into `components/`.
 - No raw `<div>`, `<span>`, `<p>` — use `<Box component="div">` only when the library has no equivalent
 - Icons are `<SspartIcon name="…" />` from `@sspart/ui/icon`; buttons are `SspartButton` and `SspartIconButton`. An icon name that comes from data (agent glyph, rule icon) goes through `iconFor(name)` in `src/theme/icons.ts`; add new stored names there.
@@ -160,7 +160,7 @@ Do not invent a new subtitle shape (no status pills, no bold-keyword paragraphs 
 
 - `useAgents()` returns agents **without** `prompt_md`; use `useAgentsWithPrompts()` only where the prompt is read (Agents page, Search). Type list props as `AgentSummary` (`api/types.ts`) so either fits.
 - Tabs other than the default, and dialogs, load lazily (`lazyNamed` / `React.lazy` + `Suspense`); render dialogs only while open.
-- A list that can grow with the workspace renders a page at a time on phones (`components/ShowMore.tsx`) or virtualises (`useShellVirtualizer`).
+- A list that can grow with the workspace renders a page at a time on phones (`components/ShowMore.tsx`) or uses `PageFooter`.
 - Don't fetch for a closed dialog: pass `enabled` (e.g. `useIssues({ ..., enabled: open })`).
 - `pnpm -F @atlas/web bundle:check` prices every route's first visit; keep a route under 290 KB gz unless it is listed with a reason in `scripts/check-bundle-budget.mjs`.
 - A form that validates with a shared zod schema (`schemas` chunk, ~31 KB gz) lives in a dialog loaded lazily, so a page that only opens it does not pay for zod on its first visit (Reminders, Workflows).

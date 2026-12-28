@@ -6,7 +6,6 @@ import {
     FilterPill,
     SearchPillTextField,
     DropdownChip,
-    SortableHeader,
 } from './filterPrimitives.js';
 
 describe('FilterPill', () => {
@@ -228,63 +227,5 @@ describe('SearchPillTextField — keyboard branches', () => {
         renderWithProviders(<SearchPillTextField value="" onChange={vi.fn()} label="Search" />);
         fireEvent.keyDown(window, { key: '/', ctrlKey: false, metaKey: false, altKey: true });
         expect(document.body).toBeTruthy();
-    });
-});
-
-describe('SortableHeader', () => {
-    it('renders label and fires onChange when clicked (active asc dir)', () => {
-        const onChange = vi.fn();
-        renderWithProviders(
-            <SortableHeader
-                label="Title"
-                sortKey="title"
-                current="title"
-                dir="asc"
-                onChange={onChange}
-            />
-        );
-        expect(screen.getByText('Title')).toBeInTheDocument();
-        fireEvent.click(screen.getByText('Title').parentElement!);
-        expect(onChange).toHaveBeenCalledWith('title');
-    });
-
-    it('renders with desc dir (active desc = arrow_drop_down icon)', () => {
-        renderWithProviders(
-            <SortableHeader
-                label="Updated"
-                sortKey="updated"
-                current="updated"
-                dir="desc"
-                onChange={vi.fn()}
-            />
-        );
-        expect(screen.getByText('Updated')).toBeInTheDocument();
-    });
-
-    it('renders as right-aligned when align="right"', () => {
-        renderWithProviders(
-            <SortableHeader
-                label="Updated"
-                sortKey="updated"
-                current={null}
-                dir="asc"
-                onChange={vi.fn()}
-                align="right"
-            />
-        );
-        expect(screen.getByText('Updated')).toBeInTheDocument();
-    });
-
-    it('renders without sort arrow when sortKey is null', () => {
-        renderWithProviders(
-            <SortableHeader
-                label="Reporter"
-                sortKey={null}
-                current={null}
-                dir="asc"
-                onChange={vi.fn()}
-            />
-        );
-        expect(screen.getByText('Reporter')).toBeInTheDocument();
     });
 });

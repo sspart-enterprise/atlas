@@ -1,28 +1,29 @@
-import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
-import Box from '@mui/material/Box';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ITaskListItem, IProject } from '@atlas/shared';
-import { StatusChip } from './StatusChip.js';
-import { ProjectTag } from './ProjectTag.js';
-import { AgentChip } from './AgentChip.js';
-import { LiveDot } from './LiveDot.js';
-import { COLOR } from '../theme/colors.js';
-import { useIsMobile } from '../hooks/useIsMobile.js';
-import { MobileTaskList } from './MobileTaskList.js';
-import { relativeTime } from '../utils/time.js';
-import { TestItemTag } from './TestItemTag.js';
-import { SortableHeader } from './filterPrimitives.js';
-import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
-import type { AgentSummary } from '../api/types.js';
-import { useUserChips } from '../hooks/useTeam.js';
-import { SspartIcon } from '@sspart/ui/icon';
+import Box from '@mui/material/Box';
+import type { IProject, ITaskListItem } from '@atlas/shared';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartCheckbox } from '@sspart/ui/checks';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartText } from '@sspart/ui/layout';
+import type { SspartListSort } from '@sspart/ui/ribbon';
+import type { SspartColumn } from '@sspart/ui/table';
+import type { AgentSummary } from '../api/types.js';
+import { useIsMobile } from '../hooks/useIsMobile.js';
+import { useUserChips } from '../hooks/useTeam.js';
+import { COLOR } from '../theme/colors.js';
+import { relativeTime } from '../utils/time.js';
+import { AgentChip } from './AgentChip.js';
+import { LazyTable } from './LazyTable.js';
+import { LiveDot } from './LiveDot.js';
+import { PageFooter } from './PageFooter.js';
+import { ProjectTag } from './ProjectTag.js';
+import { RowLink } from './RouterLink.js';
+import { StatusChip } from './StatusChip.js';
+import { TestItemTag } from './TestItemTag.js';
 
-import { SspartCheckbox } from '@sspart/ui/inputs';
-
-import { SspartText, SspartPressable } from '@sspart/ui/layout';
-
-export type TaskTablePageSize = 20 | 50 | 100 | 'all';
+// At most 100: the data grid draws no more than that.
+const PAGE_SIZES = [20, 50, 100] as const;
 
 interface Props {
     rows: ITaskListItem[];
@@ -30,252 +31,18 @@ interface Props {
     agents: AgentSummary[];
     ownerName: string;
     ownerAccent: string;
-    /** Optional callback wired to the empty-state "New Task" button. When
-     *  omitted the empty state shows just the message. */
     onCreate?: (() => void) | undefined;
-    /** Controlled pagination. When omitted, the table uses its own internal
-     *  state (default pageSize=20, page=1). Pass all four to control externally. */
-    pageSize?: TaskTablePageSize;
-    onPageSizeChange?: (size: TaskTablePageSize) => void;
-    page?: number;
-    onPageChange?: (page: number) => void;
-    /** Bulk selection: with `onToggleSelect` a leading checkbox column appears. */
     selectedIds?: ReadonlySet<string> | undefined;
+    /** Set: a leading checkbox column (desktop only). */
     onToggleSelect?: ((id: string) => void) | undefined;
     /** Rows it returns false for get no checkbox (default: every row). */
     selectable?: ((row: ITaskListItem) => boolean) | undefined;
 }
 
-type SortKey = 'id' | 'title' | 'updated' | null;
-type SortDir = 'asc' | 'desc';
-
-const HEADER_SX = {
-    fontSize: 11,
-    fontWeight: 600,
-    color: COLOR.text.secondary
-};
-
-// Fixed column widths so virtualised rows (which fall outside the parent
-// grid context) align with the header. Replaces the previous subgrid layout.
-const GRID_TEMPLATE = '24px 80px 1fr 80px 110px 110px 100px 100px';
-const SELECT_COLUMN = '28px ';
-const ROW_HEIGHT_PX = 64;
-const VIRTUALIZE_THRESHOLD = 60;
-
-interface TaskRowProps {
-    row: ITaskListItem;
-    project: IProject | undefined;
-    reporter: AgentSummary | null;
-    assignee: AgentSummary | null;
-    ownerName: string;
-    ownerAccent: string;
-    isLast: boolean;
-    onOpen: (id: string) => void;
-    /** Set when the table has a selection column. */
-    select?: { checked: boolean; enabled: boolean; onToggle: (id: string) => void } | undefined;
-    /** Set in a virtualised body: the row's Y offset. A number, not a style
-     *  object, so the memo holds while the list scrolls. */
-    offsetY?: number | undefined;
-}
-
-const TaskRow = memo(function TaskRow({
-    row,
-    project,
-    reporter,
-    assignee,
-    ownerName: viewerName,
-    ownerAccent: viewerAccent,
-    isLast,
-    onOpen,
-    select,
-    offsetY,
-}: TaskRowProps) {
-    // Admins see other people's Tasks (ADR 0058): name the Task's owner, not the viewer.
-    const owner = useUserChips()(row.owner_user_id);
-    const ownerName = owner?.name ?? viewerName;
-    const ownerAccent = owner?.accent_color ?? viewerAccent;
-    // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too. The
-    // selection checkbox sits beside it, not inside: a control nested in a
-    // role="button" is unreachable to screen readers (axe nested-interactive).
-    return (
-        <Box
-            style={
-                offsetY === undefined
-                    ? undefined
-                    : {
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          transform: `translateY(${offsetY}px)`,
-                      }
-            }
-            sx={{
-                display: 'grid',
-                gridTemplateColumns: select ? SELECT_COLUMN + '1fr' : '1fr',
-                columnGap: 1.5,
-                alignItems: 'center',
-                pl: select ? 2.5 : 0,
-                height: ROW_HEIGHT_PX,
-                borderBottom: isLast ? 'none' : `1px solid ${COLOR.border.base}`,
-                width: '100%',
-                transition: 'background 120ms ease',
-                '&:hover, &:has(.Mui-focusVisible)': { background: COLOR.neutral.bg },
-            }}
-        >
-            {select &&
-                (select.enabled ? (
-                    <SspartCheckbox
-                        size='small'
-                        label={`Select ${row.id}`}
-                        hideLabel
-                        checked={select.checked}
-                        onChange={() => select.onToggle(row.id)} />
-                ) : (
-                    <Box />
-                ))}
-            <SspartPressable
-                component="div"
-                disableRipple
-                onClick={() => onOpen(row.id)}
-                sx={{
-                    display: 'grid',
-                    gridTemplateColumns: GRID_TEMPLATE,
-                    columnGap: 1.5,
-                    alignItems: 'center',
-                    pl: select ? 0 : 2.5,
-                    pr: 2.5,
-                    height: '100%',
-                    width: '100%',
-                    minWidth: 0,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                }}
-            >
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {row.status === 'in_progress' && <LiveDot />}
-                </Box>
-                <SspartText variant='caption' tone='secondary' mono as='p'>
-                    {row.id}
-                </SspartText>
-
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    <SspartIcon
-                        name='flag'
-                        size={18}
-                        style={{
-                            color: COLOR.brand.fg
-                        }} />
-                    <SspartText
-                        weight={500}
-                        truncate
-                        sx={{
-                            flexShrink: 1,
-                            minWidth: 0
-                        }}>
-                        {row.title}
-                    </SspartText>
-                    {row.is_test && <TestItemTag />}
-                    {project && <ProjectTag projectId={project.id} name={project.name} clickable />}
-                </Box>
-
-                <SspartText variant='body3' mono align='center'>
-                    {row.sub_task_count}
-                </SspartText>
-
-                {reporter ? (
-                    <AgentChip agent={reporter} size="sm" layout="stacked" />
-                ) : (
-                    <AgentChip
-                        agent={{ name: ownerName, accent_color: ownerAccent }}
-                        size="sm"
-                        layout="stacked"
-                    />
-                )}
-
-                {assignee ? (
-                    <AgentChip agent={assignee} size="sm" layout="stacked" />
-                ) : (
-                    <AgentChip
-                        agent={{ name: ownerName, accent_color: ownerAccent }}
-                        size="sm"
-                        layout="stacked"
-                    />
-                )}
-
-                <Box>
-                    <StatusChip status={row.status} size="sm" />
-                </Box>
-
-                <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
-                    {relativeTime(row.updated_at)}
-                </SspartText>
-            </SspartPressable>
-        </Box>
-    );
-});
-
-// Virtualised body — used only when rows.length >= VIRTUALIZE_THRESHOLD.
-// Scrolls with the app shell (`useShellVirtualizer`), not the window.
-interface VirtualBodyProps {
-    rows: ITaskListItem[];
-    projectsById: Map<string, IProject>;
-    agentsById: Map<string, AgentSummary>;
-    ownerName: string;
-    ownerAccent: string;
-    onOpen: (id: string) => void;
-    selectFor: (row: ITaskListItem) => TaskRowProps['select'];
-}
-
-function VirtualBody({
-    rows,
-    projectsById,
-    agentsById,
-    ownerName,
-    ownerAccent,
-    onOpen,
-    selectFor,
-}: VirtualBodyProps) {
-    const { parentRef, virtualizer, scrollMargin } = useShellVirtualizer(
-        rows.length,
-        ROW_HEIGHT_PX
-    );
-
-    const items = virtualizer.getVirtualItems();
-    const totalHeight = virtualizer.getTotalSize();
-
-    return (
-        <Box ref={parentRef} sx={{ position: 'relative', height: totalHeight, width: '100%' }}>
-            {items.map((vi) => {
-                const row = rows[vi.index];
-                /* v8 ignore next -- the virtualizer only ever yields indices within [0, count), so rows[vi.index] is always defined; defensive guard against a future virtualizer version changing that invariant. */
-                if (!row) return null;
-                return (
-                    <TaskRow
-                        key={row.id}
-                        row={row}
-                        project={projectsById.get(row.project_id)}
-                        reporter={
-                            row.reporter_agent_id
-                                ? (agentsById.get(row.reporter_agent_id) ?? null)
-                                : null
-                        }
-                        assignee={
-                            row.assignee_agent_id
-                                ? (agentsById.get(row.assignee_agent_id) ?? null)
-                                : null
-                        }
-                        ownerName={ownerName}
-                        ownerAccent={ownerAccent}
-                        isLast={vi.index === rows.length - 1}
-                        onOpen={onOpen}
-                        select={selectFor(row)}
-                        offsetY={vi.start - scrollMargin}
-                    />
-                );
-            })}
-        </Box>
-    );
+function compare(a: ITaskListItem, b: ITaskListItem, field: string): number {
+    if (field === 'id') return a.id.localeCompare(b.id, undefined, { numeric: true });
+    if (field === 'title') return a.title.localeCompare(b.title);
+    return new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime();
 }
 
 export function TaskTable({
@@ -285,322 +52,180 @@ export function TaskTable({
     ownerName,
     ownerAccent,
     onCreate,
-    pageSize: pageSizeProp,
-    onPageSizeChange,
-    page: pageProp,
-    onPageChange,
     selectedIds,
     onToggleSelect,
     selectable,
 }: Props) {
     const navigate = useNavigate();
     const isMobile = useIsMobile();
-    const [sortKey, setSortKey] = useState<SortKey>('updated');
-    const [sortDir, setSortDir] = useState<SortDir>('desc');
-    const [internalPageSize, setInternalPageSize] = useState<TaskTablePageSize>(20);
-    const [internalPage, setInternalPage] = useState(1);
-    const pageSize: TaskTablePageSize = pageSizeProp ?? internalPageSize;
-    const page = pageProp ?? internalPage;
-    const setPageSize = useCallback(
-        (next: TaskTablePageSize) => {
-            if (onPageSizeChange) onPageSizeChange(next);
-            else setInternalPageSize(next);
-        },
-        [onPageSizeChange]
-    );
-    const setPage = useCallback(
-        (next: number) => {
-            if (onPageChange) onPageChange(next);
-            else setInternalPage(next);
-        },
-        [onPageChange]
-    );
-
-    // All hooks must run on every render — keep the isMobile branch BELOW them,
-    // otherwise crossing the breakpoint changes the hook count and React aborts
-    // with "Rendered fewer hooks than expected".
-    const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-    const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w])), [agents]);
+    const ownerOf = useUserChips();
+    const [sort, setSort] = useState<SspartListSort | null>({ field: 'updated_at', dir: 'desc' });
+    const [paging, setPaging] = useState<{ page: number; limit: number }>({ page: 1, limit: PAGE_SIZES[0] });
 
     const sorted = useMemo(() => {
-        const arr = [...rows];
-        /* v8 ignore next -- sortKey state is seeded 'updated' and setSortKey is only ever called with a concrete key from toggleSort's guarded branch, so it never becomes null in this component. */
-        if (!sortKey) return arr;
-        arr.sort((a, b) => {
-            let cmp = 0;
-            /* v8 ignore start -- sortKey is 'id' | 'title' | 'updated' here (null already returned above), so this if/else-if/else-if chain is exhaustive; the implicit "none matched" fall-through on the final else-if is unreachable. */
-            if (sortKey === 'id') {
-                cmp = a.id.localeCompare(b.id, undefined, { numeric: true });
-            } else if (sortKey === 'title') {
-                cmp = a.title.localeCompare(b.title);
-            } else if (sortKey === 'updated') {
-                cmp = new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime();
-            }
-            /* v8 ignore stop */
-            return sortDir === 'asc' ? cmp : -cmp;
-        });
-        return arr;
-    }, [rows, sortKey, sortDir]);
+        if (!sort) return rows;
+        const sign = sort.dir === 'asc' ? 1 : -1;
+        return [...rows].sort((a, b) => sign * compare(a, b, sort.field));
+    }, [rows, sort]);
+    // A filter can leave fewer pages than the one on screen.
+    const page = Math.min(paging.page, Math.max(1, Math.ceil(rows.length / paging.limit)));
+    const visible = sorted.slice((page - 1) * paging.limit, page * paging.limit);
 
-    // Stable per-row click handler so TaskRow memo bails across parent renders.
-    const handleOpen = useCallback((id: string) => navigate(`/tasks/${id}`), [navigate]);
-
-    // Fresh object per row, but a checkbox row is cheap; rows without a selection column get undefined.
-    const selectFor = (row: ITaskListItem): TaskRowProps['select'] =>
-        onToggleSelect
-            ? {
-                  checked: selectedIds?.has(row.id) ?? false,
-                  enabled: selectable?.(row) ?? true,
-                  onToggle: onToggleSelect,
-              }
-            : undefined;
-
-    if (isMobile) {
-        return (
-            <MobileTaskList
-                rows={sorted}
-                projects={projects}
-                agents={agents}
-                ownerName={ownerName}
-                ownerAccent={ownerAccent}
-            />
+    const columns = useMemo((): SspartColumn<ITaskListItem>[] => {
+        const projectsById = new Map(projects.map((p) => [p.id, p]));
+        const agentsById = new Map(agents.map((a) => [a.id, a]));
+        // Admins see other people's Tasks (ADR 0058): name the Task's owner, not the viewer.
+        const person = (row: ITaskListItem, agentId: string | null) =>
+            agentsById.get(agentId ?? '') ??
+            ownerOf(row.owner_user_id) ?? { name: ownerName, accent_color: ownerAccent };
+        const tags = (row: ITaskListItem) => (
+            <>
+                {row.status === 'in_progress' && <LiveDot size={8} />}
+                {row.is_test && <TestItemTag />}
+            </>
         );
-    }
-
-    function toggleSort(k: SortKey) {
-        /* v8 ignore next -- toggleSort is only invoked as SortableHeader's onChange, which itself only fires with a truthy key (see SortableHeader's onClick guard). */
-        if (!k) return;
-        if (sortKey === k) {
-            setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-        } else {
-            setSortKey(k);
-            setSortDir(k === 'updated' ? 'desc' : 'asc');
-        }
-    }
-
-    const numericPageSize = pageSize === 'all' ? sorted.length : pageSize;
-    const pageCount =
-        pageSize === 'all' ? 1 : Math.max(1, Math.ceil(sorted.length / numericPageSize));
-    const clampedPage = Math.min(Math.max(1, page), pageCount);
-    const pageRows =
-        pageSize === 'all'
-            ? sorted
-            : sorted.slice((clampedPage - 1) * numericPageSize, clampedPage * numericPageSize);
-    const shouldVirtualize = pageSize === 'all' && sorted.length >= VIRTUALIZE_THRESHOLD;
-
-    return (
-        <Box
-            sx={{
-                background: COLOR.bg.elevated,
-                border: `1px solid ${COLOR.border.base}`,
-                borderRadius: '12px',
-                overflow: 'hidden',
-            }}
-        >
-            <Box sx={{ overflowX: 'auto' }}>
-                <Box sx={{ minWidth: onToggleSelect ? 970 : 920 }}>
-                    {/* Header — same fixed template as the body rows. */}
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: onToggleSelect
-                                ? SELECT_COLUMN + GRID_TEMPLATE
-                                : GRID_TEMPLATE,
-                            columnGap: 1.5,
-                            alignItems: 'center',
-                            px: 2.5,
-                            py: 1.25,
-                            background: COLOR.neutral.bg,
-                            borderBottom: `1px solid ${COLOR.border.base}`,
-                        }}
-                    >
-                        {onToggleSelect && <Box />}
-                        <Box />
-                        <SortableHeader
-                            label="ID"
-                            sortKey="id"
-                            current={sortKey}
-                            dir={sortDir}
-                            onChange={toggleSort}
-                        />
-                        <SortableHeader
-                            label="Task"
-                            sortKey="title"
-                            current={sortKey}
-                            dir={sortDir}
-                            onChange={toggleSort}
-                        />
-                        <SspartText
-                            align='center'
-                            sx={{
-                                ...HEADER_SX
-                            }}>
-                            Sub-tasks
-                        </SspartText>
-                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
-                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
-                        <SspartText sx={HEADER_SX}>Status</SspartText>
-                        <SortableHeader
-                            label="Updated"
-                            sortKey="updated"
-                            current={sortKey}
-                            dir={sortDir}
-                            onChange={toggleSort}
-                            align="right"
+        const projectTag = (row: ITaskListItem) => {
+            const project = projectsById.get(row.project_id);
+            return project && <ProjectTag projectId={project.id} name={project.name} clickable />;
+        };
+        const flag = <SspartIcon name="flag" size={18} style={{ color: COLOR.brand.fg, flexShrink: 0 }} />;
+        const select: SspartColumn<ITaskListItem> = {
+            field: 'select',
+            header: 'Select',
+            width: 72,
+            sortable: false,
+            mobile: 'hidden',
+            render: (row) =>
+                (selectable?.(row) ?? true) && (
+                    <Box onClick={(e) => e.stopPropagation()}>
+                        <SspartCheckbox
+                            size="small"
+                            label={`Select ${row.id}`}
+                            hideLabel
+                            checked={selectedIds?.has(row.id) ?? false}
+                            onChange={() => onToggleSelect?.(row.id)}
                         />
                     </Box>
+                ),
+        };
+        return [
+            ...(onToggleSelect ? [select] : []),
+            {
+                field: 'id',
+                header: 'ID',
+                width: 100,
+                mobile: 'meta',
+                render: (row) => (
+                    <SspartText variant="caption" tone="secondary" mono>
+                        {row.id}
+                    </SspartText>
+                ),
+            },
+            { field: 'flag', header: '', desktop: false, mobile: 'leading', render: () => flag },
+            {
+                field: 'title',
+                header: 'Task',
+                minWidth: 240,
+                mobile: 'title',
+                render: (row) => (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                        {flag}
+                        <SspartText truncate sx={{ minWidth: 0 }}>
+                            <RowLink href={`/tasks/${row.id}`}>{row.title}</RowLink>
+                        </SspartText>
+                        {tags(row)}
+                        {projectTag(row)}
+                    </Box>
+                ),
+                // No link: the whole card is the button.
+                renderMobile: (row) => (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <span>{row.title}</span>
+                        {tags(row)}
+                    </Box>
+                ),
+            },
+            { field: 'sub_task_count', header: 'Sub-tasks', type: 'number', width: 96, sortable: false, mobile: 'hidden' },
+            {
+                field: 'reporter',
+                header: 'Reporter',
+                width: 140,
+                sortable: false,
+                mobile: 'hidden',
+                render: (row) => <AgentChip agent={person(row, row.reporter_agent_id)} size="sm" layout="stacked" />,
+            },
+            {
+                field: 'assignee',
+                header: 'Assignee',
+                width: 140,
+                sortable: false,
+                mobile: 'meta',
+                render: (row) => <AgentChip agent={person(row, row.assignee_agent_id)} size="sm" layout="stacked" />,
+                renderMobile: (row) => <AgentChip agent={person(row, row.assignee_agent_id)} size="xs" showName={false} />,
+            },
+            {
+                field: 'status',
+                header: 'Status',
+                width: 130,
+                sortable: false,
+                mobile: 'value',
+                render: (row) => <StatusChip status={row.status} size="sm" />,
+            },
+            { field: 'project', header: 'Project', desktop: false, mobile: 'meta', render: projectTag },
+            {
+                field: 'updated_at',
+                header: 'Updated',
+                width: 110,
+                align: 'right',
+                mobile: 'hidden',
+                render: (row) => (
+                    <SspartText variant="caption" tone="secondary" mono>
+                        {relativeTime(row.updated_at)}
+                    </SspartText>
+                ),
+            },
+        ];
+    }, [projects, agents, ownerOf, ownerName, ownerAccent, selectedIds, onToggleSelect, selectable]);
 
-                    {sorted.length === 0 ? (
-                        <Box sx={{ py: 8, textAlign: 'center' }}>
-                            <SspartText
-                                variant='body3'
-                                tone='secondary'
-                                sx={{
-                                    mb: 1.5
-                                }}>
-                                No tasks match this view.
-                            </SspartText>
-                            {onCreate && (
-                                <SspartButton icon='plus' onClick={onCreate}>
-                                    New task
-                                </SspartButton>
-                            )}
-                        </Box>
-                    ) : shouldVirtualize ? (
-                        <VirtualBody
-                            rows={pageRows}
-                            projectsById={projectsById}
-                            agentsById={agentsById}
-                            ownerName={ownerName}
-                            ownerAccent={ownerAccent}
-                            onOpen={handleOpen}
-                            selectFor={selectFor}
-                        />
-                    ) : (
-                        pageRows.map((row, i) => (
-                            <TaskRow
-                                key={row.id}
-                                row={row}
-                                project={projectsById.get(row.project_id)}
-                                reporter={
-                                    row.reporter_agent_id
-                                        ? (agentsById.get(row.reporter_agent_id) ?? null)
-                                        : null
-                                }
-                                assignee={
-                                    row.assignee_agent_id
-                                        ? (agentsById.get(row.assignee_agent_id) ?? null)
-                                        : null
-                                }
-                                ownerName={ownerName}
-                                ownerAccent={ownerAccent}
-                                isLast={i === pageRows.length - 1}
-                                onOpen={handleOpen}
-                                select={selectFor(row)}
-                            />
-                        ))
-                    )}
-                </Box>
-            </Box>
-            {sorted.length > 0 && (
-                <PaginationFooter
-                    page={clampedPage}
-                    pageCount={pageCount}
-                    pageSize={pageSize}
-                    totalRows={sorted.length}
-                    onPageChange={setPage}
-                    onPageSizeChange={setPageSize}
+    return (
+        <>
+            <LazyTable
+                label="Tasks"
+                radius="md"
+                ribbon={false}
+                rows={visible}
+                // Sorted and paged here, so phones page too instead of drawing every card.
+                rowCount={rows.length}
+                columns={columns}
+                rowHeight={64}
+                // The grid scrolls sideways on a narrow desktop; cards there would lose the checkboxes.
+                forceMobile={isMobile}
+                cardWrap
+                view={{ search: '', filters: {}, sort }}
+                onViewChange={(next) => {
+                    setSort(next.sort);
+                    setPaging({ ...paging, page: 1 });
+                }}
+                onRowClick={(row) => navigate(`/tasks/${row.id}`)}
+                empty={{
+                    titleAs: 'p',
+                    title: 'No tasks match this view.',
+                    action: onCreate && !isMobile && (
+                        <SspartButton icon="plus" onClick={onCreate}>
+                            New task
+                        </SspartButton>
+                    ),
+                }}
+            />
+            {rows.length > PAGE_SIZES[0] && (
+                <PageFooter
+                    page={page}
+                    limit={paging.limit}
+                    total={rows.length}
+                    options={PAGE_SIZES}
+                    onChange={(p, limit) => setPaging({ page: p, limit })}
                 />
             )}
-        </Box>
-    );
-}
-
-interface PaginationFooterProps {
-    page: number;
-    pageCount: number;
-    pageSize: TaskTablePageSize;
-    totalRows: number;
-    onPageChange: (next: number) => void;
-    onPageSizeChange: (next: TaskTablePageSize) => void;
-}
-
-function PaginationFooter({
-    page,
-    pageCount,
-    pageSize,
-    totalRows,
-    onPageChange,
-    onPageSizeChange,
-}: PaginationFooterProps) {
-    return (
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                px: 2.5,
-                py: 1,
-                borderTop: `1px solid ${COLOR.border.base}`,
-                background: COLOR.neutral.bg,
-                fontSize: 12,
-                color: COLOR.text.secondary,
-            }}
-        >
-            <SspartText variant='caption' tone='secondary' as='p'>
-                {totalRows} task{totalRows === 1 ? '' : 's'} · page {page} of {pageCount}
-            </SspartText>
-            <Box sx={{ flex: 1 }} />
-            <Box
-                component="label"
-                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}
-            >
-                <span>Rows</span>
-                <Box
-                    component="select"
-                    value={pageSize === 'all' ? 'all' : String(pageSize)}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                        const v = e.target.value;
-                        const next: TaskTablePageSize =
-                            v === 'all' ? 'all' : (Number(v) as 20 | 50 | 100);
-                        onPageSizeChange(next);
-                    }}
-                    sx={{
-                        height: 28,
-                        px: 0.75,
-                        borderRadius: '8px',
-                        border: `1px solid ${COLOR.border.base}`,
-                        background: COLOR.bg.elevated,
-                        color: COLOR.text.primary,
-                        fontSize: 12,
-                        fontFamily: 'inherit',
-                        cursor: 'pointer',
-                    }}
-                >
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                    <option value="all">all</option>
-                </Box>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 0.25 }}>
-                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
-                    onClick={() => onPageChange(1)} aria-label="First page">
-                    «
-                </SspartButton>
-                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
-                    onClick={() => onPageChange(page - 1)} aria-label="Previous page">
-                    ‹
-                </SspartButton>
-                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
-                    onClick={() => onPageChange(page + 1)} aria-label="Next page">
-                    ›
-                </SspartButton>
-                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
-                    onClick={() => onPageChange(pageCount)} aria-label="Last page">
-                    »
-                </SspartButton>
-            </Box>
-        </Box>
+        </>
     );
 }
