@@ -1,19 +1,35 @@
 import { createTransport } from 'nodemailer';
 import type { ISmtpConfig } from '../email-settings.js';
 import { appLog } from '../app-log.js';
+import { SSPART_LOGO_PNG, SSPART_URL } from '../credit.js';
 import { HELD_PREFIX, TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
-// Plain-text email through the org mail server (Admin → Email) to the user's
+// Email (plain text, with an HTML copy) through the org mail server (Admin → Email) to the user's
 // sign-in address. Certificates are always verified; a private CA is trusted
 // via NODE_EXTRA_CA_CERTS. nodemailer logs nothing unless asked, so the
 // password stays out of the logs.
 
+const LOGO_CID = 'sspart-logo';
+const CREDIT = `\n\nAtlas, by SSPART: ${SSPART_URL}`;
 const FOOTER = '\n\n--\nSent by Atlas. Change what you receive under Preferences → Notifications.';
 const TEST_SUBJECT = 'Atlas: test notification';
 const TEST_TEXT = 'Atlas test notification — external channel is connected.';
 // Members see this, not nodemailer's text (which names the org mail server's
 // host and port); the detail goes to the server log and Admin → Email's test.
 const USER_FAILURE = 'Email could not be sent. Ask an admin to check Admin → Email.';
+
+const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The same words as the plain text, escaped, over the logo. White behind it in every mail theme: the logo's lettering is dark. */
+function htmlOf(text: string): string {
+    return (
+        `<div style="font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</div>` +
+        `<p style="margin:24px 0 0;font:12px -apple-system,'Segoe UI',Roboto,Arial,sans-serif">Atlas, by<br>` +
+        `<a href="${SSPART_URL}" style="display:inline-block;margin-top:4px;padding:4px 8px;background:#fff;border-radius:4px">` +
+        `<img src="cid:${LOGO_CID}" alt="SSPART" width="75" height="32" style="display:block;border:0"></a></p>`
+    );
+}
 
 async function sendForUser(smtp: ISmtpConfig, to: string, subject: string, text: string): Promise<void> {
     try {
@@ -46,7 +62,14 @@ export async function sendMail(smtp: ISmtpConfig, to: string, subject: string, t
         greetingTimeout: TRANSPORT_TIMEOUT_MS,
         socketTimeout: TRANSPORT_TIMEOUT_MS,
     });
-    await transport.sendMail({ from: { name: 'Atlas', address: smtp.from }, to, subject, text });
+    await transport.sendMail({
+        from: { name: 'Atlas', address: smtp.from },
+        to,
+        subject,
+        text: text + CREDIT,
+        html: htmlOf(text),
+        attachments: [{ filename: 'sspart.png', cid: LOGO_CID, content: SSPART_LOGO_PNG, encoding: 'base64', contentDisposition: 'inline' }],
+    });
 }
 
 /** The Send Test mail, for a user's channel and for Admin → Email. */

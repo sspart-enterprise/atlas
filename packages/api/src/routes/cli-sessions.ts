@@ -7,6 +7,7 @@
 // from the existing worktree-orchestrator (no new exports needed).
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { withCredit } from '../services/credit.js';
 import { auditFrom } from '../services/audit.js';
 import type { WebSocket } from '@fastify/websocket';
 import type { ItemType } from '../db/types.js';
@@ -1235,11 +1236,12 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
                     /* v8 ignore next */
                     base: stopRepo.default_branch || 'main',
                     title: `Terminal: ${session.title}`,
-                    body:
+                    body: withCredit(
                         `Created from Atlas Terminal session \`${session.id}\`.\n\n` +
                         (session.item_id ? `Linked item: \`${session.item_id}\`\n\n` : '') +
                         (body.commit_message ? `Commit message:\n\n> ${body.commit_message}\n\n` : '') +
-                        `Branch: \`${branch}\``,
+                        `Branch: \`${branch}\``
+                    ),
                     credentialId: stopRepo.credential_id,
                     projectId: stopRepo.id,
                     gitUrl: stopRepo.git_url,

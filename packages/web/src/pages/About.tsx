@@ -6,6 +6,7 @@ import { useAbout } from '../hooks/useAbout.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
+import { Attribution } from '../components/Attribution.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
@@ -13,9 +14,9 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartText } from '@sspart/ui/layout';
 
-const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
-const REPO_URL = 'https://github.com/sspartorg/atlas';
-const DOCS_URL = 'https://github.com/sspartorg/atlas/tree/main/docs';
+const FEEDBACK_URL = 'https://github.com/sspart-enterprise/atlas/issues';
+const REPO_URL = 'https://github.com/sspart-enterprise/atlas';
+const DOCS_URL = 'https://github.com/sspart-enterprise/atlas/tree/main/docs';
 
 const LINK_SX = {
     color: COLOR.brand.fg,
@@ -102,7 +103,7 @@ export function About() {
                                 <Mono>{about.version}</Mono>
                                 {' · '}
                                 <ExternalLink
-                                    href={`https://github.com/sspartorg/atlas/releases/tag/v${about.version}`}
+                                    href={`https://github.com/sspart-enterprise/atlas/releases/tag/v${about.version}`}
                                 >
                                     Release notes
                                 </ExternalLink>
@@ -144,8 +145,11 @@ export function About() {
                             in Atlas.
                         </SspartText>
                     </FactRow>
-                    <FactRow label="Source">
-                        <ExternalLink href={REPO_URL}>github.com/sspartorg/atlas</ExternalLink>
+                    <FactRow label="Source code">
+                        <ExternalLink href={REPO_URL}>github.com/sspart-enterprise/atlas</ExternalLink>
+                        <SspartText variant='caption' tone='secondary' as='p' sx={{ mt: 0.25 }}>
+                            Atlas is free software under the GNU AGPL, version 3.
+                        </SspartText>
                     </FactRow>
                 </Box>
                 <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -192,10 +196,7 @@ export function About() {
             <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
-                        <SspartText variant='body3' weight={500} as='span'>
-                            sspart
-                        </SspartText>
-                        {' · '}
+                        <Attribution prefix={null} height={28} />
                         <ExternalLink href="mailto:sspart.org@gmail.com">
                             sspart.org@gmail.com
                         </ExternalLink>
@@ -207,7 +208,7 @@ export function About() {
                         </Plain>
                     </FactRow>
                     <FactRow label="Copyright">
-                        <Plain>© {new Date().getFullYear()} sspart. All rights reserved.</Plain>
+                        <Plain>© {new Date().getFullYear()} Sspart Enterprise Private Limited</Plain>
                     </FactRow>
                 </Box>
             </SettingsSection>

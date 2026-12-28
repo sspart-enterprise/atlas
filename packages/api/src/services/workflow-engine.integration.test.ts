@@ -1464,6 +1464,7 @@ describe('workflow engine — Sub-tasks steps', () => {
         expect(git.pushWorktree).toHaveBeenCalledTimes(1);
         expect(git.openPullRequest).toHaveBeenCalledTimes(1);
         const prBody = (git.openPullRequest.mock.calls[0] as unknown as [{ body: string }])[0].body;
+        expect(prBody).toMatch(/\n---\nDelivered by \[Atlas\]\(.*\), by \[SSPART\]\(.*\)$/);
         expect(prBody).toContain('## Sub-tasks');
         for (const id of ['ATL-11', 'ATL-12', 'ATL-13']) expect(prBody).toContain(`**${id}**`);
         expect(prBody).not.toContain('ATL-14');

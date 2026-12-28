@@ -19,13 +19,14 @@ describe('About', () => {
         expect(screen.queryByText('Node')).toBeNull();
         expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspartorg/atlas/releases/tag/v3.0.0'
+            'https://github.com/sspart-enterprise/atlas/releases/tag/v3.0.0'
         );
         const issues = screen.getByRole('link', { name: /Open GitHub Issues/i });
-        expect(issues).toHaveAttribute('href', 'https://github.com/sspartorg/atlas/issues');
+        expect(issues).toHaveAttribute('href', 'https://github.com/sspart-enterprise/atlas/issues');
         expect(issues).toHaveAttribute('target', '_blank');
-        expect(screen.getByRole('link', { name: /github\.com\/sspartorg\/atlas/i })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /github\.com\/sspart-enterprise\/atlas/i })).toBeInTheDocument();
         expect(screen.getByText('Credits')).toBeInTheDocument();
+        expect(await screen.findByRole('link', { name: 'SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
         expect(screen.queryByText('Stack')).toBeNull();
     });
 

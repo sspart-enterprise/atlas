@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
+import { Attribution } from './Attribution.js';
 import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 /** The centred card /login and /setup render in, outside the app shell. */
@@ -22,6 +23,8 @@ export function AuthCard({
             sx={{
                 minHeight: '100vh',
                 display: 'flex',
+                flexDirection: 'column',
+                gap: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: COLOR.bg.surface,
@@ -50,6 +53,7 @@ export function AuthCard({
                 </SspartStack>
                 {children}
             </SspartCard>
+            <Attribution prefix='Atlas, by' />
         </Box>
     );
 }

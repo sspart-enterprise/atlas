@@ -9,6 +9,7 @@ import {
     type ITerminalJobPayload,
     type ITerminalJobResult,
 } from '@atlas/shared';
+import { withCredit } from './credit.js';
 import type { ItemType } from '../db/types.js';
 import { db } from '../db/kysely-client.js';
 import { broadcastSSE } from '../routes/events.js';
@@ -361,11 +362,12 @@ export async function stopOnRunner(
         const prs = providerFor(repo.git_url).pr;
         if (prs && body.open_pull_request && (push.pushed || push.already_up_to_date)) {
             const title = `Terminal: ${session.title}`;
-            const prBody =
+            const prBody = withCredit(
                 `Created from Atlas Terminal session \`${session.id}\`.\n\n` +
                 (session.item_id ? `Linked item: \`${session.item_id}\`\n\n` : '') +
                 (body.commit_message ? `Commit message:\n\n> ${body.commit_message}\n\n` : '') +
-                `Branch: \`${branch}\``;
+                `Branch: \`${branch}\``
+            );
             // Same rule as workflow delivery: a provider that opens with the
             // server credential does so here too, so the runner needs no CLI
             // login for it (runnerFit does not ask for one).
