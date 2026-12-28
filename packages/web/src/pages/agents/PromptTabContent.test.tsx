@@ -7,7 +7,7 @@ import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProvid
 import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { PromptTabContent } from './PromptTabContent.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -103,7 +103,7 @@ describe('PromptTabContent', () => {
         renderAsAdmin(
             <>
                 <PromptTabContent agent={agent} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => expect(screen.getByText(/Active prompt/i)).toBeInTheDocument());
@@ -358,7 +358,7 @@ describe('PromptTabContent', () => {
             return (
                 <>
                     <PromptTabContent agent={currentAgent} />
-                    <Toast />
+                    <SspartToaster />
                     <button
                         data-testid="update-agent-btn"
                         onClick={() =>
@@ -568,7 +568,7 @@ describe('PromptTabContent', () => {
         renderAsAdmin(
             <>
                 <PromptTabContent agent={agentV2} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => expect(screen.getByText('Revert')).toBeInTheDocument());
@@ -599,7 +599,7 @@ describe('PromptTabContent', () => {
         renderAsAdmin(
             <>
                 <PromptTabContent agent={agentV2} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => expect(screen.getByText('Revert')).toBeInTheDocument());
@@ -642,7 +642,7 @@ describe('PromptTabContent', () => {
             return (
                 <>
                     <PromptTabContent agent={currentAgent} />
-                    <Toast />
+                    <SspartToaster />
                     <button
                         data-testid="sync-agent"
                         onClick={() =>

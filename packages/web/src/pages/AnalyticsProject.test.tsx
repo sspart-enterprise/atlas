@@ -606,7 +606,7 @@ describe('AnalyticsProject page', () => {
 
     it('renders unknown item type using the raw type string as fallback', async () => {
         // byKind with an unrecognised type exercises `ITEM_TYPE_LABEL[k.type] ?? k.type`
-        // and `ITEM_TYPE_COLORS[k.type] ?? ATLAS_PALETTE.slate40` (the ?? branches).
+        // and `ITEM_TYPE_COLORS[k.type] ?? slate40` (the ?? branches).
         server.use(
             http.get(`${BASE}/analytics/project/p1`, () =>
                 HttpResponse.json({
@@ -623,7 +623,7 @@ describe('AnalyticsProject page', () => {
         renderAt('/analytics/project/p1');
         await waitFor(() => {
             // The unknown type must render as its raw string since no label maps to it
-            expect(screen.getByText('unknown_custom')).toBeInTheDocument();
+            expect(screen.getAllByText('unknown_custom').length).toBeGreaterThan(1);
         });
         // The singular "item" branch (item_count === 1)
         const items = screen.getAllByText(/\b1 item\b/);

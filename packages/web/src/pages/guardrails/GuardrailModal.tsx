@@ -1,19 +1,5 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -23,9 +9,19 @@ import {
     type GuardrailSeverity,
     type IGuardrailRule,
 } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
-import { FormHeading } from '../../components/FormHeading.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -110,278 +106,191 @@ export function GuardrailModal({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            aria-labelledby="guardrail-modal-title"
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: 2,
-                    },
-                },
-            }}
+            icon="lock"
+            title={editing ? 'Edit rule' : 'Add rule'}
+            description="Merged into every agent prompt on the next run."
+            dividers
+            actions={<>
+                {editing && onDelete && (
+                    <Box sx={{ mr: 'auto' }}><SspartIconButton
+                        icon='trash'
+                        label="Delete rule"
+                        tone='error'
+                        onClick={() => setConfirmDeleteOpen(true)}
+                        disabled={submitting} /></Box>
+                )}
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        {...(editing ? {} : { icon: 'plus' as const })}
+                        onClick={() => void handleSubmit()}
+                        disabled={submitting || !ruleText.trim()}>
+                        {editing ? 'Save changes' : 'Add rule'}
+                    </SspartButton>
+            </>}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
-                <Box
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor: ATLAS_PALETTE.cloud,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    <LockOutlined sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box id="guardrail-modal-title">
-                        <FormHeading>{editing ? 'Edit rule' : 'Add rule'}</FormHeading>
-                    </Box>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        Merged into every agent prompt on the next run.
-                    </Typography>
-                </Box>
-                <IconButton onClick={onClose} size="small" disabled={submitting} aria-label="Close">
-                    <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
-                </IconButton>
+            <SectionLabel>Category</SectionLabel>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+                {GUARDRAIL_CATEGORIES.map((cat) => {
+                    const meta = GUARDRAIL_CATEGORY_META[cat];
+                    const selected = cat === category;
+                    return (
+                        <SspartPressable
+                            key={cat}
+                            aria-pressed={selected}
+                            onClick={() => setCategory(cat)}
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                px: 1,
+                                py: 0.625,
+                                borderRadius: '8px',
+                                border: `1px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
+                                bgcolor: selected ? COLOR.text.primary : COLOR.bg.elevated,
+                                color: selected ? COLOR.text.inverse : COLOR.text.primary,
+                                cursor: 'pointer',
+                                transition: 'all 120ms ease',
+                                '&:hover': {
+                                    borderColor: selected
+                                        ? COLOR.text.primary
+                                        : COLOR.border.control,
+                                },
+                            }}
+                        >
+                            <SspartIcon name={iconFor(meta.icon)} size={14} />
+                            <SspartText
+                                variant='caption'
+                                weight={500}
+                                as='p'
+                                sx={{
+                                    color: 'inherit'
+                                }}>
+                                {meta.label}
+                            </SspartText>
+                        </SspartPressable>
+                    );
+                })}
             </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
-                <SectionLabel>Category</SectionLabel>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 4 }}>
-                    {GUARDRAIL_CATEGORIES.map((cat) => {
-                        const meta = GUARDRAIL_CATEGORY_META[cat];
-                        const selected = cat === category;
-                        return (
-                            <ButtonBase
-                                key={cat}
-                                aria-pressed={selected}
-                                onClick={() => setCategory(cat)}
-                                sx={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 1.5,
-                                    px: 2,
-                                    py: 1.25,
-                                    borderRadius: '8px',
-                                    border: `1px solid ${selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate10}`,
-                                    bgcolor: selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.white,
-                                    color: selected ? ATLAS_PALETTE.white : ATLAS_PALETTE.slate,
-                                    cursor: 'pointer',
-                                    transition: 'all 120ms ease',
-                                    '&:hover': {
-                                        borderColor: selected
-                                            ? ATLAS_PALETTE.slate
-                                            : ATLAS_PALETTE.slate30,
-                                    },
-                                }}
-                            >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 14 }}
-                                >
-                                    {meta.icon}
-                                </Box>
-                                <Typography
-                                    sx={{ fontSize: 12, fontWeight: 500, color: 'inherit' }}
-                                >
-                                    {meta.label}
-                                </Typography>
-                            </ButtonBase>
-                        );
-                    })}
-                </Box>
-
-                <TextField
-                    fullWidth
-                    size="small"
+            <Box sx={{ mb: 2 }}>
+                <SspartTextField
                     required
                     label="Rule"
                     value={ruleText}
-                    onChange={(e) => setRuleText(e.target.value)}
                     placeholder="Never run database migrations on production branches."
-                    helperText="Wrap commands or env names in backticks for monospace."
-                    sx={{ mb: 4 }}
-                />
+                    hint="Wrap commands or env names in backticks for monospace."
+                    onChange={setRuleText} />
+            </Box>
 
-                <TextField
-                    fullWidth
+            <Box sx={{ mb: 2 }}>
+                <SspartTextField
                     multiline
                     minRows={2}
                     maxRows={4}
-                    size="small"
                     label="Detail"
                     value={detail}
-                    onChange={(e) => setDetail(e.target.value)}
                     placeholder="One-line context, exception, or where the check fires."
-                    helperText="Optional"
-                    sx={{ mb: 4 }}
-                />
-
-                <SectionLabel>Severity</SectionLabel>
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                        gap: 2,
-                        mb: 2,
-                    }}
-                >
-                    {GUARDRAIL_SEVERITIES.map((sev) => {
-                        const selected = severity === sev;
-                        return (
-                            <ButtonBase
-                                key={sev}
-                                aria-pressed={selected}
-                                onClick={() => setSeverity(sev)}
-                                sx={{
-                                    display: 'block',
-                                    textAlign: 'left',
-                                    border: `2px solid ${selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate10}`,
-                                    borderRadius: '10px',
-                                    p: 2.5,
-                                    cursor: 'pointer',
-                                    bgcolor: selected ? ATLAS_PALETTE.cloud : ATLAS_PALETTE.white,
-                                    transition: 'all 120ms ease',
-                                }}
-                            >
-                                <GuardrailSeverityChip severity={sev} />
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 1,
-                                        lineHeight: 1.4,
-                                    }}
-                                >
-                                    {GUARDRAIL_SEVERITY_META[sev].description}
-                                </Typography>
-                            </ButtonBase>
-                        );
-                    })}
-                </Box>
-
-                {error && (
-                    <Alert
-                        severity="error"
-                        sx={{ mt: 2, fontSize: 12, '& .MuiAlert-message': { fontSize: 12 } }}
-                    >
-                        {error}
-                    </Alert>
-                )}
+                    hint="Optional"
+                    onChange={setDetail} />
             </Box>
 
+            <SectionLabel>Severity</SectionLabel>
             <Box
                 sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    px: 5,
-                    py: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                    bgcolor: ATLAS_PALETTE.white,
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+                    gap: 1,
+                    mb: 1,
                 }}
             >
-                {editing && onDelete ? (
-                    <IconButton
-                        onClick={() => setConfirmDeleteOpen(true)}
-                        disabled={submitting}
-                        aria-label="Delete rule"
-                        sx={{ color: ATLAS_PALETTE.error }}
-                    >
-                        <DeleteOutline sx={{ fontSize: 18 }} />
-                    </IconButton>
-                ) : (
-                    <Box />
-                )}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Button
-                        onClick={onClose}
-                        disabled={submitting}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={editing ? undefined : <AddRounded sx={{ fontSize: 16 }} />}
-                        onClick={() => void handleSubmit()}
-                        disabled={submitting || !ruleText.trim()}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
-                        {editing ? 'Save changes' : 'Add rule'}
-                    </Button>
-                </Box>
+                {GUARDRAIL_SEVERITIES.map((sev) => {
+                    const selected = severity === sev;
+                    return (
+                        <SspartPressable
+                            key={sev}
+                            aria-pressed={selected}
+                            onClick={() => setSeverity(sev)}
+                            sx={{
+                                display: 'block',
+                                textAlign: 'left',
+                                border: `2px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
+                                borderRadius: '10px',
+                                p: 1.25,
+                                cursor: 'pointer',
+                                bgcolor: selected ? COLOR.neutral.bg : COLOR.bg.elevated,
+                                transition: 'all 120ms ease',
+                            }}
+                        >
+                            <GuardrailSeverityChip severity={sev} />
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.5
+                                }}>
+                                {GUARDRAIL_SEVERITY_META[sev].description}
+                            </SspartText>
+                        </SspartPressable>
+                    );
+                })}
             </Box>
 
-            <Dialog
+            {error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error}
+                    </SspartAlert>
+                </Box>
+            )}
+
+            <SspartDialog
                 open={confirmDeleteOpen}
                 onClose={() => setConfirmDeleteOpen(false)}
-                maxWidth="xs"
-                fullWidth
-                slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: 2 } },
-                }}
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete this rule?</DialogTitle>
-                <DialogContent>
-                    <Typography
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, lineHeight: 1.6 }}
-                    >
-                        Removes this rule from{' '}
-                        <Box component="span" sx={{ fontWeight: 600 }}>
-                            {editing && GUARDRAIL_CATEGORY_META[editing.category].label}
-                        </Box>
-                        . Agents won&apos;t see it on their next run. You can re-add it later.
-                    </Typography>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, py: 2.5 }}>
-                    <Button
-                        onClick={() => setConfirmDeleteOpen(false)}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                    >
+                title='Delete this rule?'
+                size="xs"
+                actions={<>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        onClick={() => setConfirmDeleteOpen(false)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="error"
-                        onClick={() => void handleDelete()}
-                        disabled={submitting}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={() => void handleDelete()} disabled={submitting}>
                         Delete
-                    </Button>
-                </DialogActions>
-            </Dialog>
-        </Dialog>
+                    </SspartButton>
+                </>}>
+                <SspartText variant='body3' tone='secondary'>
+                    Removes this rule from{' '}
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                        {editing && GUARDRAIL_CATEGORY_META[editing.category].label}
+                    </Box>
+                    . Agents won&apos;t see it on their next run. You can re-add it later.
+                </SspartText>
+            </SspartDialog>
+        </SspartDialog>
     );
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
     return (
-        <Typography
+        <SspartText
+            variant='caption2'
+            tone='secondary'
+            weight={600}
+            as='p'
             sx={{
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                color: ATLAS_PALETTE.slate60,
-                mb: 1.5,
-            }}
-        >
+                mb: 0.75
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }

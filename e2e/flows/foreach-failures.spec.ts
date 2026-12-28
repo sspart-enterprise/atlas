@@ -115,7 +115,7 @@ test.describe('a repo that needs the Owner', () => {
         const panel = panelOf(page);
         await expect(panel.getByText('2 completed · 0 skipped · 0 running · 1 needs attention · 0 pending')).toBeVisible();
         await expect(panel.getByTestId(`foreach-row-${project.repos[0]?.id}`).getByText('needs attention')).toBeVisible();
-        await panel.getByRole('tab', { name: 'Needs attention · 1' }).click();
+        await panel.getByRole('tab', { name: 'Needs attention 1' }).click();
         await expect(panel.getByTestId(/^foreach-row-/)).toHaveCount(1);
 
         writeFileSync(allow, '');

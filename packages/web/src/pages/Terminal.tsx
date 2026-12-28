@@ -1,26 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Card from '@mui/material/Card';
-import CardActionArea from '@mui/material/CardActionArea';
-import CardContent from '@mui/material/CardContent';
-import CircularProgress from '@mui/material/CircularProgress';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { cliIcon } from '../utils/cliIcons.js';
-import DashboardCustomizeRounded from '@mui/icons-material/DashboardCustomizeRounded';
-import Tooltip from '@mui/material/Tooltip';
-import IconButton from '@mui/material/IconButton';
+import { SspartIcon } from '@sspart/ui/icon';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { StartSessionDialog } from '../components/StartSessionDialog.js';
 import {
     TerminalFilters,
@@ -29,13 +17,17 @@ import {
 } from '../components/TerminalFilters.js';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-const MONO_FONT = '"JetBrains Mono", monospace';
+import { SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 
-const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartCard, SspartText, SspartStack } from '@sspart/ui/layout';
+
+const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
     paused: 'warning',
-    closed: 'default',
+    closed: 'neutral',
     errored: 'error',
 };
 
@@ -130,7 +122,7 @@ export function Terminal() {
     }, [sessions]);
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             {/* Header — Projects-style h1 + monospace subtitle. */}
             <PageHeader
                 icon="terminal"
@@ -142,37 +134,20 @@ export function Terminal() {
                 }
                 actions={
                     <>
-                        <Tooltip title="Open multi-pane workspace">
-                            <IconButton
-                                onClick={() => navigate('/terminal/layout')}
-                                sx={{
-                                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                                    borderRadius: '8px',
-                                    p: 1,
-                                }}
-                            >
-                                <DashboardCustomizeRounded sx={{ fontSize: 20 }} />
-                            </IconButton>
-                        </Tooltip>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded />}
-                            onClick={() => setDialogOpen(true)}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                background: ATLAS_PALETTE.green,
-                                '&:hover': { background: ATLAS_PALETTE.greenDark },
-                            }}
-                        >
+                        <SspartIconButton
+                            icon='grid'
+                            label="Open multi-pane workspace"
+                            variant='outline'
+                            onClick={() => navigate('/terminal/layout')} />
+                        <SspartButton icon='plus' onClick={() => setDialogOpen(true)}>
                             Start Session
-                        </Button>
+                        </SspartButton>
                     </>
                 }
             />
 
             {/* Filter row */}
-            <Box sx={{ mt: 5 }}>
+            <Box sx={{ mt: 2.5 }}>
                 <TerminalFilters
                     status={filters.status}
                     cli={filters.cli}
@@ -188,19 +163,19 @@ export function Terminal() {
             </Box>
 
             {/* Card grid */}
-            <Box sx={{ mt: 6 }}>
+            <Box sx={{ mt: 3 }}>
                 {isLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-                        <CircularProgress />
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                        <SspartSpinner size='large' inline />
                     </Box>
                 ) : sessions.length === 0 ? (
                     <NoSessions onStart={() => setDialogOpen(true)} />
                 ) : filtered.length === 0 ? (
                     <Box
                         sx={{
-                            py: 16,
+                            py: 8,
                             textAlign: 'center',
-                            color: ATLAS_PALETTE.slate40,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         No sessions match these filters.
@@ -214,7 +189,7 @@ export function Terminal() {
                                 sm: '1fr 1fr',
                                 lg: 'repeat(3, 1fr)',
                             },
-                            gap: 6,
+                            gap: 3,
                         }}
                     >
                         {filtered.map((s) => (
@@ -248,22 +223,18 @@ export function Terminal() {
 
 function NoSessions({ onStart }: { onStart: () => void }) {
     return (
-        <EmptyState
-            icon="terminal"
-            variant="dashed"
-            title="No sessions yet"
-            description="Start your AI CLI in a fresh worktree on your runner."
-            actions={
-                <Button
-                    variant="contained"
-                    startIcon={<AddRounded />}
-                    onClick={onStart}
-                    sx={{ textTransform: 'none' }}
-                >
-                    New session
-                </Button>
-            }
-        />
+        <SspartCard>
+            <SspartEmptyState
+                titleAs='p'
+                icon='terminal'
+                title="No sessions yet"
+                description="Start your AI CLI in a fresh worktree on your runner."
+                action={
+                    <SspartButton icon='plus' onClick={onStart}>
+                        New session
+                    </SspartButton>
+                } />
+        </SspartCard>
     );
 }
 
@@ -274,29 +245,16 @@ interface SessionCardProps {
 }
 
 function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
-    const CliIcon = cliIcon(session.cli);
+    const cliGlyph = cliIcon(session.cli);
     return (
-        <Card
-            sx={{
-                height: 200,
-                display: 'flex',
-                transition: 'transform 150ms ease, box-shadow 150ms ease',
-                '&:hover': { transform: 'translateY(-2px)' },
-            }}
+        <SspartCard
+            onClick={onOpen}
+            sx={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 0.75 }}
         >
-            <CardActionArea onClick={onOpen} sx={{ height: '100%', alignItems: 'stretch' }}>
-                <CardContent
-                    sx={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 1.5,
-                    }}
-                >
                     {/* Row 1 — CLI icon + title */}
-                    <Stack
+                    <SspartStack
                         direction="row"
-                        spacing={1.5}
+                        spacing={0.75}
                         sx={{
                             alignItems: 'center',
                             minWidth: 0,
@@ -307,90 +265,66 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                                 width: 28,
                                 height: 28,
                                 borderRadius: '6px',
-                                background: `${ATLAS_PALETTE.green}1A`,
-                                color: ATLAS_PALETTE.green,
+                                background: COLOR.brand.bg,
+                                color: COLOR.brand.fg,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 flexShrink: 0,
                             }}
                         >
-                            <CliIcon sx={{ fontSize: 18 }} />
+                            <SspartIcon name={cliGlyph} size={18} />
                         </Box>
-                        <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                        <SspartText variant='subtitle2' truncate as='h6' sx={{
+                            flex: 1,
+                            minWidth: 0
+                        }}>
                             {session.title}
-                        </Typography>
-                    </Stack>
+                        </SspartText>
+                    </SspartStack>
 
                     {/* Row 2 — status + cli + item chips */}
-                    <Stack
+                    <SspartStack
                         direction="row"
-                        spacing={1}
+                        spacing={0.5}
                         sx={{
                             alignItems: 'center',
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Chip
-                            size="small"
-                            label={session.status}
-                            color={STATUS_COLOUR[session.status]}
-                            sx={{ textTransform: 'capitalize' }}
-                        />
-                        <Chip
-                            size="small"
-                            label={session.cli}
-                            variant="outlined"
-                            sx={{ textTransform: 'capitalize' }}
-                        />
+                        <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
+                        <SspartBadge variant='outline'>{session.cli}</SspartBadge>
                         {session.item_id ? (
-                            <Chip
-                                size="small"
-                                variant="outlined"
-                                label={session.item_id}
-                                sx={{ fontFamily: MONO_FONT }}
-                            />
+                            <SspartBadge variant='outline'>{session.item_id}</SspartBadge>
                         ) : null}
-                    </Stack>
+                    </SspartStack>
 
                     {/* Row 3 — project + branch */}
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
-                        <Typography
-                            variant="body2"
-                            noWrap
-                            sx={{
-                                color: 'text.secondary',
-                                fontFamily: MONO_FONT,
-                                fontSize: 12,
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' mono truncate as='p'>
                             {projectName}
-                        </Typography>
-                        <Typography
-                            variant="body2"
-                            noWrap
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            truncate
+                            as='p'
                             sx={{
-                                color: 'text.secondary',
-                                fontSize: 12,
-                                mt: 0.5,
-                            }}
-                        >
+                                mt: 0.25
+                            }}>
                             {session.worktree_branch ?? 'no branch'} · {session.model}
-                        </Typography>
-                        <Typography
-                            variant="body2"
-                            noWrap
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            truncate
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                mt: 0.5,
-                                color: ATLAS_PALETTE.slate40,
-                            }}
-                        >
+                                mt: 0.25
+                            }}>
                             last active {relativeAgo(session.last_active_at)}
-                        </Typography>
+                        </SspartText>
                     </Box>
-                </CardContent>
-            </CardActionArea>
-        </Card>
+        </SspartCard>
     );
 }

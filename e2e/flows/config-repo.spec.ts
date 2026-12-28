@@ -43,7 +43,7 @@ test('back up the configuration to git, then restore a changed project from it',
     await page.goto('/admin/config-repo', { waitUntil: 'load' });
     await expect(page.getByLabel('Repository URL')).toHaveValue(`file://${remote}`);
     await page.getByRole('button', { name: 'Back up now' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: /Backed up as [0-9a-f]{7}/ })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /Backed up as [0-9a-f]{7} ·/ })).toBeVisible();
     expect(commits()).toBe(1);
     const files = execFileSync('git', ['-C', remote, 'ls-tree', '-r', '--name-only', 'main']).toString();
     expect(files).toContain('manifest.json');
@@ -51,7 +51,7 @@ test('back up the configuration to git, then restore a changed project from it',
 
     // Nothing changed: no second commit.
     await page.getByRole('button', { name: 'Back up now' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Up to date' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Up to date ·' })).toBeVisible();
     expect(commits()).toBe(1);
 
     sql(`UPDATE projects SET name = 'Changed after backup' WHERE issue_key_prefix = '${PREFIX}'`);

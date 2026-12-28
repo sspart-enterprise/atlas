@@ -1,27 +1,8 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import {
@@ -33,8 +14,19 @@ import {
     useSetTeamMember,
     useUpdateTeam,
 } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -57,27 +49,27 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
         else create.mutate(input, { onSuccess: close });
     };
     return (
-        <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
-            <DialogTitle>{team ? 'Edit team' : 'New team'}</DialogTitle>
-            <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
-                    <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
-                    <TextField
-                        label="IdP group"
-                        value={idpGroup}
-                        onChange={(e) => setIdpGroup(e.target.value)}
-                        helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
-                    />
-                    {error && <Alert severity="error">{error.message}</Alert>}
-                </Stack>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button variant="contained" onClick={submit} disabled={!name.trim() || busy}>
+        <SspartDialog
+            open={open}
+            onClose={close}
+            title={team ? 'Edit team' : 'New team'}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                <SspartButton onClick={submit} disabled={!name.trim() || busy}>
                     {team ? 'Save' : 'Create team'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
+                <SspartTextField label="Team name" value={name} autoFocus required onChange={setName} />
+                <SspartTextField
+                    label="IdP group"
+                    value={idpGroup}
+                    hint={"People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."}
+                    onChange={setIdpGroup} />
+                {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
+            </SspartStack>
+        </SspartDialog>
     );
 }
 
@@ -93,127 +85,155 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
     const error = setMember.error ?? removeMember.error ?? del.error;
 
     return (
-        <Paper variant="outlined" sx={{ p: 3 }} data-testid={`team-${team.name}`}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+        <SspartCard data-testid={`team-${team.name}`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                 <Box sx={{ flex: 1 }}>
-                    <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    <SspartText variant='h6' as='h2'>
                         {team.name}
-                    </Typography>
+                    </SspartText>
                     {team.idp_group && (
-                        <Typography data-testid="team-idp-group" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='body3' tone='secondary' data-testid="team-idp-group">
                             Synced from IdP group {team.idp_group}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
-                <Button size="small" onClick={() => setEditing(true)}>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    size="small"
+                    onClick={() => setEditing(true)}>
                     Edit
-                </Button>
-                <Button size="small" color="error" onClick={() => setDeleting(true)}>
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    variant='ghost'
+                    size="small"
+                    onClick={() => setDeleting(true)}>
                     Delete
-                </Button>
+                </SspartButton>
             </Box>
             {error && (
-                <Alert severity="error" sx={{ mb: 2 }}>
-                    {error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error.message}
+                    </SspartAlert>
+                </Box>
             )}
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>People</Typography>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>People</SspartText>
             {team.members.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 1 }}>No one on this team yet.</Typography>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 0.5
+                    }}>No one on this team yet.</SspartText>
             ) : (
-                <Table size="small" aria-label={`${team.name} people`} sx={{ mb: 2 }}>
-                    <TableBody>
-                        {team.members.map((m) => (
-                            <TableRow key={m.user_id}>
-                                <TableCell>
-                                    <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{m.email}</Typography>
-                                </TableCell>
-                                <TableCell>
-                                    <TextField
-                                        select
-                                        size="small"
+                <Box sx={{ mb: 1 }}>
+                    <SspartSimpleTable
+                        label={`${team.name} people`}
+                        rows={team.members}
+                        getRowId={(m) => m.user_id}
+                        columns={[
+                            {
+                                field: 'display_name',
+                                header: 'Person',
+                                render: (m) => (
+                                    <>
+                                        <SspartText variant='body3' weight={500}>{m.display_name}</SspartText>
+                                        <SspartText variant='caption' tone='secondary' as='p'>{m.email}</SspartText>
+                                    </>
+                                ),
+                            },
+                            {
+                                field: 'role',
+                                header: 'Role',
+                                render: (m) => (
+                                    <SspartSelect
                                         value={m.role}
                                         disabled={setMember.isPending}
-                                        onChange={(e) =>
-                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: e.target.value as ProjectRole })
+                                        onChange={(v) =>
+                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: v as ProjectRole })
                                         }
-                                        slotProps={{ htmlInput: { 'aria-label': `Team role for ${m.display_name}` } }}
-                                    >
-                                        {PROJECT_ROLES.map((r) => (
-                                            <MenuItem key={r} value={r}>
-                                                {ROLE_LABEL[r]}
-                                            </MenuItem>
-                                        ))}
-                                    </TextField>
-                                </TableCell>
-                                <TableCell align="right">
-                                    <Button
-                                        size="small"
-                                        color="error"
-                                        onClick={() => removeMember.mutate({ teamId: team.id, userId: m.user_id })}
-                                    >
-                                        Remove
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                                        aria-label={`Team role for ${m.display_name}`}
+                                        options={PROJECT_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                                    />
+                                ),
+                            },
+                        ]}
+                        rowActions={(m) => [
+                            {
+                                label: 'Remove',
+                                icon: 'trash',
+                                destructive: true,
+                                onClick: () => removeMember.mutate({ teamId: team.id, userId: m.user_id }),
+                            },
+                        ]}
+                    />
+                </Box>
             )}
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 3 }}>
-                <TextField
-                    select
-                    size="small"
-                    label="Person"
-                    value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
-                    sx={{ minWidth: 240 }}
-                >
-                    {candidates.length === 0 && (
-                        <MenuItem value="" disabled>
-                            Everyone is already on this team
-                        </MenuItem>
-                    )}
-                    {candidates.map((u) => (
-                        <MenuItem key={u.id} value={u.id}>
-                            {u.display_name} ({u.email})
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    size="small"
-                    label="Role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as ProjectRole)}
-                    sx={{ minWidth: 130 }}
-                >
-                    {PROJECT_ROLES.map((r) => (
-                        <MenuItem key={r} value={r}>
-                            {ROLE_LABEL[r]}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <Button
-                    variant="outlined"
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
+                <Box sx={{ minWidth: 240 }}>
+                    <SspartSelect
+                        label="Person"
+                        value={userId}
+                        onChange={setUserId}
+                        options={[...(candidates.length === 0 ? [{
+                            value: "",
+                            label: 'Everyone is already on this team',
+                            disabled: true
+                        }] : []), ...candidates.map((u) => (
+                            ({
+                                value: u.id,
+                                label: `${u.display_name} (${u.email})`
+                            })
+                        ))]} />
+                </Box>
+                <Box sx={{ minWidth: 130 }}>
+                    <SspartSelect
+                        label="Role"
+                        value={role}
+                        onChange={(v) => setRole(v as ProjectRole)}
+                        options={PROJECT_ROLES.map((r) => (
+                            ({
+                                value: r,
+                                label: ROLE_LABEL[r]
+                            })
+                        ))} />
+                </Box>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     disabled={!userId || setMember.isPending}
-                    onClick={() => setMember.mutate({ teamId: team.id, userId, role }, { onSuccess: () => setUserId('') })}
-                >
+                    onClick={() => setMember.mutate({ teamId: team.id, userId, role }, { onSuccess: () => setUserId('') })}>
                     Add to team
-                </Button>
+                </SspartButton>
             </Box>
 
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Projects</Typography>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 0.5
+                }}>Projects</SspartText>
             {team.projects.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     No projects yet. Pick this team on a project's Members tab.
-                </Typography>
+                </SspartText>
             ) : (
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {team.projects.map((p) => (
-                        <Chip key={p.id} label={p.name} component={RouterLink} to={`/projects/${p.id}?tab=members`} clickable size="small" />
+                        <TextLink key={p.id} to={`/projects/${p.id}?tab=members`} underline="none">
+                            <SspartBadge>{p.name}</SspartBadge>
+                        </TextLink>
                     ))}
                 </Box>
             )}
@@ -229,7 +249,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 onConfirm={() => del.mutate(team.id, { onSettled: () => setDeleting(false) })}
                 onCancel={() => setDeleting(false)}
             />
-        </Paper>
+        </SspartCard>
     );
 }
 
@@ -244,40 +264,42 @@ export function AdminTeams() {
     if (me && me.org_role !== 'admin') return <NotFound />;
     if (!me || isLoading || !teams) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="category"
                 title="Teams"
                 subtitle="Everyone on a team holds their team role on every project of that team. A direct project role can raise it."
                 actions={
-                    <Button variant="contained" onClick={() => setCreating(true)}>
+                    <SspartButton onClick={() => setCreating(true)}>
                         New team
-                    </Button>
+                    </SspartButton>
                 }
             />
             {teams.length === 0 ? (
-                <EmptyState
-                    icon="category"
-                    title="No teams yet"
-                    description="A team shares its projects with its members, and can follow an IdP group."
-                    actions={
-                        <Button variant="contained" onClick={() => setCreating(true)}>
-                            New team
-                        </Button>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='grid'
+                        title="No teams yet"
+                        description="A team shares its projects with its members, and can follow an IdP group."
+                        action={
+                            <SspartButton onClick={() => setCreating(true)}>
+                                New team
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
-                <Stack spacing={3}>
+                <SspartStack spacing={1.5}>
                     {teams.map((t) => (
                         <TeamCard key={t.id} team={t} users={users} />
                     ))}
-                </Stack>
+                </SspartStack>
             )}
             {creating && <TeamNameDialog team={null} open onClose={() => setCreating(false)} />}
         </Box>

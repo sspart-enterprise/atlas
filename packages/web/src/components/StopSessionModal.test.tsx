@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { StopSessionModal, type StopSessionResult } from './StopSessionModal.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import { DIFF_PREFS_KEY } from './diff/diffViewPrefs.js';
@@ -163,7 +163,7 @@ function renderModal(overrides: ModalProps = {}) {
     renderWithProviders(
         <>
             <StopSessionModal {...props} />
-            <Toast />
+            <SspartToaster />
         </>
     );
     return props;
@@ -285,9 +285,9 @@ describe('StopSessionModal — reviewing changes', () => {
 
     it('renders both scope tabs with counts', async () => {
         renderModal();
-        expect(await screen.findByRole('tab', { name: /uncommitted \(2\)/i })).toBeInTheDocument();
+        expect(await screen.findByRole('tab', { name: /^uncommitted 2$/i })).toBeInTheDocument();
         expect(
-            await screen.findByRole('tab', { name: /committed on branch \(1\)/i })
+            await screen.findByRole('tab', { name: /^committed on branch 1$/i })
         ).toBeInTheDocument();
     });
 

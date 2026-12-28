@@ -1,15 +1,11 @@
 import { useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import InputAdornment from '@mui/material/InputAdornment';
-import { useState } from 'react';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
-import { FilterPill } from './filterPrimitives.js';
+import { COLOR } from '../theme/colors.js';
+import { DropdownChip, FilterPill } from './filterPrimitives.js';
 import type { IProject } from '@atlas/shared';
+
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 export type TaskFilterKey = 'all' | 'mine' | 'ai';
 
@@ -46,100 +42,6 @@ const PRIMARY_CHIPS: ChipDef[] = [
     { key: 'mine', label: 'Assigned to me' },
     { key: 'ai', label: 'Assigned to AI' },
 ];
-
-function DropdownChip({
-    label,
-    value,
-    options,
-    onChange,
-}: {
-    label: string;
-    value: string | null;
-    options: Array<{ value: string | null; label: string }>;
-    onChange: (v: string | null) => void;
-}) {
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const current = options.find((o) => o.value === value) ?? options[0];
-    return (
-        <>
-            <ButtonBase
-                aria-haspopup="menu"
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    padding: '4px 10px 4px 12px',
-                    borderRadius: '9999px',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    transition: 'all 150ms ease',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    bgcolor: ATLAS_PALETTE.white,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    '&:hover, &.Mui-focusVisible': { bgcolor: ATLAS_PALETTE.cloud },
-                }}
-            >
-                <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                    {label}:
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
-                >
-                    {current?.label ?? 'Any'}
-                </Typography>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                >
-                    arrow_drop_down
-                </Box>
-            </ButtonBase>
-            <Menu
-                anchorEl={anchor}
-                open={Boolean(anchor)}
-                onClose={() => setAnchor(null)}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            minWidth: 180,
-                        },
-                    },
-                }}
-            >
-                {options.map((o) => (
-                    <MenuItem
-                        key={String(o.value)}
-                        onClick={() => {
-                            onChange(o.value);
-                            setAnchor(null);
-                        }}
-                        sx={{ fontSize: 13, py: 1.25 }}
-                    >
-                        {o.label}
-                        {o.value === value && (
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue, ml: 'auto' }}
-                            >
-                                check
-                            </Box>
-                        )}
-                    </MenuItem>
-                ))}
-            </Menu>
-        </>
-    );
-}
 
 export function TaskFiltersBar(props: Props) {
     const {
@@ -181,23 +83,23 @@ export function TaskFiltersBar(props: Props) {
                 display: 'flex',
                 flexDirection: { xs: 'column', md: 'row' },
                 alignItems: { xs: 'stretch', md: 'center' },
-                gap: { xs: 4, md: 2 },
-                mb: 5,
+                gap: { xs: 2, md: 1 },
+                mb: 2.5,
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 2,
-                    rowGap: { md: 2 },
+                    gap: 1,
+                    rowGap: { md: 1 },
                     flexWrap: { xs: 'nowrap', md: 'wrap' },
                     flex: { md: 1 },
                     minWidth: 0,
                     overflowX: { xs: 'auto', md: 'visible' },
-                    pb: { xs: 1, md: 0 },
-                    mx: { xs: -3, md: 0 },
-                    px: { xs: 3, md: 0 },
+                    pb: { xs: 0.5, md: 0 },
+                    mx: { xs: -1.5, md: 0 },
+                    px: { xs: 1.5, md: 0 },
                     '&::-webkit-scrollbar': { display: 'none' },
                     msOverflowStyle: 'none',
                     scrollbarWidth: 'none',
@@ -229,51 +131,33 @@ export function TaskFiltersBar(props: Props) {
                 />
             </Box>
 
-            <TextField
-                label="Search tasks"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                inputRef={searchRef}
+            <Box
                 sx={{
                     width: { xs: '100%', md: 'auto' },
                     minWidth: { xs: 0, md: 240 },
-                }}
-                slotProps={{
-                    input: {
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
-                                >
-                                    search
-                                </Box>
-                            </InputAdornment>
-                        ),
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Box
-                                    component="span"
-                                    sx={{
-                                        fontFamily: '"JetBrains Mono", monospace',
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate40,
-                                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                        borderRadius: '4px',
-                                        px: 0.75,
-                                        py: 0.25,
-                                        lineHeight: 1.2,
-                                    }}
-                                >
-                                    /
-                                </Box>
-                            </InputAdornment>
-                        ),
-                    },
-                }}
-            />
+                }}>
+                <SspartTextField
+                    label="Search tasks"
+                    value={search}
+                    onChange={onSearchChange}
+                    ref={searchRef}
+                    startIcon='search'
+                    suffix={<Box
+                        component="span"
+                        sx={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: 11,
+                            color: COLOR.text.secondary,
+                            border: `1px solid ${COLOR.border.base}`,
+                            borderRadius: '4px',
+                            px: 0.375,
+                            py: 0.125,
+                            lineHeight: 1.2,
+                        }}
+                    >
+                        /
+                    </Box>} />
+            </Box>
         </Box>
     );
 }

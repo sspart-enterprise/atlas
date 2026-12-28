@@ -5,8 +5,9 @@ import { Route, Routes } from 'react-router-dom';
 import { server } from '../test-setup.js';
 import { renderAsAdmin, renderAsMember } from '../test-utils/renderWithProviders.js';
 import { MarketplaceAgentDetail } from './MarketplaceAgentDetail.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../api/api.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -342,8 +343,7 @@ describe('MarketplaceAgentDetail page', () => {
         );
         renderAt('/marketplace/agent-coder');
         await screen.findAllByText('Coder');
-        // The glyph fallback renders 'smart_toy' text inside the material icon span
-        expect(document.body.textContent).toContain('smart_toy');
+        expect(iconsNamed('bot').length).toBeGreaterThan(0);
     });
 
     it('handleInstall success — installs agent and navigates to /agents/:id', async () => {
@@ -802,7 +802,7 @@ describe('MarketplaceAgentDetail — install failures and closing', () => {
                 <Routes>
                     <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
                 </Routes>
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/marketplace/agent-coder'] }
         );

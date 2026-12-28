@@ -4,7 +4,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { server } from '../../test-setup.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProfileTab } from './ProfileTab.js';
 import { makePreferences, makeUser } from '../../test-utils/factories.js';
 
@@ -124,7 +124,7 @@ describe('ProfileTab', () => {
         renderWithProviders(
             <>
                 <ProfileTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const name = await screen.findByDisplayValue('Owner');
@@ -214,7 +214,7 @@ describe('ProfileTab — unchanged names and no session', () => {
         renderWithProviders(
             <>
                 <ProfileTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const name = await screen.findByRole('textbox', { name: /display name/i });

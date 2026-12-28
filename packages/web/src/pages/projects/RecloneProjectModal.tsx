@@ -1,28 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import LinearProgress from '@mui/material/LinearProgress';
 import { useNavigate } from 'react-router-dom';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
-import ArrowForward from '@mui/icons-material/ArrowForward';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useRecloneJob } from '../../hooks/useRecloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { FormHeading } from '../../components/FormHeading.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -74,20 +67,25 @@ function ProjectChip({
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 3,
-                p: 3,
+                gap: 1.5,
+                p: 1.5,
                 bgcolor: 'rgba(49,171,70,.06)',
                 border: `1px solid rgba(49,171,70,.18)`,
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.green, mt: '2px' }} />
+            <SspartIcon
+                name='folder'
+                size={16}
+                style={{
+                    color: COLOR.brand.fg
+                }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <SspartText variant='body3' weight={600}>
                         {project.name}
-                    </Typography>
-                    <Box sx={{ fontFamily: MONO, fontSize: 11, color: ATLAS_PALETTE.slate70 }}>
+                    </SspartText>
+                    <Box sx={{ fontFamily: MONO, fontSize: 11, color: COLOR.text.secondary }}>
                         {repo.name}
                     </Box>
                     <Box
@@ -95,29 +93,27 @@ function ProjectChip({
                             fontFamily: MONO,
                             fontSize: 10,
                             fontWeight: 600,
-                            px: 1,
-                            py: 0.25,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate70,
+                            px: 0.5,
+                            py: 0.125,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.secondary,
                             borderRadius: '4px',
                         }}
                     >
                         {displayId}
                     </Box>
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: ATLAS_PALETTE.slate70,
-                        mt: 0.5,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     {repo.git_url ? `${repo.git_url} · ${repo.git_path}` : repo.git_path}
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );
@@ -126,8 +122,8 @@ function ProjectChip({
 const KV_ROW_SX = {
     display: 'grid',
     gridTemplateColumns: '160px 1fr',
-    px: 3,
-    py: 2,
+    px: 1.5,
+    py: 1,
 };
 
 export function RecloneProjectModal({ open, project, repo, displayId, onClose }: Props) {
@@ -232,412 +228,288 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
     const uncommitted = statusData?.uncommitted ?? 0;
 
     return (
-        <Dialog
-            aria-labelledby="reclone-project-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            maxWidth="md"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 2, sm: 4 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
-                <Box
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor:
-                            view === 'success'
-                                ? 'rgba(49,171,70,.12)'
-                                : view === 'error'
-                                  ? 'rgba(220,38,38,.10)'
-                                  : ATLAS_PALETTE.cloud,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
-                    ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 22 }} />
+            persistent={view === 'running'}
+            title={<>
+                {view === 'confirm' && 'Pull from remote?'}
+                {view === 'running' && 'Pulling from remote…'}
+                {view === 'success' && 'Pulled from remote'}
+                {view === 'error' && 'Pull failed'}
+            </>}
+            icon={view === 'success' ? 'check-circle' : view === 'error' ? 'alert' : 'refresh'}
+            description={<>
+                {view === 'confirm' &&
+                    'Stash local changes, fetch from remote, and fast-forward.'}
+                {view === 'running' && 'Running git in the background.'}
+                {view === 'success' && 'Workspace is now in sync with the remote.'}
+                {view === 'error' && 'A git command failed.'}
+            </>}
+            size="md">
+
+            <ProjectChip project={project} repo={repo} displayId={displayId} />
+
+            {view === 'confirm' && (
+                <>
+                    {statusQuery.isPending ? (
+                        <Box
+                            sx={{
+                                mt: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                py: 3,
+                            }}
+                        >
+                            <SspartSpinner inline />
+                        </Box>
+                    ) : statusQuery.isError ? (
+                        <Box
+                            sx={{
+                                mt: 2
+                            }}>
+                            <SspartAlert tone="error">Could not read git status. Is the workspace folder still on disk?
+                                                            </SspartAlert>
+                        </Box>
                     ) : (
-                        <RefreshRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />
-                    )}
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="reclone-project-title">
-                        {view === 'confirm' && 'Pull from remote?'}
-                        {view === 'running' && 'Pulling from remote…'}
-                        {view === 'success' && 'Pulled from remote'}
-                        {view === 'error' && 'Pull failed'}
-                    </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        {view === 'confirm' &&
-                            'Stash local changes, fetch from remote, and fast-forward.'}
-                        {view === 'running' && 'Running git in the background.'}
-                        {view === 'success' && 'Workspace is now in sync with the remote.'}
-                        {view === 'error' && 'A git command failed.'}
-                    </Typography>
-                </Box>
-                {view !== 'running' && (
-                    <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
-                    </IconButton>
-                )}
-            </Box>
-
-            <Box sx={{ p: 5, pt: 4 }}>
-                <ProjectChip project={project} repo={repo} displayId={displayId} />
-
-                {view === 'confirm' && (
-                    <>
-                        {statusQuery.isPending ? (
+                        <>
                             <Box
                                 sx={{
-                                    mt: 4,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    py: 6,
+                                    mt: 2,
+                                    border: `1px solid ${COLOR.border.base}`,
+                                    borderRadius: '10px',
+                                    overflow: 'hidden',
                                 }}
                             >
-                                <CircularProgress
-                                    size={24}
-                                    sx={{ color: ATLAS_PALETTE.brandBlue }}
-                                />
-                            </Box>
-                        ) : statusQuery.isError ? (
-                            <Alert
-                                severity="error"
-                                sx={{
-                                    mt: 4,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
-                                Could not read git status. Is the workspace folder still on disk?
-                            </Alert>
-                        ) : (
-                            <>
-                                <Box
-                                    sx={{
-                                        mt: 4,
-                                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                        borderRadius: '10px',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    {[
-                                        ['Local HEAD', statusData?.local_head ?? '—', false],
-                                        ['Remote HEAD', statusData?.remote_head ?? '—', false],
-                                        ['Behind', `${statusData?.behind ?? 0} commits`, false],
-                                        [
-                                            'Uncommitted',
-                                            uncommitted > 0
-                                                ? `${uncommitted} modified files`
-                                                : 'clean',
-                                            uncommitted > 0,
-                                        ],
-                                    ].map(([k, v, dirty], i) => (
-                                        <Box
-                                            key={k as string}
-                                            sx={{
-                                                ...KV_ROW_SX,
-                                                borderBottom:
-                                                    i < 3
-                                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
-                                                        : 'none',
-                                                bgcolor:
-                                                    i % 2 === 0
-                                                        ? ATLAS_PALETTE.white
-                                                        : ATLAS_PALETTE.slate08,
-                                            }}
-                                        >
-                                            <Typography
-                                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}
-                                            >
-                                                {k as string}
-                                            </Typography>
-                                            <Typography
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 12,
-                                                    color: dirty
-                                                        ? ATLAS_PALETTE.error
-                                                        : ATLAS_PALETTE.slate,
-                                                    fontWeight: dirty ? 600 : 400,
-                                                }}
-                                            >
-                                                {v as string}
-                                            </Typography>
-                                        </Box>
-                                    ))}
-                                </Box>
-
-                                {uncommitted > 0 && (
-                                    <Alert
-                                        icon={<WarningAmberRounded sx={{ color: '#C7532F' }} />}
+                                {[
+                                    ['Local HEAD', statusData?.local_head ?? '—', false],
+                                    ['Remote HEAD', statusData?.remote_head ?? '—', false],
+                                    ['Behind', `${statusData?.behind ?? 0} commits`, false],
+                                    [
+                                        'Uncommitted',
+                                        uncommitted > 0
+                                            ? `${uncommitted} modified files`
+                                            : 'clean',
+                                        uncommitted > 0,
+                                    ],
+                                ].map(([k, v, dirty], i) => (
+                                    <Box
+                                        key={k as string}
                                         sx={{
-                                            mt: 3,
-                                            bgcolor: 'rgba(199,83,47,.06)',
-                                            border: `1px solid rgba(199,83,47,.18)`,
-                                            color: ATLAS_PALETTE.slate,
-                                            '& .MuiAlert-message': { fontSize: 12 },
+                                            ...KV_ROW_SX,
+                                            borderBottom:
+                                                i < 3
+                                                    ? `1px solid ${COLOR.border.base}`
+                                                    : 'none',
+                                            bgcolor:
+                                                i % 2 === 0
+                                                    ? COLOR.bg.elevated
+                                                    : COLOR.neutral.bg,
                                         }}
                                     >
+                                        <SspartText variant='caption' tone='secondary' as='p'>
+                                            {k as string}
+                                        </SspartText>
+                                        <SspartText
+                                            variant='caption'
+                                            tone={dirty ? 'error' : 'primary'}
+                                            weight={dirty ? 600 : 400}
+                                            mono
+                                            as='p'>
+                                            {v as string}
+                                        </SspartText>
+                                    </Box>
+                                ))}
+                            </Box>
+
+                            {uncommitted > 0 && (
+                                <Box
+                                    sx={{
+                                        mt: 1.5
+                                    }}>
+                                    <SspartAlert tone="warning" icon='warning'>
                                         <Box component="span" sx={{ fontWeight: 600 }}>
-                                            {uncommitted} uncommitted files
-                                        </Box>{' '}
-                                        will be stashed to{' '}
+                                            {uncommitted}{' '}uncommitted files</Box>{' '}will be stashed to{' '}
                                         <Box component="span" sx={{ fontFamily: MONO }}>
                                             .git/atlas-stash/
-                                        </Box>{' '}
-                                        before pulling. Restore them afterwards with{' '}
+                                        </Box>{' '}before pulling. Restore them afterwards with{' '}
                                         <Box component="span" sx={{ fontFamily: MONO }}>
                                             git stash pop
-                                        </Box>
-                                        .
-                                    </Alert>
-                                )}
-                            </>
-                        )}
+                                        </Box>.
+                                                                            </SspartAlert>
+                                </Box>
+                            )}
+                        </>
+                    )}
 
-                        {submitError &&
-                        submitError.startsWith('Original credential was deleted') ? (
-                            <Alert
-                                severity="error"
-                                icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.error }} />}
-                                sx={{
-                                    mt: 3,
-                                    bgcolor: 'rgba(220,38,38,.06)',
-                                    border: `1px solid rgba(220,38,38,.18)`,
-                                    color: ATLAS_PALETTE.slate,
-                                    '& .MuiAlert-message': { fontSize: 13 },
-                                }}
-                            >
+                    {submitError &&
+                    submitError.startsWith('Original credential was deleted') ? (
+                        <Box
+                            sx={{
+                                mt: 1.5
+                            }}>
+                            <SspartAlert tone="error" icon='warning'>
                                 <strong>Original credential was deleted</strong>
-                                <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                     Re-attach a credential in Admin → Service credentials before
                                     pulling.
                                 </Box>
-                            </Alert>
-                        ) : submitError ? (
-                            <Alert
-                                severity="error"
-                                sx={{
-                                    mt: 3,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
+                            </SspartAlert>
+                        </Box>
+                    ) : submitError ? (
+                        <Box
+                            sx={{
+                                mt: 1.5
+                            }}>
+                            <SspartAlert tone="error">
                                 {submitError}
-                            </Alert>
-                        ) : null}
+                            </SspartAlert>
+                        </Box>
+                    ) : null}
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Cancel
-                            </Button>
-                            {submitError &&
-                            submitError.startsWith('Original credential was deleted') ? (
-                                <Button
-                                    variant="contained"
-                                    onClick={() => {
-                                        onClose();
-                                        navigate('/admin/credentials');
-                                    }}
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
+                            Cancel
+                        </SspartButton>
+                        {submitError &&
+                        submitError.startsWith('Original credential was deleted') ? (
+                            <SspartButton
+                                onClick={() => {
+                                    onClose();
+                                    navigate('/admin/credentials');
+                                }}>
+                                Manage credentials →
+                            </SspartButton>
+                        ) : (
+                            <SspartButton
+                                disabled={statusQuery.isPending || statusQuery.isError}
+                                onClick={() => void startReclone()}
+                                icon='refresh'>
+                                {uncommitted > 0 ? 'Stash & pull' : 'Pull'}
+                            </SspartButton>
+                        )}
+                    </Box>
+                </>
+            )}
+
+            {view === 'running' && (
+                <>
+                    <Box sx={{ mt: 2, mb: 2 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>Step{' '}{Math.min(stepIndex + 1, STEPS.length)}{' '}of{' '}{STEPS.length}{' '}·{' '}
+                                {activeStep?.label}
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' mono as='p'>
+                                {Math.floor(elapsedMs / 1000)}s
+                            </SspartText>
+                        </Box>
+                        <SspartProgress
+                            label="Pull progress"
+                            hideLabel
+                            value={(stepIndex / STEPS.length) * 100}
+                        />
+                    </Box>
+
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
+                        {STEPS.map((s, i) => {
+                            const done = i < stepIndex;
+                            const active = i === stepIndex;
+                            return (
+                                <Box
+                                    key={s.key}
                                     sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 600,
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        p: 1,
+                                        border: `1px solid ${active ? COLOR.brand.mark : COLOR.border.base}`,
+                                        bgcolor: active ? 'rgba(0,122,201,.04)' : 'transparent',
+                                        borderRadius: '8px',
                                     }}
                                 >
-                                    Manage credentials →
-                                </Button>
-                            ) : (
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    disabled={statusQuery.isPending || statusQuery.isError}
-                                    onClick={() => void startReclone()}
-                                    startIcon={<RefreshRounded />}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
-                                    {uncommitted > 0 ? 'Stash & pull' : 'Pull'}
-                                </Button>
-                            )}
-                        </Box>
-                    </>
-                )}
+                                    {done ? (
+                                        <SspartIcon
+                                            name='check-circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.brand.fg
+                                            }} />
+                                    ) : active ? (
+                                        <SspartSpinner size='small' inline />
+                                    ) : (
+                                        <SspartIcon
+                                            name='circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.text.tertiary
+                                            }} />
+                                    )}
+                                    <SspartText
+                                        variant='body3'
+                                        tone={done || active ? 'primary' : 'secondary'}
+                                        weight={active ? 600 : 400}>
+                                        {s.label}
+                                    </SspartText>
+                                </Box>
+                            );
+                        })}
+                    </Box>
 
-                {view === 'running' && (
-                    <>
-                        <Box sx={{ mt: 4, mb: 4 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                                <Typography
-                                    sx={{
-                                        fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
-                                    Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length} ·{' '}
-                                    {activeStep?.label}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
-                                    {Math.floor(elapsedMs / 1000)}s
-                                </Typography>
-                            </Box>
-                            <LinearProgress
-                                variant="determinate"
-                                value={(stepIndex / STEPS.length) * 100}
-                                sx={{
-                                    height: 6,
-                                    borderRadius: 3,
-                                    bgcolor: ATLAS_PALETTE.slate08,
-                                    '& .MuiLinearProgress-bar': {
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
-                                    },
-                                }}
-                            />
-                        </Box>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.5
+                        }}>
+                        git · live output
+                    </SspartText>
+                    <Box
+                        ref={terminalRef}
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            height: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
+                    </Box>
 
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
-                            {STEPS.map((s, i) => {
-                                const done = i < stepIndex;
-                                const active = i === stepIndex;
-                                return (
-                                    <Box
-                                        key={s.key}
-                                        sx={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 2,
-                                            p: 2,
-                                            border: `1px solid ${active ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                                            bgcolor: active ? 'rgba(0,122,201,.04)' : 'transparent',
-                                            borderRadius: '8px',
-                                        }}
-                                    >
-                                        {done ? (
-                                            <CheckCircleOutline
-                                                sx={{ color: ATLAS_PALETTE.green, fontSize: 18 }}
-                                            />
-                                        ) : active ? (
-                                            <CircularProgress
-                                                size={16}
-                                                sx={{ color: ATLAS_PALETTE.brandBlue }}
-                                            />
-                                        ) : (
-                                            <RadioButtonUnchecked
-                                                sx={{ color: ATLAS_PALETTE.slate30, fontSize: 18 }}
-                                            />
-                                        )}
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                color:
-                                                    done || active
-                                                        ? ATLAS_PALETTE.slate
-                                                        : ATLAS_PALETTE.slate60,
-                                                fontWeight: active ? 600 : 400,
-                                            }}
-                                        >
-                                            {s.label}
-                                        </Typography>
-                                    </Box>
-                                );
-                            })}
-                        </Box>
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                        }}
+                    >
+                        <SspartText variant='caption2' tone='secondary' as='p'>
+                            Closing disabled — pull in progress
+                        </SspartText>
+                        <SspartButton disabled icon={<SspartSpinner size='small' inline />}>
+                            Pulling…
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
 
-                        <Typography
-                            sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            git · live output
-                        </Typography>
-                        <Box
-                            ref={terminalRef}
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                height: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
-                        </Box>
-
-                        <Box
-                            sx={{
-                                mt: 4,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                            }}
-                        >
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
-                                Closing disabled — pull in progress
-                            </Typography>
-                            <Button
-                                variant="contained"
-                                disabled
-                                startIcon={<CircularProgress size={14} color="inherit" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Pulling…
-                            </Button>
-                        </Box>
-                    </>
-                )}
-
-                {view === 'success' && (
-                    <>
-                        <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
+            {view === 'success' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone='success' icon='check-circle'>
                             <strong>
                                 {job.commitsPulled === null
                                     ? 'Pull complete'
@@ -653,134 +525,114 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     sx={{
                                         fontFamily: MONO,
                                         fontSize: 12,
-                                        color: ATLAS_PALETTE.slate70,
-                                        mt: 0.5,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
                                     }}
-                                >
-                                    Your stashed files are kept in {job.stashPath}
+                                >Your stashed files are kept in{' '}{job.stashPath}
                                 </Box>
                             )}
-                        </Alert>
+                        </SspartAlert>
+                    </Box>
 
-                        <Typography
-                            sx={{
-                                mt: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            git · transcript
-                        </Typography>
-                        <Box
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                maxHeight: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-30).join('\n')}
-                            {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
-                        </Box>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mt: 2,
+                            mb: 0.5
+                        }}>
+                        git · transcript
+                    </SspartText>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-30).join('\n')}
+                        {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
+                    </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                endIcon={<ArrowForward />}
-                                onClick={() => void openProject()}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Open project
-                            </Button>
-                        </Box>
-                    </>
-                )}
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton endIcon='arrow-right' onClick={() => void openProject()}>
+                            Open project
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
 
-                {view === 'error' && (
-                    <>
-                        <Alert
-                            severity="error"
-                            icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: 'rgba(220,38,38,.06)',
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            <strong>{activeStep?.label} failed</strong>
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+            {view === 'error' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone="error" icon='alert'>
+                            <strong>{activeStep?.label}{' '}failed</strong>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 Possible cause: diverged history, missing branch, or auth failure.
                                 See stderr below.
                             </Box>
-                        </Alert>
+                        </SspartAlert>
+                    </Box>
 
-                        <Typography
-                            sx={{
-                                mt: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            git · stderr
-                        </Typography>
-                        <Box
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgErr,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.errorDetail ||
-                                job.lines.slice(-30).join('\n') ||
-                                'No stderr captured.'}
-                        </Box>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mt: 2,
+                            mb: 0.5
+                        }}>
+                        git · stderr
+                    </SspartText>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgErr,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 200,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.errorDetail ||
+                            job.lines.slice(-30).join('\n') ||
+                            'No stderr captured.'}
+                    </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                onClick={() => {
-                                    setRecloneId(null);
-                                    setView('confirm');
-                                }}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Try again
-                            </Button>
-                        </Box>
-                    </>
-                )}
-            </Box>
-        </Dialog>
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Close
+                        </SspartButton>
+                        <SspartButton
+                            onClick={() => {
+                                setRecloneId(null);
+                                setView('confirm');
+                            }}>
+                            Try again
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+        </SspartDialog>
     );
 }

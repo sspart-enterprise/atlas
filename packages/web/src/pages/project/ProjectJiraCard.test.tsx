@@ -8,7 +8,7 @@ import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProjectJiraCard } from './ProjectJiraCard.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -73,7 +73,7 @@ function mockSources(initial: IJiraSource[]) {
 function renderCard() {
     renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <ProjectJiraCard project={PROJECT} />
         </>
     );

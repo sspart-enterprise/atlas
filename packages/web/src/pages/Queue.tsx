@@ -1,13 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
-import Skeleton from '@mui/material/Skeleton';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
@@ -20,17 +14,25 @@ import {
     useStartWorkflowRun,
     useUpdateWorkflow,
 } from '../hooks/useWorkflows.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { FixHint } from '../components/FixHint.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { WorkflowQueueCard } from './queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from './queue/UnassignedTasks.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { TextLink } from '../components/RouterLink.js';
+
+import { SspartCard } from '@sspart/ui/layout';
 
 const GRID_SX = {
     display: 'grid',
     gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' },
-    gap: 3,
+    gap: 1.5,
 } as const;
 
 export function Queue() {
@@ -83,86 +85,79 @@ export function Queue() {
     // SSE refreshes the queue as well; this keeps the page right without it.
     const mutateOpts = (failure: string) => ({
         onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['workflow-queue'] }),
-        onError: (err: Error) => toast.show({ message: failure, detail: err.message }),
+        onError: (err: Error) => toast.show({ tone: 'error', message: failure, detail: err.message }),
     });
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="schedule"
                 title="Queue"
                 subtitle={<>{stats.map(([label, n]) => `${n} ${label}`).join(' · ')}</>}
                 actions={
                     <>
-                        <Select
-                            size="small"
-                            value={projectId}
-                            displayEmpty
-                            onChange={(e) => setProjectId(e.target.value)}
-                            inputProps={{ 'aria-label': 'Project' }}
-                            sx={{ fontSize: 13, minWidth: 180 }}
-                        >
-                            <MenuItem value="">All projects</MenuItem>
-                            {projects.map((p) => (
-                                <MenuItem key={p.id} value={p.id}>
-                                    {p.name}
-                                </MenuItem>
-                            ))}
-                        </Select>
+                        <Box
+                            sx={{
+                                minWidth: 180
+                            }}>
+                            <SspartSelect
+                                aria-label='Project'
+                                value={projectId}
+                                onChange={setProjectId}
+                                options={[{
+                                    value: "",
+                                    label: 'All projects'
+                                }, ...projects.map((p) => (
+                                    ({
+                                        value: p.id,
+                                        label: p.name
+                                    })
+                                ))]} />
+                        </Box>
                     </>
                 }
             />
 
             {waitingOwners.length > 0 && (
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    {waitingOwners.map((w) => (
-                        <Box key={w.id} sx={{ mb: 1 }}>
-                            {w.text}
-                            <FixHint hint={w.hint} />
-                        </Box>
-                    ))}
-                    Their queued Tasks start when one of their runners, or a shared runner the project allows, is
-                    online and free (
-                    <Link component={RouterLink} to="/runners">
-                        My runners
-                    </Link>
-                    ).
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>
+                        {waitingOwners.map((w) => (
+                            <Box key={w.id} sx={{ mb: 0.5 }}>
+                                {w.text}
+                                <FixHint hint={w.hint} />
+                            </Box>
+                        ))}Their queued Tasks start when one of their runners, or a shared runner the project allows, is
+                                            online and free (
+                                            <TextLink to="/runners">
+                            My runners
+                        </TextLink>).
+                                        </SspartAlert>
+                </Box>
             )}
             {error ? (
-                <Alert severity="error">Couldn&apos;t load the queue: {error.message}</Alert>
+                <SspartAlert tone="error">Couldn't load the queue:{' '}{error.message}</SspartAlert>
             ) : isLoading ? (
                 <Box sx={GRID_SX}>
                     {Array.from({ length: 2 }).map((_, i) => (
-                        <Skeleton
-                            key={i}
-                            variant="rounded"
-                            height={220}
-                            sx={{ borderRadius: '12px' }}
-                        />
+                        <SspartSkeleton key={i} variant='rect' height={220} />
                     ))}
                 </Box>
             ) : entries.length === 0 ? (
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 32 }}
-                        >
-                            account_tree
-                        </Box>
-                    }
-                    title="No workflows yet"
-                    description="A workflow runs the ready Tasks you queue for it, a few at a time. Create one and your queue shows up here."
-                    actions={
-                        <Button variant="outlined" component={RouterLink} to="/workflows">
-                            Go to workflows
-                        </Button>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flow-lr'
+                        title="No workflows yet"
+                        description="A workflow runs the ready Tasks you queue for it, a few at a time. Create one and your queue shows up here."
+                        action={
+                            <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/workflows">
+                                Go to workflows
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
                 <Box sx={GRID_SX}>
                     {entries.map((entry) => (

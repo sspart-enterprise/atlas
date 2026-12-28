@@ -12,11 +12,11 @@ for (const path of pages) {
         const header = page.getByRole('heading', { level: 1 }).first();
         await expect(header).toBeVisible();
         // The PageHeader grid is the heading's row; its right edge is the wrapper's content edge.
-        const right = await header.evaluate((h) => {
+        // Polled: `/admin` redirects, which replaces the heading.
+        await expect.poll(() => header.evaluate((h) => {
             let el: Element | null = h;
             while (el && getComputedStyle(el).display !== 'grid') el = el.parentElement;
-            return (el ?? h).getBoundingClientRect().right;
-        });
-        expect(page.viewportSize()!.width - right).toBeLessThan(80);
+            return window.innerWidth - (el ?? h).getBoundingClientRect().right;
+        })).toBeLessThan(80);
     });
 }

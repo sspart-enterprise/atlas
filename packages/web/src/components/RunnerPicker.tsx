@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import Alert from '@mui/material/Alert';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
-import { Link as RouterLink } from 'react-router-dom';
-import Link from '@mui/material/Link';
 import type { IRunner } from '@atlas/shared';
 import { useRunners } from '../hooks/useRunners.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import Box from '@mui/material/Box';
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { TextLink } from './RouterLink.js';
 
 interface RunnerPickerProps {
     value: string;
@@ -35,38 +36,34 @@ export function RunnerPicker({ value, onChange, disabled = false, requiredTools 
     if (isLoading) return null;
     if (online.length === 0) {
         return (
-            <Alert severity="warning" sx={{ mb: 3 }}>
-                No runner online. Start <code>atlas-runner run</code> on your machine, or{' '}
-                <Link component={RouterLink} to="/runners">
-                    add a runner
-                </Link>
-                .
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="warning">No runner online. Start{' '}<code>atlas-runner run</code>{' '}on your machine, or{' '}
+                    <TextLink to="/runners">
+                        add a runner
+                    </TextLink>.
+                                </SspartAlert>
+            </Box>
         );
     }
     return (
-        <TextField
-            select
-            size="small"
-            label="Runner"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            disabled={disabled}
-            fullWidth
-            helperText={
-                picked && pickedMissing.length > 0
+        <Box sx={{ mb: 1.5 }}>
+            <SspartSelect
+                label="Runner"
+                value={value}
+                disabled={disabled}
+                hint={picked && pickedMissing.length > 0
                     ? `${picked.name} lacks ${pickedMissing.join(', ')}: setup steps that need them will fail there.`
-                    : 'The terminal runs on this machine, with its git, gh and CLI logins.'
-            }
-            sx={{ mb: 3 }}
-        >
-            {online.map((r) => (
-                <MenuItem key={r.id} value={r.id}>
-                    {r.name}
-                    {r.hostname ? ` (${r.hostname})` : ''}
-                    {missing(r).length > 0 ? ` (missing ${missing(r).join(', ')})` : ''}
-                </MenuItem>
-            ))}
-        </TextField>
+                    : 'The terminal runs on this machine, with its git, gh and CLI logins.'}
+                onChange={onChange}
+                options={online.map((r) => (
+                    ({
+                        value: r.id,
+                        label: `${r.name}${r.hostname ? ` (${r.hostname})` : ''}${missing(r).length > 0 ? ` (missing ${missing(r).join(', ')})` : ''}`
+                    })
+                ))} />
+        </Box>
     );
 }

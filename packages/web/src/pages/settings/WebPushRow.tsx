@@ -1,11 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Alert from '@mui/material/Alert';
-import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import { usePushSubscription } from '../../hooks/usePushSubscription.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 export function WebPushRow() {
     const toast = useToast();
@@ -25,21 +23,22 @@ export function WebPushRow() {
         case 'granted-subscribed':
             bodyText = 'Enabled on this device — every published notification will pop up here.';
             primary = (
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     onClick={async () => {
                         await disable();
                         toast.show({ message: 'Web push disabled on this device' });
                     }}
                     disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
                 >
                     Disable
-                </Button>
+                </SspartButton>
             );
             secondary = (
-                <Button
-                    variant="text"
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={async () => {
                         const result = await sendTest();
                         toast.show({
@@ -49,10 +48,9 @@ export function WebPushRow() {
                         });
                     }}
                     disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
                 >
                     Send test
-                </Button>
+                </SspartButton>
             );
             break;
         case 'granted-unsubscribed':
@@ -60,44 +58,36 @@ export function WebPushRow() {
         default:
             bodyText = 'Not enabled on this device yet.';
             primary = (
-                <Button
-                    variant="contained"
-                    startIcon={<NotificationsActiveRounded sx={{ fontSize: 16 }} />}
+                <SspartButton
+                    icon='bell'
                     onClick={async () => {
                         await enable();
                     }}
-                    disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
-                >
+                    disabled={busy}>
                     Enable web push
-                </Button>
+                </SspartButton>
             );
             break;
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70 }}>{bodyText}</Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <SspartText variant='body3' tone='secondary'>{bodyText}</SspartText>
             {(primary || secondary) && (
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     {primary}
                     {secondary}
                 </Box>
             )}
             {error && (
-                <Alert
-                    severity="warning"
+                <Box
                     sx={{
-                        mt: 1,
-                        fontSize: 12,
-                        bgcolor: 'rgba(199,83,47,.06)',
-                        border: `1px solid rgba(199,83,47,.18)`,
-                        color: ATLAS_PALETTE.slate,
-                        '& .MuiAlert-message': { fontSize: 12 },
-                    }}
-                >
-                    {error}
-                </Alert>
+                        mt: 0.5
+                    }}>
+                    <SspartAlert tone="warning">
+                        {error}
+                    </SspartAlert>
+                </Box>
             )}
         </Box>
     );

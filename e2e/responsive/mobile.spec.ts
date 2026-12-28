@@ -6,33 +6,38 @@ import { API, chainGraph, createWorkflow } from '../helpers/api.js';
 // Every test title contains `@mobile` so the project's grep filter picks them up.
 
 test.describe('mobile responsive @mobile', () => {
-    test('BottomNav renders 4 labels @mobile', async ({ page }) => {
+    test('the bottom bar has four pages and the menu has the rest @mobile', async ({ page }) => {
         await goto(page, '/');
-        // The BottomNav (`<Box component="nav">`) renders 4 BottomNavigationActions.
-        // MUI's BottomNavigationAction renders as <button> but the label-as-text
-        // pattern matches the existing unit test pattern (BottomNav.test.tsx).
-        for (const label of ['Home', 'Tasks', 'Queue', 'More']) {
-            await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+        const quick = page.getByRole('navigation', { name: 'Quick' });
+        for (const label of ['Dashboard', 'Tasks', 'Queue', 'Notifications']) {
+            await expect(quick.getByRole('link', { name: label })).toBeVisible();
         }
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        const menu = page.getByRole('dialog');
+        await expect(menu.getByRole('link', { name: 'by SSPART' })).toBeVisible();
+        await menu.getByRole('link', { name: 'Reminders' }).click();
+        await expect(page).toHaveURL(/\/reminders$/);
+        await expect(menu).toBeHidden();
     });
 
     test('tapping Tasks navigates to /tasks @mobile', async ({ page }) => {
         await goto(page, '/');
-        await page.getByText('Tasks', { exact: true }).first().click();
+        await page.getByRole('navigation', { name: 'Quick' }).getByRole('link', { name: 'Tasks' }).click();
         await expect(page).toHaveURL(/\/tasks/);
     });
 
     test('tapping Queue navigates to /queue @mobile', async ({ page }) => {
         await goto(page, '/');
-        await page.getByText('Queue', { exact: true }).first().click();
+        await page.getByRole('navigation', { name: 'Quick' }).getByRole('link', { name: 'Queue' }).click();
         await expect(page).toHaveURL(/\/queue/);
     });
 
-    test('More tab opens MoreSheet @mobile', async ({ page }) => {
+    test('the menu drawer reaches the pages outside the bottom bar @mobile', async ({ page }) => {
         await goto(page, '/');
-        await page.getByText('More', { exact: true }).first().click();
-        // MoreSheet is an MUI Drawer rendered with role="presentation".
-        await expect(page.getByRole('presentation').first()).toBeVisible();
+        await page.getByRole('button', { name: 'Open navigation' }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Workflows' }).click();
+        await expect(page).toHaveURL(/\/workflows$/);
+        await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
     });
 
     // The workflow pages (ADR 0015): lists, the Workflow Marketplace and the

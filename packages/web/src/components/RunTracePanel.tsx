@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
 import type { IRunTraceSummary } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // What the agent DID, beside what it said it did.
 //
@@ -28,18 +28,18 @@ function duration(ms: number): string {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
     const body = (
         <Box>
-            <Typography sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate, lineHeight: 1.2 }}>
+            <SspartText variant='h5' as='p'>
                 {value}
-            </Typography>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {label}
-            </Typography>
+            </SspartText>
         </Box>
     );
     return hint ? (
-        <Tooltip title={hint}>
+        <SspartTooltip title={hint}>
             <Box>{body}</Box>
-        </Tooltip>
+        </SspartTooltip>
     ) : (
         body
     );
@@ -63,18 +63,23 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
     return (
         <Box
             sx={{
-                p: 2.5,
-                mb: 3,
+                p: 1.25,
+                mb: 1.5,
                 borderRadius: '8px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
             }}
         >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 2 }}>
+            <SspartText
+                variant='body3'
+                weight={600}
+                sx={{
+                    mb: 1
+                }}>
                 How it worked
-            </Typography>
+            </SspartText>
 
-            <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', mb: tools.length > 0 ? 2.5 : 0 }}>
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: tools.length > 0 ? 1.25 : 0 }}>
                 <Stat label="turns" value={String(trace.turns)} />
                 <Stat label="tool calls" value={String(trace.tool_calls)} />
                 {trace.thinking_blocks !== null && (
@@ -100,80 +105,95 @@ export function RunTracePanel({ trace }: { trace: IRunTraceSummary | null }) {
             </Box>
 
             {shown.length > 0 && (
-                <Box sx={{ display: 'grid', gap: 0.75, mb: files.length > 0 ? 2.5 : 0 }}>
+                <Box sx={{ display: 'grid', gap: 0.375, mb: files.length > 0 ? 1.25 : 0 }}>
                     {shown.map(([name, count]) => (
-                        <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Typography
+                        <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                            <SspartText
+                                variant='caption'
+                                mono
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontSize: 12,
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    color: ATLAS_PALETTE.slate,
-                                    minWidth: 160,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    minWidth: 160
+                                }}>
                                 {name}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 aria-hidden="true"
                                 sx={{
                                     height: 6,
                                     borderRadius: '3px',
-                                    background: ATLAS_PALETTE.brandBlue,
+                                    background: COLOR.brand.fill,
                                     width: `${Math.max(4, (count / busiest) * 100)}%`,
                                     maxWidth: 320,
                                 }}
                             />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{count}</Typography>
+                            <SspartText variant='caption' tone='secondary' as='p'>{count}</SspartText>
                         </Box>
                     ))}
                     {rest.length > 0 && (
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             + {rest.length} more {rest.length === 1 ? 'tool' : 'tools'},{' '}
                             {rest.reduce((n, [, c]) => n + c, 0)} calls
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             )}
 
             {files.length > 0 && (
                 <Box>
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textTransform: 'uppercase', letterSpacing: '.04em', mb: 0.75 }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mb: 0.375
+                        }}>
                         Files touched
-                    </Typography>
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                    </SspartText>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.375 }}>
                         {files.slice(0, FILE_ROWS).map((f) => (
-                            <Typography
+                            <SspartText
                                 key={f}
+                                variant='caption2'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    fontSize: 11,
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    color: ATLAS_PALETTE.slate60,
-                                    background: ATLAS_PALETTE.slate06,
+                                    background: COLOR.neutral.bg,
                                     borderRadius: '4px',
-                                    px: 0.75,
-                                    py: 0.25,
-                                }}
-                            >
+                                    px: 0.375,
+                                    py: 0.125
+                                }}>
                                 {f}
-                            </Typography>
+                            </SspartText>
                         ))}
                         {files.length > FILE_ROWS && (
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, alignSelf: 'center' }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    alignSelf: 'center'
+                                }}>
                                 + {files.length - FILE_ROWS} more
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
             )}
 
             {(unknown.length > 0 || trace.truncated) && (
-                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 0.75
+                    }}>
                     {unknown.length > 0 && `This CLI does not report ${unknown.join(' or ')}. `}
                     {trace.truncated && 'A long run: the list above is the first part of it.'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

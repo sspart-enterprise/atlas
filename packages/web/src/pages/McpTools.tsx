@@ -1,14 +1,15 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/api.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { Link as RouterLink } from 'react-router-dom';
-import Button from '@mui/material/Button';
-import { EmptyState } from '../components/EmptyState.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 const GROUP_LABELS: Record<string, string> = {
     SEARCH: 'Search',
@@ -35,18 +36,18 @@ export function McpTools() {
     const totalTools = groups.reduce((sum, g) => sum + g.tools.length, 0);
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="build"
                 title="MCP Tools"
-                breadcrumbs={[{ label: 'Agents', to: '/agents' }, { label: 'MCP Tools' }]}
+                breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: 'MCP Tools' }]}
                 subtitle={
                     <>
                         Read-only directory of every Atlas tool. Agents in runs load a few directly
                         and find the rest with search_tools; managing agents and workflows is for the
                         Atlas Assistant (Chat) only.
                         {!isLoading && !isError && totalTools > 0 && (
-                            <Box component="span" sx={{ display: 'block', mt: 1 }}>
+                            <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
                                 {totalTools} tools · {groups.length} categories
                             </Box>
                         )}
@@ -57,10 +58,10 @@ export function McpTools() {
             {isError && (
                 <Box
                     sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '8px',
-                        p: 4,
-                        color: ATLAS_PALETTE.error,
+                        p: 2,
+                        color: COLOR.error.fg,
                         fontSize: 13,
                     }}
                 >
@@ -69,32 +70,35 @@ export function McpTools() {
             )}
 
             {isLoading && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
                     {[0, 1, 2].map((i) => (
                         <Box key={i}>
-                            <Skeleton variant="text" width={140} height={24} sx={{ mb: 2 }} />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px', mb: 1 }}
-                            />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px', mb: 1 }}
-                            />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px' }}
-                            />
+                            <Box
+                                sx={{
+                                    mb: 1
+                                }}>
+                                <SspartSkeleton width={140} height={24} />
+                            </Box>
+                            <Box
+                                sx={{
+                                    mb: 0.5
+                                }}>
+                                <SspartSkeleton variant='rect' height={56} />
+                            </Box>
+                            <Box
+                                sx={{
+                                    mb: 0.5
+                                }}>
+                                <SspartSkeleton variant='rect' height={56} />
+                            </Box>
+                            <SspartSkeleton variant='rect' height={56} />
                         </Box>
                     ))}
                 </Box>
             )}
 
             {!isLoading && !isError && groups.length > 0 && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {groups.map((group) => (
                         <Box key={group.group_name}>
                             <Box
@@ -102,39 +106,25 @@ export function McpTools() {
                                     display: 'flex',
                                     alignItems: 'baseline',
                                     justifyContent: 'space-between',
-                                    mb: 4,
-                                    pb: 1.5,
-                                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    mb: 2,
+                                    pb: 0.75,
+                                    borderBottom: `1px solid ${COLOR.border.base}`,
                                 }}
                             >
-                                <Typography
-                                    sx={{
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.08em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                                     {prettyGroupLabel(group.group_name)}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate40,
-                                    }}
-                                >
+                                </SspartText>
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {group.tools.length}
-                                </Typography>
+                                </SspartText>
                             </Box>
 
                             <Box
                                 sx={{
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '8px',
                                     overflow: 'hidden',
-                                    bgcolor: ATLAS_PALETTE.white,
+                                    bgcolor: COLOR.bg.elevated,
                                 }}
                             >
                                 {group.tools.map((tool, idx) => (
@@ -146,38 +136,30 @@ export function McpTools() {
                                                 xs: '1fr',
                                                 md: 'minmax(220px, 1fr) 2.5fr',
                                             },
-                                            gap: { xs: 0.5, md: 4 },
+                                            gap: { xs: 0.25, md: 2 },
                                             alignItems: 'baseline',
-                                            px: { xs: 2, md: 3 },
-                                            py: 2,
+                                            px: { xs: 1, md: 1.5 },
+                                            py: 1,
                                             borderBottom:
                                                 idx === group.tools.length - 1
                                                     ? 'none'
-                                                    : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                                    : `1px solid ${COLOR.border.base}`,
                                             transition: 'background-color 150ms ease',
-                                            '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                                            '&:hover': { bgcolor: COLOR.neutral.bg },
                                         }}
                                     >
-                                        <Typography
+                                        <SspartText
+                                            variant='body3'
+                                            weight={500}
+                                            mono
                                             sx={{
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                                fontSize: 13,
-                                                color: ATLAS_PALETTE.slate,
-                                                fontWeight: 500,
-                                                wordBreak: 'break-word',
-                                            }}
-                                        >
+                                                wordBreak: 'break-word'
+                                            }}>
                                             {tool.tool_name}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                color: ATLAS_PALETTE.slate80,
-                                                lineHeight: 1.6,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText variant='body3' tone='secondary'>
                                             {tool.description}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                 ))}
                             </Box>
@@ -187,17 +169,18 @@ export function McpTools() {
             )}
 
             {!isLoading && !isError && groups.length === 0 && (
-                <EmptyState
-                    icon="api"
-                    variant="dashed"
-                    title="No MCP tools registered"
-                    description="Agents call Atlas through these tools. They appear once the MCP server is running."
-                    actions={
-                        <Button variant="outlined" component={RouterLink} to="/about">
-                            About
-                        </Button>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='code'
+                        title="No MCP tools registered"
+                        description="Agents call Atlas through these tools. They appear once the MCP server is running."
+                        action={
+                            <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/about">
+                                About
+                            </SspartButton>
+                        } />
+                </SspartCard>
             )}
         </Box>
     );

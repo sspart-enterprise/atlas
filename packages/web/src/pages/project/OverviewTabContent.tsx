@@ -1,14 +1,9 @@
 import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import type { ProjectCounts } from '../../api/types.js';
-import { KpiTile } from '../../components/index.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartStatCard } from '@sspart/ui/data';
+import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { useProjectAgentRuns, useAgents } from '../../hooks/useAgents.js';
@@ -19,6 +14,11 @@ import { relativeTime } from '../../utils/time.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     counts: ProjectCounts;
@@ -57,25 +57,29 @@ function RecentRunRow({
                     xs: '1fr',
                     md: '200px 1fr 200px 90px',
                 },
-                gap: 2.5,
+                gap: 1.25,
                 alignItems: 'center',
-                py: 1.75,
-                px: 2,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                py: 0.875,
+                px: 1,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 '&:last-of-type': { borderBottom: 'none' },
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                '&:hover': { background: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625, minWidth: 0 }}>
                 {agent ? (
                     <AgentChip agent={agent} size="sm" layout="stacked" />
                 ) : (
-                    <Typography
-                        sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40, fontStyle: 'italic' }}
-                    >
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            fontStyle: 'italic'
+                        }}>
                         unknown
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box
@@ -84,39 +88,37 @@ function RecentRunRow({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.25,
+                    gap: 0.625,
                     minWidth: 0,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     textDecoration: 'none',
-                    '&:hover': { color: ATLAS_PALETTE.brandBlue },
+                    '&:hover': { color: COLOR.brand.fg },
                 }}
             >
                 <KindIcon kind={run.issue_type} size={13} />
-                <Typography
+                <SspartText
+                    variant='caption'
+                    weight={500}
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: '"JetBrains Mono", monospace',
-                        fontSize: 12,
-                        fontWeight: 500,
-                        flexShrink: 0,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {run.issue_id}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate70,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
+                        minWidth: 0
                     }}
-                    title={run.item_title ?? ''}
-                >
+                    title={run.item_title ?? ''}>
                     {run.item_title ?? ''}
-                </Typography>
+                </SspartText>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                     component="span"
                     aria-label={RUN_STATUS_LABEL[run.status]}
@@ -136,43 +138,29 @@ function RecentRunRow({
                 >
                     {RUN_STATUS_LABEL[run.status]}
                 </Box>
-                <Tooltip title="View run" arrow placement="top">
-                    <IconButton
-                        component={RouterLink}
-                        to={agentRunPath(run.agent_id, run.id)}
-                        size="small"
-                        aria-label="View run"
-                        sx={{
-                            color: ATLAS_PALETTE.slate60,
-                            '&:hover': {
-                                color: ATLAS_PALETTE.brandBlue,
-                                background: ATLAS_PALETTE.slate08,
-                            },
-                        }}
-                    >
-                        <ArrowForwardRounded sx={{ fontSize: 16 }} />
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='arrow-right'
+                    label="View run"
+                    {...{ component: RouterLink, to: agentRunPath(run.agent_id, run.id) }}
+                    size="small" />
             </Box>
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                mono
+                as='p'
                 sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 11,
-                    color: ATLAS_PALETTE.slate40,
-                    textAlign: { xs: 'left', md: 'right' },
-                }}
-            >
+                    textAlign: { xs: 'left', md: 'right' }
+                }}>
                 {relativeTime(run.completed_at ?? run.started_at ?? run.created_at)}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
 
-const MONO = '"JetBrains Mono", monospace';
-
 function BoldKpi({ children }: { children: React.ReactNode }) {
     return (
-        <Box component="span" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+        <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
             {children}
         </Box>
     );
@@ -274,7 +262,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
     ];
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box
                 sx={{
                     display: 'grid',
@@ -283,27 +271,25 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         sm: 'minmax(0, 1fr) minmax(0, 1fr)',
                         lg: 'repeat(3, minmax(0, 1fr))',
                     },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 {kpis.map((k) => (
-                    <KpiTile
+                    <SspartStatCard
                         key={k.label}
                         label={k.label}
-                        dotColor={k.dotColor}
                         value={k.value}
-                        caption={k.caption}
-                        {...(k.captionTitle !== undefined ? { captionTitle: k.captionTitle } : {})}
+                        hint={<span title={k.captionTitle}>{k.caption}</span>}
                     />
                 ))}
             </Box>
 
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    p: 5,
+                    p: 2.5,
                 }}
             >
                 <Box
@@ -311,20 +297,18 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        mb: 4,
+                        mb: 2,
                     }}
                 >
-                    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
-                        <Typography
-                            sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}
+                    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
+                        <SspartText
+                            weight={600}
                         >
                             Recent activity
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40, fontFamily: MONO }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             last {RECENT_LIMIT}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box
                         component="button"
@@ -332,7 +316,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         onClick={onJumpToHistory}
                         sx={{
                             fontSize: 12.5,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             cursor: 'pointer',
                             fontWeight: 600,
                             fontFamily: 'inherit',
@@ -341,7 +325,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                             padding: 0,
                             '&:hover': { textDecoration: 'underline' },
                             '&:focus-visible': {
-                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                outline: `2px solid ${COLOR.brand.mark}`,
                                 outlineOffset: 2,
                             },
                         }}
@@ -357,48 +341,44 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         onRetry={() => void refetchRuns()}
                     />
                 ) : runsPending ? (
-                    <Skeleton variant="rectangular" height={180} sx={{ borderRadius: '10px' }} />
+                    <SspartSkeleton variant='rect' height={180} />
                 ) : recentRuns.length === 0 ? (
                     <Box
                         sx={{
-                            border: `1px dashed ${ATLAS_PALETTE.slate10}`,
+                            border: `1px dashed ${COLOR.border.base}`,
                             borderRadius: '10px',
-                            background: ATLAS_PALETTE.cloud,
-                            py: 10,
+                            background: COLOR.neutral.bg,
+                            py: 5,
                             textAlign: 'center',
                         }}
                     >
                         <Box
                             component="span"
-                            className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
-                                fontSize: 32,
-                                color: ATLAS_PALETTE.slate40,
                                 display: 'block',
-                                mb: 1.5,
-                            }}
-                        >
-                            timeline
+                                color: COLOR.text.secondary,
+                                mb: 0.75
+                            }}>
+                            <SspartIcon name='trend' size={32} />
                         </Box>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            tone='secondary'
+                            weight={500}
                             sx={{
-                                fontSize: 13,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 0.5,
-                            }}
-                        >
+                                mb: 0.25
+                            }}>
                             No recent activity yet
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>
+                        </SspartText>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Agent actions and status changes will appear here.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ) : (
                     <Box
                         sx={{
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             borderRadius: '10px',
                             overflow: 'hidden',
                         }}

@@ -75,32 +75,34 @@ test.afterAll(async ({ request }) => {
 const feedCard = (page: Page, message: string) => page.getByTestId('notification-card').filter({ hasText: message });
 const logRow = (page: Page, message: string) => page.getByTestId('notification-log-row').filter({ hasText: message });
 const badge = (page: Page) => page.getByTestId('nav-item-notifications');
+/** MUI keeps the last number in a hidden badge while it shrinks away. */
+const shownBadge = (page: Page) => badge(page).locator('.MuiBadge-badge:not(.MuiBadge-invisible)');
 
 // Every event_type a producer writes (grep `notificationsService.create` in
 // packages/api/src/services) + an unknown one, with the link it carries or
 // the fallback `notificationLinkUrl` derives, and the icon EventTypeIcon draws.
-const EVENTS: Array<{ row: NotificationRow; label: string; icon: string; url: RegExp }> = [
-    { row: { event_type: 'workflow_run', message: 'Delivery finished ETM-1', item_id: 'ETM-1', link_url: '/workflows/wf-x/runs/run-x' }, label: 'Workflow', icon: 'workflow', url: /\/workflows\/wf-x\/runs\/run-x$/ },
-    { row: { event_type: 'agent_completed', message: 'Coder finished ETM-1 (legacy row)', item_id: 'ETM-1' }, label: 'Agent Completed', icon: 'task_alt', url: /\/tasks\/ETM-1$/ },
-    { row: { event_type: 'agent_completed_no_item', message: 'Freedom run finished', link_url: '/agents/agent-x/runs/run-1' }, label: 'Agent Run Finished', icon: 'task_alt', url: /\/agents\/agent-x\/runs\/run-1$/ },
-    { row: { event_type: 'agent_error', message: 'Coder failed on ETM-2', kind: 'needs_you', item_id: 'ETM-2' }, label: 'Agent Failed', icon: 'error', url: /\/sub-tasks\/ETM-2$/ },
-    { row: { event_type: 'agent_error_no_item', message: 'Freedom run failed', link_url: '/agents/agent-x/runs/run-2' }, label: 'Agent Run Failed', icon: 'error', url: /\/agents\/agent-x\/runs\/run-2$/ },
-    { row: { event_type: 'ci_failed', message: 'CI failed on the ETM-1 PR', kind: 'needs_you', item_id: 'ETM-1' }, label: 'CI Failed', icon: 'bug_report', url: /\/tasks\/ETM-1$/ },
-    { row: { event_type: 'reminder', message: 'Water the plants (an older reminder row)', kind: 'system' }, label: 'Reminder', icon: 'alarm', url: /\/reminders$/ },
-    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', icon: 'sync_alt', url: /\/settings\?tab=jira$/ },
-    { row: { event_type: 'terminal.waiting_for_input', message: 'Terminal "fix" is idle', kind: 'needs_you', link_url: '/terminal/s-1' }, label: 'Terminal Waiting', icon: 'terminal', url: /\/terminal\/s-1$/ },
-    { row: { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Pull Failed', icon: 'cloud_off', url: /\/projects\/e2e-terminal-project$/ },
-    { row: { event_type: 'some_new_event', message: 'A producer this page does not know yet' }, label: 'Some New Event', icon: 'notifications', url: /\/notifications$/ },
+const EVENTS: Array<{ row: NotificationRow; label: string; url: RegExp }> = [
+    { row: { event_type: 'workflow_run', message: 'Delivery finished ETM-1', item_id: 'ETM-1', link_url: '/workflows/wf-x/runs/run-x' }, label: 'Workflow', url: /\/workflows\/wf-x\/runs\/run-x$/ },
+    { row: { event_type: 'agent_completed', message: 'Coder finished ETM-1 (legacy row)', item_id: 'ETM-1' }, label: 'Agent Completed', url: /\/tasks\/ETM-1$/ },
+    { row: { event_type: 'agent_completed_no_item', message: 'Freedom run finished', link_url: '/agents/agent-x/runs/run-1' }, label: 'Agent Run Finished', url: /\/agents\/agent-x\/runs\/run-1$/ },
+    { row: { event_type: 'agent_error', message: 'Coder failed on ETM-2', kind: 'needs_you', item_id: 'ETM-2' }, label: 'Agent Failed', url: /\/sub-tasks\/ETM-2$/ },
+    { row: { event_type: 'agent_error_no_item', message: 'Freedom run failed', link_url: '/agents/agent-x/runs/run-2' }, label: 'Agent Run Failed', url: /\/agents\/agent-x\/runs\/run-2$/ },
+    { row: { event_type: 'ci_failed', message: 'CI failed on the ETM-1 PR', kind: 'needs_you', item_id: 'ETM-1' }, label: 'CI Failed', url: /\/tasks\/ETM-1$/ },
+    { row: { event_type: 'reminder', message: 'Water the plants (an older reminder row)', kind: 'system' }, label: 'Reminder', url: /\/reminders$/ },
+    { row: { event_type: 'jira_sync', message: 'Jira sync failed: 401', kind: 'needs_you' }, label: 'Jira', url: /\/settings\?tab=jira$/ },
+    { row: { event_type: 'terminal.waiting_for_input', message: 'Terminal "fix" is idle', kind: 'needs_you', link_url: '/terminal/s-1' }, label: 'Terminal Waiting', url: /\/terminal\/s-1$/ },
+    { row: { event_type: 'reclone_failed', message: 'Pull failed: remote hung up', kind: 'system', project_id: 'e2e-terminal-project' }, label: 'Pull Failed', url: /\/projects\/e2e-terminal-project$/ },
+    { row: { event_type: 'some_new_event', message: 'A producer this page does not know yet' }, label: 'Some New Event', url: /\/notifications$/ },
 ];
 
 test.describe('/notifications — every event type', () => {
-    test('each renders its icon and label, and a click marks it read and lands on its page', async ({ page }) => {
+    test('each renders an icon and its label, and a click marks it read and lands on its page', async ({ page }) => {
         insertNotifications(EVENTS.map((e, i) => ({ ...e.row, ago: i + 1 })));
         await goto(page, '/notifications?tab=in-app');
         for (const e of EVENTS) {
             const card = feedCard(page, e.row.message);
             await expect(card).toHaveAttribute('aria-label', `Unread: ${e.label}: ${e.row.message}`);
-            await expect(card.locator('.material-symbols-rounded').first()).toHaveText(e.icon);
+            await expect(card.locator('svg').first()).toBeVisible();
         }
         for (const e of EVENTS) {
             // The click marks it read and navigates at once; wait for the write, or the reload can beat it.
@@ -130,12 +132,12 @@ test.describe('/notifications — every event type', () => {
         ]);
         await goto(page, '/notifications');
         await expect(logRow(page, 'Daily AI digest')).toContainText('Sent by Claude');
-        await expect(logRow(page, 'Daily AI digest').locator('.material-symbols-rounded').first()).toHaveText('send');
+        await expect(logRow(page, 'Daily AI digest').locator('svg').first()).toBeVisible();
         await expect(logRow(page, 'External-only reminder fire')).toContainText('⚠ Forbidden: bot was blocked');
         await page.getByRole('tab', { name: 'In-App Feed' }).click();
         await expect(page).toHaveURL(/tab=in-app/);
         await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
     });
 });
 
@@ -401,7 +403,7 @@ test.describe('/notifications — badge, popover, Mark All Read', () => {
 
         await page.getByRole('button', { name: 'Mark All Read' }).click();
         await expect(page.getByText('Marked 3 notifications read')).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Unread:/ })).toHaveCount(0);
         await page.getByRole('button', { name: 'Notifications', exact: true }).click();
         await expect(pop.getByTestId('popover-unread')).toHaveText('No unread notifications');
@@ -437,7 +439,7 @@ test.describe('/notifications — live', () => {
     test('a workflow park arrives over SSE with the badge; the reply that moves the item on drops it', async ({ page, request }) => {
         await goto(page, '/notifications?tab=in-app');
         await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
-        await expect(badge(page)).not.toContainText(/\d/);
+        await expect(shownBadge(page)).toHaveCount(0);
 
         const stamp = Date.now();
         const wf = await createWorkflow(request, `E2E park ${stamp}`, chainGraph({ type: 'owner' }));

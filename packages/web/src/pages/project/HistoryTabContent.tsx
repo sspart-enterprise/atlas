@@ -1,12 +1,7 @@
 import { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { useProjectAgentRuns } from '../../hooks/useAgents.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
@@ -18,8 +13,11 @@ import { formatCostUsd } from '../../utils/formatCost.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 const RUN_STATUS_LABEL: Record<RunStatus, string> = {
     queued: 'Queued',
@@ -54,30 +52,30 @@ function RunRow({
                     xs: '1fr',
                     lg: '200px minmax(160px, 1fr) 220px 80px 110px',
                 },
-                gap: 3,
+                gap: 1.5,
                 alignItems: 'center',
-                py: 2.5,
-                px: 3,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                py: 1.25,
+                px: 1.5,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 '&:last-of-type': { borderBottom: 'none' },
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                '&:hover': { background: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
             {/* Agent */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 {agent ? (
                     <AgentChip agent={agent} size="sm" layout="stacked" />
                 ) : (
-                    <Typography
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            color: ATLAS_PALETTE.slate40,
-                            fontStyle: 'italic',
-                        }}
-                    >
+                            fontStyle: 'italic'
+                        }}>
                         unknown agent
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
 
@@ -88,41 +86,39 @@ function RunRow({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     minWidth: 0,
-                    color: ATLAS_PALETTE.slate,
+                    color: COLOR.text.primary,
                     textDecoration: 'none',
-                    '&:hover': { color: ATLAS_PALETTE.brandBlue },
+                    '&:hover': { color: COLOR.brand.fg },
                 }}
             >
                 <KindIcon kind={run.issue_type} size={14} />
-                <Typography
+                <SspartText
+                    variant='caption'
+                    weight={500}
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 12.5,
-                        fontWeight: 500,
-                        flexShrink: 0,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {run.issue_id}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate70,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
+                        minWidth: 0
                     }}
-                    title={run.item_title ?? ''}
-                >
+                    title={run.item_title ?? ''}>
                     {run.item_title ?? ''}
-                </Typography>
+                </SspartText>
             </Box>
 
             {/* Run-status pill + arrow icon → run detail */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                     component="span"
                     aria-label={RUN_STATUS_LABEL[run.status]}
@@ -142,48 +138,36 @@ function RunRow({
                 >
                     {RUN_STATUS_LABEL[run.status]}
                 </Box>
-                <Tooltip title="View run" arrow placement="top">
-                    <IconButton
-                        component={RouterLink}
-                        to={agentRunPath(run.agent_id, run.id)}
-                        size="small"
-                        aria-label="View run"
-                        sx={{
-                            color: ATLAS_PALETTE.slate60,
-                            '&:hover': {
-                                color: ATLAS_PALETTE.brandBlue,
-                                background: ATLAS_PALETTE.slate08,
-                            },
-                        }}
-                    >
-                        <ArrowForwardRounded sx={{ fontSize: 16 }} />
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='arrow-right'
+                    label="View run"
+                    {...{ component: RouterLink, to: agentRunPath(run.agent_id, run.id) }}
+                    size="small" />
             </Box>
 
             {/* Cost */}
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone={run.total_cost_usd != null ? 'primary' : 'tertiary'}
+                mono
+                as='p'
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11.5,
-                    color: run.total_cost_usd != null ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate30,
-                    display: { xs: 'none', lg: 'block' },
-                }}
-            >
+                    display: { xs: 'none', lg: 'block' }
+                }}>
                 {formatCostUsd(run.total_cost_usd)}
-            </Typography>
+            </SspartText>
 
             {/* Timestamp */}
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                mono
+                as='p'
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11.5,
-                    color: ATLAS_PALETTE.slate40,
-                    textAlign: { xs: 'left', lg: 'right' },
-                }}
-            >
+                    textAlign: { xs: 'left', lg: 'right' }
+                }}>
                 {relativeTime(run.completed_at ?? run.started_at ?? run.created_at)}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -231,13 +215,13 @@ export function HistoryTabContent({ projectId }: Props) {
         return (
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    p: 5,
+                    p: 2.5,
                 }}
             >
-                <Skeleton variant="rectangular" height={200} sx={{ borderRadius: '10px' }} />
+                <SspartSkeleton variant='rect' height={200} />
             </Box>
         );
     }
@@ -247,8 +231,8 @@ export function HistoryTabContent({ projectId }: Props) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -257,86 +241,61 @@ export function HistoryTabContent({ projectId }: Props) {
                 sx={{
                     display: 'flex',
                     alignItems: 'baseline',
-                    gap: 1.5,
-                    px: 5,
-                    py: 4,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    gap: 0.75,
+                    px: 2.5,
+                    py: 2,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate60,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                     Agent activity
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11.5,
-                        color: ATLAS_PALETTE.slate40,
-                        fontFamily: MONO,
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     · {rows.length}
-                </Typography>
+                </SspartText>
                 {totalCostUsd != null && (
-                    <Typography
-                        sx={{
-                            fontSize: 11.5,
-                            color: ATLAS_PALETTE.slate40,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         · {formatCostUsd(totalCostUsd)} total
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
 
             {rows.length === 0 ? (
                 <Box
                     sx={{
-                        py: 12,
+                        py: 6,
                         textAlign: 'center',
                     }}
                 >
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 40,
-                            color: ATLAS_PALETTE.slate40,
                             display: 'block',
-                            mb: 2,
-                        }}
-                    >
-                        history
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='history' size={40} />
                     </Box>
-                    <Typography
+                    <SspartText
+                        tone='secondary'
+                        weight={500}
                         sx={{
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         No agent activity yet for this project.
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate40,
                             maxWidth: 480,
-                            mx: 'auto',
-                        }}
-                    >
+                            mx: 'auto'
+                        }}>
                         Every time an agent runs against a task or sub-task in this project, the run
                         lands here with a link straight to the item and the full run log.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>

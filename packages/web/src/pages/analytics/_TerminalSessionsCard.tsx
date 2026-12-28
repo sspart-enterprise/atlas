@@ -1,14 +1,16 @@
 import { Fragment, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import IconButton from '@mui/material/IconButton';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
-import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
+import { ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
 import { CLI_SHORT_LABEL, type AgentCli } from '@atlas/shared';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 // "Manual terminal sessions" surface — the dedicated section that puts a
 // face on the orange accent we use elsewhere on /analytics for terminal
@@ -79,10 +81,10 @@ const NO_SUBAGENT_COST: ReadonlySet<AgentCli> = new Set<AgentCli>(['copilot', 'c
 const CLI_ACCENT: Record<AgentCli, string> = {
     claude: '#6366F1',
     copilot: '#22C55E',
-    ollama: ATLAS_PALETTE.amber,
-    codex: ATLAS_PALETTE.slate60,
-    gemini: ATLAS_PALETTE.cerulean,
-    opencode: ATLAS_PALETTE.eggplant,
+    ollama: COLOR.warning.fg,
+    codex: COLOR.text.secondary,
+    gemini: COLOR.brand.fg,
+    opencode: COLOR.brand.fg,
 };
 
 function relativeShort(iso: string): string {
@@ -113,7 +115,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
         // of the page) but in a quieter "no terminal usage yet this
         // month" shape so it doesn't read as a missing-data bug.
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Hands-on runs"
                     sub={`No terminal session has closed here yet. Sessions you start from Terminal are counted when they close.`}
@@ -121,15 +123,15 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 <Box
                     sx={{
                         textAlign: 'center',
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontFamily: MONO,
                         fontSize: 12,
-                        py: 4,
+                        py: 2,
                     }}
                 >
                     — no terminal sessions for {monthLabel} —
                 </Box>
-            </Card>
+            </SspartCard>
         );
     }
 
@@ -137,7 +139,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
     const totalTokens = summary.input_tokens + summary.output_tokens + summary.cache_read_tokens;
 
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Hands-on runs"
                 sub={`Closed sessions for ${monthLabel}. Manual terminal usage parallels autonomous agent runs in this period.`}
@@ -151,10 +153,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                    gap: 2,
-                    mb: 4,
-                    pb: 3,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    gap: 1,
+                    mb: 2,
+                    pb: 1.5,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <MetricTile
@@ -192,14 +194,14 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', lg: '1fr 1.2fr' },
-                    gap: 4,
+                    gap: 2,
                     '& > *': { minWidth: 0 },
                 }}
             >
                 {/* By CLI */}
                 <Box>
                     <Eyebrow>Split by CLI</Eyebrow>
-                    <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                         {byCli.map((r) => {
                             const pct =
                                 totalCliCost > 0 ? (r.total_cost_usd / totalCliCost) * 100 : 0;
@@ -210,10 +212,10 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             display: 'flex',
                                             alignItems: 'baseline',
                                             justifyContent: 'space-between',
-                                            mb: 0.75,
+                                            mb: 0.375,
                                         }}
                                     >
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                             <Box
                                                 sx={{
                                                     width: 8,
@@ -222,47 +224,27 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                     background: CLI_ACCENT[r.cli],
                                                 }}
                                             />
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
-                                                }}
-                                            >
+                                            <SspartText variant='body3' weight={600}>
                                                 {CLI_LABEL[r.cli]}
-                                            </Typography>
-                                            <Typography
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
-                                                }}
-                                            >
+                                            </SspartText>
+                                            <SspartText variant='caption2' tone='secondary' mono as='p'>
                                                 {r.session_count} session
                                                 {r.session_count === 1 ? '' : 's'}
-                                            </Typography>
+                                            </SspartText>
                                         </Box>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 12.5,
-                                                fontWeight: 700,
-                                                color: ATLAS_PALETTE.slate,
-                                                fontVariantNumeric: 'tabular-nums',
-                                            }}
-                                        >
+                                        <SspartText variant='caption' weight={700} mono as='p'>
                                             {formatCostUsd(r.total_cost_usd)}
                                             <Box
                                                 component="span"
                                                 sx={{
-                                                    ml: 1,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    ml: 0.5,
+                                                    color: COLOR.text.secondary,
                                                     fontSize: 10.5,
                                                 }}
                                             >
                                                 {pct.toFixed(1)}%
                                             </Box>
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                     {/* Bar */}
                                     <Box
@@ -270,7 +252,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             position: 'relative',
                                             height: 8,
                                             borderRadius: '999px',
-                                            background: ATLAS_PALETTE.slate06,
+                                            background: COLOR.neutral.bg,
                                             overflow: 'hidden',
                                         }}
                                     >
@@ -291,16 +273,16 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                             );
                         })}
                         {byCli.length === 0 && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    color: ATLAS_PALETTE.slate40,
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    py: 2,
-                                }}
-                            >
+                                    py: 1
+                                }}>
                                 no CLI breakdown
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
@@ -308,7 +290,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 {/* Top sessions table */}
                 <Box>
                     <Eyebrow>Top sessions by cost</Eyebrow>
-                    <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                    <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.375 }}>
                         {topSessions.slice(0, 5).map((s) => {
                             const isOpen = expanded.has(s.session_id);
                             const hasSubagents = s.subagents.length > 0;
@@ -319,11 +301,11 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                             display: 'grid',
                                             gridTemplateColumns: '1fr auto auto auto',
                                             alignItems: 'center',
-                                            gap: 1.5,
-                                            p: 1.5,
+                                            gap: 0.75,
+                                            p: 0.75,
                                             borderRadius: '10px',
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            background: ATLAS_PALETTE.surfaceRaised,
+                                            border: `1px solid ${COLOR.border.base}`,
+                                            background: COLOR.bg.elevated,
                                             transition:
                                                 'border-color 160ms ease, background 160ms ease',
                                             '&:hover': {
@@ -341,26 +323,17 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 color: 'inherit',
                                             }}
                                         >
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                            >
+                                            <SspartText variant='body3' weight={600} truncate>
                                                 {s.title || `Session ${s.session_id.slice(0, 8)}`}
-                                            </Typography>
-                                            <Typography
+                                            </SspartText>
+                                            <SspartText
+                                                variant='caption2'
+                                                tone='secondary'
+                                                mono
+                                                as='p'
                                                 sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 10.5,
-                                                    color: ATLAS_PALETTE.slate40,
-                                                    mt: 0.25,
-                                                }}
-                                            >
+                                                    mt: 0.125
+                                                }}>
                                                 {s.project_name ?? 'Standalone'} ·{' '}
                                                 {relativeShort(s.closed_at)} ·{' '}
                                                 {formatTokenCount(
@@ -371,64 +344,39 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                 tok
                                                 {hasSubagents &&
                                                     ` · ${s.subagents.length} subagent${s.subagents.length === 1 ? '' : 's'}`}
-                                            </Typography>
+                                            </SspartText>
                                         </Box>
-                                        <Chip
-                                            label={CLI_LABEL[s.cli]}
-                                            size="small"
+                                        <SspartBadge>{CLI_LABEL[s.cli]}</SspartBadge>
+                                        <SspartText
+                                            variant='body3'
+                                            weight={700}
+                                            mono
+                                            align='right'
                                             sx={{
-                                                height: 20,
-                                                fontFamily: MONO,
-                                                fontSize: 10.5,
-                                                fontWeight: 600,
-                                                color: CLI_ACCENT[s.cli],
-                                                backgroundColor: `${CLI_ACCENT[s.cli]}1A`,
-                                                border: `1px solid ${CLI_ACCENT[s.cli]}44`,
-                                            }}
-                                        />
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 13,
-                                                fontWeight: 700,
-                                                color: ATLAS_PALETTE.slate,
-                                                fontVariantNumeric: 'tabular-nums',
-                                                textAlign: 'right',
-                                                minWidth: 60,
-                                            }}
-                                        >
+                                                minWidth: 60
+                                            }}>
                                             {formatCostUsd(s.total_cost_usd)}
-                                        </Typography>
-                                        <IconButton
-                                            aria-label={
+                                        </SspartText>
+                                        <SspartIconButton
+                                            icon={<Box
+                                                component="span"
+                                                aria-hidden="true"
+                                                sx={{
+                                                    display: 'inline-flex',
+                                                    transition: 'transform 150ms ease',
+
+                                                    transform: isOpen
+                                                        ? 'rotate(180deg)'
+                                                        : 'rotate(0deg)'
+                                                }}>
+                                                <SspartIcon name='down' size={18} />
+                                            </Box>}
+                                            label={
                                                 isOpen ? 'Collapse subagents' : 'Expand subagents'
                                             }
                                             onClick={() => toggleExpanded(s.session_id)}
                                             disabled={!hasSubagents}
-                                            size="small"
-                                            sx={{
-                                                color: hasSubagents
-                                                    ? ATLAS_PALETTE.slate60
-                                                    : ATLAS_PALETTE.slate30,
-                                                width: 28,
-                                                height: 28,
-                                            }}
-                                        >
-                                            <Box
-                                                component="span"
-                                                className="material-symbols-rounded"
-                                                aria-hidden="true"
-                                                sx={{
-                                                    fontSize: 18,
-                                                    transition: 'transform 150ms ease',
-                                                    transform: isOpen
-                                                        ? 'rotate(180deg)'
-                                                        : 'rotate(0deg)',
-                                                }}
-                                            >
-                                                expand_more
-                                            </Box>
-                                        </IconButton>
+                                            size="small" />
                                     </Box>
                                     {isOpen && hasSubagents && (
                                         <SubagentPanel cli={s.cli} subagents={s.subagents} />
@@ -437,21 +385,21 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                             );
                         })}
                         {topSessions.length === 0 && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                mono
+                                as='p'
                                 sx={{
-                                    color: ATLAS_PALETTE.slate40,
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    py: 2,
-                                }}
-                            >
+                                    py: 1
+                                }}>
                                 no sessions yet
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 
@@ -469,46 +417,34 @@ function MetricTile({
     return (
         <Box
             sx={{
-                pl: 2,
+                pl: 1,
                 borderLeft: `2px solid ${accent}`,
             }}
         >
-            <Typography
-                sx={{
-                    fontFamily: MONO,
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    letterSpacing: '0.18em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate40,
-                }}
-            >
+            <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
                 {label}
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='h4'
+                weight={700}
+                as='p'
                 sx={{
-                    fontFamily: TYPOGRAPHY.fontFamily,
-                    fontSize: 22,
-                    fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    mt: 0.5,
-                    lineHeight: 1.1,
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
+                    mt: 0.25,
+                    lineHeight: 1.1
+                }}>
                 {value}
-            </Typography>
+            </SspartText>
             {sub && (
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 0.5,
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     {sub}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -524,15 +460,15 @@ function SubagentPanel({
     return (
         <Box
             sx={{
-                ml: 2,
-                mt: -0.25,
-                mb: 0.5,
-                pl: 2,
-                py: 1.5,
+                ml: 1,
+                mt: -0.125,
+                mb: 0.25,
+                pl: 1,
+                py: 0.75,
                 borderLeft: `2px solid ${CLI_ACCENT[cli]}44`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 0.75,
+                gap: 0.375,
             }}
         >
             {subagents.map((sa) => {
@@ -545,90 +481,71 @@ function SubagentPanel({
                             display: 'grid',
                             gridTemplateColumns: '1fr auto',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                         }}
                     >
                         <Box sx={{ minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                            <SspartText variant='caption' weight={600} truncate as='p'>
                                 {sa.agent_type ?? sa.subagent_key}
                                 {sa.is_estimate && (
                                     <Box
                                         component="span"
                                         sx={{
-                                            ml: 1,
-                                            px: 0.75,
-                                            py: 0.1,
+                                            ml: 0.5,
+                                            px: 0.375,
+                                            py: 0.05,
                                             borderRadius: '4px',
                                             fontFamily: MONO,
                                             fontSize: 9.5,
                                             fontWeight: 500,
-                                            color: ATLAS_PALETTE.slate60,
-                                            background: ATLAS_PALETTE.slate06,
+                                            color: COLOR.text.secondary,
+                                            background: COLOR.neutral.bg,
                                             verticalAlign: 'middle',
                                         }}
                                     >
                                         ~ estimate
                                     </Box>
                                 )}
-                            </Typography>
+                            </SspartText>
                             {sa.description && (
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    truncate
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 10.5,
-                                        color: ATLAS_PALETTE.slate40,
-                                        mt: 0.25,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
+                                        mt: 0.125
+                                    }}>
                                     {sa.description}
-                                </Typography>
+                                </SspartText>
                             )}
                         </Box>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate60,
-                                fontVariantNumeric: 'tabular-nums',
-                                textAlign: 'right',
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono align='right' as='p'>
                             {sa.cost_usd !== null && sa.cost_usd !== undefined
                                 ? formatCostUsd(sa.cost_usd)
                                 : '—'}
                             {totalTokens > 0 && (
-                                <Box component="span" sx={{ color: ATLAS_PALETTE.slate40, ml: 1 }}>
+                                <Box component="span" sx={{ color: COLOR.text.secondary, ml: 0.5 }}>
                                     {formatTokenCount(totalTokens)} tok
                                 </Box>
                             )}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 );
             })}
             {NO_SUBAGENT_COST.has(cli) && (
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        mt: 0.5,
-                        fontFamily: MONO,
-                        fontSize: 10,
-                        color: ATLAS_PALETTE.slate40,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        mt: 0.25,
+                        fontStyle: 'italic'
+                    }}>
                     {CLI_LABEL[cli]} does not record per-subagent token/cost — list only.
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

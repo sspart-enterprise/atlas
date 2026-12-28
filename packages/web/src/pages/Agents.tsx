@@ -2,18 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import InputLabel from '@mui/material/InputLabel';
-import FormControl from '@mui/material/FormControl';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentRun, AgentCategory, AgentCli } from '@atlas/shared';
 import { BRAND_SECONDARY_ACCENTS, DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -31,7 +19,7 @@ import {
     useCliAvailability,
 } from '../hooks/useCliAvailability.js';
 import { api } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { AgentListHeader } from './agents/AgentListHeader.js';
 import { ImportAgentZipModal } from './agents/ImportAgentZipModal.js';
 import {
@@ -47,6 +35,13 @@ import { DuplicateAgentModal } from './agents/DuplicateAgentModal.js';
 import { DeleteAgentModal } from './agents/DeleteAgentModal.js';
 import { CATEGORY_LABEL, getRuntimeStats } from './agents/agentViewModel.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -322,7 +317,7 @@ export function Agents() {
     );
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <AgentListHeader
                 installedCount={installedCount}
                 categoryCount={categoryCount}
@@ -364,66 +359,69 @@ export function Agents() {
                             md: 'repeat(3, minmax(0, 1fr))',
                             xl: 'repeat(4, minmax(0, 1fr))',
                         },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     {Array.from({ length: 6 }).map((_, i) => (
                         <Box
                             key={i}
                             sx={{
-                                p: 3,
+                                p: 1.5,
                                 borderRadius: '12px',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                background: ATLAS_PALETTE.white,
+                                border: `1px solid ${COLOR.border.base}`,
+                                background: COLOR.bg.elevated,
                                 minHeight: 196,
                             }}
                         >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                                <Skeleton
-                                    variant="rectangular"
-                                    width={36}
-                                    height={36}
-                                    sx={{ borderRadius: '8px' }}
-                                />
-                                <Skeleton variant="text" width="40%" height={18} />
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
+                                <SspartSkeleton variant='rect' width={36} height={36} />
+                                <SspartSkeleton width="40%" height={18} />
                             </Box>
-                            <Skeleton variant="text" width="90%" height={14} />
-                            <Skeleton variant="text" width="60%" height={14} sx={{ mb: 2 }} />
-                            <Skeleton
-                                variant="rectangular"
-                                width="100%"
-                                height={60}
-                                sx={{ borderRadius: '8px' }}
-                            />
+                            <SspartSkeleton width="90%" height={14} />
+                            <Box
+                                sx={{
+                                    mb: 1
+                                }}>
+                                <SspartSkeleton width="60%" height={14} />
+                            </Box>
+                            <SspartSkeleton variant='rect' width="100%" height={60} />
                         </Box>
                     ))}
                 </Box>
             ) : isError ? (
                 <Box
                     sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '14px',
-                        p: 6,
+                        p: 3,
                         textAlign: 'center',
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                     }}
                 >
-                    <Typography
-                        sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 1 }}
-                    >
+                    <SspartText
+                        variant='h6'
+                        as='p'
+                        sx={{
+                            mb: 0.5
+                        }}>
                         Couldn&apos;t load agents
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mb: 1.5
+                        }}>
                         The API is unreachable. Check the server and try again.
-                    </Typography>
-                    <Button
-                        variant="outlined"
+                    </SspartText>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         onClick={() => {
                             void refetch();
-                        }}
-                    >
+                        }}>
                         Retry
-                    </Button>
+                    </SspartButton>
                 </Box>
             ) : !agents || agents.length === 0 ? (
                 <AgentsEmptyState
@@ -433,17 +431,17 @@ export function Agents() {
             ) : filtered.length === 0 ? (
                 <Box
                     sx={{
-                        border: `1.5px dashed ${ATLAS_PALETTE.slate12}`,
+                        border: `1.5px dashed ${COLOR.border.base}`,
                         borderRadius: '12px',
-                        p: 6,
+                        p: 3,
                         textAlign: 'center',
                     }}
                 >
-                    <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText tone='secondary'>
                         {filter === 'favorites'
                             ? 'No favorites yet — tap the star on any agent to add it here.'
                             : 'No agents in this category yet.'}
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : grouped ? (
                 grouped.map(({ cat, list }) => (
@@ -476,7 +474,7 @@ export function Agents() {
                             md: 'repeat(3, minmax(0, 1fr))',
                             xl: 'repeat(4, minmax(0, 1fr))',
                         },
-                        gap: 3,
+                        gap: 1.5,
                     }}
                 >
                     {filtered.map((w) => (
@@ -539,102 +537,91 @@ export function Agents() {
                 />
             )}
 
-            <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>Add Agent</DialogTitle>
-                <DialogContent
-                    sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 4,
-                    }}
-                >
-                    <TextField
-                        label="Agent name"
-                        fullWidth
-                        value={newAgent.name}
-                        onChange={(e) => setNewAgent((p) => ({ ...p, name: e.target.value }))}
-                        placeholder="e.g. PO Writer · Frontend"
-                        autoFocus
-                    />
-                    <FormControl fullWidth>
-                        <InputLabel id="add-agent-category">Category</InputLabel>
-                        <Select
-                            labelId="add-agent-category"
-                            value={newAgent.category}
-                            label="Category"
-                            onChange={(e) =>
-                                setNewAgent((p) => ({
-                                    ...p,
-                                    category: e.target.value as AgentCategory,
-                                }))
-                            }
-                        >
-                            <MenuItem value="software-dev">Software dev</MenuItem>
-                            <MenuItem value="marketing">Marketing</MenuItem>
-                            <MenuItem value="content">Content</MenuItem>
-                            <MenuItem value="design">Design</MenuItem>
-                        </Select>
-                    </FormControl>
-                    <Box sx={{ display: 'flex', gap: 3 }}>
-                        <FormControl fullWidth>
-                            <InputLabel id="add-agent-cli">CLI</InputLabel>
-                            <Select
-                                labelId="add-agent-cli"
-                                value={newAgent.cli}
-                                label="CLI"
-                                onChange={(e) =>
-                                    setNewAgent((p) => ({
-                                        ...p,
-                                        cli: e.target.value as AgentCli,
-                                    }))
-                                }
-                            >
-                                {CLI_OPTIONS.map((opt) => (
-                                    <MenuItem key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                        <ModelSelect
-                            cli={newAgent.cli}
-                            value={newAgent.model}
-                            onChange={(v) => setNewAgent((p) => ({ ...p, model: v }))}
-                            fullWidth
-                            showLabel
-                            size="dialog"
-                        />
-                    </Box>
-                    <Box>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
-                            }}
-                        >
-                            Accent color
-                        </Typography>
-                        <AccentColorPicker
-                            value={newAgent.accent_color}
-                            onChange={(hex) => setNewAgent((p) => ({ ...p, accent_color: hex }))}
-                        />
-                    </Box>
-                </DialogContent>
-                <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                    <Button variant="outlined" onClick={() => setAddOpen(false)}>
+            <SspartDialog
+                open={addOpen}
+                onClose={() => setAddOpen(false)}
+                title='Add Agent'
+                contentSx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2
+                }}
+                actions={<>
+                    <SspartButton tone='neutral' variant='outline' onClick={() => setAddOpen(false)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         onClick={() => void handleAddAgent()}
-                        disabled={!newAgent.name.trim() || saving}
-                    >
+                        disabled={!newAgent.name.trim() || saving}>
                         {saving ? 'Adding…' : 'Add Agent'}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                    </SspartButton>
+                </>}>
+                <SspartTextField
+                    label="Agent name"
+                    value={newAgent.name}
+                    placeholder="e.g. PO Writer · Frontend"
+                    autoFocus
+                    onChange={(v) => setNewAgent((p) => ({ ...p, name: v }))} />
+                <SspartSelect
+                    label="Category"
+                    value={newAgent.category}
+                    onChange={(v) =>
+                        setNewAgent((p) => ({
+                            ...p,
+                            category: v as AgentCategory,
+                        }))}
+                    options={[{
+                        value: "software-dev",
+                        label: 'Software dev'
+                    }, {
+                        value: "marketing",
+                        label: 'Marketing'
+                    }, {
+                        value: "content",
+                        label: 'Content'
+                    }, {
+                        value: "design",
+                        label: 'Design'
+                    }]} />
+                <Box sx={{ display: 'flex', gap: 1.5 }}>
+                    <SspartSelect
+                        label="CLI"
+                        value={newAgent.cli}
+                        onChange={(v) =>
+                            setNewAgent((p) => ({
+                                ...p,
+                                cli: v as AgentCli,
+                            }))}
+                        options={CLI_OPTIONS.map((opt) => (
+                            ({
+                                value: opt.value,
+                                label: opt.label
+                            })
+                        ))} />
+                    <ModelSelect
+                        cli={newAgent.cli}
+                        value={newAgent.model}
+                        onChange={(v) => setNewAgent((p) => ({ ...p, model: v }))}
+                        showLabel
+                    />
+                </Box>
+                <Box>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={500}
+                        as='p'
+                        sx={{
+                            mb: 1
+                        }}>
+                        Accent color
+                    </SspartText>
+                    <AccentColorPicker
+                        value={newAgent.accent_color}
+                        onChange={(hex) => setNewAgent((p) => ({ ...p, accent_color: hex }))}
+                    />
+                </Box>
+            </SspartDialog>
             <ImportAgentZipModal
                 open={importOpen}
                 onClose={() => setImportOpen(false)}

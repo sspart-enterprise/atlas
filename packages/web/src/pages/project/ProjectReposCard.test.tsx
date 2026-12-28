@@ -6,7 +6,7 @@ import { makeProject, makeProjectRepo, makeUser } from '../../test-utils/factori
 import * as apiModule from '../../api/api.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProjectReposCard } from './ProjectReposCard.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -57,7 +57,7 @@ function renderCard(user = makeUser()) {
     return renderWithProviders(
         <>
             <ProjectReposCard project={PROJECT} displayId="ACM" />
-            <Toast />
+            <SspartToaster />
         </>,
         { user }
     );
@@ -381,7 +381,12 @@ describe('ProjectReposCard', () => {
         const combo = dialog.getByRole('combobox');
         expect(combo).not.toHaveTextContent('Old gen');
         fireEvent.mouseDown(combo);
-        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect(
+            screen
+                .getAllByRole('option')
+                .filter((o) => o.getAttribute('aria-disabled') !== 'true')
+                .map((o) => o.textContent)
+        ).toEqual([
             expect.stringContaining('BB app'),
         ]);
     });

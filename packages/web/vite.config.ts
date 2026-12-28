@@ -84,8 +84,7 @@ function compressedImmutableAssets(): Plugin {
 }
 
 // React's runtime. use-sync-external-store is React's own shim, shared by
-// recharts (react-redux) and the workflow canvas (zustand); elsewhere it
-// folds into recharts and drags it into every canvas page.
+// the workflow canvas (zustand).
 const REACT_VENDOR = /[\\/](?:react|react-dom|scheduler|react-is|use-sync-external-store)@/;
 
 function vendorChunk(id: string): string | null {
@@ -93,14 +92,9 @@ function vendorChunk(id: string): string | null {
     // Only what every page draws is grouped. The rest of MUI and its icons go
     // with the pages that use them, not into the startup chunks.
     if (
-      /[\\/]@mui[\\/](?:system|styled-engine|utils|private-theming|material[\\/](?:esm[\\/])?(?:styles|utils|ButtonBase|Button|IconButton|Paper|Typography|Box|Stack|SvgIcon|Divider|Tabs?|Chip)[\\/])/.test(id)
+      /[\\/]@mui[\\/](?:system|styled-engine|utils|private-theming|material[\\/](?:esm[\\/])?(?:styles|utils|ButtonBase|Button|IconButton|Paper|Typography|Box|Stack|SvgIcon|Divider|Chip)[\\/])/.test(id)
     ) return 'mui-core';
     if (id.includes('@tanstack/react-query')) return 'query';
-    // The d3 modules both the workflow canvas (@xyflow) and recharts use.
-    // Unnamed, they fold into the recharts chunk and every canvas page
-    // downloads all of recharts for them.
-    if (/[\\/]d3-(?:color|ease|interpolate|timer)@/.test(id)) return 'd3-shared';
-    if (id.includes('recharts')) return 'recharts';
   }
   return null;
 }
@@ -215,14 +209,6 @@ export default defineConfig(({ mode }) => ({
         // and @mui stay split because each is large enough to long-cache
         // on its own and neither cycles.
         //
-        // recharts is used ONLY by the Analytics page (~127 KB gz), but
-        // pulling it out of the page chunk means a code change to
-        // Analytics.tsx no longer busts the recharts cache. Combined
-        // with the route-level `lazy(...)` boundary, first /analytics
-        // visit pays the recharts cost once and every subsequent visit
-        // (including post-deploy ones where only Analytics.tsx changed)
-        // comes from disk cache.
-        //
         // `react-vendor` MUST be split out explicitly AND must capture
         // every React-flavoured module — `react`, `react-dom`,
         // `react/jsx-runtime`, `scheduler`, every `react-is` major. A
@@ -230,8 +216,8 @@ export default defineConfig(({ mode }) => ({
         // the main entries; deep paths like `react/jsx-runtime` stay
         // wherever rollup hoisted them. When `react/jsx-runtime`
         // (which carries `exports.Activity = ...` in React 19's CJS)
-        // ends up in the `mui` chunk, the `recharts` chunk imports
-        // React from it, mui starts importing back from recharts to
+        // ends up in the `mui` chunk, another vendor chunk imports
+        // React from it, mui starts importing back from that chunk to
         // grab shared transitive deps, and the resulting cyclic chunk
         // graph throws `Cannot set properties of undefined (setting
         // 'Activity')` at load time. Catching everything by id keeps
@@ -266,7 +252,6 @@ export default defineConfig(({ mode }) => ({
       '@tanstack/react-query',
       '@mui/material',
       '@mui/material/styles',
-      '@mui/icons-material',
     ],
   },
 }));

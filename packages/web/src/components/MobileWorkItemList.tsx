@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
 import { KindIcon } from './KindIcon.js';
 import { LiveDot } from './LiveDot.js';
-import { ATLAS_PALETTE, TOUCH } from '../theme/tokens.js';
+import { TOUCH } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { WorkItemTableRow } from './WorkItemTable.js';
 import type { AgentSummary } from '../api/types.js';
-
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     title?: string;
@@ -29,7 +28,7 @@ function kindBg(kind: string): string {
         case 'sub_task':
             return 'rgba(49,171,70,.12)';
         default:
-            return ATLAS_PALETTE.slate08;
+            return COLOR.neutral.bg;
     }
 }
 
@@ -46,8 +45,8 @@ export function MobileWorkItemList({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -57,37 +56,27 @@ export function MobileWorkItemList({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 4,
-                        py: 3,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 0.75,
+                        px: 2,
+                        py: 1.5,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         {title}
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 12, fontFamily: MONO, color: ATLAS_PALETTE.slate40 }}
-                    >
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         · {rows.length}
-                    </Typography>
+                    </SspartText>
                     {headerRight ? <Box sx={{ ml: 'auto' }}>{headerRight}</Box> : null}
                 </Box>
             )}
 
             {rows.length === 0 ? (
-                <Box sx={{ py: 10, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <Box sx={{ py: 5, textAlign: 'center' }}>
+                    <SspartText variant='body3' tone='secondary'>
                         {emptyMessage ?? `No items yet.`}
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 rows.map((row, i) => {
@@ -103,17 +92,17 @@ export function MobileWorkItemList({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 3,
-                                px: 4,
-                                py: 3,
+                                gap: 1.5,
+                                px: 2,
+                                py: 1.5,
                                 minHeight: TOUCH.rowMin,
                                 borderBottom:
                                     i === rows.length - 1
                                         ? 'none'
-                                        : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        : `1px solid ${COLOR.border.base}`,
                                 cursor: 'pointer',
                                 transition: 'background 120ms ease',
-                                '&:active': { background: ATLAS_PALETTE.cloud },
+                                '&:active': { background: COLOR.neutral.bg },
                             }}
                         >
                             <Box
@@ -136,7 +125,7 @@ export function MobileWorkItemList({
                                     minWidth: 0,
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    gap: 1.5,
+                                    gap: 0.75,
                                 }}
                             >
                                 {/* Row 1: title (≤2 lines) + live-dot anchored top-right */}
@@ -144,25 +133,21 @@ export function MobileWorkItemList({
                                     sx={{
                                         display: 'flex',
                                         alignItems: 'flex-start',
-                                        gap: 1,
+                                        gap: 0.5,
                                     }}
                                 >
-                                    <Typography
+                                    <SspartText
+                                        weight={600}
                                         sx={{
                                             flex: 1,
                                             minWidth: 0,
-                                            fontSize: 14,
-                                            fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
-                                            lineHeight: 1.35,
                                             display: '-webkit-box',
                                             WebkitLineClamp: 2,
                                             WebkitBoxOrient: 'vertical',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
+                                            overflow: 'hidden'
+                                        }}>
                                         {row.title}
-                                    </Typography>
+                                    </SspartText>
                                     {isLive && (
                                         <Box sx={{ pt: '6px', flexShrink: 0 }}>
                                             <LiveDot size={8} />
@@ -174,40 +159,40 @@ export function MobileWorkItemList({
                                     sx={{
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: 1.25,
+                                        gap: 0.625,
                                         flexWrap: 'nowrap',
                                         minWidth: 0,
                                         overflow: 'hidden',
                                     }}
                                 >
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='brand'
+                                        weight={500}
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.brandBlue,
-                                            fontWeight: 500,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         {row.shortId}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.slate40,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     {assignee ? (
                                         <AgentChip agent={assignee} size="xs" showName={false} />
                                     ) : (
@@ -217,19 +202,19 @@ export function MobileWorkItemList({
                                             showName={false}
                                         />
                                     )}
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.slate40,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                                         <StatusChip status={row.status} size="xs" />
                                     </Box>

@@ -20,14 +20,7 @@ import {
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import Alert from '@mui/material/Alert';
-import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useMediaQuery } from '@sspart/ui/hooks';
 import {
     validateWorkflowGraph,
     type IWorkflow,
@@ -52,7 +45,7 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useSetPageTitle } from '../../components/shell/index.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { WorkflowCanvas } from './WorkflowCanvas.js';
 import { WorkflowHeader } from './WorkflowHeader.js';
 import { WorkflowInspector } from './WorkflowInspector.js';
@@ -68,6 +61,10 @@ import {
     type WfNode,
 } from './graph.js';
 import { tidyGraph } from './layout.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
 const WorkflowRunsTab = lazy(() =>
@@ -86,7 +83,7 @@ const TAB_LOADING = (
         data-testid="wf-tab-loading"
         sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320 }}
     >
-        <CircularProgress size={24} aria-label="Loading" />
+        <SspartSpinner label="Loading" inline />
     </Box>
 );
 
@@ -145,24 +142,29 @@ function graphErrorsOf(err: unknown): IWorkflowGraphError[] {
 function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
     if (errors.length === 0) return null;
     return (
-        <Alert severity="error" sx={{ mb: 3 }} data-testid="graph-errors">
-            <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 1 }}>Fix before saving</Typography>
-            <Box component="ul" sx={{ m: 0, pl: 4 }}>
-                {errors.map((e, i) => (
-                    <Box component="li" key={`${e.node_id ?? 'graph'}-${i}`} sx={{ fontSize: 13 }}>
-                        {e.message}
+        <Box sx={{ mb: 1.5 }} data-testid="graph-errors"><SspartAlert tone="error">
+                    <SspartText
+                        variant='body3'
+                        weight={600}
+                        sx={{
+                            mb: 0.5,
+                            color: 'inherit'
+                        }}>Fix before saving</SspartText>
+                    <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                        {errors.map((e, i) => (
+                            <Box component="li" key={`${e.node_id ?? 'graph'}-${i}`} sx={{ fontSize: 13 }}>
+                                {e.message}
+                            </Box>
+                        ))}
                     </Box>
-                ))}
-            </Box>
-        </Alert>
+                </SspartAlert></Box>
     );
 }
 
 function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const navigate = useNavigate();
     const toast = useToast();
-    const theme = useTheme();
-    const phone = useMediaQuery(theme.breakpoints.down('sm'));
+    const phone = useMediaQuery('(max-width: 599.95px)');
     const me = useCurrentUser();
     // The workflow's project admins edit it (org admins: every one,
     // and the only editors of an org workflow); members run it; viewers read.
@@ -346,6 +348,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 const id = baseline.id;
                 toast.show({
                     message: 'Someone else saved this workflow',
+                    tone: 'warning',
                     detail: err.message,
                     action: {
                         label: 'Load their version',
@@ -408,7 +411,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                   : null;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <WorkflowHeader
                 workflow={draft}
                 projectName={projectName}
@@ -425,30 +428,21 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 onDelete={() => setDeleteOpen(true)}
             />
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 3 }}>
-                <Tabs
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 1.5 }}>
+                <SspartTabs
+                    label='Workflow sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    sx={{
-                        minHeight: 42,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.brandBlue,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 42,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate60,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.brandBlue, fontWeight: 600 },
-                        },
-                    }}
-                >
-                    <Tab value="builder" label="Builder" />
-                    <Tab value="runs" label="Runs" />
-                    {canEvals && <Tab value="evals" label="Evals" />}
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'builder',
+                        label: 'Builder'
+                    }, {
+                        value: 'runs',
+                        label: 'Runs'
+                    }, ...(canEvals ? [{
+                        value: 'evals' as const,
+                        label: 'Evals'
+                    }] : [])]} />
             </Box>
 
             {tab === 'runs' ? (
@@ -467,15 +461,19 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 <>
                     <GraphErrors errors={errors} />
                     {phone && (
-                        <Alert severity="info" sx={{ mb: 3 }}>
-                            The canvas is read-only on a phone. Open this workflow on a tablet or
-                            desktop to edit it.
-                        </Alert>
+                        <Box
+                            sx={{
+                                mb: 1.5
+                            }}>
+                            <SspartAlert>The canvas is read-only on a phone. Open this workflow on a tablet or
+                                                            desktop to edit it.
+                                                        </SspartAlert>
+                        </Box>
                     )}
                     <Box
                         sx={{
                             display: 'grid',
-                            gap: 3,
+                            gap: 1.5,
                             // Read-only: no palette or inspector, the canvas takes the row.
                             gridTemplateColumns: readOnly
                                 ? 'minmax(0, 1fr)'
@@ -520,17 +518,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                             >
                                 {!readOnly && (
                                     <Panel position="top-right">
-                                        <Button
+                                        <SspartButton
+                                            tone='neutral'
+                                            variant='outline'
                                             size="small"
-                                            variant="outlined"
                                             onClick={preTidy ? undoTidy : tidy}
-                                            sx={{
-                                                background: ATLAS_PALETTE.white,
-                                                textTransform: 'none',
-                                            }}
                                         >
                                             {preTidy ? 'Undo tidy' : 'Tidy up'}
-                                        </Button>
+                                        </SspartButton>
                                     </Panel>
                                 )}
                             </WorkflowCanvas>
@@ -585,19 +580,19 @@ export function WorkflowBuilder() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
     if (!workflow) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <SspartText variant='body1' tone='secondary'>
                     {error instanceof AtlasApiError && error.status !== 404
                         ? error.message
                         : 'Workflow not found.'}
-                </Typography>
+                </SspartText>
             </Box>
         );
     }

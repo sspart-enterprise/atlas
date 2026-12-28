@@ -1,21 +1,18 @@
 import { memo, useCallback, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import type { IssueStatus, IssueType, SubTaskStatus } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
 import { KindIcon } from './KindIcon.js';
 import { LiveDot } from './LiveDot.js';
 import { SortableHeader, type SortDir } from './filterPrimitives.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MobileWorkItemList } from './MobileWorkItemList.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
-
-const MONO = '"JetBrains Mono", monospace';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // Fixed column widths so virtualised rows (which fall outside the parent
 // grid context) align with the header. The previous design used
@@ -41,9 +38,7 @@ const VIRTUALIZE_THRESHOLD = 60;
 const HEADER_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary
 };
 
 export type WorkItemSortKey = 'id' | 'title' | 'updated' | 'status';
@@ -128,7 +123,7 @@ const WorkItemRow = memo(function WorkItemRow({
     const isChild = row.isChild === true;
     // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too.
     return (
-        <ButtonBase
+        <SspartPressable
             component="div"
             disableRipple
             onClick={() => onClick(row)}
@@ -146,17 +141,17 @@ const WorkItemRow = memo(function WorkItemRow({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: gridTemplate,
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'center',
-                px: 5,
+                px: 2.5,
                 height: ROW_HEIGHT_PX,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 cursor: 'pointer',
-                background: isChild ? 'rgba(46,46,46,.015)' : ATLAS_PALETTE.white,
+                background: isChild ? 'rgba(46,46,46,.015)' : COLOR.bg.elevated,
                 transition: 'background 120ms ease',
                 width: '100%',
                 textAlign: 'left',
-                '&:hover, &.Mui-focusVisible': { background: ATLAS_PALETTE.cloud },
+                '&:hover, &.Mui-focusVisible': { background: COLOR.neutral.bg },
             }}
         >
             {showLiveDot ? (
@@ -165,17 +160,17 @@ const WorkItemRow = memo(function WorkItemRow({
                 </Box>
             ) : null}
 
-            <Typography sx={{ fontFamily: MONO, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText variant='caption' tone='secondary' mono as='p'>
                 {row.shortId}
-            </Typography>
+            </SspartText>
 
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     minWidth: 0,
-                    pl: isChild ? 4 : 0,
+                    pl: isChild ? 2 : 0,
                 }}
             >
                 {isChild && (
@@ -184,32 +179,23 @@ const WorkItemRow = memo(function WorkItemRow({
                         sx={{
                             width: 12,
                             height: 1,
-                            background: ATLAS_PALETTE.slate12,
+                            background: COLOR.neutral.bg,
                             flexShrink: 0,
                         }}
                     />
                 )}
                 <KindIcon kind={row.kind} size={14} />
-                <Typography
-                    sx={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: ATLAS_PALETTE.slate,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                <SspartText weight={500} truncate>
                     {row.title}
-                </Typography>
+                </SspartText>
                 {row.labels?.map((l) => (
-                    <Chip
+                    <Box
                         key={l}
-                        label={l}
-                        size="small"
-                        variant="outlined"
-                        sx={{ flexShrink: 0 }}
-                    />
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartBadge variant='outline'>{l}</SspartBadge>
+                    </Box>
                 ))}
             </Box>
 
@@ -241,16 +227,9 @@ const WorkItemRow = memo(function WorkItemRow({
                 <StatusChip status={row.status} size="sm" />
             </Box>
 
-            <Typography
-                sx={{
-                    fontFamily: MONO,
-                    fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
-                    textAlign: 'right',
-                }}
-            >
+            <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                 {formatRelative(row.updated_at)}
-            </Typography>
+            </SspartText>
 
             {rowAction ? (
                 <Box
@@ -260,7 +239,7 @@ const WorkItemRow = memo(function WorkItemRow({
                     {rowAction(row)}
                 </Box>
             ) : null}
-        </ButtonBase>
+        </SspartPressable>
     );
 });
 
@@ -393,7 +372,12 @@ export function WorkItemTable({
                 />
             );
         }
-        return <Typography sx={{ ...HEADER_SX, textAlign: align ?? 'left' }}>{label}</Typography>;
+        return (
+            <SspartText sx={{
+                ...HEADER_SX,
+                textAlign: align ?? 'left'
+            }}>{label}</SspartText>
+        );
     }
 
     const shouldVirtualize = rows.length >= VIRTUALIZE_THRESHOLD;
@@ -401,8 +385,8 @@ export function WorkItemTable({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -412,28 +396,18 @@ export function WorkItemTable({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 5,
-                        py: 3,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 0.75,
+                        px: 2.5,
+                        py: 1.5,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         {title}
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 12, fontFamily: MONO, color: ATLAS_PALETTE.slate40 }}
-                    >
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         · {rows.length}
-                    </Typography>
+                    </SspartText>
                     {headerRight ? <Box sx={{ ml: 'auto' }}>{headerRight}</Box> : null}
                 </Box>
             )}
@@ -445,30 +419,30 @@ export function WorkItemTable({
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: gridTemplate,
-                            columnGap: 3,
+                            columnGap: 1.5,
                             alignItems: 'center',
-                            px: 5,
-                            py: 2.5,
-                            background: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            px: 2.5,
+                            py: 1.25,
+                            background: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {showLiveDot ? <Box /> : null}
                         {renderHeader('id', 'ID')}
                         {renderHeader('title', 'Item')}
-                        <Typography sx={HEADER_SX}>Reporter</Typography>
-                        <Typography sx={HEADER_SX}>Assignee</Typography>
+                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
+                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
                         {renderHeader('status', 'Status')}
                         {renderHeader('updated', 'Updated', 'right')}
                         {rowAction ? <Box /> : null}
                     </Box>
 
                     {rows.length === 0 ? (
-                        <Box sx={{ py: 14, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ py: 7, textAlign: 'center' }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 {emptyMessage ??
                                     (title ? `No ${title.toLowerCase()} yet.` : 'No items.')}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ) : shouldVirtualize ? (
                         <VirtualBody

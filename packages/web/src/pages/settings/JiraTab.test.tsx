@@ -6,7 +6,7 @@ import type { IJiraConfig, IProjectRepo, IWorkflow } from '@atlas/shared';
 import { server } from '../../test-setup.js';
 import { makeProject } from '../../test-utils/factories.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { JiraTab } from './JiraTab.js';
 
 const apiBase = 'http://localhost:3000/api';
@@ -24,11 +24,11 @@ const CONFIG: IJiraConfig = {
 };
 
 const repo = (id: string, project_id: string, name: string) =>
-    ({
+    (({
         id,
         project_id,
-        name,
-    }) as IProjectRepo;
+        name
+    }) as IProjectRepo);
 
 const workflow = (
     id: string,
@@ -36,12 +36,12 @@ const workflow = (
     input_kind: 'item' | 'none' = 'item',
     project_id: string | null = 'p1'
 ) =>
-    ({
+    (({
         id,
         name,
         input_kind,
-        project_id,
-    }) as IWorkflow;
+        project_id
+    }) as IWorkflow);
 
 interface MountOptions {
     /** Seed config overrides — e.g. a config with no token stored yet. */
@@ -89,13 +89,13 @@ function mount(
             ])
         )
     );
-    // `<Toast />` is mounted alongside the tab so the toast copy each handler
+    // `<SspartToaster />` is mounted alongside the tab so the toast copy each handler
     // emits is asserted as rendered text rather than through a spy —
     // `ToastProvider` on its own supplies context and renders nothing.
     renderWithProviders(
         <>
             <JiraTab />
-            <Toast />
+            <SspartToaster />
         </>
     );
 }

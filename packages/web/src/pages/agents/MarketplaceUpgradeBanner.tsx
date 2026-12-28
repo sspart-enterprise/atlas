@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import UpgradeRounded from '@mui/icons-material/UpgradeRounded';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AcceptUpgradeModal } from '../marketplace/AcceptUpgradeModal.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -62,41 +62,46 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
-                p: 3,
-                mb: 4,
+                gap: 1.5,
+                p: 1.5,
+                mb: 2,
                 borderRadius: 1.5,
-                bgcolor: ATLAS_PALETTE.warnSoft,
-                border: `1px solid ${ATLAS_PALETTE.warnFg}`,
+                bgcolor: COLOR.warning.bg,
+                border: `1px solid ${COLOR.warning.text}`,
             }}
         >
-            <UpgradeRounded sx={{ color: ATLAS_PALETTE.warnFg }} />
+            <SspartIcon
+                name='arrow-up'
+                size={24}
+                style={{
+                    color: COLOR.warning.text
+                }} />
             <Box sx={{ flex: 1 }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.warnFg }}>
+                <SspartText tone='warning' weight={600}>
                     Marketplace upgrade available
-                </Typography>
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.warnFg, mt: 0.5 }}>
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='warning'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     v{pulled} → v{catalogVersion}. Review the diff and apply only the fields you
                     want — your local edits stay intact for anything you skip.
-                </Typography>
+                </SspartText>
             </Box>
-            <Button
-                variant="contained"
-                color="warning"
-                onClick={() => setReviewing(true)}
-                disabled={busy}
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
+            <SspartButton tone='warning' onClick={() => setReviewing(true)} disabled={busy}>
                 Review upgrade
-            </Button>
-            <Button
-                startIcon={<LinkOffRounded sx={{ fontSize: 16 }} />}
+            </SspartButton>
+            <SspartButton
+                tone='warning'
+                variant='ghost'
+                icon='unlink'
                 onClick={() => setConfirmDetach(true)}
-                disabled={busy}
-                sx={{ textTransform: 'none', color: ATLAS_PALETTE.warnFg }}
-            >
+                disabled={busy}>
                 Detach
-            </Button>
+            </SspartButton>
             <ConfirmActionModal
                 open={confirmDetach}
                 title={`Detach ${agent.name}?`}

@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { LABEL_COLORS, ATLAS_PALETTE, type LabelColorKey } from '../../theme/tokens.js';
+import { SspartChart } from '@sspart/ui/chart';
+import { LABEL_COLORS, type LabelColorKey } from '../../theme/tokens.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { useThemeModeContext } from '../../hooks/useThemeModeContext.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
+import { useSspartMode } from '@sspart/ui/theme';
+import { ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface AgentRow {
     agent_id: string;
@@ -34,7 +34,7 @@ const CHART_RAMP_KEYS = [
 ] as const;
 
 export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const AGENT_RING = useMemo(
         () =>
             (CHART_RAMP_KEYS as readonly LabelColorKey[]).map(
@@ -45,7 +45,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
 
     if (byAgent.length === 0) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Cost share of the active fleet"
                     sub="Distribution of agent spend across the fleet in this window."
@@ -54,12 +54,12 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                     label="No agent spend in this window"
                     sub="Each completed run is attributed back to its agent — the donut fills in as soon as one lands."
                 />
-            </Card>
+            </SspartCard>
         );
     }
 
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Cost share of the active fleet"
                 sub={`${byAgent.length} agent${byAgent.length === 1 ? '' : 's'} ran in this window · ${formatCostUsd(totalAgentCost)} attributed.`}
@@ -69,54 +69,27 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                     display: 'flex',
                     flexDirection: { xs: 'column', sm: 'row' },
                     alignItems: { xs: 'stretch', sm: 'center' },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 <Box
                     sx={{
                         position: 'relative',
-                        width: 200,
+                        width: 240,
                         height: 200,
                         flexShrink: 0,
                         alignSelf: { xs: 'center', sm: 'auto' },
                     }}
                 >
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={byAgent.slice(0, 8).map((a) => ({
-                                    name: a.agent_name,
-                                    value: a.total_cost_usd,
-                                }))}
-                                dataKey="value"
-                                innerRadius={62}
-                                outerRadius={92}
-                                paddingAngle={2}
-                                strokeWidth={0}
-                                isAnimationActive
-                                animationDuration={900}
-                            >
-                                {byAgent.slice(0, 8).map((_, i) => (
-                                    <Cell
-                                        key={i}
-                                        fill={
-                                            AGENT_RING[i % AGENT_RING.length] ??
-                                            ATLAS_PALETTE.brandBlue
-                                        }
-                                    />
-                                ))}
-                            </Pie>
-                            <Tooltip
-                                formatter={(v: unknown) => `$${Number(v).toFixed(4)}`}
-                                contentStyle={{
-                                    fontSize: 12,
-                                    borderRadius: '10px',
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                    fontFamily: MONO,
-                                }}
-                            />
-                        </PieChart>
-                    </ResponsiveContainer>
+                    <SspartChart
+                        kind="donut"
+                        label="Cost share by agent"
+                        labels={byAgent.slice(0, 8).map((a) => a.agent_name)}
+                        series={[{ label: 'Cost', data: byAgent.slice(0, 8).map((a) => a.total_cost_usd), colors: AGENT_RING }]}
+                        legend={false}
+                        format={formatCostUsd}
+                        height={200}
+                    />
                     <Box
                         sx={{
                             position: 'absolute',
@@ -128,40 +101,29 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                             pointerEvents: 'none',
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 9.5,
-                                letterSpacing: '0.18em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate40,
-                                fontWeight: 600,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' weight={600} mono as='p'>
                             Total
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='h4'
+                            weight={700}
+                            as='p'
                             sx={{
-                                fontSize: 22,
-                                fontWeight: 700,
-                                color: ATLAS_PALETTE.slate,
-                                fontVariantNumeric: 'tabular-nums',
                                 lineHeight: 1.1,
-                                mt: 0.25,
-                            }}
-                        >
+                                mt: 0.125
+                            }}>
                             {formatCostUsd(totalAgentCost)}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            mono
+                            as='p'
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 10.5,
-                                color: ATLAS_PALETTE.slate60,
-                                mt: 0.25,
-                            }}
-                        >
+                                mt: 0.125
+                            }}>
                             {byAgent.length} agent{byAgent.length === 1 ? '' : 's'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -174,8 +136,8 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 1.5,
-                                    py: 0.75,
+                                    gap: 0.75,
+                                    py: 0.375,
                                     borderBottom:
                                         i < Math.min(5, byAgent.length - 1)
                                             ? `1px solid ${CHART_COLORS.grid}`
@@ -191,37 +153,34 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                                         flexShrink: 0,
                                     }}
                                 />
-                                <Typography
+                                <SspartText
+                                    variant='caption'
+                                    truncate
+                                    as='p'
                                     sx={{
                                         flex: 1,
-                                        fontSize: 12.5,
-                                        color: ATLAS_PALETTE.slate,
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        minWidth: 0,
+                                        minWidth: 0
                                     }}
-                                    title={a.agent_name}
-                                >
+                                    title={a.agent_name}>
                                     {a.agent_name}
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                        minWidth: 36,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        minWidth: 36
+                                    }}>
                                     {pct.toFixed(1)}%
-                                </Typography>
+                                </SspartText>
                             </Box>
                         );
                     })}
                 </Box>
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

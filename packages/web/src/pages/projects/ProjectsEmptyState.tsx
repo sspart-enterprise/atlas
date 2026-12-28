@@ -1,13 +1,12 @@
 import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
 import { Link as RouterLink } from 'react-router-dom';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import { HeroEmptyState } from '../../components/HeroEmptyState.js';
-import { HeroActionCard } from '../../components/HeroActionCard.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartButton } from '@sspart/ui/button';
+import { SspartStack } from '@sspart/ui/layout';
 
 interface IProjectsEmptyStateProps {
     onNewProject: () => void;
@@ -23,65 +22,41 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
     // hint shows — the pre-F-007 behaviour — so it never flashes in late.
     const noCredentials = (credentials?.length ?? 0) === 0;
     return (
-        <HeroEmptyState
-            titleComponent="h1"
-            icon={
-                <FolderOpenRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }} />
-            }
-            title="No projects yet."
-            description={
-                <>
-                    A project holds your Tasks and the repos they work on. Create one, then add its
-                    repos — Atlas clones each into your workspace folder in the background.
-                </>
-            }
-            primaryAction={
-                <HeroActionCard
-                    icon={<AddRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />}
-                    title="Add your first project"
-                    description={
-                        <>
-                            Give it a name and a 3-letter issue key. You&apos;ll add its repos
-                            next.
-                        </>
-                    }
-                    cta={{
-                        label: 'New Project',
-                        icon: <AddRounded />,
-                        onClick: onNewProject,
-                    }}
-                />
-            }
-            supplemental={
-                noCredentials ? (
-                    <Alert
-                        icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+        <SspartStack sx={{ maxWidth: 720, mx: 'auto' }}>
+            <SspartEmptyState
+                titleAs='h1'
+                size='page'
+                icon='folder-open'
+                title="No projects yet."
+                description={
+                    <>
+                        A project holds your Tasks and the repos they work on. Create one, then add its
+                        repos — Atlas clones each into your workspace folder in the background.
+                    </>
+                }
+                action={
+                    <SspartButton icon='plus' onClick={onNewProject}>
+                        New Project
+                    </SspartButton>
+                } />
+            {noCredentials ? (
+                <SspartAlert icon='info'>
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                        Cloning a private repo?
+                    </Box>{' '}Add a credential in{' '}
+                    <Box
+                        component={RouterLink}
+                        to="/admin/credentials"
                         sx={{
-                            bgcolor: ATLAS_PALETTE.cloud,
-                            color: ATLAS_PALETTE.slate,
-                            textAlign: 'left',
-                            '& .MuiAlert-message': { fontSize: 13, lineHeight: 1.6 },
+                            color: COLOR.brand.fg,
+                            fontWeight: 500,
                         }}
                     >
-                        <Box component="span" sx={{ fontWeight: 600 }}>
-                            Cloning a private repo?
-                        </Box>{' '}
-                        Add a credential in{' '}
-                        <Box
-                            component={RouterLink}
-                            to="/admin/credentials"
-                            sx={{
-                                color: ATLAS_PALETTE.brandBlue,
-                                fontWeight: 500,
-                            }}
-                        >
-                            Admin → Service credentials
-                        </Box>{' '}
-                        before you add the repo. Atlas encrypts it with AES-256-GCM and never writes
-                        it to disk in plaintext.
-                    </Alert>
-                ) : undefined
-            }
-        />
+                        Admin → Service credentials
+                    </Box>{' '}before you add the repo. Atlas encrypts it with AES-256-GCM and never writes
+                                            it to disk in plaintext.
+                                        </SspartAlert>
+            ) : undefined}
+        </SspartStack>
     );
 }

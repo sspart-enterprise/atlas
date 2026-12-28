@@ -1,27 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import FormControl from '@mui/material/FormControl';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormLabel from '@mui/material/FormLabel';
-import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type {
     CreateLogSinkInput,
     ILogSink,
@@ -40,30 +18,29 @@ import {
     useUpdateLogSink,
 } from '../hooks/useLogSinks.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const MAX_SINKS = 10;
-const mono = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 };
+const mono = { fontFamily: font.mono, fontSize: 12 };
 
 // The label carries the state, so colour is only a second cue.
-const HEALTH: Record<LogSinkHealth, { label: string; color: 'success' | 'error' | 'default' }> = {
-    ok: { label: 'Delivering', color: 'success' },
-    failing: { label: 'Failing', color: 'error' },
-    off: { label: 'Off', color: 'default' },
-    new: { label: 'No events yet', color: 'default' },
+const HEALTH: Record<LogSinkHealth, { label: string; tone: 'success' | 'error' | 'neutral' }> = {
+    ok: { label: 'Delivering', tone: 'success' },
+    failing: { label: 'Failing', tone: 'error' },
+    off: { label: 'Off', tone: 'neutral' },
+    new: { label: 'No events yet', tone: 'neutral' },
 };
-
-const Icon = ({ name }: { name: string }) => (
-    <Box
-        component="span"
-        className="material-symbols-rounded"
-        aria-hidden="true"
-        sx={{ fontSize: 18 }}
-    >
-        {name}
-    </Box>
-);
 
 // The API stops counting at 10,000 and returns 10,001 for "more" (SHOWN_COUNT_CAP in log-sinks.ts).
 const shownCount = (n: number) => (n > 10_000 ? '10,000+' : n.toLocaleString('en-US'));
@@ -136,142 +113,120 @@ function SinkDialog({
     };
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="sink-dialog-title">
-            <DialogTitle id="sink-dialog-title">
-                {turnOn ? 'Turn on sink' : sink ? 'Edit sink' : 'Add sink'}
-            </DialogTitle>
-            <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
-                    <TextField
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                    />
-                    <TextField
-                        select
-                        label="Kind"
-                        value={kind}
-                        disabled={sink !== null}
-                        onChange={(e) => setKind(e.target.value as LogSinkKind)}
-                    >
-                        <MenuItem value="webhook">Webhook</MenuItem>
-                        <MenuItem value="syslog">Syslog</MenuItem>
-                    </TextField>
-                    {kind === 'webhook' ? (
-                        <>
-                            <TextField
-                                label="URL"
-                                type="url"
-                                value={url}
-                                onChange={(e) => setUrl(e.target.value)}
-                                required
-                                placeholder="https://siem.example.com/hook"
-                                helperText="https only, with no username or password in it"
-                            />
-                            <TextField
-                                label="Signing secret"
-                                type="password"
-                                value={secret}
-                                onChange={(e) => setSecret(e.target.value)}
-                                required={sink === null}
-                                autoComplete="new-password"
-                                helperText={
-                                    sink
-                                        ? 'Leave empty to keep the saved secret'
-                                        : 'At least 16 characters'
-                                }
-                                slotProps={{ htmlInput: { minLength: 16 } }}
-                            />
-                            {sink?.secret_set && (
-                                <Typography
-                                    variant="caption"
-                                    sx={{
-                                        color: 'text.secondary',
-                                    }}
-                                >
-                                    Secret set
-                                </Typography>
-                            )}
-                        </>
-                    ) : (
-                        <Stack direction="row" spacing={2}>
-                            <TextField
-                                label="Host"
-                                value={host}
-                                onChange={(e) => setHost(e.target.value)}
-                                required
-                                fullWidth
-                                helperText="A DNS name or an IP address"
-                            />
-                            <TextField
+        <SspartDialog
+            open
+            onClose={onClose}
+            title={turnOn ? 'Turn on sink' : sink ? 'Edit sink' : 'Add sink'}
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
+                <SspartButton onClick={save} disabled={!valid || mutation.isPending}>
+                    {enabling ? 'Turn on' : 'Save'}
+                </SspartButton>
+            </>}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
+                <SspartTextField label="Name" value={name} required onChange={setName} />
+                <SspartSelect
+                    label="Kind"
+                    value={kind}
+                    disabled={sink !== null}
+                    onChange={(v) => setKind(v as LogSinkKind)}
+                    options={[{
+                        value: "webhook",
+                        label: 'Webhook'
+                    }, {
+                        value: "syslog",
+                        label: 'Syslog'
+                    }]} />
+                {kind === 'webhook' ? (
+                    <>
+                        <SspartTextField
+                            label="URL"
+                            type="url"
+                            value={url}
+                            required
+                            placeholder="https://siem.example.com/hook"
+                            hint="https only, with no username or password in it"
+                            onChange={setUrl} />
+                        <SspartTextField
+                            label="Signing secret"
+                            type="password"
+                            value={secret}
+                            onChange={setSecret}
+                            required={sink === null}
+                            autoComplete="new-password"
+                            hint={sink ? 'Leave empty to keep the saved secret' : 'At least 16 characters'}
+                            minLength={16}
+                        />
+                        {sink?.secret_set && (
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                            >
+                                Secret set
+                            </SspartText>
+                        )}
+                    </>
+                ) : (
+                    <SspartStack direction="row" spacing={1}>
+                        <SspartTextField
+                            label="Host"
+                            value={host}
+                            required
+                            hint="A DNS name or an IP address"
+                            onChange={setHost} />
+                        <Box sx={{ width: 140 }}>
+                            <SspartTextField
                                 label="Port"
                                 type="number"
                                 value={port}
-                                onChange={(e) => setPort(e.target.value)}
                                 required
-                                sx={{ width: 140 }}
-                                slotProps={{ htmlInput: { min: 1, max: 65535 } }}
-                            />
-                        </Stack>
-                    )}
-                    <TextField
-                        label="CA certificate (PEM, optional)"
-                        value={ca}
-                        onChange={(e) => setCa(e.target.value)}
-                        multiline
-                        minRows={4}
-                        maxRows={10}
-                        helperText="Only certificates signed by this CA are trusted"
-                        slotProps={{ htmlInput: { style: { ...mono } } }}
+                                onChange={setPort}
+                                min={1}
+                                max={65535} />
+                        </Box>
+                    </SspartStack>
+                )}
+                <SspartTextField
+                    label="CA certificate (PEM, optional)"
+                    value={ca}
+                    multiline
+                    minRows={4}
+                    maxRows={10}
+                    hint="Only certificates signed by this CA are trusted"
+                    onChange={setCa}
+                    mono />
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                    <SspartRadioGroup
+                        label="Start from"
+                        value={from}
+                        onChange={setFrom}
+                        options={[
+                            { value: 'now', label: 'Now' },
+                            { value: 'date', label: 'A date and time' },
+                        ]}
                     />
-                    <FormControl>
-                        <FormLabel id="sink-from-label">Start from</FormLabel>
-                        <RadioGroup
-                            aria-labelledby="sink-from-label"
-                            value={from}
-                            onChange={(e) => setFrom(e.target.value as 'now' | 'date')}
+                    {from === 'date' && (
+                        <SspartTextField
+                            type="datetime-local"
+                            label="Events from"
+                            value={when}
+                            required
+                            onChange={setWhen} />
+                    )}
+                    {sink && !sink.enabled && (
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
                         >
-                            <FormControlLabel value="now" control={<Radio />} label="Now" />
-                            <FormControlLabel
-                                value="date"
-                                control={<Radio />}
-                                label="A date and time"
-                            />
-                        </RadioGroup>
-                        {from === 'date' && (
-                            <TextField
-                                type="datetime-local"
-                                label="Events from"
-                                value={when}
-                                onChange={(e) => setWhen(e.target.value)}
-                                required
-                                slotProps={{ inputLabel: { shrink: true } }}
-                            />
-                        )}
-                        {sink && !sink.enabled && (
-                            <Typography
-                                variant="caption"
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {turnOn
-                                    ? 'Pick a date to also send the events from while it was off.'
-                                    : 'This sink is off. Picking a date turns it on and sends the events from that date.'}
-                            </Typography>
-                        )}
-                    </FormControl>
-                    {mutation.error && <Alert severity="error">{mutation.error.message}</Alert>}
-                </Stack>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="contained" onClick={save} disabled={!valid || mutation.isPending}>
-                    {enabling ? 'Turn on' : 'Save'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                            {turnOn
+                                ? 'Pick a date to also send the events from while it was off.'
+                                : 'This sink is off. Picking a date turns it on and sends the events from that date.'}
+                        </SspartText>
+                    )}
+                </Box>
+                {mutation.error && <SspartAlert tone="error">{mutation.error.message}</SspartAlert>}
+            </SspartStack>
+        </SspartDialog>
     );
 }
 
@@ -300,102 +255,97 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
             }
         );
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="md" aria-labelledby="dead-dialog-title">
-            <DialogTitle id="dead-dialog-title">Dead letters: {sink.name}</DialogTitle>
-            <DialogContent>
-                <Typography
-                    variant="body2"
-                    sx={{
-                        color: 'text.secondary',
-                        mb: 2,
-                    }}
-                >
-                    Events the receiver rejected five times. Retry puts them back in the queue;
-                    discard deletes them.
-                </Typography>
-                {error && <Alert severity="error">{error.message}</Alert>}
-                {!isLoading && data.length === 0 && (
-                    <Typography variant="body2">No dead letters.</Typography>
-                )}
-                {data.length > 0 && (
-                    <Table size="small" aria-label="Dead letters">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>ID</TableCell>
-                                <TableCell>Action</TableCell>
-                                <TableCell>When</TableCell>
-                                <TableCell>Attempts</TableCell>
-                                <TableCell>Last error</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {data.map((d) => (
-                                <TableRow key={d.audit_id}>
-                                    <TableCell sx={mono}>{d.audit_id}</TableCell>
-                                    <TableCell sx={mono}>{d.action}</TableCell>
-                                    <TableCell sx={mono}>
-                                        {new Date(d.created_at).toLocaleString()}
-                                    </TableCell>
-                                    <TableCell sx={mono}>{d.attempts}</TableCell>
-                                    <TableCell sx={{ ...mono, wordBreak: 'break-word' }}>
-                                        {d.last_error ?? ''}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
-                {hasNextPage && (
-                    <Stack
-                        direction="row"
-                        spacing={2}
-                        sx={{ alignItems: 'center', justifyContent: 'center', mt: 2 }}
-                    >
-                        <Typography
-                            variant="caption"
-                            sx={[
-                                {
-                                    color: 'text.secondary',
-                                },
-                                ...(Array.isArray(mono) ? mono : [mono]),
-                            ]}
-                        >
-                            {data.length.toLocaleString('en-US')} of {shownCount(sink.dead)} shown
-                        </Typography>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={() => void fetchNextPage()}
-                            disabled={isFetchingNextPage}
-                        >
-                            Load more
-                        </Button>
-                    </Stack>
-                )}
-                {act.error && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
-                        {act.error.message}
-                    </Alert>
-                )}
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Close</Button>
-                <Button
+        <SspartDialog
+            showClose={false}
+            open
+            onClose={onClose}
+            title={<>Dead letters:{' '}{sink.name}</>}
+            size="md"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Close</SspartButton>
+                <SspartButton
+                    tone='error'
+                    variant='ghost'
                     onClick={() => run('discard')}
-                    color="error"
-                    disabled={data.length === 0 || act.isPending}
-                >
+                    disabled={data.length === 0 || act.isPending}>
                     Discard all
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => run('retry')}
-                    disabled={data.length === 0 || act.isPending}
-                >
+                    disabled={data.length === 0 || act.isPending}>
                     Retry all
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1
+                }}>
+                Events the receiver rejected five times. Retry puts them back in the queue;
+                discard deletes them.
+            </SspartText>
+            {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
+            {!isLoading && data.length === 0 && (
+                <SspartText variant='caption' as='p'>No dead letters.</SspartText>
+            )}
+            {data.length > 0 && (
+                <SspartSimpleTable
+                    label="Dead letters"
+                    rows={data}
+                    getRowId={(d) => d.audit_id}
+                    columns={[
+                        { field: 'audit_id', header: 'ID', mono: true },
+                        { field: 'action', header: 'Action', mono: true },
+                        { field: 'created_at', header: 'When', render: (d) => new Date(d.created_at).toLocaleString() },
+                        { field: 'attempts', header: 'Attempts' },
+                        {
+                            field: 'last_error',
+                            header: 'Last error',
+                            mono: true,
+                            render: (d) => <Box sx={{ wordBreak: 'break-word' }}>{d.last_error ?? ''}</Box>,
+                        },
+                    ]}
+                />
+            )}
+            {hasNextPage && (
+                <SspartStack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center', justifyContent: 'center', mt: 1 }}
+                >
+                    <SspartText
+                        variant='caption2'
+                        sx={[
+                            {
+                                color: 'text.secondary',
+                            },
+                            ...(Array.isArray(mono) ? mono : [mono]),
+                        ]}
+                    >
+                        {data.length.toLocaleString('en-US')}{' '}of{' '}{shownCount(sink.dead)}{' '}shown</SspartText>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        size="small"
+                        onClick={() => void fetchNextPage()}
+                        disabled={isFetchingNextPage}>
+                        Load more
+                    </SspartButton>
+                </SspartStack>
+            )}
+            {act.error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {act.error.message}
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }
 
@@ -424,172 +374,129 @@ export function AdminLogStreaming() {
         });
 
     return (
-        <Box component="section" aria-labelledby="log-streaming-title" sx={{ mb: 5 }}>
+        <Box component="section" aria-labelledby="log-streaming-title" sx={{ mb: 2.5 }}>
             <Box
                 sx={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
-                    gap: 2,
-                    mb: 2,
+                    gap: 1,
+                    mb: 1,
                 }}
             >
                 <Box>
-                    <Typography id="log-streaming-title" component="h2" variant="h4">
+                    <SspartText variant='subtitle2' as='h2' id="log-streaming-title">
                         Log streaming
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    </SspartText>
+                    <SspartText variant='body3' tone='secondary'>
                         Send every audit event to your SIEM as it happens: an HTTPS webhook or
                         syslog over TLS.
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Button
-                    variant="contained"
-                    onClick={() => {
-                        setTurningOn(false);
-                        setEditing('new');
-                    }}
-                    disabled={sinks.length >= MAX_SINKS}
-                    sx={{ flexShrink: 0 }}
-                >
-                    Add sink
-                </Button>
+                <Box
+                    sx={{
+                        flexShrink: 0
+                    }}>
+                    <SspartButton
+                        onClick={() => {
+                            setTurningOn(false);
+                            setEditing('new');
+                        }}
+                        disabled={sinks.length >= MAX_SINKS}>
+                        Add sink
+                    </SspartButton>
+                </Box>
             </Box>
             {sinks.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     No sinks yet. Events are kept in the audit log either way.
-                </Typography>
+                </SspartText>
             ) : (
-                <Box sx={{ overflowX: 'auto' }}>
-                    <Table
-                        size="small"
-                        aria-label="Log sinks"
-                        sx={{ '& th': { whiteSpace: 'nowrap' } }}
-                    >
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Name</TableCell>
-                                <TableCell>Target</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell>Last delivered</TableCell>
-                                <TableCell>Waiting</TableCell>
-                                <TableCell align="right">Actions</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {sinks.map((s) => {
-                                const h = HEALTH[s.health];
-                                return (
-                                    <TableRow key={s.id}>
-                                        <TableCell sx={{ fontSize: 13, minWidth: 160 }}>
-                                            {s.name}
-                                        </TableCell>
-                                        <TableCell
+                <SspartSimpleTable
+                    label="Log sinks"
+                    rows={sinks}
+                    columns={[
+                        { field: 'name', header: 'Name', minWidth: 160 },
+                        {
+                            field: 'target',
+                            header: 'Target',
+                            minWidth: 240,
+                            mono: true,
+                            render: (s) => <Box sx={{ overflowWrap: 'anywhere' }}>{target(s)}</Box>,
+                        },
+                        {
+                            field: 'health',
+                            header: 'Status',
+                            render: (s) => (
+                                <>
+                                    <SspartBadge tone={HEALTH[s.health].tone}>{HEALTH[s.health].label}</SspartBadge>
+                                    {s.health === 'failing' && s.last_error && (
+                                        <SspartText
+                                            variant='caption2'
+                                            tone='secondary'
                                             sx={{
-                                                ...mono,
-                                                minWidth: 240,
-                                                overflowWrap: 'anywhere',
-                                            }}
-                                        >
-                                            {target(s)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                size="small"
-                                                label={h.label}
-                                                color={h.color}
-                                                variant={
-                                                    h.color === 'default' ? 'outlined' : 'filled'
-                                                }
-                                            />
-                                            {s.health === 'failing' && s.last_error && (
-                                                <Typography
-                                                    variant="caption"
-                                                    sx={{
-                                                        color: 'text.secondary',
-                                                        display: 'block',
-                                                        mt: 0.5,
-                                                    }}
-                                                >
-                                                    {s.last_error}
-                                                </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell sx={mono}>
-                                            {relativeTime(s.last_delivered_at)}
-                                        </TableCell>
-                                        <TableCell sx={mono}>
-                                            {shownCount(s.pending)}
-                                            {s.dead > 0 && (
-                                                <>
-                                                    {' · '}
-                                                    <Link
-                                                        component="button"
-                                                        type="button"
-                                                        sx={{ ...mono, verticalAlign: 'baseline' }}
-                                                        onClick={() => setDeadFor(s.id)}
-                                                    >
-                                                        {shownCount(s.dead)} dead
-                                                    </Link>
-                                                </>
-                                            )}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <Button
-                                                size="small"
-                                                startIcon={<Icon name="send" />}
-                                                onClick={() => sendTest(s)}
-                                                disabled={test.isPending}
-                                            >
-                                                Send test event
-                                            </Button>
-                                            <Button
-                                                size="small"
-                                                onClick={() => {
-                                                    setTurningOn(false);
-                                                    setEditing(s);
-                                                }}
-                                                aria-label={`Edit ${s.name}`}
-                                            >
-                                                Edit
-                                            </Button>
-                                            <Button
-                                                size="small"
-                                                disabled={update.isPending}
-                                                aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
-                                                // Turning on offers a backfill for the off period (ADR 0045 decision 10).
-                                                onClick={() => {
-                                                    if (s.enabled)
-                                                        return update.mutate({
-                                                            id: s.id,
-                                                            data: { enabled: false },
-                                                        });
-                                                    setTurningOn(true);
-                                                    setEditing(s);
-                                                }}
-                                            >
-                                                {s.enabled ? 'Turn off' : 'Turn on'}
-                                            </Button>
-                                            <Button
-                                                size="small"
-                                                color="error"
-                                                onClick={() => setDeleting(s)}
-                                                aria-label={`Delete ${s.name}`}
-                                            >
-                                                Delete
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                </Box>
+                                                display: 'block',
+                                                mt: 0.25
+                                            }}>
+                                            {s.last_error}
+                                        </SspartText>
+                                    )}
+                                </>
+                            ),
+                        },
+                        { field: 'last_delivered_at', header: 'Last delivered', render: (s) => relativeTime(s.last_delivered_at) },
+                        {
+                            field: 'pending',
+                            header: 'Waiting',
+                            render: (s) => (
+                                <>
+                                    {shownCount(s.pending)}
+                                    {s.dead > 0 && (
+                                        <>
+                                            {' · '}
+                                            <SspartLinkButton onClick={() => setDeadFor(s.id)}>
+                                                {`${shownCount(s.dead)} dead`}
+                                            </SspartLinkButton>
+                                        </>
+                                    )}
+                                </>
+                            ),
+                        },
+                    ]}
+                    rowActions={(s) => [
+                        { label: 'Send a test event to', icon: 'send', disabled: test.isPending, onClick: () => sendTest(s) },
+                        {
+                            label: 'Edit',
+                            icon: 'edit',
+                            onClick: () => {
+                                setTurningOn(false);
+                                setEditing(s);
+                            },
+                        },
+                        {
+                            label: s.enabled ? 'Turn off' : 'Turn on',
+                            icon: s.enabled ? 'x' : 'check',
+                            disabled: update.isPending,
+                            // Turning on offers a backfill for the off period (ADR 0045 decision 10).
+                            onClick: () => {
+                                if (s.enabled) return update.mutate({ id: s.id, data: { enabled: false } });
+                                setTurningOn(true);
+                                setEditing(s);
+                            },
+                        },
+                        { label: 'Delete', icon: 'trash', destructive: true, onClick: () => setDeleting(s) },
+                    ]}
+                />
             )}
             {update.error && (
-                <Alert severity="error" sx={{ mt: 2 }}>
-                    {update.error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {update.error.message}
+                    </SspartAlert>
+                </Box>
             )}
             {editing && (
                 <SinkDialog

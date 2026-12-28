@@ -1,16 +1,17 @@
 import { useState, useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import type { IssueType } from '@atlas/shared';
-import { ATLAS_PALETTE, ELEVATION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
 import { InMotionRow } from './InMotionRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IInMotionPanelProps {
     rows: QueueItem[];
@@ -32,48 +33,42 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
     }, [rows, filter]);
 
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: 5,
                 display: 'flex',
                 flexDirection: 'column',
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
+                    gap: 1,
                     minHeight: 32,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <FormHeading>In Motion</FormHeading>
                     <Box
                         sx={{
                             bgcolor: 'rgba(49,171,70,0.12)',
-                            color: ATLAS_PALETTE.green,
+                            color: COLOR.brand.fg,
                             fontSize: '0.6875rem',
                             fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            lineHeight: 1,
+                            lineHeight: 1
                         }}
                     >
                         Live
                     </Box>
                     <Box
                         sx={{
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            color: ATLAS_PALETTE.slate,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
                             fontFamily: MONO_FONT,
                             fontSize: '0.6875rem',
                             fontWeight: 600,
@@ -87,66 +82,59 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                         {filtered.length}
                     </Box>
                 </Box>
-                <Select
-                    size="small"
-                    variant="outlined"
+                <SspartSelect
+                    aria-label='Filter In Motion by type'
                     value={filter}
-                    onChange={(e) => setFilter(e.target.value as FilterValue)}
-                    inputProps={{ 'aria-label': 'Filter In Motion by type' }}
-                    sx={{
-                        borderRadius: '6px',
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.slate,
-                        '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate08,
-                        },
-                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate12,
-                        },
-                    }}
-                >
-                    <MenuItem value="all">All types</MenuItem>
-                    <MenuItem value="task">Tasks</MenuItem>
-                    <MenuItem value="sub_task">Sub-tasks</MenuItem>
-                </Select>
+                    onChange={(v) => setFilter(v as FilterValue)}
+                    options={[{
+                        value: "all",
+                        label: 'All types'
+                    }, {
+                        value: "task",
+                        label: 'Tasks'
+                    }, {
+                        value: "sub_task",
+                        label: 'Sub-tasks'
+                    }]} />
             </Box>
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`, mt: 4 }} />
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mt: 2 }} />
 
             {isLoading ? (
-                <Box sx={{ pt: 2 }}>
+                <Box sx={{ pt: 1 }}>
                     {[1, 2, 3].map((i) => (
-                        <Skeleton
+                        <Box
                             key={i}
-                            variant="rectangular"
-                            height={64}
-                            sx={{ mb: 2, borderRadius: '8px' }}
-                        />
+                            sx={{
+                                mb: 1
+                            }}>
+                            <SspartSkeleton variant='rect' height={64} />
+                        </Box>
                     ))}
                 </Box>
             ) : filtered.length === 0 ? (
-                <Box sx={{ py: 8, textAlign: 'center' }}>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 48,
-                            color: ATLAS_PALETTE.slate40,
                             display: 'block',
-                            mb: 2,
-                        }}
-                    >
-                        hourglass_empty
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='hourglass' size={48} />
                     </Box>
-                    <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 1 }}
-                    >
+                    <SspartText
+                        tone='secondary'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
                         No active work
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Assign a task to an agent to get things moving.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>
@@ -163,6 +151,6 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                     ))}
                 </Box>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

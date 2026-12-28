@@ -1,23 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IJiraSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -37,12 +19,20 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
+import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -99,7 +89,7 @@ export function ProjectJiraCard({ project }: Props) {
                 message: `Jira sync for ${project.name}: ${r.imported} imported, ${r.comments_posted} comment(s) posted`,
             });
         } catch (e) {
-            toast.show({ message: e instanceof Error ? e.message : 'Sync failed' });
+            toast.show({ tone: 'error', message: e instanceof Error ? e.message : 'Sync failed' });
         }
     }
 
@@ -107,107 +97,124 @@ export function ProjectJiraCard({ project }: Props) {
         <Box
             data-testid="project-jira-card"
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
+                p: 2,
             }}
         >
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5, flexWrap: 'wrap' }}
             >
                 {/* A 240px basis wraps the buttons below on a phone instead of
                     crushing this text into a one-word column. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='h6' as='p'>
                         Jira sources
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Each source is one JQL, the workflow that works what it finds, and the repos
                         those Tasks touch. Every poll runs each one and turns new issues into Tasks.
                         A source with no workflow leaves its Tasks as drafts and notifies you. An
                         issue matching sources in two projects becomes one Task, under the source
                         that was created first. Scope each JQL narrowly on a board you share with
                         other people.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
                         {/* The span carries the hover: a disabled button gets no pointer events. */}
-                        <Tooltip title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
+                        <SspartTooltip
+                            title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
                             <Box component="span" sx={{ display: 'inline-flex' }}>
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    startIcon={<SyncRounded />}
+                                    icon='refresh'
                                     onClick={() => void runSync()}
                                     disabled={sync.isPending || !sources?.length}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     {sync.isPending ? 'Syncing…' : 'Sync now'}
-                                </Button>
+                                </SspartButton>
                             </Box>
-                        </Tooltip>
-                        <Tooltip
+                        </SspartTooltip>
+                        <SspartTooltip
                             title={
                                 connected
                                     ? ''
                                     : 'Connect Atlassian in Settings → Connections first — a source syncs as you.'
-                            }
-                        >
+                            }>
                             <Box component="span" sx={{ display: 'inline-flex' }}>
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    startIcon={<AddRounded />}
+                                    icon='plus'
                                     onClick={() => setAdding(true)}
                                     disabled={!connected}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Add source
-                                </Button>
+                                </SspartButton>
                             </Box>
-                        </Tooltip>
+                        </SspartTooltip>
                     </Box>
                 )}
             </Box>
 
             {cfg && !connected && (
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    Connect Atlassian in{' '}
-                    <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}
-                    to add sources or your own queries. Each source syncs as the person who added
-                    it.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Atlassian in{' '}
+                        <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to add sources or your own queries. Each source syncs as the person who added
+                                            it.
+                                        </SspartAlert>
+                </Box>
             )}
 
             {cfg && connected && !cfg.enabled && (
-                <Alert severity="warning" sx={{ mb: 3 }}>
-                    Your Jira import is switched off, so the sources you own are not polled and no
-                    progress reaches Jira from your account. Turn it on in{' '}
-                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="warning">Your Jira import is switched off, so the sources you own are not polled and no
+                                            progress reaches Jira from your account. Turn it on in{' '}
+                        <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
+                                        </SspartAlert>
+                </Box>
             )}
 
             {isLoading && (
-                <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />
+                <SspartSkeleton variant='rect' height={64} />
             )}
             {error && (
-                <Alert severity="error">
+                <SspartAlert tone="error">
                     {error instanceof Error ? error.message : 'Could not load the sources'}
-                </Alert>
+                </SspartAlert>
             )}
 
             {shown?.length === 0 && (
-                <Box sx={{ py: 5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ py: 2.5, textAlign: 'center' }}>
+                    <SspartText weight={600}>
                         No Jira sources yet
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         {canAdmin
                             ? 'Add a query and the workflow that should work what it finds.'
                             : 'A project admin adds a personal source, then you add your own query to it.'}
-                    </Typography>
+                    </SspartText>
                 </Box>
             )}
 
@@ -218,48 +225,41 @@ export function ProjectJiraCard({ project }: Props) {
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            mono
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 13,
-                                color: ATLAS_PALETTE.slate,
                                 whiteSpace: 'pre-wrap',
-                                overflowWrap: 'anywhere',
-                            }}
-                        >
+                                overflowWrap: 'anywhere'
+                            }}>
                             {s.jql}
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                mt: 1,
+                                gap: 0.5,
+                                mt: 0.5,
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {workflowName(s.workflow_id) ?? 'No workflow — you pick one'}
-                            </Typography>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            </SspartText>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {s.personal
                                     ? '· Personal: each member adds their own query'
                                     : `· Syncs as ${s.owner_name ?? 'nobody'}`}
-                            </Typography>
+                            </SspartText>
                             {s.repo_ids.map((id) => (
-                                <Chip
-                                    key={id}
-                                    label={repoName(id)}
-                                    size="small"
-                                    sx={{ fontFamily: MONO, fontSize: 11 }}
-                                />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
                         {s.personal && canWrite && (
@@ -275,20 +275,20 @@ export function ProjectJiraCard({ project }: Props) {
                         )}
                     </Box>
                     {canAdmin && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for source ${s.id}`}
+                        <SspartRowMenu
+                            label={`Actions for source ${s.id}`}
                             items={[
                                 {
                                     label: 'Edit',
-                                    icon: <EditRounded fontSize="small" />,
+                                    icon: 'edit',
                                     onClick: () => setEditing(s),
                                 },
                                 {
                                     label: 'Remove',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: 'trash',
                                     onClick: () => setRemoving(s),
-                                    danger: true,
-                                    dividerAbove: true,
+                                    tone: 'error',
+                                    divider: true,
                                 },
                             ]}
                         />
@@ -394,82 +394,63 @@ function JiraSourceDialog({
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? 'Edit source' : 'Add source'}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <TextField
-                    label="JQL"
-                    value={jql}
-                    onChange={(e) => setJql(e.target.value)}
-                    multiline
-                    minRows={2}
-                    fullWidth
-                    placeholder="project = ATL AND labels = api"
-                    slotProps={{ htmlInput: { style: { fontFamily: MONO, fontSize: 13 } } }}
-                    helperText={
-                        personal
-                            ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
-                            : 'Issues this query returns become Tasks in this project.'
-                    }
-                />
-                <FormControlLabel
-                    control={
-                        <Switch
-                            checked={personal}
-                            onChange={(e) => setPersonal(e.target.checked)}
-                        />
-                    }
-                    label="Personal — each member adds their own query"
-                />
-                <TextField
-                    select
-                    label="Workflow"
-                    value={workflowId}
-                    onChange={(e) => setWorkflowId(e.target.value)}
-                    fullWidth
-                    helperText="Leave empty to review each Task before it runs."
-                >
-                    <MenuItem value="">No workflow</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    label="Repos"
-                    value={repoIds}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={repoIds.length === 0}
-                    helperText="The repos these Tasks work on; the first holds the Task-wide files."
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit source' : 'Add source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
+                </SspartButton>
+                <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : 'Save'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartTextField
+                label="JQL"
+                value={jql}
+                multiline
+                minRows={2}
+                placeholder="project = ATL AND labels = api"
+                hint={personal
+                    ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
+                    : 'Issues this query returns become Tasks in this project.'}
+                onChange={setJql}
+                mono />
+            <SspartSwitch
+                size='small'
+                label="Personal — each member adds their own query"
+                checked={personal}
+                onChange={setPersonal} />
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                hint="Leave empty to review each Task before it runs."
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartMultiSelect
+                label="Repos"
+                value={repoIds}
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={repoIds.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

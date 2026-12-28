@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { IAgent } from '@atlas/shared';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { PromptTabContent } from './PromptTabContent.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     agent: IAgent;
@@ -11,8 +11,13 @@ interface Props {
 function PromptTabSkeleton() {
     return (
         <Box>
-            <Skeleton variant="rectangular" height={56} sx={{ borderRadius: '8px', mb: 3 }} />
-            <Skeleton variant="rectangular" height={480} sx={{ borderRadius: '8px' }} />
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartSkeleton variant='rect' height={56} />
+            </Box>
+            <SspartSkeleton variant='rect' height={480} />
         </Box>
     );
 }

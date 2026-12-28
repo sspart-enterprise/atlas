@@ -8,7 +8,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { TestsTabContent } from './TestsTabContent.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 const agent: IAgent = makeAgent({ id: 'agent-coder', name: 'Coder' });
@@ -150,7 +150,7 @@ function mount({
     return renderWithProviders(
         <>
             <TestsTabContent agent={agent} />
-            <Toast />
+            <SspartToaster />
         </>,
     );
 }

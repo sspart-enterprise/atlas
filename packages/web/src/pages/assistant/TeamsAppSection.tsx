@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -33,9 +33,9 @@ export function TeamsAppSection() {
                     : 'Let people chat with the assistant in Teams. Create an Azure Bot (single tenant), turn on its Microsoft Teams channel, set its messaging endpoint to the URL below, then paste its app ID, a client secret and the tenant ID.'
             }
         >
-            <Stack
+            <SspartStack
                 component="form"
-                spacing={3}
+                spacing={1.5}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
@@ -53,66 +53,59 @@ export function TeamsAppSection() {
                     );
                 }}
             >
-                <TextField
+                <SspartTextField
                     label="Messaging endpoint"
                     value={data?.messaging_endpoint ?? ''}
-                    helperText="Paste this into the Azure Bot's Configuration → Messaging endpoint."
-                    slotProps={{ htmlInput: { readOnly: true } }}
-                />
+                    hint={"Paste this into the Azure Bot's Configuration → Messaging endpoint."}
+                    readOnly />
                 {!https && (
-                    <Alert severity="warning">
-                        Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
-                        address people use.
-                    </Alert>
+                    <SspartAlert tone="warning">Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
+                                                address people use.
+                                            </SspartAlert>
                 )}
-                <TextField
+                <SspartTextField
                     label="Microsoft App ID"
                     value={appId}
-                    onChange={(e) => setAppId(e.target.value)}
-                    slotProps={{ htmlInput: { placeholder: data?.app_id ?? '' } }}
-                />
-                <TextField
+                    onChange={setAppId}
+                    placeholder={data?.app_id ?? ''} />
+                <SspartTextField
                     label="Client secret"
                     type="password"
                     autoComplete="off"
                     value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                    helperText="From the bot's app registration → Certificates & secrets. Stored encrypted; never shown again."
-                />
-                <TextField
+                    hint={"From the bot's app registration → Certificates & secrets. Stored encrypted; never shown again."}
+                    onChange={setSecret} />
+                <SspartTextField
                     label="Tenant ID"
                     value={tenant}
-                    onChange={(e) => setTenant(e.target.value)}
-                    slotProps={{ htmlInput: { placeholder: data?.tenant_id ?? '' } }}
-                />
-                {save.error && <Alert severity="error">{save.error.message}</Alert>}
-                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                    <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
+                    onChange={setTenant}
+                    placeholder={data?.tenant_id ?? ''} />
+                {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+                <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Teams bot'}
-                    </Button>
+                    </SspartButton>
                     {data?.configured && (
-                        <Button
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='ghost'
                             disabled={clear.isPending}
                             onClick={() =>
                                 clear.mutate(undefined, {
                                     onSuccess: () => toast.show({ message: 'Teams disconnected' }),
                                 })
-                            }
-                        >
+                            }>
                             Disconnect
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Typography
-                        variant="body2"
-                        sx={{
-                            color: 'text.secondary',
-                        }}
-                    >
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'>
                         Save checks the secret with Microsoft.
-                    </Typography>
-                </Stack>
-            </Stack>
+                    </SspartText>
+                </SspartStack>
+            </SspartStack>
         </SettingsSection>
     );
 }

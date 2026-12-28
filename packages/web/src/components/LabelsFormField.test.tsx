@@ -4,22 +4,22 @@ import { LabelsFormField } from './LabelsFormField.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 
 describe('LabelsFormField', () => {
-    it('renders existing labels as chips', () => {
+    it('renders existing labels as chips', async () => {
         renderWithProviders(
             <LabelsFormField labels={['frontend', 'urgent']} onChange={() => {}} suggestions={[]} />
         );
-        expect(screen.getByText('frontend')).toBeInTheDocument();
+        expect(await screen.findByText('frontend')).toBeInTheDocument();
         expect(screen.getByText('urgent')).toBeInTheDocument();
     });
 
-    it('shows placeholder when there are no labels', () => {
+    it('shows placeholder when there are no labels', async () => {
         renderWithProviders(
             <LabelsFormField labels={[]} onChange={() => {}} suggestions={['suggested']} />
         );
-        expect(screen.getByPlaceholderText(/type a label and press enter/i)).toBeInTheDocument();
+        expect(await screen.findByPlaceholderText(/type a label and press enter/i)).toBeInTheDocument();
     });
 
-    it('shows helper text when provided', () => {
+    it('shows helper text when provided', async () => {
         renderWithProviders(
             <LabelsFormField
                 labels={[]}
@@ -28,15 +28,15 @@ describe('LabelsFormField', () => {
                 helperText="At most 20 labels."
             />
         );
-        expect(screen.getByText('At most 20 labels.')).toBeInTheDocument();
+        expect(await screen.findByText('At most 20 labels.')).toBeInTheDocument();
     });
 
-    it('fires onChange with a deduped, trimmed, capped list when a new chip is added via Enter', () => {
+    it('fires onChange with a deduped, trimmed, capped list when a new chip is added via Enter', async () => {
         const onChange = vi.fn();
         renderWithProviders(
             <LabelsFormField labels={['frontend']} onChange={onChange} suggestions={[]} />
         );
-        const input = screen.getByRole('combobox');
+        const input = await screen.findByRole('combobox');
         fireEvent.change(input, { target: { value: 'urgent' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(onChange).toHaveBeenCalled();
@@ -44,14 +44,14 @@ describe('LabelsFormField', () => {
         expect(next).toEqual(['frontend', 'urgent']);
     });
 
-    it('caps at 20 labels even if more are passed in', () => {
+    it('caps at 20 labels even if more are passed in', async () => {
         const onChange = vi.fn();
         const overflow = Array.from({ length: 25 }, (_, i) => `l${i}`);
         renderWithProviders(
             <LabelsFormField labels={overflow} onChange={onChange} suggestions={[]} />
         );
         // Add a sentinel to force a `commit`.
-        const input = screen.getByRole('combobox');
+        const input = await screen.findByRole('combobox');
         fireEvent.change(input, { target: { value: 'extra' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         const next = onChange.mock.calls[0]?.[0] as string[];

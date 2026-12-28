@@ -1,17 +1,19 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import type { IOnboardingStatus, OnboardingStepId } from '@atlas/shared';
 import { RunnerInstallCommands } from '../../components/RunnerInstallCommands.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useOnboarding } from '../../hooks/useOnboarding.js';
-import { ATLAS_PALETTE, TYPOGRAPHY, VISUALLY_HIDDEN } from '../../theme/tokens.js';
+import { VISUALLY_HIDDEN } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { getStartedHidden, setGetStartedHidden } from '../../utils/getStarted.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const NewProjectModal = lazyNamed(() => import('../projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -19,9 +21,9 @@ const ORG_STEPS: ReadonlySet<OnboardingStepId> = new Set(['sso', 'git_credential
 
 function LinkButton({ to, children }: { to: string; children: ReactNode }) {
     return (
-        <Button component={RouterLink} to={to} size="small" variant="outlined" sx={{ textTransform: 'none' }}>
+        <SspartButton tone='neutral' variant='outline' component={RouterLink} to={to} size="small">
             {children}
-        </Button>
+        </SspartButton>
     );
 }
 
@@ -40,7 +42,7 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                 action: (
                     <Box sx={{ width: '100%' }}>
                         <RunnerInstallCommands />
-                        <Box sx={{ mt: 1 }}>
+                        <Box sx={{ mt: 0.5 }}>
                             <LinkButton to="/runners/connect">Approve a connection</LinkButton>
                         </Box>
                     </Box>
@@ -53,7 +55,7 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                     <>
                         Atlas uses the logins already on the machine: Claude Code, Codex, Copilot, Gemini or OpenCode. No AI keys are stored in Atlas.
                         {s.runner_simulated && (
-                            <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
+                            <Box component="span" sx={{ display: 'block', mt: 0.25 }}>
                                 Your runner was started with ATLAS_AI_ENABLED=false. Restart it without that to use a real CLI.
                             </Box>
                         )}
@@ -72,9 +74,9 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                       title: 'Add your first project',
                       body: 'Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git host.',
                       action: (
-                          <Button size="small" variant="outlined" onClick={newProject} sx={{ textTransform: 'none' }}>
+                          <SspartButton tone='neutral' variant='outline' size="small" onClick={newProject}>
                               New project
-                          </Button>
+                          </SspartButton>
                       ),
                   }
                 : {
@@ -111,25 +113,31 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
 
 function StepRow({ done, copy }: { done: boolean; copy: StepCopy }) {
     return (
-        <Box component="li" sx={{ display: 'flex', gap: 1.5, py: 1.5, borderTop: `1px solid ${ATLAS_PALETTE.slate10}` }}>
-            <Box
-                component="span"
-                aria-hidden="true"
-                className="material-symbols-rounded"
-                sx={{ fontSize: 20, color: done ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate40, flexShrink: 0, mt: 0.25 }}
-            >
-                {done ? 'check_circle' : 'radio_button_unchecked'}
-            </Box>
+        <Box component="li" sx={{ display: 'flex', gap: 0.75, py: 0.75, borderTop: `1px solid ${COLOR.border.base}` }}>
+            <SspartIcon
+                name={done ? 'check-circle' : 'circle'}
+                size={20}
+                style={{
+                    color: done ? COLOR.success.text : COLOR.text.secondary,
+                    marginTop: 1
+                }} />
             <Box component="span" sx={VISUALLY_HIDDEN}>
                 {done ? 'Done' : 'Not done yet'}
             </Box>
             <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <SspartText weight={600} as='h3'>
                     {copy.title}
-                </Typography>
-                <Typography component="div" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.25, mb: done ? 0 : 1 }}>
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    as='div'
+                    sx={{
+                        mt: 0.125,
+                        mb: done ? 0 : 0.5
+                    }}>
                     {copy.body}
-                </Typography>
+                </SspartText>
                 {!done && copy.action}
             </Box>
         </Box>
@@ -152,40 +160,60 @@ export function GetStartedCard() {
     const orgSteps = data.steps.filter((s) => ORG_STEPS.has(s.id));
 
     return (
-        <Paper variant="outlined" component="section" aria-labelledby="get-started-title" sx={{ p: 3, mb: 4 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <SspartCard
+            as="section"
+            aria-labelledby="get-started-title"
+            sx={{
+                mb: 2
+            }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography id="get-started-title" component="h2" sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='h5' as='h2' id="get-started-title">
                         Get started
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Atlas runs AI CLIs on machines you control, with your own logins and toolchains.
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Typography sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     {done} of {data.steps.length} done
-                </Typography>
-                <IconButton
+                </SspartText>
+                <SspartIconButton
+                    icon='x'
+                    label="Hide the Get started checklist"
                     size="small"
-                    aria-label="Hide the Get started checklist"
                     onClick={() => {
                         setGetStartedHidden(me.id, true);
                         setHidden(true);
-                    }}
-                >
-                    <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
-                        close
-                    </Box>
-                </IconButton>
+                    }} />
             </Box>
-            <Box component="ul" sx={{ listStyle: 'none', m: 0, mt: 2, p: 0 }}>
+            <Box component="ul" sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}>
                 {data.steps.filter((s) => !ORG_STEPS.has(s.id)).map(row)}
             </Box>
             {orgSteps.length > 0 && (
                 <>
-                    <Typography variant="overline" component="h3" sx={{ display: 'block', mt: 2, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='h3'
+                        sx={{
+                            display: 'block',
+                            mt: 1
+                        }}>
                         Your organisation
-                    </Typography>
+                    </SspartText>
                     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {orgSteps.map(row)}
                     </Box>
@@ -196,6 +224,6 @@ export function GetStartedCard() {
                     <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
                 </Suspense>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

@@ -1,23 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IAzdoSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -43,12 +25,21 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
+import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
+
+
+import { SspartText } from '@sspart/ui/layout';
 const DEFAULT_TYPES = ['Task', 'Bug', 'User Story'];
 const DEFAULT_DONE = 'Closed';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -90,7 +81,7 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: 'Source deleted' });
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not delete the source') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not delete the source') });
         }
         setRemoving(null);
     }
@@ -99,7 +90,7 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
         try {
             await clearKey.mutateAsync();
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not disconnect Azure DevOps') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not disconnect Azure DevOps') });
         }
         setDisconnecting(false);
     }
@@ -111,7 +102,7 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                 message: `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}, ${r.comments_posted} comment(s) out.`,
             });
         } catch (e) {
-            toast.show({ message: errText(e, 'Sync failed') });
+            toast.show({ tone: 'error', message: errText(e, 'Sync failed') });
         }
     }
 
@@ -121,88 +112,114 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
         <Box
             data-testid="project-azdo-card"
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 3,
+                p: 2,
+                mb: 1.5,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>Azure DevOps</Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <SspartText variant='h6' as='p'>Azure DevOps</SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Open work items of a source&apos;s types under its area path become Tasks. Atlas comments as the
                         Task moves and sets the work item&apos;s done state.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && configured && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
-                        <Button
-                            variant="outlined"
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<SyncRounded />}
+                            icon='refresh'
                             onClick={() => void runSync()}
                             disabled={sync.isPending || !sources?.length}
-                            sx={{ textTransform: 'none' }}
                         >
                             {sync.isPending ? 'Syncing…' : 'Sync now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<AddRounded />}
+                            icon='plus'
                             onClick={() => setAdding(true)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Add Azure DevOps source
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
 
             {conn && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, overflowWrap: 'anywhere' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, flexWrap: 'wrap' }}>
+                    <SspartText
+                        variant='body3'
+                        sx={{
+                            overflowWrap: 'anywhere'
+                        }}>
                         {configured ? connectedLine : 'Not connected'}
-                    </Typography>
+                    </SspartText>
                     {orgAdmin && (
                         <>
-                            <Button size="small" onClick={() => setConnecting(true)} sx={{ textTransform: 'none' }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                size="small"
+                                onClick={() => setConnecting(true)}>
                                 {configured ? 'Replace token' : 'Connect'}
-                            </Button>
+                            </SspartButton>
                             {configured && (
-                                <Button
+                                <SspartButton
+                                    tone='error'
+                                    variant='ghost'
                                     size="small"
-                                    color="error"
                                     onClick={() => setDisconnecting(true)}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Disconnect
-                                </Button>
+                                </SspartButton>
                             )}
                         </>
                     )}
                 </Box>
             )}
             {canWrite && !azdoConnected && shown?.some((s) => s.personal) && (
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    Connect Azure DevOps in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to
-                    sync your own query: it runs as you.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Azure DevOps in{' '}<RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to sync your own query: it runs as you.</SspartAlert>
+                </Box>
             )}
             {conn && !configured && !orgAdmin && (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1
+                    }}>
                     An org admin has to connect Azure DevOps first.
-                </Typography>
+                </SspartText>
             )}
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {shown?.length === 0 && (
-                <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    align='center'
+                    sx={{
+                        py: 2
+                    }}>
                     No Azure DevOps sources yet.
-                </Typography>
+                </SspartText>
             )}
 
             {shown?.map((s) => (
@@ -212,49 +229,67 @@ export function ProjectAzdoCard({ project }: { project: IProject }) {
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                            <Chip label={s.azdo_project_name} size="small" sx={{ fontSize: 11 }} />
-                            <Typography component="span" sx={{ fontSize: 13, fontFamily: MONO, overflowWrap: 'anywhere' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                            <SspartBadge>{s.azdo_project_name}</SspartBadge>
+                            <SspartText
+                                variant='body3'
+                                mono
+                                as='span'
+                                sx={{
+                                    overflowWrap: 'anywhere'
+                                }}>
                                 {s.area_path}
-                            </Typography>
+                            </SspartText>
                             {s.work_item_types.map((t) => (
-                                <Chip key={t} label={t} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={t} variant='outline'>{t}</SspartBadge>
                             ))}
                             {s.repo_ids.map((id) => (
-                                <Chip key={id} label={repoName(id)} size="small" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.5
+                            }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Done sets {s.done_state} ·{' '}
                             {s.personal ? 'Personal: each member adds their own query' : `Syncs as ${s.owner_name ?? 'nobody'}`}
-                        </Typography>
+                        </SspartText>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='error'
+                                as='p'
+                                sx={{
+                                    mt: 0.25
+                                }}>
                                 {s.last_sync_message}
-                            </Typography>
+                            </SspartText>
                         )}
                         {s.personal && canWrite && (
                             <MyQueryRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
                         )}
                     </Box>
                     {canAdmin && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for source ${s.id}`}
+                        <SspartRowMenu
+                            label={`Actions for source ${s.id}`}
                             items={[
-                                { label: 'Edit', icon: <EditRounded fontSize="small" />, onClick: () => setEditing(s) },
+                                { label: 'Edit', icon: 'edit', onClick: () => setEditing(s) },
                                 {
                                     label: 'Delete',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: 'trash',
                                     onClick: () => setRemoving(s),
-                                    danger: true,
-                                    dividerAbove: true,
+                                    tone: 'error',
+                                    divider: true,
                                 },
                             ]}
                         />
@@ -320,7 +355,13 @@ function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; tea
             }}
             footer={
                 saved?.last_sync_ok === false && saved.last_sync_message ? (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                    <SspartText
+                        variant='caption'
+                        tone='error'
+                        as='p'
+                        sx={{
+                            mt: 0.5
+                        }}>{saved.last_sync_message}</SspartText>
                 ) : null
             }
         />
@@ -346,43 +387,48 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
     }
 
     return (
-        <Dialog open onClose={setKey.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Azure DevOps</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <TextField
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={setKey.isPending}
+            title='Connect Azure DevOps'
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={setKey.isPending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void save()}
+                    disabled={!orgUrl.trim() || !token.trim() || setKey.isPending}>
+                    {setKey.isPending ? 'Saving…' : 'Connect'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField
                     label="Organization URL"
                     value={orgUrl}
-                    onChange={(e) => setOrgUrl(e.target.value)}
                     placeholder="https://dev.azure.com/your-org"
-                    helperText="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
-                    fullWidth
                     autoFocus
-                    sx={{ mt: 1 }}
-                />
-                <TextField
-                    label="Personal access token"
-                    type="password"
-                    autoComplete="off"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    helperText="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
-                    fullWidth
-                />
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={setKey.isPending}>
-                    Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={() => void save()}
-                    disabled={!orgUrl.trim() || !token.trim() || setKey.isPending}
-                >
-                    {setKey.isPending ? 'Saving…' : 'Connect'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                    hint="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
+                    onChange={setOrgUrl} />
+            </Box>
+            <SspartTextField
+                label="Personal access token"
+                type="password"
+                autoComplete="off"
+                value={token}
+                hint="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
+                onChange={setToken} />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }
 
@@ -445,146 +491,116 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? 'Edit Azure DevOps source' : 'Add Azure DevOps source'}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {!source && (
-                    <TextField
-                        select
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit Azure DevOps source' : 'Add Azure DevOps source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
+                    Cancel
+                </SspartButton>
+                <SspartButton onClick={() => void save()} disabled={!canSave}>
+                    {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
+                </SspartButton>
+            </>}>
+            {!source && (
+                <Box sx={{ mt: 0.5 }}>
+                    <SspartSelect
                         label="Azure project"
                         value={effectiveProject}
-                        onChange={(e) => {
-                            setAzdoProjectId(e.target.value);
+                        disabled={projects.isLoading}
+                        error={projects.error ? errText(projects.error, 'Could not load the projects') : null}
+                        onChange={(v) => {
+                            setAzdoProjectId(v);
                             setArea(null);
                             setDoneState(null);
                         }}
-                        fullWidth
-                        disabled={projects.isLoading}
-                        error={Boolean(projects.error)}
-                        helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                        sx={{ mt: 1 }}
-                    >
-                        {(projects.data ?? []).map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                )}
-                <TextField
-                    select
-                    label="Area path"
-                    value={effectiveArea}
-                    onChange={(e) => setArea(e.target.value)}
-                    fullWidth
-                    disabled={areas.isLoading}
-                    error={Boolean(areas.error)}
-                    helperText={
-                        areas.error
-                            ? errText(areas.error, 'Could not load the areas')
-                            : 'Work items under this area (and its children) are imported.'
-                    }
-                >
-                    {areaOptions.map((a) => (
-                        <MenuItem key={a} value={a} sx={{ fontFamily: MONO, fontSize: 13 }}>
-                            {a}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    options={DEFAULT_TYPES}
-                    value={types}
-                    onChange={(_, v) => {
-                        setTypes([...new Set(v.map((x) => x.trim()).filter(Boolean))]);
-                        setDoneState(null);
-                    }}
-                    renderValue={(v, getProps) =>
-                        v.map((t, i) => {
-                            const { key, ...p } = getProps({ index: i });
-                            return <Chip key={key} label={t} size="small" {...p} />;
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label="Work item types"
-                            error={types.length === 0}
-                            helperText={types.length === 0 ? 'Pick at least one work item type.' : 'As your process names them.'}
-                        />
-                    )}
-                />
-                <TextField
-                    select
-                    label="Done state"
-                    value={effectiveDone}
-                    onChange={(e) => setDoneState(e.target.value)}
-                    fullWidth
-                    disabled={states.isLoading}
-                    error={Boolean(states.error)}
-                    helperText={
-                        states.error
-                            ? errText(states.error, 'Could not load the states')
-                            : 'Set on the work item when its Task is done; every type must have it.'
-                    }
-                >
-                    {stateOptions.map((s) => (
-                        <MenuItem key={s} value={s}>
-                            {s}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    label="Repos"
-                    value={effectiveRepos}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={effectiveRepos.length === 0}
-                    helperText={
-                        effectiveRepos.length === 0
-                            ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                            : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                    }
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                    <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <FormControlLabel
-                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
-                    label="Personal: each member adds their own query, run as them"
-                />
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
-                    Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
-                    {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                        options={(projects.data ?? []).map((p) => (
+                            ({
+                                value: p.id,
+                                label: p.name
+                            })
+                        ))} />
+                </Box>
+            )}
+            <SspartSelect
+                label="Area path"
+                value={effectiveArea}
+                disabled={areas.isLoading}
+                error={Boolean(areas.error) ? areas.error
+                    ? errText(areas.error, 'Could not load the areas')
+                    : 'Work items under this area (and its children) are imported.' : null}
+                hint={areas.error
+                    ? errText(areas.error, 'Could not load the areas')
+                    : 'Work items under this area (and its children) are imported.'}
+                onChange={setArea}
+                options={areaOptions.map((a) => (
+                    ({
+                        value: a,
+                        label: a
+                    })
+                ))} />
+            <TagsInput
+                label="Work item types"
+                suggestions={DEFAULT_TYPES}
+                value={types}
+                onChange={(v) => {
+                    setTypes(v);
+                    setDoneState(null);
+                }}
+                error={types.length === 0 ? 'Pick at least one work item type.' : null}
+                hint="As your process names them."
+            />
+            <SspartSelect
+                label="Done state"
+                value={effectiveDone}
+                disabled={states.isLoading}
+                error={Boolean(states.error) ? states.error
+                    ? errText(states.error, 'Could not load the states')
+                    : 'Set on the work item when its Task is done; every type must have it.' : null}
+                hint={states.error
+                    ? errText(states.error, 'Could not load the states')
+                    : 'Set on the work item when its Task is done; every type must have it.'}
+                onChange={setDoneState}
+                options={stateOptions.map((s) => (
+                    ({
+                        value: s,
+                        label: s
+                    })
+                ))} />
+            <SspartMultiSelect
+                label="Repos"
+                value={effectiveRepos}
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={effectiveRepos.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow (leave Tasks as Draft)'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartSwitch
+                size='small'
+                label="Personal: each member adds their own query, run as them"
+                checked={personal}
+                onChange={setPersonal} />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

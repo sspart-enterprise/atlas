@@ -317,7 +317,7 @@ describe('WorkItemKanban', () => {
 
     it('L64 cfg?.dot ?? fallback: status without a dot property in STATUS_PALETTE renders fallback color', () => {
         // All statuses in COLUMN_ORDER have entries in STATUS_PALETTE, but the dot
-        // property may be undefined for some edge statuses. The fallback ATLAS_PALETTE.slate40
+        // property may be undefined for some edge statuses. The fallback slate40
         // fires when cfg?.dot is falsy.
         // Rendering with items is sufficient — ColumnHeader renders for each status column,
         // cycling through all statuses including any that lack a 'dot'.

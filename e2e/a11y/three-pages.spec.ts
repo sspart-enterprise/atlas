@@ -89,10 +89,12 @@ async function overflow(page: Page) {
     return page.evaluate(() => {
         const doc = document.documentElement;
         // A region that scrolls on purpose (tables, pill rows, tab bars) is fine; the page itself never.
-        const scrolls = (e: Element) => !!e.closest('[role="region"], [role="tablist"], [role="group"], .MuiTabs-scroller, .recharts-wrapper');
+        const scrolls = (e: Element) => !!e.closest('[role="region"], [role="tablist"], [role="group"], .MuiTabs-scroller');
+        // A chart's screen-reader table sits, clipped, in a 1px box: wide on paper, never on screen.
+        const clipped = (e: Element) => (e.closest('table')?.parentElement?.clientWidth ?? 2) <= 1;
         const offenders = [...document.body.querySelectorAll('*')]
             // MUI's switch input is a transparent 300%-wide hit area inside its track.
-            .filter((e) => !scrolls(e) && getComputedStyle(e).opacity !== '0' && e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 1)
+            .filter((e) => !scrolls(e) && !clipped(e) && getComputedStyle(e).opacity !== '0' && e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 1)
             .slice(0, 3)
             .map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}`);
         return { scroll: doc.scrollWidth - doc.clientWidth, offenders };

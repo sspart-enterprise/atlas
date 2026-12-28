@@ -1,24 +1,5 @@
 import { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IAsanaSource, IAsanaUserFilter, IProject } from '@atlas/shared';
 import {
@@ -44,10 +25,22 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
+
+
+import { SspartText } from '@sspart/ui/layout';
+
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -88,7 +81,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: 'Source deleted' });
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not delete the source') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not delete the source') });
         }
         setRemoving(null);
     }
@@ -97,7 +90,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
         try {
             await clearToken.mutateAsync();
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not disconnect Asana') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not disconnect Asana') });
         }
         setDisconnecting(false);
     }
@@ -109,7 +102,7 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 message: `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}, ${r.comments_posted} comment(s) out.`,
             });
         } catch (e) {
-            toast.show({ message: errText(e, 'Sync failed') });
+            toast.show({ tone: 'error', message: errText(e, 'Sync failed') });
         }
     }
 
@@ -119,88 +112,110 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
         <Box
             data-testid="project-asana-card"
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 3,
+                p: 2,
+                mb: 1.5,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>Asana</Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    <SspartText variant='h6' as='p'>Asana</SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Incomplete tasks in an Asana project (or one of its sections) that carry every tag of a source
                         become Tasks. Atlas comments as the Task moves and completes the task at done.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && configured && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
-                        <Button
-                            variant="outlined"
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<SyncRounded />}
+                            icon='refresh'
                             onClick={() => void runSync()}
                             disabled={sync.isPending || !sources?.length}
-                            sx={{ textTransform: 'none' }}
                         >
                             {sync.isPending ? 'Syncing…' : 'Sync now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<AddRounded />}
+                            icon='plus'
                             onClick={() => setAdding(true)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Add Asana source
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
 
             {conn && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5, flexWrap: 'wrap' }}>
+                    <SspartText variant='body3'>
                         {configured ? connectedLine : 'Not connected'}
-                    </Typography>
+                    </SspartText>
                     {orgAdmin && (
                         <>
-                            <Button size="small" onClick={() => setConnecting(true)} sx={{ textTransform: 'none' }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                size="small"
+                                onClick={() => setConnecting(true)}>
                                 {configured ? 'Replace token' : 'Connect'}
-                            </Button>
+                            </SspartButton>
                             {configured && (
-                                <Button
+                                <SspartButton
+                                    tone='error'
+                                    variant='ghost'
                                     size="small"
-                                    color="error"
                                     onClick={() => setDisconnecting(true)}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Disconnect
-                                </Button>
+                                </SspartButton>
                             )}
                         </>
                     )}
                 </Box>
             )}
             {canWrite && !asanaConnected && shown?.some((s) => s.personal) && (
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    Connect Asana in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to sync
-                    your own query: it runs as you.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Asana in{' '}<RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to sync your own query: it runs as you.</SspartAlert>
+                </Box>
             )}
             {conn && !configured && !orgAdmin && (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1
+                    }}>
                     An org admin has to connect Asana first.
-                </Typography>
+                </SspartText>
             )}
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {shown?.length === 0 && (
-                <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    align='center'
+                    sx={{
+                        py: 2
+                    }}>
                     No Asana sources yet.
-                </Typography>
+                </SspartText>
             )}
 
             {shown?.map((s) => (
@@ -210,48 +225,60 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                            <Typography component="span" sx={{ fontSize: 13 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                            <SspartText variant='body3' as='span'>
                                 {s.section_name ? `${s.asana_project_name} › ${s.section_name}` : s.asana_project_name}
-                            </Typography>
+                            </SspartText>
                             {s.tags.map((t) => (
-                                <Chip key={t} label={t} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={t} variant='outline'>{t}</SspartBadge>
                             ))}
                             {s.repo_ids.map((id) => (
-                                <Chip key={id} label={repoName(id)} size="small" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.5
+                            }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} ·{' '}
                             {s.personal ? 'Personal: each member adds their own query' : `Syncs as ${s.owner_name ?? 'nobody'}`}
-                        </Typography>
+                        </SspartText>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='error'
+                                as='p'
+                                sx={{
+                                    mt: 0.25
+                                }}>
                                 {s.last_sync_message}
-                            </Typography>
+                            </SspartText>
                         )}
                         {s.personal && canWrite && (
                             <MyQueryRow sourceId={s.id} teamWorkflow={workflowName(s.workflow_id)} options={taskWorkflows} />
                         )}
                     </Box>
                     {canAdmin && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for Asana source ${s.id}`}
+                        <SspartRowMenu
+                            label={`Actions for Asana source ${s.id}`}
                             items={[
-                                { label: 'Edit', icon: <EditRounded fontSize="small" />, onClick: () => setEditing(s) },
+                                { label: 'Edit', icon: 'edit', onClick: () => setEditing(s) },
                                 {
                                     label: 'Delete',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: 'trash',
                                     onClick: () => setRemoving(s),
-                                    danger: true,
-                                    dividerAbove: true,
+                                    tone: 'error',
+                                    divider: true,
                                 },
                             ]}
                         />
@@ -331,7 +358,13 @@ function MyQueryRow({ sourceId, teamWorkflow, options }: { sourceId: number; tea
             editor={(query, setQuery) => <AsanaFilterFields sourceId={sourceId} query={query} setQuery={setQuery} />}
             footer={
                 saved?.last_sync_ok === false && saved.last_sync_message ? (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>{saved.last_sync_message}</Typography>
+                    <SspartText
+                        variant='caption'
+                        tone='error'
+                        as='p'
+                        sx={{
+                            mt: 0.5
+                        }}>{saved.last_sync_message}</SspartText>
                 ) : null
             }
         />
@@ -350,44 +383,37 @@ function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; qu
     const empty = f.assignee === null && f.tags.length === 0 && f.section === null;
     const known = f.section === null || sections.some((s) => s.gid === f.section);
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <FormControlLabel
-                control={<Checkbox size="small" checked={f.assignee === 'me'} onChange={(e) => change({ assignee: e.target.checked ? 'me' : null })} />}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <SspartCheckbox
+                size='small'
                 label="Assigned to me"
-            />
-            <Autocomplete
-                multiple
-                freeSolo
-                size="small"
-                options={[] as string[]}
+                checked={f.assignee === 'me'}
+                onChange={(on) => change({ assignee: on ? 'me' : null })} />
+            <TagsInput
+                label="Tags"
+                hint="Optional: a task must carry all of these."
                 value={f.tags}
-                onChange={(_, v) => change({ tags: v.map((x) => x.trim()).filter(Boolean).slice(0, 10) })}
-                renderValue={(v, getProps) =>
-                    v.map((l, i) => {
-                        const { key, ...p } = getProps({ index: i });
-                        return <Chip key={key} label={l} size="small" {...p} />;
-                    })
-                }
-                renderInput={(params) => <TextField {...params} label="Tags" helperText="Optional: a task must carry all of these." />}
+                onChange={(tags) => change({ tags })}
+                max={10}
             />
-            <TextField
-                select
-                size="small"
+            <SspartSelect
                 label="Section"
                 value={f.section ?? ''}
-                onChange={(e) => change({ section: e.target.value || null })}
-                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                helperText={empty ? 'Pick at least one: assigned to me, a tag or a section.' : "ANDed with the source's project, section and tags, and run as you."}
-                error={empty}
-            >
-                <MenuItem value="">Any section</MenuItem>
-                {!known && f.section && <MenuItem value={f.section}>{f.section}</MenuItem>}
-                {sections.map((s) => (
-                    <MenuItem key={s.gid} value={s.gid}>
-                        {s.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                error={empty ? 'Pick at least one: assigned to me, a tag or a section.' : null}
+                hint={"ANDed with the source's project, section and tags, and run as you."}
+                onChange={(v) => change({ section: v || null })}
+                options={[{
+                    value: "",
+                    label: 'Any section'
+                }, ...(!known && f.section ? [{
+                    value: f.section,
+                    label: f.section
+                }] : []), ...sections.map((s) => (
+                    ({
+                        value: s.gid,
+                        label: s.name
+                    })
+                ))]} />
         </Box>
     );
 }
@@ -412,39 +438,47 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <Dialog open onClose={setToken.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Asana</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <TextField
-                    label="Personal access token"
-                    type="password"
-                    autoComplete="off"
-                    value={token}
-                    onChange={(e) => setTokenText(e.target.value)}
-                    helperText="An Asana personal access token from My settings → Apps → Developer apps. Comments appear as its owner."
-                    fullWidth
-                    autoFocus
-                />
-                {/* ponytail: a gid field, not a picker; a token in several workspaces is rare. List them if it is not. */}
-                <TextField
-                    label="Workspace ID (optional)"
-                    autoComplete="off"
-                    value={workspace}
-                    onChange={(e) => setWorkspace(e.target.value)}
-                    helperText="Leave empty to use the token's first workspace."
-                    fullWidth
-                />
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={setToken.isPending}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={setToken.isPending}
+            title='Connect Asana'
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={setToken.isPending}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!token.trim() || setToken.isPending}>
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void save()}
+                    disabled={!token.trim() || setToken.isPending}>
                     {setToken.isPending ? 'Saving…' : 'Connect'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartTextField
+                label="Personal access token"
+                type="password"
+                autoComplete="off"
+                value={token}
+                autoFocus
+                hint="An Asana personal access token from My settings → Apps → Developer apps. Comments appear as its owner."
+                onChange={setTokenText} />
+            {/* ponytail: a gid field, not a picker; a token in several workspaces is rare. List them if it is not. */}
+            <SspartTextField
+                label="Workspace ID (optional)"
+                autoComplete="off"
+                value={workspace}
+                hint={"Leave empty to use the token's first workspace."}
+                onChange={setWorkspace} />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }
 
@@ -495,124 +529,98 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{source ? 'Edit Asana source' : 'Add Asana source'}</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {!source && (
-                    <>
-                        <TextField
-                            select
-                            label="Asana project"
-                            value={effectiveProject}
-                            onChange={(e) => {
-                                setAsanaProject(e.target.value);
-                                setSectionGid('');
-                            }}
-                            fullWidth
-                            disabled={projects.isLoading}
-                            error={Boolean(projects.error)}
-                            helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                        >
-                            {(projects.data ?? []).map((p) => (
-                                <MenuItem key={p.gid} value={p.gid}>
-                                    {p.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                        <TextField
-                            select
-                            label="Section"
-                            value={sectionGid}
-                            onChange={(e) => setSectionGid(e.target.value)}
-                            fullWidth
-                            disabled={!effectiveProject || sections.isLoading}
-                            error={Boolean(sections.error)}
-                            helperText={sections.error ? errText(sections.error, 'Could not load the sections') : undefined}
-                        >
-                            <MenuItem value="">Any section</MenuItem>
-                            {(sections.data ?? []).map((s) => (
-                                <MenuItem key={s.gid} value={s.gid}>
-                                    {s.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                    </>
-                )}
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    options={[] as string[]}
-                    value={tags}
-                    onChange={(_, v) => setTags(v.map((x) => x.trim()).filter(Boolean))}
-                    renderValue={(v, getProps) =>
-                        v.map((l, i) => {
-                            const { key, ...p } = getProps({ index: i });
-                            return <Chip key={key} label={l} size="small" {...p} />;
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label="Tags"
-                            error={tooLong.length > 0 || tags.length > 10}
-                            helperText={
-                                tooLong.length > 0
-                                    ? `A tag can be at most 50 characters: ${tooLong.join(', ')}`
-                                    : tags.length > 10
-                                      ? 'At most 10 tags.'
-                                      : 'Optional: a task must carry all of these.'
-                            }
-                        />
-                    )}
-                />
-                <TextField
-                    select
-                    label="Repos"
-                    value={effectiveRepos}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={effectiveRepos.length === 0}
-                    helperText={
-                        effectiveRepos.length === 0
-                            ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                            : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                    }
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                    <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <FormControlLabel
-                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
-                    label="Personal: each member adds their own query, run as them"
-                />
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit Asana source' : 'Add Asana source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
+                </SspartButton>
+                <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            {!source && (
+                <>
+                    <SspartSelect
+                        label="Asana project"
+                        value={effectiveProject}
+                        disabled={projects.isLoading}
+                        error={projects.error ? errText(projects.error, 'Could not load the projects') : null}
+                        onChange={(v) => {
+                            setAsanaProject(v);
+                            setSectionGid('');
+                        }}
+                        options={(projects.data ?? []).map((p) => (
+                            ({
+                                value: p.gid,
+                                label: p.name
+                            })
+                        ))} />
+                    <SspartSelect
+                        label="Section"
+                        value={sectionGid}
+                        disabled={!effectiveProject || sections.isLoading}
+                        error={sections.error ? errText(sections.error, 'Could not load the sections') : null}
+                        onChange={setSectionGid}
+                        options={[{
+                            value: "",
+                            label: 'Any section'
+                        }, ...(sections.data ?? []).map((s) => (
+                            ({
+                                value: s.gid,
+                                label: s.name
+                            })
+                        ))]} />
+                </>
+            )}
+            <TagsInput
+                label="Tags"
+                value={tags}
+                onChange={setTags}
+                error={
+                    tooLong.length > 0
+                        ? `A tag can be at most 50 characters: ${tooLong.join(', ')}`
+                        : tags.length > 10
+                          ? 'At most 10 tags.'
+                          : null
+                }
+                hint="Optional: a task must carry all of these."
+            />
+            <SspartMultiSelect
+                label="Repos"
+                value={effectiveRepos}
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={effectiveRepos.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow (leave Tasks as Draft)'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartSwitch
+                size='small'
+                label="Personal: each member adds their own query, run as them"
+                checked={personal}
+                onChange={setPersonal} />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

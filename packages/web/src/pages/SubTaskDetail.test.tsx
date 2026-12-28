@@ -213,11 +213,11 @@ describe('SubTaskDetail page', () => {
         renderPage('T76');
         await screen.findByText('Locked one');
         fireEvent.click(screen.getByRole('button', { name: /^Status/ }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'In Progress' }));
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: 'In Progress' }));
         await waitFor(() => expect(toasted()).toContainEqual({ message: "Couldn't move T76", detail: lock }));
 
         fireEvent.click(screen.getByRole('button', { name: /^Priority/ }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: /High/ }));
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: /High/ }));
         await waitFor(() => expect(toasted()).toContainEqual({ message: "Couldn't save T76", detail: 'Title too long' }));
 
         fireEvent.click(screen.getByRole('button', { name: 'Edit title' }));
@@ -351,14 +351,10 @@ describe('SubTaskDetail page', () => {
         );
         renderPage('T3');
         await screen.findByText('Description');
-        // Each EditableMarkdownCard renders a Button whose label text is
-        // "Edit" preceded by a material-symbols-rounded glyph that JSDOM
-        // serialises as the literal word "edit". Matching `/^editEdit$/`
-        // selects only the markdown-card affordances and skips the
-        // EditableTitle IconButton (aria-label="Edit title").
+        // Only the markdown cards' own Edit, not "Edit title".
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         expect(editButtons.length).toBeGreaterThanOrEqual(1);
         fireEvent.click(editButtons[0]!);
         // Textarea now visible. The Description card seeds its placeholder
@@ -396,7 +392,7 @@ describe('SubTaskDetail page', () => {
         await screen.findByText('Description');
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         fireEvent.click(editButtons[0]!);
         const textarea = await screen.findByPlaceholderText(/Describe what this sub-task does/i);
         fireEvent.change(textarea, { target: { value: 'After save' } });
@@ -526,7 +522,7 @@ describe('SubTaskDetail page', () => {
         fireEvent.click(statusLabel);
         // The picker is a Menu — wait for one of the validNext options.
         // From `ready` the next reachable status is `in_progress`.
-        const menuItems = await screen.findAllByRole('menuitem');
+        const menuItems = await screen.findAllByRole('menuitemradio');
         // Pick the first non-current row that surfaces an actionable status.
         // It's easier to filter by visible label text.
         const target = menuItems.find((el) => /in.progress/i.test(el.textContent ?? ''));
@@ -895,7 +891,7 @@ describe('SubTaskDetail page', () => {
         // Open edit on the Acceptance criteria card — second "edit" button
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         if (editButtons.length >= 2) {
             fireEvent.click(editButtons[1]!);
             const textarea = await screen.findByPlaceholderText(
@@ -1076,7 +1072,7 @@ describe('SubTaskDetail page', () => {
     });
 
     it('ownerName/ownerAccent ?? fallback (L147/L148): settings returns null owner_name and accent_color', async () => {
-        // settings?.owner_name ?? 'Owner' and settings?.accent_color ?? ATLAS_PALETTE.slate
+        // settings?.owner_name ?? 'Owner' and settings?.accent_color ?? slate
         // Both false branches fire when values are null.
         server.use(
             ...mountHandlers('T_OWN', {

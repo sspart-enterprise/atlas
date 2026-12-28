@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IEmailSettings, SmtpSecurity } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -17,9 +10,14 @@ import {
     useUpdateEmailSettings,
 } from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -55,9 +53,9 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
     };
 
     return (
-        <Stack
+        <SspartStack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -84,73 +82,58 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 );
             }}
         >
-            <TextField
-                label="SMTP host"
-                required
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-            />
-            <TextField
+            <SspartTextField label="SMTP host" required value={host} onChange={setHost} />
+            <SspartTextField
                 label="Port"
                 required
                 type="number"
                 value={port}
-                onChange={(e) => setPort(e.target.value)}
-                error={!portOk}
-            />
-            <TextField
-                select
+                error={portOk ? null : '1 to 65535'}
+                onChange={setPort} />
+            <SspartSelect
                 label="Security"
                 value={security}
-                onChange={(e) => pickSecurity(e.target.value as SmtpSecurity)}
-                error={securityError}
-                helperText={
-                    securityError ? 'A username and password need STARTTLS or TLS' : undefined
-                }
-            >
-                <MenuItem value="starttls">STARTTLS (usually port 587)</MenuItem>
-                <MenuItem value="tls">TLS (usually port 465)</MenuItem>
-                <MenuItem value="none">None (unencrypted relay, usually port 25)</MenuItem>
-            </TextField>
-            <TextField
+                error={securityError ? 'A username and password need STARTTLS or TLS' : null}
+                onChange={(v) => pickSecurity(v as SmtpSecurity)}
+                options={[{
+                    value: "starttls",
+                    label: 'STARTTLS (usually port 587)'
+                }, {
+                    value: "tls",
+                    label: 'TLS (usually port 465)'
+                }, {
+                    value: "none",
+                    label: 'None (unencrypted relay, usually port 25)'
+                }]} />
+            <SspartTextField
                 label="Username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                helperText="Leave empty if the server needs no sign-in."
-            />
-            <TextField
+                hint="Leave empty if the server needs no sign-in."
+                onChange={setUsername} />
+            <SspartTextField
                 label="Password"
                 type="password"
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                slotProps={{
-                    htmlInput: {
-                        placeholder: saved.password_set ? 'Stored. Type to replace.' : '',
-                    },
-                }}
-            />
-            <TextField
+                onChange={setPassword}
+                placeholder={saved.password_set ? 'Stored. Type to replace.' : ''} />
+            <SspartTextField
                 label="From address"
                 required
                 type="email"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                helperText="Notifications are sent from this address."
-            />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!dirty || !valid || save.isPending}
-                >
+                hint="Notifications are sent from this address."
+                onChange={setFrom} />
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+            <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
-                </Button>
+                </SspartButton>
                 {saved.configured && (
                     <>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty || test.isPending}
                             onClick={() =>
                                 test.mutate(undefined, {
@@ -159,24 +142,21 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                                     onError: (err) =>
                                         toast.show({ message: `Test failed: ${err.message}` }),
                                 })
-                            }
-                        >
+                            }>
                             Send test email
-                        </Button>
+                        </SspartButton>
                         {dirty && (
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'>
                                 Save first to test these settings.
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 )}
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 
@@ -188,15 +168,15 @@ export function AdminEmail() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="email"
                 title="Email"
                 subtitle="The mail server Atlas uses to send notification emails. Each user chooses Email under Preferences → Notifications."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

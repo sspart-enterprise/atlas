@@ -1,10 +1,12 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { TaskTable } from '../../components/index.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId: string;
@@ -32,16 +34,16 @@ export function TasksTabContent({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     Showing{' '}
-                    <Box component="span" sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}>
+                    <Box component="span" sx={{ fontFamily: MONO, color: COLOR.text.primary }}>
                         {tasks.length}
                     </Box>{' '}
                     {tasks.length === 1 ? 'task' : 'tasks'} in this project
-                </Typography>
+                </SspartText>
                 <Box
                     component={RouterLink}
                     // The Tasks page filters by project name, not id.
@@ -49,10 +51,10 @@ export function TasksTabContent({
                     sx={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 0.5,
+                        gap: 0.25,
                         fontSize: 12.5,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.brandBlue,
+                        color: COLOR.brand.fg,
                         textDecoration: 'none',
                         '&:hover .icon-link-text': { textDecoration: 'underline' },
                     }}
@@ -60,14 +62,7 @@ export function TasksTabContent({
                     <Box component="span" className="icon-link-text">
                         Open in Tasks
                     </Box>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        open_in_new
-                    </Box>
+                    <SspartIcon name='external' size={14} />
                 </Box>
             </Box>
             <TaskTable

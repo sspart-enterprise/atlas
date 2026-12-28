@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IBudget } from '@atlas/shared';
 import { useProjectBudget, useSetProjectBudget } from '../../hooks/useBudgets.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 /** Project → Setup → Monthly budget. Only a project admin sees it, so no one else fetches it. */
 export function ProjectBudgetCard({ projectId }: { projectId: string }) {
@@ -41,38 +41,50 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
     }
 
     return (
-        <Box sx={{ mb: 5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 0.5 }}>Monthly budget</Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}>
+        <Box sx={{ mb: 2.5 }}>
+            <SspartText
+                variant='h6'
+                as='p'
+                sx={{
+                    mb: 0.25
+                }}>Monthly budget</SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 New work in this project waits once its spend this month reaches this amount. Leave it empty for no cap.
-            </Typography>
+            </SspartText>
             {budget && (
-                <Typography sx={{ fontSize: 13, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate, mb: 2 }}>
+                <SspartText
+                    variant='body3'
+                    mono
+                    sx={{
+                        mb: 1
+                    }}>
                     Spent this month: ${budget.spent_usd.toFixed(2)}
-                </Typography>
+                </SspartText>
             )}
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                <TextField
-                    label="Monthly budget (USD)"
-                    type="number"
-                    size="small"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    error={!valid || error !== null}
-                    helperText={!valid ? 'A positive amount, or empty for no cap' : error}
-                    disabled={set.isPending}
-                    slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-                    sx={{ minWidth: 280 }}
-                />
+            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
+                <Box sx={{ minWidth: 280 }}>
+                    <SspartTextField
+                        label="Monthly budget (USD)"
+                        type="number"
+                        value={draft}
+                        disabled={set.isPending}
+                        error={!valid ? 'A positive amount, or empty for no cap' : error}
+                        onChange={setDraft}
+                        min={0}
+                        step='any' />
+                </Box>
                 {/* The Setup tab has other cards with a Save button; the name tells them apart. */}
-                <Button
-                    variant="contained"
+                <SspartButton
                     aria-label="Save budget"
                     onClick={save}
-                    disabled={draft === saved || !valid || set.isPending}
-                >
+                    disabled={draft === saved || !valid || set.isPending}>
                     Save
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

@@ -1,18 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Skeleton from '@mui/material/Skeleton';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Alert from '@mui/material/Alert';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -26,7 +14,7 @@ import {
     useUnpublishWorkflow,
     useWorkflowTemplates,
 } from '../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import {
@@ -47,6 +35,17 @@ import {
     subTemplates,
     templateAgentIds,
 } from './workflows/labels.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -58,18 +57,8 @@ const WorkflowGraphPreview = lazyNamed(
 const SECTION_LABEL_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: ATLAS_PALETTE.slate60,
-    mb: 2,
-} as const;
-
-const GREEN_BUTTON_SX = {
-    textTransform: 'none',
-    fontWeight: 600,
-    bgcolor: ATLAS_PALETTE.green,
-    boxShadow: 'none',
-    '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 /** What the page shows, the same for a starter template and a published workflow. */
@@ -141,42 +130,43 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
     }
 
     return (
-        <Dialog open onClose={importer.isPending ? undefined : onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>
-                Use in a project
-            </DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
-            >
-                <TextField
-                    select
-                    label="Project"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    fullWidth
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {importer.error && <Alert severity="error">{importer.error.message}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={importer.isPending}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={importer.isPending}
+            title='Use in a project'
+            size="xs"
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={importer.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void handleUse().catch(() => undefined)}
-                    disabled={!projectId || importer.isPending}
-                    sx={GREEN_BUTTON_SX}
-                >
+                    disabled={!projectId || importer.isPending}>
                     {importer.isPending ? 'Adding…' : 'Add workflow'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartSelect
+                label="Project"
+                value={projectId}
+                onChange={setProjectId}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
+            {importer.error && <SspartAlert tone="error">{importer.error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }
 
@@ -243,127 +233,114 @@ export function MarketplaceWorkflowDetail() {
 
     if (isLoading) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 4 }} />
-                <Skeleton variant="rectangular" height={300} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={48} />
+                </Box>
+                <SspartSkeleton variant='rect' height={300} />
             </Box>
         );
     }
     if (isError || !view) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <SspartText tone='error'>
                     Marketplace workflow not found.
-                </Typography>
-                <Button onClick={back} sx={{ mt: 2 }}>
-                    Back to marketplace
-                </Button>
+                </SspartText>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={back}>
+                        Back to marketplace
+                    </SspartButton>
+                </Box>
             </Box>
         );
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
                 items={[
-                    { label: 'Marketplace', to: '/agents/marketplace?tab=workflows' },
+                    { label: 'Marketplace', href: '/agents/marketplace?tab=workflows' },
                     { label: view.name },
                 ]}
             />
 
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 4, flexWrap: 'wrap', mb: 3 }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, flexWrap: 'wrap', mb: 1.5 }}
             >
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 32,
-                        p: 1.5,
+                        display: 'inline-flex',
+                        p: 0.75,
                         borderRadius: 2,
-                        color: ATLAS_PALETTE.accentFg,
-                        background: ATLAS_PALETTE.accentSoft,
-                    }}
-                >
-                    account_tree
+                        background: COLOR.brand.bg,
+                        color: COLOR.brand.text
+                    }}>
+                    <SspartIcon name='flow-lr' size={32} />
                 </Box>
                 {/* Real basis so the actions wrap below on a phone. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 1 }}>
+                    <SspartText variant='h3' as='h1' sx={{
+                        ...PAGE_TITLE_SX,
+                        mb: 0.5
+                    }}>
                         {view.name}
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                        <Chip size="small" label={INPUT_KIND_LABEL[view.delivery.input_kind]} />
-                        <Chip
-                            size="small"
-                            label={TRIGGER_LABEL[view.delivery.trigger]}
-                            variant="outlined"
-                        />
-                        <Chip
-                            size="small"
-                            label={deliveryLabel(view.delivery)}
-                            variant="outlined"
-                        />
+                    </SspartText>
+                    <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                        <SspartBadge>{INPUT_KIND_LABEL[view.delivery.input_kind]}</SspartBadge>
+                        <SspartBadge variant='outline'>{TRIGGER_LABEL[view.delivery.trigger]}</SspartBadge>
+                        <SspartBadge variant='outline'>{deliveryLabel(view.delivery)}</SspartBadge>
                         {view.publishedAt && (
-                            <Chip
-                                size="small"
-                                label={`Published ${formatDate(view.publishedAt)}`}
-                                variant="outlined"
-                            />
+                            <SspartBadge variant='outline'>{`Published ${formatDate(view.publishedAt)}`}</SspartBadge>
                         )}
                     </Box>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-                    <Button
-                        startIcon={<DownloadRounded sx={{ fontSize: 18 }} />}
-                        href={view.exportHref}
-                        sx={{ textTransform: 'none' }}
-                    >
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                    <SspartButton tone='neutral' variant='ghost' icon='download' href={view.exportHref}>
                         Export
-                    </Button>
+                    </SspartButton>
                     {publishedId && (
-                        <Button
-                            variant="outlined"
-                            color="error"
-                            onClick={() => setUnpublishOpen(true)}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        <SspartButton tone='error' variant='outline' onClick={() => setUnpublishOpen(true)}>
                             Unpublish
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="contained"
-                        onClick={() => setUseOpen(true)}
-                        sx={GREEN_BUTTON_SX}
-                    >
+                    <SspartButton
+                        onClick={() => setUseOpen(true)}>
                         Use in a project
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
 
             {view.description && (
-                <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70, maxWidth: 820 }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        maxWidth: 820
+                    }}>
                     {view.description}
-                </Typography>
+                </SspartText>
             )}
 
             <Box
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '2fr 1fr' },
-                    gap: 4,
-                    mt: 5,
+                    gap: 2,
+                    mt: 2.5,
                 }}
             >
                 <Box sx={{ height: { xs: 420, md: 560 } }}>
                     <Suspense
                         fallback={
-                            <Skeleton
-                                variant="rounded"
-                                height="100%"
-                                sx={{ borderRadius: '12px' }}
-                            />
+                            <SspartSkeleton variant='rect' height="100%" />
                         }
                     >
                         <WorkflowGraphPreview
@@ -375,16 +352,21 @@ export function MarketplaceWorkflowDetail() {
                     </Suspense>
                 </Box>
                 <Box>
-                    <Typography sx={SECTION_LABEL_SX}>Agents</Typography>
+                    <SspartText sx={SECTION_LABEL_SX}>Agents</SspartText>
                     {missingCliAgents.length > 0 && missingCliAgents[0] && (
-                        <Alert severity="warning" sx={{ mb: 3 }}>
-                            {missingCliAgents.length === 1
-                                ? `${agentLabel(missingCliAgents[0].id, namesById)} runs on ${missingCliAgents[0].cli}. `
-                                : `${missingCliAgents.length} of these agents run on a CLI that isn't installed. `}
-                            {cliUnavailableMessage(missingCliAgents[0].missing, {
-                                beforeInstall: true,
-                            })}
-                        </Alert>
+                        <Box
+                            sx={{
+                                mb: 1.5
+                            }}>
+                            <SspartAlert tone="warning">
+                                {missingCliAgents.length === 1
+                                    ? `${agentLabel(missingCliAgents[0].id, namesById)} runs on ${missingCliAgents[0].cli}. `
+                                    : `${missingCliAgents.length} of these agents run on a CLI that isn't installed. `}
+                                {cliUnavailableMessage(missingCliAgents[0].missing, {
+                                    beforeInstall: true,
+                                })}
+                            </SspartAlert>
+                        </Box>
                     )}
                     <Box
                         component="ul"
@@ -395,14 +377,14 @@ export function MarketplaceWorkflowDetail() {
                             m: 0,
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 2,
+                            gap: 1,
                         }}
                     >
                         {view.agentIds.map((id) => (
                             <Box
                                 component="li"
                                 key={id}
-                                sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
+                                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
                             >
                                 <Box
                                     component="span"
@@ -413,55 +395,67 @@ export function MarketplaceWorkflowDetail() {
                                         flexShrink: 0,
                                         background:
                                             namesById.get(id)?.accent_color ??
-                                            ATLAS_PALETTE.slate30,
+                                            COLOR.border.control,
                                     }}
                                 />
-                                <Typography
+                                <SspartText
+                                    variant='body3'
                                     sx={{
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
                                         flex: 1,
-                                        minWidth: 0,
-                                    }}
-                                >
+                                        minWidth: 0
+                                    }}>
                                     {agentLabel(id, namesById)}
-                                </Typography>
-                                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                                </SspartText>
+                                <SspartText variant='caption2' tone='secondary' as='p'>
                                     {installedById.has(id)
                                         ? 'Installed'
                                         : publishedId
                                           ? 'Installs with this workflow'
                                           : 'Installs from the marketplace'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ))}
                     </Box>
                     {view.subs.length > 0 && (
-                        <Box sx={{ mt: 5 }}>
-                            <Typography sx={SECTION_LABEL_SX}>Sub-workflows</Typography>
+                        <Box sx={{ mt: 2.5 }}>
+                            <SspartText sx={SECTION_LABEL_SX}>Sub-workflows</SspartText>
                             {view.subs.map((s) =>
                                 s.to ? (
-                                    <Button
+                                    <Box
                                         key={s.ref}
-                                        onClick={() => navigate(s.to ?? '')}
-                                        sx={{ textTransform: 'none', display: 'flex', px: 0 }}
-                                    >
-                                        {s.name}
-                                    </Button>
+                                        sx={{
+                                            display: 'flex'
+                                        }}>
+                                        <SspartButton
+                                            tone='neutral'
+                                            variant='ghost'
+                                            onClick={() => navigate(s.to ?? '')}
+                                        >
+                                            {s.name}
+                                        </SspartButton>
+                                    </Box>
                                 ) : (
-                                    <Typography
+                                    <SspartText
                                         key={s.ref}
-                                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, py: 0.5 }}
-                                    >
+                                        variant='body3'
+                                        sx={{
+                                            py: 0.25
+                                        }}>
                                         {s.name}
-                                    </Typography>
+                                    </SspartText>
                                 )
                             )}
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.5
+                                }}>
                                 {publishedId
                                     ? 'Created with this workflow.'
                                     : 'Created with this workflow unless the project already has them.'}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                 </Box>

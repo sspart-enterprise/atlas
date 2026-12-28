@@ -1,42 +1,15 @@
 import { lazy, Suspense, useMemo } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow, IAnalyticsCostEfficiencyRow } from '@atlas/shared';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import { useAnalyticsSpend } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
-import {
-    AXIS_TICK,
-    BarList,
-    bucketLabel,
-    Card,
-    CardGrid,
-    CHART_COLORS,
-    ChartEmpty,
-    ChartTitle,
-    FORMAT,
-    mondayOf,
-    TableScroll,
-    trendFor,
-    StatTile,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    WINDOW_LABEL,
-    tokenTick,
-    tokenTooltip,
-    usdTick,
-    usdTooltip,
-} from './_chrome.js';
+import { BarList, bucketLabel, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, mondayOf, trendFor, StatTile, TabSkeleton, TileGrid, WINDOW_LABEL } from './_chrome.js';
+import { BucketBars } from './_charts.js';
 import { totalSpend } from './_insight.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartCard } from '@sspart/ui/layout';
 
 const MonthlyLadder = lazy(() => import('./_MonthlyLadder.js'));
 const SpendByAgentCard = lazy(() => import('./_SpendByAgentCard.js'));
@@ -57,42 +30,26 @@ function monthLabelOf(ym: string): string {
     const [y, m] = ym.split('-').map(Number);
     return new Date(y ?? 1970, (m ?? 1) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
 }
-
-const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: ATLAS_PALETTE.slate60, whiteSpace: 'nowrap' as const };
-const NUM_SX = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 const usdOrDash = (v: number | null) => (v === null ? '—' : formatCostUsd(v));
 
 /** One unit-cost table: what the runs cost, per PR and per shipped Task. */
 function UnitCostTable({ label, head, rows }: { label: string; head: string; rows: Array<IAnalyticsCostEfficiencyRow & { key: string; name: string }> }) {
     return (
-        <TableScroll label={label}>
-            <Table size="small" aria-label={label} sx={{ minWidth: 520 }}>
-                <TableHead>
-                    <TableRow>
-                        <TableCell sx={HEAD_SX}>{head}</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Runs</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Cost</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">PRs</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Per PR</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Shipped</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Per Task</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {rows.map((r) => (
-                        <TableRow key={r.key}>
-                            <TableCell sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.runs}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{formatCostUsd(r.cost_usd)}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.prs}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{usdOrDash(r.per_pr_usd)}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.shipped_tasks}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{usdOrDash(r.per_task_usd)}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </TableScroll>
+        <SspartSimpleTable
+            label={label}
+            minWidth={520}
+            rows={rows}
+            getRowId={(r) => r.key}
+            columns={[
+                { field: 'name', header: head, nowrap: true },
+                { field: 'runs', header: 'Runs', type: 'number' },
+                { field: 'cost_usd', header: 'Cost', align: 'right', render: (r) => formatCostUsd(r.cost_usd) },
+                { field: 'prs', header: 'PRs', type: 'number' },
+                { field: 'per_pr_usd', header: 'Per PR', align: 'right', render: (r) => usdOrDash(r.per_pr_usd) },
+                { field: 'shipped_tasks', header: 'Shipped', type: 'number' },
+                { field: 'per_task_usd', header: 'Per Task', align: 'right', render: (r) => usdOrDash(r.per_task_usd) },
+            ]}
+        />
     );
 }
 
@@ -138,7 +95,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
         [s],
     );
 
-    if (error) return <Alert severity="error">Could not load spend: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load spend:{' '}{(error as Error).message}</SspartAlert>;
     if (!s) return <TabSkeleton />;
 
     const terminal = s.terminalSummary ?? EMPTY_TERMINAL;
@@ -149,11 +106,11 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
     const models = s.byModel ?? [];
     const totalAgentCost = s.byAgent.reduce((n, a) => n + a.total_cost_usd, 0);
     const unpriced = s.cache_savings_unpriced_tokens ?? 0;
-    const fallback = <Skeleton variant="rounded" height={360} />;
+    const fallback = <SspartSkeleton variant='rect' height={360} />;
     const ce = s.cost_efficiency;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <TileGrid cols={4}>
                 <StatTile
                     label="Spend"
@@ -185,7 +142,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
             </TileGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Agent runs vs terminal sessions" sub="Where the window's spend went: autonomous workflow and agent runs, or sessions you drove in Terminal." />
                     {cur === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Spend appears once an agent run completes or a terminal session closes." />
@@ -198,8 +155,8 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             ]}
                         />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle title="Cost by model" sub="Spend per model and CLI in this window, agent runs and terminal sessions listed separately." />
                     {models.length === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Each model's share appears once a run or session is priced." />
@@ -216,51 +173,47 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             }))}
                         />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle title={`Spend per ${unit}`} sub={`Agent-run cost stacked with terminal-session cost, per ${unit} in your time zone.`} />
                     {series.length === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Spend appears once an agent run completes or a terminal session closes." />
                     ) : (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <BarChart data={series} margin={{ top: 4, right: 16, left: -12, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
-                                <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
-                                <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                        label={`Spend per ${unit}`}
+                        rows={series}
+                        series={[
+                            { key: 'agentic', name: 'Agent runs', color: 'cost' },
+                            { key: 'terminal', name: 'Terminal sessions', color: 'terminal' },
+                        ]}
+                        format={formatCostUsd}
+                    />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle title={`Tokens per ${unit}`} sub="Fresh input, output and cache reads, agent runs and terminal sessions together." />
                     {series.length === 0 ? (
                         <ChartEmpty label="No tokens in this window" sub="Token counts appear once an agent run completes or a terminal session closes." />
                     ) : (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <BarChart data={series} margin={{ top: 4, right: 16, left: -12, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={56} tickFormatter={tokenTick} />
-                                <Tooltip {...TOOLTIP_STYLE} formatter={tokenTooltip} />
-                                <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="input" name="Input" stackId="t" fill={CHART_COLORS.input} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="output" name="Output" stackId="t" fill={CHART_COLORS.output} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="cached" name="Cache reads" stackId="t" fill={CHART_COLORS.cached} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label={`Tokens per ${unit}`}
+                            rows={series}
+                            series={[
+                                { key: 'input', name: 'Input', color: 'input' },
+                                { key: 'output', name: 'Output', color: 'output' },
+                                { key: 'cached', name: 'Cache reads', color: 'cached' },
+                            ]}
+                            format={formatTokenCount}
+                        />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title={`Cache savings per ${unit}`}
                         sub="What cache reads saved against fresh-input prices in each bucket, agent runs and terminal sessions together, priced per model. Models with no known price add nothing."
@@ -268,18 +221,15 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                     {savingsSeries.every((b) => b.usd === 0) ? (
                         <ChartEmpty label="No cache savings in this window" sub="Savings appear once a priced model reads from its prompt cache." />
                     ) : (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <BarChart data={savingsSeries} margin={{ top: 4, right: 16, left: -12, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
-                                <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
-                                <Bar dataKey="usd" name="Cache savings" fill={CHART_COLORS.cached} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label={`Cache savings per ${unit}`}
+                            rows={savingsSeries}
+                            series={[{ key: 'usd', name: 'Cache savings', color: 'cached' }]}
+                            format={formatCostUsd}
+                        />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle
                         title="Cost per PR and per shipped Task"
                         sub="Workflow runs started in this window, every step of each run and its sub-task runs: what they cost ÷ the PRs they opened, and ÷ their Tasks that shipped in this window. A model's row is its spend in the runs it worked in, over those runs' PRs and Tasks, so models share a PR. Agent tests are left out."
@@ -287,14 +237,14 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                     {ce.by_workflow.length === 0 ? (
                         <ChartEmpty label="No workflow runs in this window" sub="Unit costs appear once a workflow run starts." />
                     ) : (
-                        <Box sx={{ display: 'grid', gap: 2 }}>
+                        <Box sx={{ display: 'grid', gap: 1 }}>
                             <UnitCostTable label="Cost per PR and Task by workflow" head="Workflow" rows={ce.by_workflow.map((r) => ({ ...r, key: r.workflow_id }))} />
                             {ce.by_model.length > 0 && (
                                 <UnitCostTable label="Cost per PR and Task by model" head="Model" rows={ce.by_model.map((r) => ({ key: `${r.model ?? ''}:${r.cli ?? ''}`, name: `${r.model ?? 'Unknown model'}${r.cli ? ` · ${r.cli}` : ''}`, ...r }))} />
                             )}
                         </Box>
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>

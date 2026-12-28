@@ -90,7 +90,7 @@ describe('statusColor', () => {
             'untracked',
             'modified',
         ];
-        for (const s of all) expect(statusColor(s)).toMatch(/^var\(--atlas-/);
+        for (const s of all) expect(statusColor(s)).toMatch(/^var\(--ss-/);
     });
 });
 

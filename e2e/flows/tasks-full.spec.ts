@@ -52,7 +52,7 @@ test.describe('/tasks table', () => {
         const chip = page.getByRole('button', { name: /^By project:/ });
         await expect(chip).toHaveText(/By project:\s*Any/);
         await chip.click();
-        await page.getByRole('menuitem', { name: NAME }).click();
+        await page.getByRole('menuitemradio', { name: NAME }).click();
         await expect(page).toHaveURL(/project=Wombat(\+|%20)Tasks/);
         await expect(chip).toHaveText(new RegExp(`By project:\\s*${NAME}`));
         const all = visible();
@@ -62,8 +62,8 @@ test.describe('/tasks table', () => {
         await expect(rows(page)).toHaveCount(all.length);
         // The pick shows a check in the menu, and Any clears it.
         await chip.click();
-        await expect(page.getByRole('menuitem', { name: NAME })).toContainText('check');
-        await page.getByRole('menuitem', { name: 'Any' }).click();
+        await expect(page.getByRole('menuitemradio', { name: NAME })).toBeChecked();
+        await page.getByRole('menuitemradio', { name: 'Any' }).click();
         await expect(page).not.toHaveURL(/project=/);
     });
 
@@ -83,7 +83,7 @@ test.describe('/tasks table', () => {
         await expect(page).not.toHaveURL(/filter=/);
 
         await page.getByRole('button', { name: /^Status:/ }).click();
-        await page.getByRole('menuitem', { name: 'Ready', exact: true }).click();
+        await page.getByRole('menuitemradio', { name: 'Ready', exact: true }).click();
         await expect(page).toHaveURL(/status=ready/);
         const readyRows = visible(`status = 'ready'`);
         await expect(rows(page)).toHaveCount(readyRows.length);
@@ -92,7 +92,7 @@ test.describe('/tasks table', () => {
         await expect(page.getByRole('button', { name: /^Status:/ })).toHaveText(/Status:\s*Ready/);
         await expect(rows(page)).toHaveCount(readyRows.length);
         await page.getByRole('button', { name: /^Status:/ }).click();
-        await page.getByRole('menuitem', { name: 'Any' }).click();
+        await page.getByRole('menuitemradio', { name: 'Any' }).click();
 
         const search = page.getByLabel('Search tasks');
         await search.fill('WTK-5');

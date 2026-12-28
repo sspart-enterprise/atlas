@@ -1,15 +1,16 @@
 import { useState, useMemo } from 'react';
 import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
-import { ATLAS_PALETTE, ELEVATION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IAwaitingYouPanelProps {
     rows: AwaitingItem[];
@@ -32,17 +33,13 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
     }, [rows, filter]);
 
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: 5,
                 display: 'flex',
                 flexDirection: 'column',
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             <Box
                 sx={{
@@ -53,16 +50,16 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                     flexDirection: { xs: 'column', sm: 'row' },
                     alignItems: { xs: 'stretch', sm: 'center' },
                     justifyContent: 'space-between',
-                    gap: { xs: 1.5, sm: 2 },
+                    gap: { xs: 0.75, sm: 1 },
                     minHeight: 32,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <FormHeading>Awaiting You</FormHeading>
                     <Box
                         sx={{
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            color: ATLAS_PALETTE.slate,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
                             fontFamily: MONO_FONT,
                             fontSize: '0.6875rem',
                             fontWeight: 600,
@@ -76,67 +73,64 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         {filtered.length}
                     </Box>
                 </Box>
-                <Select
-                    size="small"
-                    variant="outlined"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value as FilterValue)}
-                    inputProps={{ 'aria-label': 'Filter Awaiting You by type' }}
+                <Box
                     sx={{
-                        borderRadius: '6px',
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.slate,
-                        width: { xs: '100%', sm: 'auto' },
-                        '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate08,
-                        },
-                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: ATLAS_PALETTE.slate12,
-                        },
-                    }}
-                >
-                    <MenuItem value="all">All types</MenuItem>
-                    <MenuItem value="task">Tasks</MenuItem>
-                    <MenuItem value="sub_task">Sub-tasks</MenuItem>
-                </Select>
+                        width: { xs: '100%', sm: 'auto' }
+                    }}>
+                    <SspartSelect
+                        aria-label='Filter Awaiting You by type'
+                        value={filter}
+                        onChange={(v) => setFilter(v as FilterValue)}
+                        options={[{
+                            value: "all",
+                            label: 'All types'
+                        }, {
+                            value: "task",
+                            label: 'Tasks'
+                        }, {
+                            value: "sub_task",
+                            label: 'Sub-tasks'
+                        }]} />
+                </Box>
             </Box>
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`, mt: 4 }} />
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mt: 2 }} />
 
             {isLoading ? (
-                <Box sx={{ pt: 2 }}>
+                <Box sx={{ pt: 1 }}>
                     {[1, 2, 3].map((i) => (
-                        <Skeleton
+                        <Box
                             key={i}
-                            variant="rectangular"
-                            height={64}
-                            sx={{ mb: 2, borderRadius: '8px' }}
-                        />
+                            sx={{
+                                mb: 1
+                            }}>
+                            <SspartSkeleton variant='rect' height={64} />
+                        </Box>
                     ))}
                 </Box>
             ) : filtered.length === 0 ? (
-                <Box sx={{ py: 8, textAlign: 'center' }}>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 48,
-                            color: ATLAS_PALETTE.slate40,
                             display: 'block',
-                            mb: 2,
-                        }}
-                    >
-                        check_circle
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='check-circle' size={48} />
                     </Box>
-                    <Typography
-                        sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 1 }}
-                    >
+                    <SspartText
+                        tone='secondary'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
                         Nothing awaiting your review
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Agents are handling everything in progress.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
                 <Box>
@@ -144,19 +138,19 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         <AwaitingYouRow key={row.id} row={row} />
                     ))}
                     {filter === 'all' && typeof total === 'number' && total > rows.length && (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            align='center'
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                color: ATLAS_PALETTE.slate40,
-                                pt: 2,
-                                textAlign: 'center',
-                            }}
-                        >
+                                pt: 1
+                            }}>
                             Showing {rows.length} of {total} — open Tasks to see the rest.
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

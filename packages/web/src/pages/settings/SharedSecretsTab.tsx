@@ -1,27 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
-import InputBase from '@mui/material/InputBase';
-import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import KeyRounded from '@mui/icons-material/KeyRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import SaveRounded from '@mui/icons-material/SaveRounded';
 import {
     useEnvironmentSecrets,
     useSaveEnvironmentSecrets,
     useRevealEnvironmentSecret,
 } from '../../hooks/useEnvironmentSecrets.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -241,107 +234,88 @@ export function SharedSecretsTab() {
 
     if (isLoading || !data) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     return (
         <Box>
-            <Alert
-                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+            <Box
                 sx={{
-                    mb: 4,
-                    bgcolor: ATLAS_PALETTE.cloud,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid rgba(0,122,201,.12)`,
-                    '& .MuiAlert-message': { fontSize: 12 },
-                }}
-            >
-                Shared across every project. The setup runner merges these with the project&apos;s
-                own secrets — project values win on collision — before substituting{' '}
-                <Box
-                    component="code"
-                    sx={{ fontFamily: MONO, bgcolor: ATLAS_PALETTE.slate08, px: 0.5 }}
-                >
-                    ${'{variable.KEY}'}
-                </Box>{' '}
-                placeholders in the per-project setup script. Values are encrypted at rest with
-                AES-256-GCM.
-            </Alert>
+                    mb: 2
+                }}>
+                <SspartAlert icon='info'>Shared across every project. The setup runner merges these with the project's
+                                    own secrets — project values win on collision — before substituting{' '}
+                    <Box
+                        component="code"
+                        sx={{ fontFamily: MONO, bgcolor: COLOR.neutral.bg, px: 0.25 }}
+                    >
+                        ${'{variable.KEY}'}
+                    </Box>{' '}placeholders in the per-project setup script. Values are encrypted at rest with
+                                    AES-256-GCM.
+                                </SspartAlert>
+            </Box>
 
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 2,
+                    mb: 1,
                 }}
             >
-                <Typography
+                <SspartText
+                    variant='body3'
+                    weight={600}
                     sx={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1,
-                    }}
-                >
-                    <KeyRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }} />
+                        gap: 0.5
+                    }}>
+                    <SspartIcon
+                        name='key'
+                        size={16}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                     {rows.length} {rows.length === 1 ? 'secret' : 'secrets'}
-                </Typography>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button
+                </SspartText>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    <SspartButton
+                        variant='ghost'
                         size="small"
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
+                        icon='plus'
                         onClick={addRow}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.brandBlue,
-                            fontWeight: 600,
-                        }}
                     >
                         Add secret
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
                         size="small"
-                        variant="contained"
-                        startIcon={
-                            save.isPending ? (
-                                <CircularProgress size={14} sx={{ color: ATLAS_PALETTE.white }} />
-                            ) : (
-                                <SaveRounded sx={{ fontSize: 16 }} />
-                            )
-                        }
+                        loading={save.isPending}
+                        icon={'save'}
                         disabled={!dirty || invalid.length > 0 || save.isPending}
-                        onClick={handleSave}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.brandBlue,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue, opacity: 0.9 },
-                            '&.Mui-disabled': {
-                                bgcolor: ATLAS_PALETTE.slate12,
-                                color: ATLAS_PALETTE.slate60,
-                            },
-                        }}
-                    >
+                        onClick={handleSave}>
                         {save.isPending ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
 
             {invalid.length > 0 && (
-                <Alert severity="warning" sx={{ mb: 2 }}>
-                    {invalid.join(' · ')}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="warning">
+                        {invalid.join(' · ')}
+                    </SspartAlert>
+                </Box>
             )}
 
             <Box
                 sx={{
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: 1,
                     overflow: 'hidden',
                 }}
@@ -349,9 +323,9 @@ export function SharedSecretsTab() {
                 {rows.length === 0 ? (
                     <Box
                         sx={{
-                            p: 4,
+                            p: 2,
                             textAlign: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontSize: 13,
                         }}
                     >
@@ -368,85 +342,49 @@ export function SharedSecretsTab() {
                                     xs: '1fr auto auto',
                                     sm: '220px 1fr auto auto',
                                 },
-                                gap: 1.5,
+                                gap: 0.75,
                                 alignItems: 'center',
-                                px: 1.5,
-                                py: 1,
+                                px: 0.75,
+                                py: 0.5,
                                 borderBottom:
                                     idx === rows.length - 1
                                         ? 'none'
-                                        : `1px solid ${ATLAS_PALETTE.slate08}`,
+                                        : `1px solid ${COLOR.border.base}`,
                             }}
                         >
-                            <InputBase
-                                inputProps={{ 'aria-label': 'Secret name' }}
-                                value={row.key}
-                                onChange={(e) =>
-                                    updateRow(row.rid, { key: e.target.value.toUpperCase() })
-                                }
-                                placeholder="UPPER_SNAKE_CASE"
-                                sx={{
-                                    gridColumn: { xs: '1 / -1', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
-                                    px: 1,
-                                    py: 0.5,
-                                    bgcolor: ATLAS_PALETTE.slate06,
-                                    borderRadius: 0.5,
-                                    border:
+                            <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+                                <SspartTextField
+                                    quiet
+                                    mono
+                                    aria-label="Secret name"
+                                    value={row.key}
+                                    onChange={(v) => updateRow(row.rid, { key: v.toUpperCase() })}
+                                    placeholder="UPPER_SNAKE_CASE"
+                                    error={
                                         row.key !== '' && !KEY_RE.test(row.key)
-                                            ? `1px solid ${ATLAS_PALETTE.error}`
-                                            : `1px solid transparent`,
-                                }}
-                            />
-                            <TextField
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': `Value of ${row.key || 'new secret'}`,
-                                    },
-
-                                    input: {
-                                        disableUnderline: true,
-                                        // Read-only when we're displaying a
-                                        // freshly-revealed stored value —
-                                        // prevents accidental edit of a
-                                        // still-live reveal. Owner clicks the
-                                        // hide icon to close.
-                                        readOnly: row.revealedValue !== null,
-                                        sx: {
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            bgcolor: ATLAS_PALETTE.slate06,
-                                            borderRadius: 0.5,
-                                            px: 1,
-                                            py: 0.5,
-                                        },
-                                    },
-                                }}
+                                            ? 'Capital letters, digits and underscores'
+                                            : null
+                                    }
+                                />
+                            </Box>
+                            <SspartTextField
+                                quiet
+                                mono
+                                aria-label={`Value of ${row.key || 'new secret'}`}
+                                // Read-only while a revealed stored value shows, so a stray key can't replace it.
+                                readOnly={row.revealedValue !== null}
                                 value={row.revealedValue ?? row.value}
-                                onChange={(e) => {
-                                    // Typing into the field is "replace the
-                                    // stored value" — drops the transient
-                                    // revealedValue if any.
-                                    updateRow(row.rid, {
-                                        value: e.target.value,
-                                        revealedValue: null,
-                                    });
-                                }}
-                                type={
-                                    row.revealed || row.revealedValue !== null ? 'text' : 'password'
-                                }
-                                variant="standard"
-                                fullWidth
+                                onChange={(value) => updateRow(row.rid, { value, revealedValue: null })}
+                                type={row.revealed || row.revealedValue !== null ? 'text' : 'password'}
                                 placeholder={
                                     row.hasStoredValue && row.value === ''
                                         ? '••••••••  (click Reveal to show, or type to replace)'
                                         : 'value'
                                 }
                             />
-                            <Tooltip
-                                title={
+                            <SspartIconButton
+                                icon={row.revealed || row.revealedValue !== null ? 'eyeoff' : 'eye'}
+                                label={
                                     row.hasStoredValue && row.value === ''
                                         ? row.revealedValue !== null
                                             ? 'Hide value'
@@ -455,41 +393,28 @@ export function SharedSecretsTab() {
                                           ? 'Hide value'
                                           : 'Show value'
                                 }
-                            >
-                                <IconButton
-                                    size="small"
-                                    disabled={reveal.isPending}
-                                    onClick={() => {
-                                        // Enterprise-secrets read model:
-                                        //   * hasStoredValue + empty typed = fetch or clear
-                                        //   * otherwise = show/hide the (locally-entered) text
-                                        if (row.hasStoredValue && row.value === '') {
-                                            if (row.revealedValue !== null) {
-                                                clearReveal(row.rid);
-                                            } else {
-                                                void handleReveal(row.rid, row.key);
-                                            }
+                                size="small"
+                                disabled={reveal.isPending}
+                                onClick={() => {
+                                    // Enterprise-secrets read model:
+                                    //   * hasStoredValue + empty typed = fetch or clear
+                                    //   * otherwise = show/hide the (locally-entered) text
+                                    if (row.hasStoredValue && row.value === '') {
+                                        if (row.revealedValue !== null) {
+                                            clearReveal(row.rid);
                                         } else {
-                                            updateRow(row.rid, { revealed: !row.revealed });
+                                            void handleReveal(row.rid, row.key);
                                         }
-                                    }}
-                                >
-                                    {row.revealed || row.revealedValue !== null ? (
-                                        <VisibilityOffOutlined sx={{ fontSize: 18 }} />
-                                    ) : (
-                                        <VisibilityOutlined sx={{ fontSize: 18 }} />
-                                    )}
-                                </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Delete this secret">
-                                <IconButton
-                                    size="small"
-                                    onClick={() => removeRow(row.rid)}
-                                    sx={{ color: ATLAS_PALETTE.error }}
-                                >
-                                    <DeleteOutlineRounded sx={{ fontSize: 18 }} />
-                                </IconButton>
-                            </Tooltip>
+                                    } else {
+                                        updateRow(row.rid, { revealed: !row.revealed });
+                                    }
+                                }} />
+                            <SspartIconButton
+                                icon='trash'
+                                label="Delete this secret"
+                                tone='error'
+                                size="small"
+                                onClick={() => removeRow(row.rid)} />
                         </Box>
                     ))
                 )}

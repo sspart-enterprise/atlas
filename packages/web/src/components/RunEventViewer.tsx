@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CliDialect } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // Master-detail NDJSON viewer used by both the agent-run detail page and
 // the terminal-history page. The two pages emit slightly different NDJSON
@@ -258,15 +259,15 @@ function extractPreview(obj: Record<string, unknown>, source: RunEventSource): s
 }
 
 // Color-code event headers so the Owner can scan the stream and spot
-// what's worth expanding. Mercury palette: status colors for result/error,
+// what's worth expanding. Status colors for result/error,
 // muted neutrals for everything else.
 function eventColor(header: string): string {
-    if (header.startsWith('assistant')) return ATLAS_PALETTE.slate60;
-    if (header.startsWith('user')) return ATLAS_PALETTE.slate;
-    if (header.startsWith('result')) return ATLAS_PALETTE.successFg;
-    if (header.startsWith('session')) return ATLAS_PALETTE.slate40;
-    if (header.includes('error') || header.includes('hook_response')) return ATLAS_PALETTE.error;
-    return ATLAS_PALETTE.slate60;
+    if (header.startsWith('assistant')) return COLOR.text.secondary;
+    if (header.startsWith('user')) return COLOR.text.primary;
+    if (header.startsWith('result')) return COLOR.success.text;
+    if (header.startsWith('session')) return COLOR.text.secondary;
+    if (header.includes('error') || header.includes('hook_response')) return COLOR.error.fg;
+    return COLOR.text.secondary;
 }
 
 // Hard cap on how many lines the parser + renderer will materialize from a
@@ -432,33 +433,27 @@ export function RunEventViewer({
 
     return (
         <>
-            <Tabs
-                value={viewMode}
-                onChange={(_, v) => setViewMode(v as 'timeline' | 'text')}
+            <Box
                 sx={{
-                    mb: 1.5,
-                    borderBottom: 1,
-                    borderColor: ATLAS_PALETTE.slate12,
-                    minHeight: 36,
-                    '& .MuiTab-root': {
-                        color: ATLAS_PALETTE.slate40,
-                        textTransform: 'none',
-                        fontSize: 13,
-                        minHeight: 36,
-                        py: 0.5,
-                    },
-                    '& .Mui-selected': { color: ATLAS_PALETTE.cerulean },
-                    '& .MuiTabs-indicator': { backgroundColor: ATLAS_PALETTE.cerulean },
-                }}
-            >
-                <Tab label="Timeline" value="timeline" />
-                <Tab label="Raw text" value="text" />
-            </Tabs>
+                    mb: 0.75
+                }}>
+                <SspartTabs
+                    label='Run output'
+                    value={viewMode}
+                    onChange={setViewMode}
+                    tabs={[{
+                        value: 'timeline',
+                        label: 'Timeline'
+                    }, {
+                        value: 'text',
+                        label: 'Raw text'
+                    }]} />
+            </Box>
             {viewMode === 'timeline' && (
                 <Box
                     sx={{
                         display: 'grid',
-                        gap: 1.5,
+                        gap: 0.75,
                         gridTemplateColumns: { xs: '1fr', md: '260px 1fr' },
                         gridTemplateRows: { xs: 'auto auto', md: 'auto' },
                         height: { md: '80vh' },
@@ -470,11 +465,11 @@ export function RunEventViewer({
                         role="log"
                         aria-label="Run events"
                         sx={{
-                            background: ATLAS_PALETTE.surfaceRaised,
+                            background: COLOR.bg.elevated,
                             borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             overflow: 'auto',
-                            p: 0.5,
+                            p: 0.25,
                             maxHeight: { xs: 200, md: 'none' },
                             height: { md: '100%' },
                         }}
@@ -493,13 +488,13 @@ export function RunEventViewer({
                                         : 'text'
                                     : ev.header;
                                 const apiErrorOverride =
-                                    !isText && ev.hasApiError ? ATLAS_PALETTE.error : null;
+                                    !isText && ev.hasApiError ? COLOR.error.fg : null;
                                 const headerColor =
                                     apiErrorOverride ??
                                     (isText
                                         ? ev.tone === 'stderr'
-                                            ? ATLAS_PALETTE.error
-                                            : ATLAS_PALETTE.slate60
+                                            ? COLOR.error.fg
+                                            : COLOR.text.secondary
                                         : eventColor(ev.header));
                                 const preview = isText ? ev.text : ev.preview;
                                 const isSelected = idx === safeSelectedIdx;
@@ -524,24 +519,24 @@ export function RunEventViewer({
                                             width: '100%',
                                             boxSizing: 'border-box',
                                             cursor: 'pointer',
-                                            px: 1,
-                                            py: 0.5,
+                                            px: 0.5,
+                                            py: 0.25,
                                             borderRadius: '4px',
-                                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                            fontFamily: font.mono,
                                             fontSize: 11.5,
                                             background: isSelected
-                                                ? ATLAS_PALETTE.slate12
+                                                ? COLOR.neutral.bg
                                                 : 'transparent',
                                             boxShadow: isSelected
                                                 ? `inset 2px 0 0 ${headerColor}`
                                                 : 'none',
                                             '&:hover': {
                                                 background: isSelected
-                                                    ? ATLAS_PALETTE.slate12
-                                                    : ATLAS_PALETTE.slate08,
+                                                    ? COLOR.neutral.bg
+                                                    : COLOR.neutral.bg,
                                             },
                                             '&:focus-visible': {
-                                                background: ATLAS_PALETTE.slate12,
+                                                background: COLOR.neutral.bg,
                                                 outline: `1px solid ${headerColor}`,
                                             },
                                         }}
@@ -549,7 +544,7 @@ export function RunEventViewer({
                                         <Box
                                             sx={{
                                                 display: 'flex',
-                                                gap: 0.75,
+                                                gap: 0.375,
                                                 alignItems: 'baseline',
                                                 color: headerColor,
                                                 fontWeight: 600,
@@ -558,7 +553,7 @@ export function RunEventViewer({
                                             <Box
                                                 component="span"
                                                 sx={{
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    color: COLOR.text.secondary,
                                                     fontWeight: 400,
                                                     minWidth: 22,
                                                     textAlign: 'right',
@@ -584,10 +579,10 @@ export function RunEventViewer({
                                             <Box
                                                 sx={{
                                                     pl: '30px',
-                                                    color: ATLAS_PALETTE.slate60,
+                                                    color: COLOR.text.secondary,
                                                     fontSize: 10.5,
                                                     lineHeight: 1.4,
-                                                    mt: 0.25,
+                                                    mt: 0.125,
                                                     overflow: 'hidden',
                                                     textOverflow: 'ellipsis',
                                                     whiteSpace: 'nowrap',
@@ -603,11 +598,11 @@ export function RunEventViewer({
                         ) : (
                             <Box
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 11.5,
-                                    color: ATLAS_PALETTE.slate40,
-                                    px: 1,
-                                    py: 0.75,
+                                    color: COLOR.text.secondary,
+                                    px: 0.5,
+                                    py: 0.375,
                                 }}
                             >
                                 no events yet
@@ -617,14 +612,14 @@ export function RunEventViewer({
 
                     <Box
                         sx={{
-                            background: ATLAS_PALETTE.surfaceRaised,
+                            background: COLOR.bg.elevated,
                             borderRadius: '10px',
-                            p: 2,
+                            p: 1,
                             m: 0,
                             overflow: 'auto',
                             maxHeight: { xs: 380, md: 'none' },
                             height: { md: '100%' },
-                            border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                            border: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {selectedEvent ? (
@@ -634,17 +629,17 @@ export function RunEventViewer({
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'baseline',
-                                            gap: 1,
-                                            mb: 1,
-                                            pb: 1,
-                                            borderBottom: `1px solid ${ATLAS_PALETTE.slate12}`,
+                                            gap: 0.5,
+                                            mb: 0.5,
+                                            pb: 0.5,
+                                            borderBottom: `1px solid ${COLOR.border.base}`,
                                         }}
                                     >
                                         <Box
                                             component="span"
                                             sx={{
-                                                color: ATLAS_PALETTE.slate40,
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                                color: COLOR.text.secondary,
+                                                fontFamily: font.mono,
                                                 fontSize: 11,
                                             }}
                                         >
@@ -655,9 +650,9 @@ export function RunEventViewer({
                                             sx={{
                                                 color:
                                                     selectedEvent.tone === 'stderr'
-                                                        ? ATLAS_PALETTE.error
-                                                        : ATLAS_PALETTE.slate60,
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                                        ? COLOR.error.fg
+                                                        : COLOR.text.secondary,
+                                                fontFamily: font.mono,
                                                 fontSize: 11.5,
                                                 fontWeight: 600,
                                             }}
@@ -669,13 +664,13 @@ export function RunEventViewer({
                                         component="pre"
                                         sx={{
                                             m: 0,
-                                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                            fontFamily: font.mono,
                                             fontSize: 12,
                                             lineHeight: 1.6,
                                             color:
                                                 selectedEvent.tone === 'stderr'
-                                                    ? ATLAS_PALETTE.error
-                                                    : ATLAS_PALETTE.slate,
+                                                    ? COLOR.error.fg
+                                                    : COLOR.text.primary,
                                             whiteSpace: 'pre-wrap',
                                             wordBreak: 'break-word',
                                         }}
@@ -689,17 +684,17 @@ export function RunEventViewer({
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'baseline',
-                                            gap: 1,
-                                            mb: 1,
-                                            pb: 1,
-                                            borderBottom: `1px solid ${ATLAS_PALETTE.slate12}`,
+                                            gap: 0.5,
+                                            mb: 0.5,
+                                            pb: 0.5,
+                                            borderBottom: `1px solid ${COLOR.border.base}`,
                                         }}
                                     >
                                         <Box
                                             component="span"
                                             sx={{
-                                                color: ATLAS_PALETTE.slate40,
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                                color: COLOR.text.secondary,
+                                                fontFamily: font.mono,
                                                 fontSize: 11,
                                             }}
                                         >
@@ -709,7 +704,7 @@ export function RunEventViewer({
                                             component="span"
                                             sx={{
                                                 color: eventColor(selectedEvent.header),
-                                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                                fontFamily: font.mono,
                                                 fontSize: 12,
                                                 fontWeight: 600,
                                             }}
@@ -720,14 +715,14 @@ export function RunEventViewer({
                                     <Box
                                         component="pre"
                                         sx={{
-                                            background: ATLAS_PALETTE.pageBg,
+                                            background: COLOR.bg.surface,
                                             m: 0,
-                                            p: 1.5,
+                                            p: 0.75,
                                             borderRadius: '6px',
-                                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                            fontFamily: font.mono,
                                             fontSize: 12,
                                             lineHeight: 1.55,
-                                            color: ATLAS_PALETTE.slate,
+                                            color: COLOR.text.primary,
                                             whiteSpace: 'pre-wrap',
                                             wordBreak: 'break-word',
                                         }}
@@ -739,9 +734,9 @@ export function RunEventViewer({
                         ) : (
                             <Box
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {emptyPlaceholder}
@@ -756,15 +751,15 @@ export function RunEventViewer({
                     role="log"
                     aria-label="Run output"
                     sx={{
-                        background: ATLAS_PALETTE.pageBg,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        background: COLOR.bg.surface,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '10px',
                         m: 0,
-                        p: 1.5,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
+                        p: 0.75,
+                        fontFamily: font.mono,
                         fontSize: 12,
                         lineHeight: 1.55,
-                        color: ATLAS_PALETTE.slate,
+                        color: COLOR.text.primary,
                         whiteSpace: 'pre-wrap',
                         wordBreak: 'break-word',
                         height: { md: '80vh' },

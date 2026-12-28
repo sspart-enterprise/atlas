@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { composeSpans } from './spanCompose.js';
 import {
     detectLanguage,
@@ -17,12 +18,12 @@ import { diffWords, type WordSpan } from './wordDiff.js';
 // `useMemo` here rather than upstream so we only pay for visible rows.
 
 const TOKEN_COLOR: Record<TokenType, string> = {
-    plain: ATLAS_PALETTE.slate,
-    keyword: ATLAS_PALETTE.diffTokKeyword,
-    string: ATLAS_PALETTE.diffTokString,
-    comment: ATLAS_PALETTE.diffTokComment,
-    number: ATLAS_PALETTE.diffTokNumber,
-    punct: ATLAS_PALETTE.diffTokPunct,
+    plain: COLOR.text.primary,
+    keyword: CODE_COLOR.diffTokKeyword,
+    string: CODE_COLOR.diffTokString,
+    comment: CODE_COLOR.diffTokComment,
+    number: CODE_COLOR.diffTokNumber,
+    punct: CODE_COLOR.diffTokPunct,
 };
 
 interface Props {
@@ -60,7 +61,7 @@ export const DiffLineText = memo(function DiffLineText({ text, path, side, count
     // A blank line still needs to occupy its row height.
     if (text.length === 0) return <>{' '}</>;
 
-    const wordBg = side === 'add' ? ATLAS_PALETTE.diffAddWord : ATLAS_PALETTE.diffDelWord;
+    const wordBg = side === 'add' ? CODE_COLOR.diffAddWord : CODE_COLOR.diffDelWord;
 
     return (
         <>

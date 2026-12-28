@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
 import { ChangePasswordForm } from '../../components/ChangePasswordForm.js';
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function ProfileTab() {
     const toast = useToast();
@@ -60,28 +60,24 @@ export function ProfileTab() {
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Display Name">
                         <Box sx={{ width: '100%' }}>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                // `Row label=` renders a sibling <Typography>,
-                                // not an associated <label> — without this the
-                                // input has no accessible name.
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': 'Display Name',
-                                        maxLength: 100,
-                                    },
-                                }}
+                            <SspartTextField
                                 value={displayName}
-                                onChange={(e) => setDisplayName(e.target.value)}
-                                onBlur={commitName}
                                 onKeyDown={(e) =>
                                     e.key === 'Enter' && (e.target as HTMLInputElement).blur()
                                 }
-                            />
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                                onChange={setDisplayName}
+                                onBlur={commitName}
+                                aria-label='Display Name'
+                                maxLength={100} />
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.5
+                                }}>
                                 Shown on your assignee chip across the app.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     </Row>
 
@@ -91,10 +87,16 @@ export function ProfileTab() {
 
                     <Row label="Appearance">
                         <ThemeModeToggle />
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 1.5 }}>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.75
+                            }}>
                             Light or dark. Saved in this browser and applied immediately across the
                             app.
-                        </Typography>
+                        </SspartText>
                     </Row>
                 </Box>
             </SettingsSection>
@@ -112,10 +114,10 @@ export function ProfileTab() {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 5 }}>
-            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mb: 2.5 }}>
+            <SspartText weight={600}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box sx={{ minWidth: 0 }}>{children}</Box>
         </Box>
     );

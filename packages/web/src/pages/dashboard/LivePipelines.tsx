@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../../theme/tokens.js';
+import { useMediaQuery } from '@sspart/ui/hooks';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import type { DashboardPipelines } from '../../api/types.js';
 import { pipelineView } from './pipeline.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface ILivePipelinesProps {
     pipelines: DashboardPipelines | undefined;
@@ -46,7 +45,7 @@ function RunLine({
         agentsById
     );
     const here = at >= 0 ? stations[at] : undefined;
-    const accent = waiting ? ATLAS_PALETTE.warning : ATLAS_PALETTE.success;
+    const accent = waiting ? COLOR.warning.fg : COLOR.success.fg;
     const stepText = here
         ? `Step ${at + 1} of ${stations.length}: ${here.label}${detour ? `, fixing with ${detour}` : ''}`
         : 'Starting up';
@@ -54,47 +53,53 @@ function RunLine({
     return (
         <Box
             component="li"
-            sx={{ py: 5, '& + &': { borderTop: `1px solid ${ATLAS_PALETTE.slate06}` } }}
+            sx={{ py: 2.5, '& + &': { borderTop: `1px solid ${COLOR.border.base}` } }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 3, minWidth: 0 }}>
-                <Link
-                    component={RouterLink}
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, minWidth: 0 }}>
+                <TextLink
                     to={`/workflows/${run.workflow_id}/runs/${run.id}`}
                     underline="hover"
-                    noWrap
                     sx={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                         flex: 1,
                         minWidth: 0,
                         fontSize: 15,
                         fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
-                    }}
-                >
+                        color: COLOR.text.primary,
+                    }}>
                     {run.item_title ?? run.workflow_name}
-                </Link>
-                <Typography
+                </TextLink>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        flexShrink: 0,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                        flexShrink: 0
+                    }}>
                     {elapsed(run.started_at, now)}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ mt: 0.5, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.25
+                }}>
                 {run.workflow_name}
                 {run.loop_count > 0
                     ? `, ${run.loop_count} ${run.loop_count === 1 ? 'retry' : 'retries'}`
                     : ''}
                 {waiting ? (
-                    <Box component="span" sx={{ color: ATLAS_PALETTE.warning, fontWeight: 600 }}>
+                    <Box component="span" sx={{ color: COLOR.warning.fg, fontWeight: 600 }}>
                         {' '}
                         Needs you{run.park_reason ? `: ${run.park_reason}` : ''}
                     </Box>
                 ) : null}
-            </Typography>
+            </SspartText>
 
             {/* The route map: one column per main-line step. Each cell draws
                 its half of the line on either side of its station, so the
@@ -104,7 +109,7 @@ function RunLine({
                 role="img"
                 aria-label={stepText}
                 sx={{
-                    mt: 5,
+                    mt: 2.5,
                     display: 'grid',
                     gridTemplateColumns: `repeat(${stations.length}, minmax(0, 1fr))`,
                     // Same station spacing on every line, so short workflows
@@ -126,7 +131,7 @@ function RunLine({
                         width: '50%',
                         borderTop: travelled(side)
                             ? `3px solid ${accent}`
-                            : `2px dashed ${ATLAS_PALETTE.slate12}`,
+                            : `2px dashed ${COLOR.border.base}`,
                         mt: travelled(side) ? '-1.5px' : '-1px',
                     });
                     return (
@@ -179,31 +184,28 @@ function RunLine({
                                             height: 10,
                                             borderRadius: '50%',
                                             bgcolor: done ? accent : 'background.paper',
-                                            border: `2px solid ${done ? accent : ATLAS_PALETTE.slate30}`,
+                                            border: `2px solid ${done ? accent : COLOR.border.control}`,
                                         }}
                                     />
                                 )}
                             </Box>
-                            <Typography
+                            <SspartText
+                                tone={current ? 'primary' : done ? 'secondary' : 'secondary'}
+                                weight={current ? 700 : 400}
+                                align='center'
                                 sx={{
                                     // Long lines only name the current stop.
                                     display: {
                                         xs: current ? 'block' : 'none',
                                         md: current || stations.length <= 12 ? 'block' : 'none',
                                     },
-                                    mt: 2,
-                                    px: 0.5,
+
+                                    mt: 1,
+                                    px: 0.25,
                                     maxWidth: '100%',
-                                    textAlign: 'center',
                                     fontSize: current ? 12 : 11,
-                                    lineHeight: 1.3,
-                                    fontWeight: current ? 700 : 400,
-                                    color: current
-                                        ? ATLAS_PALETTE.slate
-                                        : done
-                                          ? ATLAS_PALETTE.slate70
-                                          : ATLAS_PALETTE.slate60,
                                     overflow: 'hidden',
+
                                     // Narrow cells can't hold the current name:
                                     // let it overflow its column, centred.
                                     ...(current && {
@@ -216,20 +218,25 @@ function RunLine({
                                                 : i === stations.length - 1
                                                   ? 'flex-end'
                                                   : 'center',
-                                    }),
-                                }}
-                            >
+                                    })
+                                }}>
                                 {s.label}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     );
                 })}
             </Box>
 
             {(detour || !here) && (
-                <Typography sx={{ mt: 3, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 1.5
+                    }}>
                     {here ? `Fixing with ${detour}, then back to ${here.label}` : 'Starting up'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -281,7 +288,7 @@ function IdleLine({ animate }: { animate: boolean }) {
                         left: 0,
                         right: 0,
                         top: '50%',
-                        borderTop: `2px dashed ${ATLAS_PALETTE.slate12}`,
+                        borderTop: `2px dashed ${COLOR.border.base}`,
                         mt: '-1px',
                     }}
                 />
@@ -297,7 +304,7 @@ function IdleLine({ animate }: { animate: boolean }) {
                             mt: '-5px',
                             ml: '-5px',
                             borderRadius: '50%',
-                            border: `2px solid ${ATLAS_PALETTE.slate30}`,
+                            border: `2px solid ${COLOR.border.control}`,
                             bgcolor: 'background.paper',
                         }}
                     >
@@ -307,7 +314,7 @@ function IdleLine({ animate }: { animate: boolean }) {
                                     position: 'absolute',
                                     inset: -2,
                                     borderRadius: '50%',
-                                    bgcolor: ATLAS_PALETTE.success,
+                                    bgcolor: COLOR.success.fill,
                                     opacity: 0,
                                     animation: `atlas-idle-stop ${IDLE_CYCLE_S}s linear infinite`,
                                     animationDelay: `${(i / (IDLE_STOPS - 1)) * IDLE_CYCLE_S}s`,
@@ -335,8 +342,8 @@ function IdleLine({ animate }: { animate: boolean }) {
                                 mt: '-4px',
                                 ml: '-4px',
                                 borderRadius: '50%',
-                                bgcolor: ATLAS_PALETTE.success,
-                                boxShadow: `0 0 10px 2px ${ATLAS_PALETTE.success}`,
+                                bgcolor: COLOR.success.fill,
+                                boxShadow: `0 0 10px 2px ${COLOR.success.mark}`,
                             }}
                         />
                     </Box>
@@ -350,7 +357,7 @@ function IdleLine({ animate }: { animate: boolean }) {
 // line with the current step lit. Data rides on GET /api/dashboard, which
 // SSE refreshes as runs move (`workflow_run_updated`).
 export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
-    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
+    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -363,60 +370,55 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
     const unassigned = pipelines?.unassigned ?? 0;
 
     return (
-        <Paper
-            elevation={0}
-            component="section"
-            aria-labelledby="running-heading"
-            sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: 5,
-            }}
-        >
+        <SspartCard as="section" aria-labelledby="running-heading" padding={3}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'baseline',
                     justifyContent: 'space-between',
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
                     <Box id="running-heading">
                         <FormHeading>Running now</FormHeading>
                     </Box>
                     {live.length > 0 && (
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='body3' tone='secondary'>
                             {live.length} {live.length === 1 ? 'task' : 'tasks'}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
-                <Link
-                    component={RouterLink}
+                <TextLink
                     to="/queue"
                     underline="hover"
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, py: '6px', my: '-6px' }}
-                >
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, py: '6px', my: '-6px' }}>
                     Open queue
-                </Link>
+                </TextLink>
             </Box>
 
             {live.length === 0 ? (
-                <Box sx={{ mt: 5, textAlign: 'center' }}>
+                <Box sx={{ mt: 2.5, textAlign: 'center' }}>
                     <IdleLine animate={!reduceMotion} />
-                    <Typography
-                        sx={{ mt: 4, fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                    >
+                    <SspartText
+                        weight={600}
+                        sx={{
+                            mt: 2
+                        }}>
                         Nothing is running.
-                    </Typography>
-                    <Typography sx={{ mt: 1, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         Tasks you queue for a workflow show up here, step by step, as they move
                         through it.
-                    </Typography>
+                    </SspartText>
                 </Box>
             ) : (
-                <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, mt: 1 }}>
+                <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, mt: 0.5 }}>
                     {live.map((run) => (
                         <RunLine
                             key={run.id}
@@ -430,15 +432,14 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
             )}
 
             {(queued.length > 0 || unassigned > 0) && (
-                <Typography
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        mt: 4,
-                        pt: 4,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                        mt: 2,
+                        pt: 2,
+                        borderTop: `1px solid ${COLOR.border.base}`
+                    }}>
                     {queued.length > 0 && (
                         <>
                             Up next:{' '}
@@ -447,7 +448,7 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                                     {i > 0 && ', '}
                                     <Box
                                         component="span"
-                                        sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}
+                                        sx={{ color: COLOR.text.primary, fontWeight: 600 }}
                                     >
                                         {e.count}
                                     </Box>{' '}
@@ -460,8 +461,8 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                     {unassigned > 0 &&
                         // Drafts count too (a Jira source with no workflow leaves its Task a draft): not "ready".
                         `${unassigned} ${unassigned === 1 ? 'task has' : 'tasks have'} no workflow.`}
-                </Typography>
+                </SspartText>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

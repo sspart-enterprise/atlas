@@ -302,7 +302,7 @@ describe('AddPrLinkDialog', () => {
         renderWithProviders(
             <AddPrLinkDialog open onClose={onClose} issueType="task" issueId="S1" />
         );
-        fireEvent.click(screen.getByRole('button', { name: /Close add PR link dialog/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }));
         expect(onClose).toHaveBeenCalled();
     });
 

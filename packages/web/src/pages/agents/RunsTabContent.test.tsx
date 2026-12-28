@@ -8,7 +8,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { server } from '../../test-setup.js';
 import { RunsTabContent } from './RunsTabContent.js';
 import { Route, Routes } from 'react-router-dom';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -136,7 +136,7 @@ describe('RunsTabContent', () => {
         renderWithProviders(
             <>
                 <RunsTabContent agent={makeAgent()} runs={[]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = await screen.findByRole('button', { name: /Run now/i });
@@ -185,7 +185,7 @@ describe('RunsTabContent', () => {
         renderWithProviders(
             <>
                 <RunsTabContent agent={makeAgent()} runs={[makeRun({ issue_type: 'task', issue_id: '' })]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(await screen.findByRole('button', { name: 'Delete run run-001' }));
@@ -202,7 +202,7 @@ describe('RunsTabContent', () => {
         renderWithProviders(
             <>
                 <RunsTabContent agent={makeAgent()} runs={[makeRun()]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const deleteBtn = await screen.findByRole('button', { name: /Delete run/i });

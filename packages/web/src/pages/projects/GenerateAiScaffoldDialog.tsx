@@ -1,19 +1,16 @@
+import Box from '@mui/material/Box';
 import { useEffect, useMemo, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContentText from '@mui/material/DialogContentText';
-import Button from '@mui/material/Button';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import { useNavigate } from 'react-router-dom';
 import type { IProject } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Theme 09b — confirms the AI-Readiness Agent trigger. The Owner
 // is already on the Project Detail page so we don't re-state the
@@ -68,57 +65,53 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>Generate AI scaffold</DialogTitle>
-            <DialogContent>
-                {readyRepos.length > 1 && (
-                    <FormControl fullWidth size="small" sx={{ mt: 1, mb: 3 }}>
-                        <InputLabel id="ai-scaffold-repo">Repo</InputLabel>
-                        <Select
-                            labelId="ai-scaffold-repo"
-                            label="Repo"
-                            value={repoId}
-                            onChange={(e) => setRepoId(e.target.value)}
-                        >
-                            {readyRepos.map((repo) => (
-                                <MenuItem key={repo.id} value={repo.id}>
-                                    {repo.name}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                )}
-                <DialogContentText sx={{ mb: 2 }}>
-                    {selected ? (
-                        <>
-                            Atlas will analyze <code>{selected.name}</code> at{' '}
-                            <code>{selected.git_path}</code>, detect its stack, and generate{' '}
-                            <code>AGENTS.md</code> + <code>CLAUDE.md</code> +{' '}
-                            <code>.github/copilot-instructions.md</code> + <code>.agents/</code>{' '}
-                            skeleton on a new <code>{project.branch_prefix}/wf/…</code> branch (the run's own), push it, and
-                            open a PR for your review.
-                        </>
-                    ) : (
-                        <>This project has no repo ready to analyze.</>
-                    )}
-                </DialogContentText>
-                <DialogContentText>
-                    Files that already exist on <code>main</code> will be skipped. The agent never
-                    overwrites existing files and never force-pushes.
-                </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose} disabled={pending}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title='Generate AI scaffold'
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                     Cancel
-                </Button>
-                <Button
-                    onClick={handleGenerate}
-                    variant="contained"
-                    disabled={pending || !selected}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleGenerate} disabled={pending || !selected}>
                     {pending ? 'Starting…' : 'Generate'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            {readyRepos.length > 1 && (
+                <Box
+                    sx={{
+                        mt: 0.5,
+                        mb: 1.5
+                    }}>
+                    <SspartSelect
+                        label="Repo"
+                        value={repoId}
+                        onChange={setRepoId}
+                        options={readyRepos.map((repo) => (
+                            ({
+                                value: repo.id,
+                                label: repo.name
+                            })
+                        ))} />
+                </Box>
+            )}
+            <SspartText sx={{
+                mb: 1
+            }}>
+                {selected ? (
+                    <>
+                        Atlas will analyze <code>{selected.name}</code> at{' '}
+                        <code>{selected.git_path}</code>, detect its stack, and generate{' '}
+                        <code>AGENTS.md</code> + <code>CLAUDE.md</code> +{' '}
+                        <code>.github/copilot-instructions.md</code> + <code>.agents/</code>{' '}
+                        skeleton on a new <code>{project.branch_prefix}/wf/…</code> branch (the run's own), push it, and
+                        open a PR for your review.
+                    </>
+                ) : (
+                    <>This project has no repo ready to analyze.</>
+                )}
+            </SspartText>
+            <SspartText>Files that already exist on{' '}<code>main</code>{' '}will be skipped. The agent never overwrites existing files and never force-pushes.</SspartText>
+        </SspartDialog>
     );
 }

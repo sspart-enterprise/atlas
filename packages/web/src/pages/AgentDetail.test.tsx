@@ -12,7 +12,7 @@ import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { server } from '../test-setup.js';
 import { AgentDetail } from './AgentDetail.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -55,8 +55,8 @@ describe('AgentDetail', () => {
 
             renderAgentDetail();
 
-            // The CircularProgress component renders as a role=progressbar.
-            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            // The spinner is a named status.
+            expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
         });
     });
 
@@ -246,7 +246,7 @@ describe('AgentDetail', () => {
             );
             await userEvent.click(screen.getByRole('button', { name: /pause/i }));
             // PATCH fired — no assertion on the toast (toast DOM varies); just assert no unhandled error
-            expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+            expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
         });
 
         it('deletes agent and navigates away when Delete is confirmed', async () => {
@@ -772,14 +772,14 @@ describe('AgentDetail — delete, back and missing runs', () => {
                     <Route path="/agents/:id" element={<AgentDetail />} />
                     <Route path="/agents" element={<div>Agents list</div>} />
                 </Routes>
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: [path] }
         );
     }
 
     async function openDelete() {
-        await userEvent.click(await screen.findByText('more_vert'));
+        await userEvent.click(await screen.findByRole('button', { name: /^(Actions for|Agent actions)/ }));
         await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
         expect(await screen.findByText('Delete Coder?')).toBeInTheDocument();
     }

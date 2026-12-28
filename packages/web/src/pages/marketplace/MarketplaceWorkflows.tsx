@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useAgents } from '../../hooks/useAgents.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../../hooks/useWorkflows.js';
 import { useMarketplaceCatalog } from '../../hooks/useMarketplace.js';
-import { ATLAS_PALETTE, ELEVATION, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatDate } from '../../utils/time.js';
 import { AgentChips } from '../workflows/AgentChips.js';
 import { INPUT_KIND_LABEL, deliveryLabel, templateAgentIds } from '../workflows/labels.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const GRID_SX = {
     display: 'grid',
@@ -20,7 +23,7 @@ const GRID_SX = {
         md: 'repeat(3, minmax(0, 1fr))',
         xl: 'repeat(4, minmax(0, 1fr))',
     },
-    gap: 3,
+    gap: 1.5,
 } as const;
 
 /** Catalog agents by id — names and accents for templates' agent chips. */
@@ -49,10 +52,8 @@ export function useKnownAgentsById(): Map<string, Pick<IAgent, 'name' | 'accent_
 const SECTION_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: ATLAS_PALETTE.slate60,
-    mb: 3,
+    color: COLOR.text.secondary,
+    mb: 1.5
 } as const;
 
 function WorkflowCard({
@@ -82,67 +83,71 @@ function WorkflowCard({
                 if (e.key === 'Enter') onOpen();
             }}
             sx={{
-                p: 4,
+                p: 2,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 1,
                 minWidth: 0,
                 transition: 'box-shadow 150ms ease, transform 150ms ease',
-                '&:hover': { boxShadow: ELEVATION.mid, transform: 'translateY(-1px)' },
+                '&:hover': { boxShadow: COLOR.shadow.md, transform: 'translateY(-1px)' },
                 '&:focus-visible': {
-                    outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                    outline: `2px solid ${COLOR.brand.mark}`,
                     outlineOffset: '-2px',
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 20,
-                        p: 1.5,
+                        display: 'inline-flex',
+                        p: 0.75,
                         borderRadius: '8px',
-                        color: ATLAS_PALETTE.accentFg,
-                        background: ATLAS_PALETTE.accentSoft,
-                    }}
-                >
-                    account_tree
+                        background: COLOR.brand.bg,
+                        color: COLOR.brand.text
+                    }}>
+                    <SspartIcon name='flow-lr' size={20} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='h6' as='p'>
                         {name}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {meta}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: ATLAS_PALETTE.slate70,
                     display: '-webkit-box',
                     WebkitLineClamp: 3,
                     WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                }}
-            >
+                    overflow: 'hidden'
+                }}>
                 {description}
-            </Typography>
+            </SspartText>
             <AgentChips ids={agentIds} agentsById={agentsById} />
             {publishedAt && (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 'auto' }}>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        mt: 'auto'
+                    }}>
                     Published{' '}
-                    <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                    <Box component="span" sx={{ fontFamily: font.mono }}>
                         {formatDate(publishedAt)}
                     </Box>
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -152,7 +157,7 @@ function CardSkeletons() {
     return (
         <Box sx={GRID_SX}>
             {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} variant="rectangular" height={180} sx={{ borderRadius: 2 }} />
+                <SspartSkeleton key={i} variant='rect' height={180} />
             ))}
         </Box>
     );
@@ -166,15 +171,13 @@ function PublishedWorkflows() {
     if (isLoading) return <CardSkeletons />;
     if (isError)
         return (
-            <Typography sx={{ color: ATLAS_PALETTE.error }}>
-                Failed to load your published workflows.
-            </Typography>
+            <SspartText tone='error'>Failed to load your published workflows.
+                                            </SspartText>
         );
     if (published.length === 0) {
         return (
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                Publish a workflow from its builder to list it here.
-            </Typography>
+            <SspartText variant='body3' tone='secondary'>Publish a workflow from its builder to list it here.
+                                            </SspartText>
         );
     }
     return (
@@ -202,9 +205,7 @@ function StarterWorkflows() {
 
     if (isLoading) return <CardSkeletons />;
     if (isError)
-        return (
-            <Typography sx={{ color: ATLAS_PALETTE.error }}>Failed to load workflows.</Typography>
-        );
+        return (<SspartText tone='error'>Failed to load workflows.</SspartText>);
     return (
         <Box sx={GRID_SX}>
             {templates.map((t) => (
@@ -225,17 +226,17 @@ function StarterWorkflows() {
 /** The Marketplace's Workflows tab: the shipped starter workflows, then yours. */
 export function MarketplaceWorkflows() {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Box component="section" aria-label="Starter workflows">
-                <Typography component="h2" sx={SECTION_SX}>
+                <SspartText as='h2' sx={SECTION_SX}>
                     Starter workflows
-                </Typography>
+                </SspartText>
                 <StarterWorkflows />
             </Box>
             <Box component="section" aria-label="Published by you">
-                <Typography component="h2" sx={SECTION_SX}>
+                <SspartText as='h2' sx={SECTION_SX}>
                     Published by you · only on this Atlas
-                </Typography>
+                </SspartText>
                 <PublishedWorkflows />
             </Box>
         </Box>

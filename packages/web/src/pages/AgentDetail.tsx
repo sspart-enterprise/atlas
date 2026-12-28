@@ -2,13 +2,8 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import {
     useAgent,
     useUpdateAgent,
@@ -29,6 +24,11 @@ import { OverviewTab } from './agents/OverviewTab.js';
 import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
 // every dialog load when opened. The Performance tab alone pulled in the
@@ -156,19 +156,23 @@ export function AgentDetail() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     if (!agent || !view) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     Agent not found
-                </Typography>
-                <Button onClick={() => navigate('/agents')}>Back to Agents</Button>
+                </SspartText>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/agents')}>Back to Agents</SspartButton>
             </Box>
         );
     }
@@ -192,13 +196,13 @@ export function AgentDetail() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: 1,
+                    mb: 0.5,
                 }}
             >
                 <AgentBreadcrumbs
@@ -231,140 +235,48 @@ export function AgentDetail() {
                         xs: 'minmax(0, 1fr)',
                         md: 'minmax(0, 1fr) 300px',
                     },
-                    gap: 4,
+                    gap: 2,
                     alignItems: 'flex-start',
                 }}
             >
                 <Box>
-                    <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
-                        <Tabs
+                    <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
+                        <SspartTabs
+                            label='Agent sections'
                             value={tab}
-                            onChange={(_, v: TabKey) => setTab(v)}
-                            variant="scrollable"
-                            scrollButtons={false}
-                            allowScrollButtonsMobile
-                            sx={{
-                                minHeight: 42,
-                                '& .MuiTabs-indicator': {
-                                    backgroundColor: ATLAS_PALETTE.brandBlue,
-                                    height: 2,
-                                },
-                                '& .MuiTab-root': {
-                                    minHeight: 42,
-                                    textTransform: 'none',
-                                    fontWeight: 500,
-                                    fontSize: 13.5,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 2,
-                                    '&.Mui-selected': {
-                                        color: ATLAS_PALETTE.brandBlue,
-                                        fontWeight: 600,
-                                    },
-                                },
-                            }}
-                        >
-                            <Tab
-                                value="overview"
-                                label="Overview"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        info
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
-                            <Tab
-                                value="prompt"
-                                label="Prompt"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        article
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
-                            {isAdmin && (
-                                <Tab
-                                    value="tests"
-                                    label="Tests"
-                                    icon={
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 16 }}
-                                        >
-                                            fact_check
-                                        </Box>
-                                    }
-                                    iconPosition="start"
-                                />
-                            )}
-                            {isAdmin && (
-                                <Tab
-                                    value="performance"
-                                    label="Performance"
-                                    icon={
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 16 }}
-                                        >
-                                            monitoring
-                                        </Box>
-                                    }
-                                    iconPosition="start"
-                                />
-                            )}
-                            <Tab
-                                value="runs"
-                                label="Runs"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        history
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
-                            <Tab
-                                value="memory"
-                                label="Memory"
-                                icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        psychology
-                                    </Box>
-                                }
-                                iconPosition="start"
-                            />
-                        </Tabs>
+                            onChange={setTab}
+                            tabs={[{
+                                value: 'overview',
+                                label: 'Overview',
+                                icon: 'info'
+                            }, {
+                                value: 'prompt',
+                                label: 'Prompt',
+                                icon: 'file'
+                            }, ...(isAdmin ? [{
+                                value: 'tests' as const,
+                                label: 'Tests',
+                                icon: 'verified' as const
+                            }] : []), ...(isAdmin ? [{
+                                value: 'performance' as const,
+                                label: 'Performance',
+                                icon: 'activity' as const
+                            }] : []), {
+                                value: 'runs',
+                                label: 'Runs',
+                                icon: 'history'
+                            }, {
+                                value: 'memory',
+                                label: 'Memory',
+                                icon: 'bulb'
+                            }]} />
                     </Box>
 
                     {tab === 'overview' && <OverviewTab agent={agent} view={view} />}
                     <Suspense
                         fallback={
-                            <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
-                                <CircularProgress size={24} />
+                            <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+                                <SspartSpinner inline />
                             </Box>
                         }
                     >

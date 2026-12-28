@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { SearchTextInput } from '../../components/SearchTextInput.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartText } from '@sspart/ui/layout';
 
 export const PALETTE_MIME = 'application/x-atlas-workflow-node';
 
@@ -40,17 +43,17 @@ function PaletteChip({ item, label, icon, color, onAdd }: ChipProps) {
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
-                px: 2.5,
-                py: 2,
+                gap: 1,
+                px: 1.25,
+                py: 1,
                 borderRadius: '8px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
                 cursor: 'grab',
                 minWidth: 0,
                 flexShrink: 0,
                 transition: 'border-color 120ms ease, background 120ms ease',
-                '&:hover': { borderColor: ATLAS_PALETTE.slate30, background: ATLAS_PALETTE.cloud },
+                '&:hover': { borderColor: COLOR.border.control, background: COLOR.neutral.bg },
                 '&:active': { cursor: 'grabbing' },
             }}
         >
@@ -58,39 +61,37 @@ function PaletteChip({ item, label, icon, color, onAdd }: ChipProps) {
                 component="span"
                 sx={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }}
             />
-            <Typography
+            <SspartText
+                variant='caption'
+                weight={500}
+                truncate
+                as='p'
                 sx={{
-                    flex: 1,
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    color: ATLAS_PALETTE.slate,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                }}
-            >
+                    flex: 1
+                }}>
                 {label}
-            </Typography>
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-            >
-                {icon}
-            </Box>
+            </SspartText>
+            <SspartIcon
+                name={iconFor(icon)}
+                size={16}
+                style={{
+                    color: COLOR.text.secondary
+                }} />
         </Box>
     );
 }
 
 function Heading({ children }: { children: string }) {
     return (
-        <Typography
-            variant="overline"
-            sx={{ color: ATLAS_PALETTE.slate60, display: 'block', mt: 1 }}
-        >
+        <SspartText
+            variant='caption'
+            tone='secondary'
+            sx={{
+                display: 'block',
+                mt: 0.5
+            }}>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -113,11 +114,11 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
             sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 1.5,
-                p: 3,
+                gap: 0.75,
+                p: 1.5,
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
                 minHeight: 0,
                 minWidth: 0,
                 flex: 1,
@@ -129,7 +130,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                 item={{ type: 'owner' }}
                 label="Task owner"
                 icon="person"
-                color={ATLAS_PALETTE.warning}
+                color={COLOR.warning.fg}
                 onAdd={onAdd}
             />
             {showSubtasks && (
@@ -137,7 +138,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                     item={{ type: 'subtasks' }}
                     label="Sub-tasks"
                     icon="checklist"
-                    color={ATLAS_PALETTE.brandBlue}
+                    color={COLOR.brand.fg}
                     onAdd={onAdd}
                 />
             )}
@@ -145,7 +146,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                 item={{ type: 'script' }}
                 label="Script"
                 icon="terminal"
-                color={ATLAS_PALETTE.warnFg}
+                color={COLOR.warning.text}
                 onAdd={onAdd}
             />
             {showForeach && (
@@ -153,7 +154,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                     item={{ type: 'foreach' }}
                     label="For each repo"
                     icon="loop"
-                    color={ATLAS_PALETTE.brandBlue}
+                    color={COLOR.brand.fg}
                     onAdd={onAdd}
                 />
             )}
@@ -161,28 +162,28 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                 item={{ type: 'condition' }}
                 label="Condition"
                 icon="fork_right"
-                color={ATLAS_PALETTE.warning}
+                color={COLOR.warning.fg}
                 onAdd={onAdd}
             />
             <PaletteChip
                 item={{ type: 'http' }}
                 label="HTTP request"
                 icon="http"
-                color={ATLAS_PALETTE.brandBlue}
+                color={COLOR.brand.fg}
                 onAdd={onAdd}
             />
             <PaletteChip
                 item={{ type: 'extract' }}
                 label="Extract"
                 icon="search"
-                color={ATLAS_PALETTE.warnFg}
+                color={COLOR.warning.text}
                 onAdd={onAdd}
             />
             <PaletteChip
                 item={{ type: 'end' }}
                 label="End"
                 icon="flag"
-                color={ATLAS_PALETTE.success}
+                color={COLOR.success.fg}
                 onAdd={onAdd}
             />
             <Heading>Agents</Heading>
@@ -191,7 +192,7 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                 sx={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 1.5,
+                    gap: 0.75,
                     overflowY: 'auto',
                     minHeight: 0,
                 }}
@@ -207,9 +208,15 @@ export function NodePalette({ agents, showSubtasks, showForeach = true, onAdd }:
                     />
                 ))}
                 {shown.length === 0 && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, py: 2 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            py: 1
+                        }}>
                         {agents.length === 0 ? 'No agents installed.' : 'No agents match.'}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
         </Box>

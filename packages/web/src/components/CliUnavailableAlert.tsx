@@ -1,7 +1,8 @@
-import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { AgentCli } from '@atlas/shared';
 import { cliUnavailableMessage, useMissingCli } from '../hooks/useCliAvailability.js';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     cli: AgentCli | null | undefined;
@@ -15,8 +16,8 @@ export function CliUnavailableAlert({ cli, beforeInstall = false, sx }: Props) {
     const missing = useMissingCli(cli);
     if (!missing) return null;
     return (
-        <Alert severity="warning" sx={sx ?? {}}>
+        <Box sx={sx ?? {}}><SspartAlert tone="warning">
             {cliUnavailableMessage(missing, { beforeInstall })}
-        </Alert>
+        </SspartAlert></Box>
     );
 }

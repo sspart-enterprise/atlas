@@ -5,7 +5,7 @@ import { server } from '../../test-setup.js';
 import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProviders.js';
 import { makeOrgSettings, makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import * as apiModule from '../../api/api.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { AddRepoDialog } from './AddRepoDialog.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -40,7 +40,7 @@ async function renderDialog(onClose = vi.fn()) {
     renderAsAdmin(
         <>
             <AddRepoDialog projectId="p1" onClose={onClose} />
-            <Toast />
+            <SspartToaster />
         </>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
@@ -192,7 +192,7 @@ describe('AddRepoDialog', () => {
         fireEvent.change(url(), { target: { value: 'https://gitlab.example.com/grp/sub/proj.git' } });
         expect(name()).toHaveValue('proj');
         expect(screen.getByText('GitLab')).toBeInTheDocument();
-        expect(screen.getByText('GitLab · GL bot')).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Git credential' })).toHaveTextContent('GitLab · GL bot');
         fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Git credential' }));
         expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('GL bot')]);
         fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
@@ -316,7 +316,8 @@ describe('AddRepoDialog', () => {
             clone_id: cloneId,
         });
         // Busy: no way out until the clone ends.
-        expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 
         pushSse({
             type: 'clone_completed',

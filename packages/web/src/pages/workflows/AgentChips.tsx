@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { agentLabel } from './labels.js';
 
 // Its own module so the Marketplace can show a workflow's agents without
@@ -14,7 +14,7 @@ export function AgentChips({
     agentsById: Map<string, Pick<IAgent, 'name' | 'accent_color'>>;
 }) {
     return (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
             {ids.map((id, i) => {
                 const agent = agentsById.get(id);
                 return (
@@ -24,15 +24,15 @@ export function AgentChips({
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                             height: 22,
-                            px: 2,
+                            px: 1,
                             borderRadius: '9999px',
                             fontSize: 11,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.slate80,
-                            background: ATLAS_PALETTE.white,
-                            border: `1px ${agent ? 'solid' : 'dashed'} ${ATLAS_PALETTE.slate12}`,
+                            color: COLOR.text.secondary,
+                            background: COLOR.bg.elevated,
+                            border: `1px ${agent ? 'solid' : 'dashed'} ${COLOR.border.base}`,
                         }}
                     >
                         <Box
@@ -41,7 +41,7 @@ export function AgentChips({
                                 width: 6,
                                 height: 6,
                                 borderRadius: '50%',
-                                background: agent?.accent_color ?? ATLAS_PALETTE.slate30,
+                                background: agent?.accent_color ?? COLOR.border.control,
                             }}
                         />
                         {agentLabel(id, agentsById)}

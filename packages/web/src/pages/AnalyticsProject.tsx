@@ -2,21 +2,17 @@ import { lazy, Suspense, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import Skeleton from '@mui/material/Skeleton';
-import Pagination from '@mui/material/Pagination';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
+import { useSeriesColors } from './analytics/_charts.js';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { ATLAS_PALETTE, CHART_PALETTE } from '../theme/tokens.js';
+import { CHART_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import {
-    Card,
     ChartTitle,
     Eyebrow,
     Hero,
@@ -25,6 +21,10 @@ import {
     MONO,
     MetricMarquee,
 } from './analytics/_chrome.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartPagination, SspartText, SspartCard } from '@sspart/ui/layout';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -54,6 +54,7 @@ function fmtRelativeOrDash(iso: string | null): string {
 }
 
 export function AnalyticsProject() {
+    const colors = useSeriesColors();
     const { projectId } = useParams<{ projectId: string }>();
     const safeProjectId = projectId ?? '';
     useSetPageTitle('Project cost');
@@ -78,31 +79,41 @@ export function AnalyticsProject() {
 
     if (!safeProjectId) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <SspartText tone='secondary'>
                     No project id in the URL.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
 
     if (summary.isPending) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Skeleton variant="rounded" height={180} sx={{ mb: 4 }} />
-                <Skeleton variant="rounded" height={320} sx={{ mb: 4 }} />
-                <Skeleton variant="rounded" height={420} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={180} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={320} />
+                </Box>
+                <SspartSkeleton variant='rect' height={420} />
             </Box>
         );
     }
 
     if (summary.isError || !summary.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+                <SspartText tone='error'>
                     Failed to load project analytics:{' '}
                     {(summary.error as Error)?.message ?? 'unknown error'}
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -139,12 +150,15 @@ export function AnalyticsProject() {
     const avgCostPerActivity = totalActivity > 0 ? combinedCost / totalActivity : 0;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: { xs: 6, md: 12 } }}>
-            <Breadcrumb items={[{ label: 'Analytics', to: '/analytics' }, { label: data.project.name }]} />
-            <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, mb: 3 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
+            <Breadcrumb items={[{ label: 'Analytics', href: '/analytics' }, { label: data.project.name }]} />
+            <SspartText variant='h3' as='h1' sx={{
+                ...PAGE_TITLE_SX,
+                mb: 1.5
+            }}>
                 <PageTitleIcon name="analytics" />
                 {data.project.name}
-            </Typography>
+            </SspartText>
             <Hero
                 breadcrumb={null}
                 sub={`${data.task_count.toLocaleString()} task${data.task_count === 1 ? '' : 's'} • ${data.totals.run_count.toLocaleString()} agentic run${data.totals.run_count === 1 ? '' : 's'} • ${sessionCount.toLocaleString()} terminal session${sessionCount === 1 ? '' : 's'}`}
@@ -172,7 +186,7 @@ export function AnalyticsProject() {
 
             {/* byKind donut */}
             {byKindPie.length > 0 && (
-                <Card sx={{ mb: 4 }}>
+                <SspartCard sx={{ mb: 2 }}>
                     <ChartTitle
                         eyebrow="Spend mix"
                         title="Cost by item type"
@@ -181,59 +195,20 @@ export function AnalyticsProject() {
                     <Box
                         sx={{
                             display: 'grid',
-                            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                            gap: 4,
+                            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+                            gap: 2,
                             alignItems: 'center',
                         }}
                     >
-                        <Box sx={{ height: 240 }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={byKindPie}
-                                        dataKey="total_cost_usd"
-                                        nameKey="type"
-                                        innerRadius={56}
-                                        outerRadius={92}
-                                        paddingAngle={2}
-                                        strokeWidth={0}
-                                    >
-                                        {byKindPie.map((k) => (
-                                            <Cell
-                                                key={k.type}
-                                                fill={
-                                                    ITEM_TYPE_COLORS[
-                                                        k.type as keyof typeof ITEM_TYPE_COLORS
-                                                    ] ?? ATLAS_PALETTE.slate40
-                                                }
-                                            />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip
-                                        formatter={(
-                                            value: unknown,
-                                            _name: unknown,
-                                            p: { payload?: { type?: string } }
-                                        ): [string, string] => [
-                                            formatCostUsd(Number(value ?? 0)),
-                                            (p.payload?.type &&
-                                                ITEM_TYPE_LABEL[
-                                                    p.payload.type as keyof typeof ITEM_TYPE_LABEL
-                                                ]) ||
-                                                p.payload?.type ||
-                                                '',
-                                        ]}
-                                    />
-                                    <Legend
-                                        verticalAlign="bottom"
-                                        formatter={(t) =>
-                                            ITEM_TYPE_LABEL[t as keyof typeof ITEM_TYPE_LABEL] ?? t
-                                        }
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </Box>
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        <SspartChart
+                            kind="donut"
+                            label="Cost by item type"
+                            labels={byKindPie.map((k) => ITEM_TYPE_LABEL[k.type as keyof typeof ITEM_TYPE_LABEL] ?? k.type)}
+                            series={[{ label: 'Cost', data: byKindPie.map((k) => k.total_cost_usd), colors: byKindPie.map((k) => (k.type === 'task' ? colors.task : colors.subTask)) }]}
+                            format={formatCostUsd}
+                            height={240}
+                        />
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                             {byKindPie.map((k) => (
                                 <Box
                                     key={k.type}
@@ -247,11 +222,11 @@ export function AnalyticsProject() {
                                             xs: `"dot label cost" ".   items items"`,
                                             sm: 'unset',
                                         },
-                                        columnGap: { xs: 1.5, sm: 2 },
-                                        rowGap: { xs: 0.5, sm: 0 },
+                                        columnGap: { xs: 0.75, sm: 1 },
+                                        rowGap: { xs: 0.25, sm: 0 },
                                         alignItems: 'center',
-                                        py: 1,
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                        py: 0.5,
+                                        borderBottom: `1px solid ${COLOR.border.base}`,
                                     }}
                                 >
                                     <Box
@@ -263,61 +238,54 @@ export function AnalyticsProject() {
                                             background:
                                                 ITEM_TYPE_COLORS[
                                                     k.type as keyof typeof ITEM_TYPE_COLORS
-                                                ] ?? ATLAS_PALETTE.slate40,
+                                                ] ?? COLOR.neutral.mark,
                                         }}
                                     />
-                                    <Typography
+                                    <SspartText
+                                        variant='body3'
+                                        weight={600}
+                                        truncate
                                         sx={{
                                             gridArea: { xs: 'label', sm: 'auto' },
-                                            fontSize: 13,
-                                            color: ATLAS_PALETTE.slate,
-                                            fontWeight: 600,
-                                            minWidth: 0,
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
+                                            minWidth: 0
+                                        }}>
                                         {ITEM_TYPE_LABEL[k.type as keyof typeof ITEM_TYPE_LABEL] ??
                                             k.type}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='body3'
+                                        weight={700}
+                                        mono
+                                        align='right'
                                         sx={{
-                                            gridArea: { xs: 'cost', sm: 'auto' },
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            textAlign: 'right',
-                                            fontVariantNumeric: 'tabular-nums',
-                                            color: ATLAS_PALETTE.slate,
-                                        }}
-                                    >
+                                            gridArea: { xs: 'cost', sm: 'auto' }
+                                        }}>
                                         {formatCostUsd(k.total_cost_usd)}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            gridArea: { xs: 'items', sm: 'auto' },
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
-                                            textAlign: 'right',
-                                        }}
-                                    >
+                                            gridArea: { xs: 'items', sm: 'auto' }
+                                        }}>
                                         {k.item_count} item{k.item_count === 1 ? '' : 's'}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             ))}
                         </Box>
                     </Box>
-                </Card>
+                </SspartCard>
             )}
 
             {/* Manual terminal sessions — project-scoped. Renders its
                 own empty state when no sessions exist for this project,
                 so the section is always visible (consistent with the
                 page-level /analytics surface). */}
-            <Box sx={{ mb: 4 }}>
-                <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
+            <Box sx={{ mb: 2 }}>
+                <Suspense fallback={<SspartSkeleton variant='rect' height={320} />}>
                     <TerminalSessionsCard
                         summary={terminalSummary}
                         byCli={terminalByCli}
@@ -328,7 +296,7 @@ export function AnalyticsProject() {
             </Box>
 
             {/* Top tasks ladder */}
-            <Card sx={{ mb: 4 }}>
+            <SspartCard sx={{ mb: 2 }}>
                 <ChartTitle
                     eyebrow="Spend by task"
                     title="Top tasks by total cost"
@@ -338,7 +306,7 @@ export function AnalyticsProject() {
                             : `${data.task_count} task${data.task_count === 1 ? '' : 's'} total. Click any row to drill into the sub-tasks.`
                     }
                 />
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     {/* All-zero bars would read as a ranking of nothing. */}
                     {topMax > 0 && data.topTasks.map((task) => {
                         const pct = topMax > 0 ? (task.totals.total_cost_usd / topMax) * 100 : 0;
@@ -358,45 +326,35 @@ export function AnalyticsProject() {
                                         sm: 'unset',
                                     },
                                     alignItems: 'center',
-                                    columnGap: { xs: 1.5, sm: 3 },
-                                    rowGap: { xs: 0.75, sm: 0 },
-                                    py: 1.5,
-                                    px: 2,
+                                    columnGap: { xs: 0.75, sm: 1.5 },
+                                    rowGap: { xs: 0.375, sm: 0 },
+                                    py: 0.75,
+                                    px: 1,
                                     borderRadius: '10px',
                                     textDecoration: 'none',
                                     color: 'inherit',
                                     border: `1px solid transparent`,
                                     transition: 'background 160ms ease, border-color 160ms ease',
                                     '&:hover': {
-                                        background: ATLAS_PALETTE.cloud,
+                                        background: COLOR.neutral.bg,
                                         borderColor: `color-mix(in srgb, ${CHART_PALETTE.cost} 18%, transparent)`,
                                     },
                                 }}
                             >
                                 <Box sx={{ gridArea: { xs: 'title', sm: 'auto' }, minWidth: 0 }}>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                        title={task.title}
-                                    >
+                                    <SspartText variant='body3' weight={600} truncate title={task.title}>
                                         {task.title}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 10.5,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {task.id}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                                 <Box
                                     sx={{
@@ -404,7 +362,7 @@ export function AnalyticsProject() {
                                         position: 'relative',
                                         height: 8,
                                         borderRadius: '999px',
-                                        background: ATLAS_PALETTE.slate06,
+                                        background: COLOR.neutral.bg,
                                         overflow: 'hidden',
                                     }}
                                 >
@@ -413,73 +371,75 @@ export function AnalyticsProject() {
                                             position: 'absolute',
                                             inset: 0,
                                             width: `${Math.max(2, pct)}%`,
-                                            background: ATLAS_PALETTE.brandBlue,
+                                            background: COLOR.brand.fill,
                                             borderRadius: '999px',
                                         }}
                                     />
                                 </Box>
-                                <Typography
+                                <SspartText
+                                    variant='body3'
+                                    weight={700}
+                                    mono
+                                    align='right'
                                     sx={{
-                                        gridArea: { xs: 'cost', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 700,
-                                        textAlign: 'right',
-                                        color: ATLAS_PALETTE.slate,
-                                        fontVariantNumeric: 'tabular-nums',
-                                    }}
-                                >
+                                        gridArea: { xs: 'cost', sm: 'auto' }
+                                    }}>
                                     {formatCostUsd(task.totals.total_cost_usd)}
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        gridArea: { xs: 'runs', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        gridArea: { xs: 'runs', sm: 'auto' }
+                                    }}>
                                     {task.totals.run_count} runs
-                                </Typography>
-                                <Typography
+                                </SspartText>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    mono
+                                    align='right'
+                                    as='p'
                                     sx={{
-                                        gridArea: { xs: 'descendant', sm: 'auto' },
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                        textAlign: 'right',
-                                    }}
-                                >
+                                        gridArea: { xs: 'descendant', sm: 'auto' }
+                                    }}>
                                     {task.descendant_count} sub-task{task.descendant_count === 1 ? '' : 's'}
-                                </Typography>
+                                </SspartText>
                             </Box>
                         );
                     })}
                     {topMax === 0 && (
-                        <Typography sx={{ color: ATLAS_PALETTE.slate60, fontSize: 13, py: 2 }}>
+                        <SspartText
+                            variant='body3'
+                            tone='secondary'
+                            sx={{
+                                py: 1
+                            }}>
                             No tasks with cost data yet.
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {remainingTasks > 0 && !showAll && (
-                    <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
                         <Box
                             component="button"
                             onClick={() => setShowAll(true)}
                             sx={{
                                 background: 'transparent',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '8px',
-                                px: 2.5,
-                                py: 1,
+                                px: 1.25,
+                                py: 0.5,
                                 color: CHART_PALETTE.cost,
                                 fontFamily: MONO,
                                 fontSize: 11.5,
                                 letterSpacing: '0.04em',
                                 cursor: 'pointer',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.cloud,
+                                    background: COLOR.neutral.bg,
                                     borderColor: `color-mix(in srgb, ${CHART_PALETTE.cost} 22%, transparent)`,
                                 },
                             }}
@@ -488,11 +448,11 @@ export function AnalyticsProject() {
                         </Box>
                     </Box>
                 )}
-            </Card>
+            </SspartCard>
 
             {/* Paginated tasks table */}
             {showAll && (
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         eyebrow="All tasks"
                         title="Full paginated list"
@@ -503,10 +463,10 @@ export function AnalyticsProject() {
                             sx={{
                                 display: 'grid',
                                 ...TASK_COLUMNS_SX,
-                                gap: 2,
-                                py: 1,
-                                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                mb: 1,
+                                gap: 1,
+                                py: 0.5,
+                                borderBottom: `1px solid ${COLOR.border.base}`,
+                                mb: 0.5,
                             }}
                         >
                             {['Title', 'Descendants', 'Runs', 'Total cost', 'Last run'].map(
@@ -521,7 +481,7 @@ export function AnalyticsProject() {
                             sx={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 0.5,
+                                gap: 0.25,
                             }}
                         >
                             {paged.data?.rows.map((row) => (
@@ -532,132 +492,104 @@ export function AnalyticsProject() {
                                     sx={{
                                         display: 'grid',
                                         ...TASK_COLUMNS_SX,
-                                        gap: 2,
-                                        py: 1.25,
-                                        px: 1.5,
+                                        gap: 1,
+                                        py: 0.625,
+                                        px: 0.75,
                                         alignItems: 'center',
                                         borderRadius: '8px',
                                         textDecoration: 'none',
                                         color: 'inherit',
-                                        '&:hover': { background: ATLAS_PALETTE.cloud },
+                                        '&:hover': { background: COLOR.neutral.bg },
                                     }}
                                 >
                                     <Box sx={{ minWidth: 0 }}>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                color: ATLAS_PALETTE.slate,
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                            title={row.title}
-                                        >
+                                        <SspartText variant='body3' weight={600} truncate title={row.title}>
                                             {row.title}
-                                        </Typography>
-                                        <Typography
-                                            sx={{
-                                                fontFamily: MONO,
-                                                fontSize: 10.5,
-                                                color: ATLAS_PALETTE.slate60,
-                                            }}
-                                        >
+                                        </SspartText>
+                                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                                             {row.id}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
-                                    <Typography
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
-                                            textAlign: 'right',
-                                            ...PHONE_HIDDEN,
-                                        }}
-                                    >
+                                            ...PHONE_HIDDEN
+                                        }}>
                                         {row.descendant_count}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
-                                            textAlign: 'right',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                                         {row.totals.run_count}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            textAlign: 'right',
-                                            color: ATLAS_PALETTE.slate,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='body3' weight={700} mono align='right'>
                                         {formatCostUsd(row.totals.total_cost_usd)}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        align='right'
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
-                                            textAlign: 'right',
-                                            ...PHONE_HIDDEN,
-                                        }}
-                                    >
+                                            ...PHONE_HIDDEN
+                                        }}>
                                         {fmtRelativeOrDash(row.last_run_at)}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             ))}
                             {paged.isPending && (
-                                <Skeleton variant="rounded" height={48} sx={{ my: 0.5 }} />
+                                <Box
+                                    sx={{
+                                        my: 0.25
+                                    }}>
+                                    <SspartSkeleton variant='rect' height={48} />
+                                </Box>
                             )}
                         </Box>
                     </Box>
                     <Box
                         sx={{
-                            mt: 3,
+                            mt: 1.5,
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             flexWrap: 'wrap',
-                            gap: 2,
+                            gap: 1,
                         }}
                     >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography id="analytics-project-rows-label" sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 Rows per page
-                            </Typography>
-                            <Select
-                                size="small"
-                                labelId="analytics-project-rows-label"
+                            </SspartText>
+                            <SspartSelect
+                                aria-label="Rows per page"
                                 value={limit}
-                                onChange={(e) => {
-                                    setLimit(Number(e.target.value));
+                                onChange={(v) => {
+                                    setLimit(Number(v));
                                     setPage(1);
                                 }}
-                                sx={{ fontSize: 12, height: 32 }}
-                            >
-                                <MenuItem value={25}>25</MenuItem>
-                                <MenuItem value={50}>50</MenuItem>
-                                <MenuItem value={100}>100</MenuItem>
-                            </Select>
+                                options={[{
+                                    value: 25,
+                                    label: '25'
+                                }, {
+                                    value: 50,
+                                    label: '50'
+                                }, {
+                                    value: 100,
+                                    label: '100'
+                                }]} />
                         </Box>
-                        <Pagination
-                            count={Math.max(
-                                1,
-                                Math.ceil((paged.data?.total ?? data.task_count) / limit)
-                            )}
+                        <SspartPagination
                             page={page}
-                            onChange={(_e, p) => setPage(p)}
+                            pageCount={Math.ceil((paged.data?.total ?? data.task_count) / limit)}
+                            onChange={setPage}
                             size="small"
-                            color="primary"
                         />
                     </Box>
-                </Card>
+                </SspartCard>
             )}
         </Box>
     );

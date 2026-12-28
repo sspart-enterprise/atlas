@@ -1,26 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import InputBase from '@mui/material/InputBase';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
-import Tooltip from '@mui/material/Tooltip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
-import FileDownloadRounded from '@mui/icons-material/FileDownloadRounded';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { IProject } from '@atlas/shared';
 import {
     useProjectEnv,
@@ -30,7 +9,15 @@ import {
 } from '../../hooks/useProjectEnv.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSearchField, SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -461,639 +448,389 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
     const scopeName = repo ? repo.name : project.name;
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="md"
-            fullWidth
-            aria-labelledby="project-secrets-title"
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                        m: { xs: 2, sm: 4 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ p: 0 }}>
-                <Box
+            title={<>{repo ? 'Repo Secrets' : 'Project Secrets'}{' '}<Box
+                    component="span"
                     sx={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 2.5,
-                        px: 4,
-                        pt: 4,
-                        pb: 3,
+                        fontFamily: MONO,
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        px: 0.5,
+                        py: 0.125,
+                        borderRadius: '4px',
+                        bgcolor: COLOR.neutral.bg,
                     }}
                 >
-                    <Box
-                        sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
-                        <KeyRounded sx={{ fontSize: 20 }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Typography
-                                id="project-secrets-title"
-                                sx={{
-                                    fontSize: 16,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                }}
-                            >
-                                {repo ? 'Repo Secrets' : 'Project Secrets'}
-                            </Typography>
-                            <Box
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 1,
-                                    py: 0.25,
-                                    borderRadius: '4px',
-                                    bgcolor: ATLAS_PALETTE.slate06,
-                                }}
-                            >
-                                {displayId}
-                            </Box>
-                        </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            Substituted into <strong>{scopeName}</strong>&apos;s setup script as{' '}
-                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                ${'{variable.KEY}'}
-                            </Box>{' '}
-                            — not passed to agent runs.
-                            {repo
-                                ? ' A key here wins over the same key in Project Secrets and Shared Secrets.'
-                                : ''}{' '}
-                            Runs already set up keep the previous values.
-                        </Typography>
-                    </Box>
-                    <IconButton onClick={onClose} size="small" aria-label="Close">
-                        <CloseRounded />
-                    </IconButton>
-                </Box>
-
-                <Box sx={{ px: 4, pb: 3 }}>
-                    {noWorkspace ? (
-                        <Alert
-                            severity="warning"
-                            sx={{
-                                py: 0.5,
-                                alignItems: 'center',
-                                bgcolor: 'rgba(199,83,47,.10)',
-                                color: ATLAS_PALETTE.slate,
-                                border: `1px solid rgba(199,83,47,.20)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
-                            }}
-                        >
-                            This project has no repos yet, so nothing on disk to inject into. Add a
-                            repo before managing secrets.
-                        </Alert>
-                    ) : (
-                        <Alert
-                            icon={
-                                <LockOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.success }} />
-                            }
-                            sx={{
-                                py: 0.5,
-                                alignItems: 'center',
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
-                                border: `1px solid rgba(49,171,70,.18)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
-                            }}
-                        >
-                            Encrypted at rest with AES-256-GCM. Merged with{' '}
-                            {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
-                            the setup runner substitutes{' '}
-                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                ${'{variable.KEY}'}
-                            </Box>{' '}
-                            placeholders in this {repo ? 'repo' : 'project'}&apos;s setup script.
-                            Never echoed to logs.
-                        </Alert>
-                    )}
-                </Box>
-
+                    {displayId}
+                </Box></>}
+            icon='key'
+            description={<>Substituted into{' '}<strong>{scopeName}</strong>'s setup script as{' '}
+                <Box component="span" sx={{ fontFamily: MONO }}>
+                    ${'{variable.KEY}'}
+                </Box>{' '}— not passed to agent runs.
+                                            {repo
+                    ? ' A key here wins over the same key in Project Secrets and Shared Secrets.'
+                    : ''}{' '}Runs already set up keep the previous values.
+                                        </>}
+            size="md"
+            actions={<>
                 <Box
                     sx={{
+                        mr: 'auto',
+                        fontSize: 12,
+                        color: dirtyCount > 0 ? COLOR.warning.fg : COLOR.text.secondary,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 4,
-                        pb: 3,
-                        flexWrap: 'wrap',
+                        gap: 0.5,
                     }}
                 >
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            flex: 1,
-                            minWidth: 220,
-                            px: 1.5,
-                            py: 0.75,
-                            border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                            borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.white,
-                        }}
-                    >
-                        <SearchRounded sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40, mr: 1 }} />
-                        <InputBase
-                            inputProps={{ 'aria-label': 'Search variables by key' }}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search by key (e.g. STRIPE_)"
+                    {dirtyCount > 0 && (
+                        <Box
                             sx={{
-                                flex: 1,
-                                fontSize: 13,
-                                fontFamily: MONO,
-                                '& input::placeholder': {
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                    fontStyle: 'italic',
-                                },
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                bgcolor: COLOR.warning.fill,
                             }}
                         />
-                    </Box>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<FileUploadRounded sx={{ fontSize: 16 }} />}
-                        onClick={onPickImport}
-                        disabled={!data}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            fontSize: 12,
-                        }}
-                    >
-                        Import
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<FileDownloadRounded sx={{ fontSize: 16 }} />}
-                        onClick={onExport}
-                        disabled={rows.length === 0}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            fontSize: 12,
-                        }}
-                    >
-                        Export
-                    </Button>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={
-                            revealAll ? (
-                                <VisibilityOffOutlined sx={{ fontSize: 16 }} />
-                            ) : (
-                                <VisibilityOutlined sx={{ fontSize: 16 }} />
-                            )
+                    )}
+                    {dirtyCount > 0
+                        ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+                        : 'no unsaved changes'}
+                </Box>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        onClick={() => void onSave()}
+                        disabled={
+                            save.isPending ||
+                            hasErrors ||
+                            noWorkspace ||
+                            // Save replaces the whole set: never send it before
+                            // the stored set has loaded, or it would wipe it.
+                            !data ||
+                            dirtyCount === 0
                         }
-                        disabled={reveal.isPending}
-                        onClick={() => {
-                            void toggleRevealAll();
-                        }}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            fontSize: 12,
-                        }}
-                    >
-                        {revealAll ? 'Hide all' : 'Reveal all'}
-                    </Button>
-                    {/* Hidden file picker driven by the Import button.
-                        `accept` is permissive — any text-ish JSON file
-                        works; parseJsonSecrets validates the content. */}
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="application/json,.json"
-                        style={{ display: 'none' }}
-                        onChange={onImportFile}
+                        loading={save.isPending}>
+                        {save.isPending ? 'Saving…' : 'Save secrets'}
+                    </SspartButton>
+                </Box>
+            </>}>
+            <Box sx={{ px: 2, pb: 1.5 }}>
+                {noWorkspace ? (
+                    <SspartAlert tone="warning">This project has no repos yet, so nothing on disk to inject into. Add a
+                                                    repo before managing secrets.
+                                                </SspartAlert>
+                ) : (
+                    <SspartAlert tone='success' icon='lock'>Encrypted at rest with AES-256-GCM. Merged with{' '}
+                        {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
+                                                    the setup runner substitutes{' '}
+                        <Box component="span" sx={{ fontFamily: MONO }}>
+                            ${'{variable.KEY}'}
+                        </Box>{' '}placeholders in this{' '}{repo ? 'repo' : 'project'}'s setup script.
+                                                    Never echoed to logs.
+                                                </SspartAlert>
+                )}
+            </Box>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.75,
+                    px: 2,
+                    pb: 1.5,
+                    flexWrap: 'wrap',
+                }}
+            >
+                <Box sx={{ flex: 1, minWidth: 180 }}>
+                    <SspartSearchField
+                        aria-label="Search variables by key"
+                        value={search}
+                        onChange={setSearch}
+                        placeholder="Search by key (e.g. STRIPE_)"
                     />
                 </Box>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='upload'
+                    onClick={onPickImport}
+                    disabled={!data}
+                >
+                    Import
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='download'
+                    onClick={onExport}
+                    disabled={rows.length === 0}
+                >
+                    Export
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon={revealAll ? 'eyeoff' : 'eye'}
+                    disabled={reveal.isPending}
+                    onClick={() => {
+                        void toggleRevealAll();
+                    }}
+                >
+                    {revealAll ? 'Hide all' : 'Reveal all'}
+                </SspartButton>
+                {/* Hidden file picker driven by the Import button.
+                    `accept` is permissive — any text-ish JSON file
+                    works; parseJsonSecrets validates the content. */}
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    style={{ display: 'none' }}
+                    onChange={onImportFile}
+                />
+            </Box>
+            <Box sx={{ px: 2 }}>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1.4fr 92px 32px',
+                        gap: 0.5,
+                        px: 0.75,
+                        pb: 0.25,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: COLOR.text.secondary
+                    }}
+                >
+                    <Box>Key</Box>
+                    <Box>Value</Box>
+                    <Box>Scope</Box>
+                    <Box />
+                </Box>
 
-                <Box sx={{ px: 4 }}>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                            gap: 1,
-                            px: 1.5,
-                            pb: 0.5,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate40,
-                        }}
-                    >
-                        <Box>Key</Box>
-                        <Box>Value</Box>
-                        <Box>Scope</Box>
-                        <Box />
-                    </Box>
-
-                    <Box
-                        sx={{
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            borderRadius: '10px',
-                            overflow: 'hidden',
-                            maxHeight: 360,
-                            overflowY: 'auto',
-                        }}
-                    >
-                        {isError ? (
+                <Box
+                    sx={{
+                        border: `1px solid ${COLOR.border.base}`,
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        maxHeight: 360,
+                        overflowY: 'auto',
+                    }}
+                >
+                    {isError ? (
+                        <Box
+                            role="alert"
+                            sx={{
+                                p: 2,
+                                textAlign: 'center',
+                                color: COLOR.error.fg,
+                                fontSize: 13,
+                            }}
+                        >Could not load this{' '}{repo ? 'repo' : 'project'}'s secrets.
+                                                            Close and try again.
+                                                        </Box>
+                    ) : isLoading ? (
+                        <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}>
+                            <SspartSpinner size='small' inline />
+                        </Box>
+                    ) : filteredRows.length === 0 ? (
+                        <Box
+                            sx={{
+                                p: 2.5,
+                                textAlign: 'center',
+                                color: COLOR.text.secondary,
+                                fontSize: 12,
+                            }}
+                        >
+                            {rows.length === 0
+                                ? 'No secrets yet — click "Add variable" to create one.'
+                                : 'No keys match your search.'}
+                        </Box>
+                    ) : (
+                        filteredRows.map((r, i) => (
                             <Box
-                                role="alert"
+                                key={r.rid}
                                 sx={{
-                                    p: 4,
-                                    textAlign: 'center',
-                                    color: ATLAS_PALETTE.error,
-                                    fontSize: 13,
-                                }}
-                            >
-                                Could not load this {repo ? 'repo' : 'project'}&apos;s secrets.
-                                Close and try again.
-                            </Box>
-                        ) : isLoading ? (
-                            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-                                <CircularProgress
-                                    size={20}
-                                    sx={{ color: ATLAS_PALETTE.brandBlue }}
-                                />
-                            </Box>
-                        ) : filteredRows.length === 0 ? (
-                            <Box
-                                sx={{
-                                    p: 5,
-                                    textAlign: 'center',
-                                    color: ATLAS_PALETTE.slate60,
-                                    fontSize: 12,
-                                }}
-                            >
-                                {rows.length === 0
-                                    ? 'No secrets yet — click "Add variable" to create one.'
-                                    : 'No keys match your search.'}
-                            </Box>
-                        ) : (
-                            filteredRows.map((r, i) => (
-                                <Box
-                                    key={r.rid}
-                                    sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                                        gap: 1,
-                                        alignItems: 'center',
-                                        px: 1.5,
-                                        py: 1,
+                                    display: 'grid',
+                                    gridTemplateColumns: '1fr 1.4fr 92px 32px',
+                                    gap: 0.5,
+                                    alignItems: 'center',
+                                    px: 0.75,
+                                    py: 0.5,
+                                    bgcolor: r.isNew
+                                        ? 'rgba(49,171,70,.06)'
+                                        : COLOR.bg.elevated,
+                                    borderTop:
+                                        i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
+                                    '&:hover': {
                                         bgcolor: r.isNew
-                                            ? 'rgba(49,171,70,.06)'
-                                            : ATLAS_PALETTE.white,
-                                        borderTop:
-                                            i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
-                                        '&:hover': {
-                                            bgcolor: r.isNew
-                                                ? 'rgba(49,171,70,.10)'
-                                                : ATLAS_PALETTE.cloud,
-                                        },
-                                    }}
-                                >
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                        {r.isNew && (
-                                            <Box
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 9,
-                                                    fontWeight: 600,
-                                                    letterSpacing: '0.06em',
-                                                    color: ATLAS_PALETTE.success,
-                                                    bgcolor: 'rgba(49,171,70,.12)',
-                                                    px: 0.75,
-                                                    py: 0.25,
-                                                    borderRadius: '3px',
-                                                }}
-                                            >
-                                                NEW
-                                            </Box>
-                                        )}
-                                        <TextField
-                                            size="small"
-                                            variant="standard"
-                                            value={r.key}
-                                            onChange={(e) =>
-                                                updateRow(r.rid, {
-                                                    key: e.target.value.toUpperCase(),
-                                                })
-                                            }
-                                            placeholder="MY_KEY"
-                                            error={Boolean(errors[r.rid])}
-                                            helperText={errors[r.rid]}
-                                            slotProps={{
-                                                htmlInput: { 'aria-label': 'Variable name' },
-                                                input: {
-                                                    disableUnderline: true,
-                                                    sx: {
-                                                        fontFamily: MONO,
-                                                        fontSize: 12.5,
-                                                        fontWeight: 600,
-                                                        color: ATLAS_PALETTE.slate,
-                                                    },
-                                                },
+                                            ? 'rgba(49,171,70,.10)'
+                                            : COLOR.neutral.bg,
+                                    },
+                                }}
+                            >
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
+                                    {r.isNew && (
+                                        <Box
+                                            sx={{
+                                                fontFamily: MONO,
+                                                fontSize: 9,
+                                                fontWeight: 600,
+                                                letterSpacing: '0.06em',
+                                                color: COLOR.success.fg,
+                                                bgcolor: 'rgba(49,171,70,.12)',
+                                                px: 0.375,
+                                                py: 0.125,
+                                                borderRadius: '3px',
                                             }}
-                                            sx={{ flex: 1 }}
-                                        />
-                                    </Box>
-                                    <TextField
-                                        size="small"
-                                        variant="standard"
-                                        type={
-                                            revealAll || r.revealed || r.revealedValue !== null
-                                                ? 'text'
-                                                : 'password'
-                                        }
-                                        value={r.revealedValue ?? r.value}
-                                        onChange={(e) =>
-                                            updateRow(r.rid, {
-                                                value: e.target.value,
-                                                revealedValue: null,
-                                            })
-                                        }
-                                        placeholder={
-                                            isStoredAndUntyped(r)
-                                                ? '••••••••  (click Reveal to show, or type to replace)'
-                                                : 'value'
-                                        }
-                                        slotProps={{
-                                            htmlInput: {
-                                                'aria-label': `Value of ${r.key || 'new variable'}`,
-                                            },
-                                            input: {
-                                                disableUnderline: true,
-                                                // Read-only while a freshly-revealed
-                                                // stored value is on screen so an
-                                                // accidental keystroke can't turn a
-                                                // reveal into a silent rewrite.
-                                                readOnly: r.revealedValue !== null,
-                                                sx: {
-                                                    fontFamily: MONO,
-                                                    fontSize: 12.5,
-                                                    color: ATLAS_PALETTE.slate,
-                                                },
-                                                endAdornment: (
-                                                    <InputAdornment position="end">
-                                                        <Tooltip
-                                                            title={
-                                                                r.revealed ||
-                                                                r.revealedValue !== null
-                                                                    ? 'Hide'
-                                                                    : 'Reveal'
-                                                            }
-                                                        >
-                                                            <IconButton
-                                                                size="small"
-                                                                disabled={reveal.isPending}
-                                                                onClick={() => {
-                                                                    if (isStoredAndUntyped(r)) {
-                                                                        if (
-                                                                            r.revealedValue !== null
-                                                                        ) {
-                                                                            clearReveal(r.rid);
-                                                                        } else {
-                                                                            void revealRow(
-                                                                                r.rid,
-                                                                                r.originalKey!
-                                                                            );
-                                                                        }
-                                                                        return;
-                                                                    }
-                                                                    updateRow(r.rid, {
-                                                                        revealed: !r.revealed,
-                                                                    });
-                                                                }}
-                                                                sx={{
-                                                                    color: ATLAS_PALETTE.slate40,
-                                                                }}
-                                                            >
-                                                                {r.revealed ||
-                                                                r.revealedValue !== null ? (
-                                                                    <VisibilityOffOutlined
-                                                                        sx={{ fontSize: 15 }}
-                                                                    />
-                                                                ) : (
-                                                                    <VisibilityOutlined
-                                                                        sx={{ fontSize: 15 }}
-                                                                    />
-                                                                )}
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Copy">
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => {
-                                                                    // Copying used to put the empty
-                                                                    // string on the clipboard for
-                                                                    // every stored row.
-                                                                    const shown =
-                                                                        r.revealedValue ?? r.value;
-                                                                    if (shown !== '') {
-                                                                        void copy(
-                                                                            shown,
-                                                                            r.key || 'value'
-                                                                        );
-                                                                        return;
-                                                                    }
-                                                                    if (!isStoredAndUntyped(r))
-                                                                        return;
+                                        >
+                                            NEW
+                                        </Box>
+                                    )}
+                                    <SspartTextField
+                                        quiet
+                                        mono
+                                        aria-label="Variable name"
+                                        value={r.key}
+                                        onChange={(v) => updateRow(r.rid, { key: v.toUpperCase() })}
+                                        placeholder="MY_KEY"
+                                        error={errors[r.rid]}
+                                    />
+                                </Box>
+                                <SspartTextField
+                                    quiet
+                                    mono
+                                    aria-label={`Value of ${r.key || 'new variable'}`}
+                                    // Read-only while a revealed stored value shows, so a stray key can't replace it.
+                                    readOnly={r.revealedValue !== null}
+                                    type={revealAll || r.revealed || r.revealedValue !== null ? 'text' : 'password'}
+                                    value={r.revealedValue ?? r.value}
+                                    onChange={(value) => updateRow(r.rid, { value, revealedValue: null })}
+                                    placeholder={
+                                        isStoredAndUntyped(r)
+                                            ? '••••••••  (click Reveal to show, or type to replace)'
+                                            : 'value'
+                                    }
+                                    suffix={
+                                        <>
+                                                    <SspartIconButton
+                                                        icon={r.revealed ||
+                                                        r.revealedValue !== null ? 'eyeoff' : 'eye'}
+                                                        label={
+                                                            r.revealed ||
+                                                            r.revealedValue !== null
+                                                                ? 'Hide'
+                                                                : 'Reveal'
+                                                        }
+                                                        size="small"
+                                                        disabled={reveal.isPending}
+                                                        onClick={() => {
+                                                            if (isStoredAndUntyped(r)) {
+                                                                if (
+                                                                    r.revealedValue !== null
+                                                                ) {
+                                                                    clearReveal(r.rid);
+                                                                } else {
                                                                     void revealRow(
                                                                         r.rid,
                                                                         r.originalKey!
-                                                                    ).then((v) => {
-                                                                        if (v !== null) {
-                                                                            void copy(
-                                                                                v,
-                                                                                r.key || 'value'
-                                                                            );
-                                                                        }
-                                                                    });
-                                                                }}
-                                                                sx={{
-                                                                    color: ATLAS_PALETTE.slate40,
-                                                                }}
-                                                            >
-                                                                <ContentCopyRounded
-                                                                    sx={{ fontSize: 14 }}
-                                                                />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                    </InputAdornment>
-                                                ),
-                                            },
-                                        }}
-                                    />
-                                    <Box
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 10,
-                                            fontWeight: 600,
-                                            letterSpacing: '0.04em',
-                                            color: ATLAS_PALETTE.slate60,
-                                            bgcolor: ATLAS_PALETTE.slate06,
-                                            px: 1,
-                                            py: 0.5,
-                                            borderRadius: '4px',
-                                            textAlign: 'center',
-                                            width: 'fit-content',
-                                        }}
-                                    >
-                                        {repo ? 'repo' : 'project'}
-                                    </Box>
-                                    <Tooltip title="Remove">
-                                        <IconButton
-                                            size="small"
-                                            onClick={() => removeRow(r.rid)}
-                                            sx={{ color: ATLAS_PALETTE.slate40 }}
-                                        >
-                                            <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-                                        </IconButton>
-                                    </Tooltip>
+                                                                    );
+                                                                }
+                                                                return;
+                                                            }
+                                                            updateRow(r.rid, {
+                                                                revealed: !r.revealed,
+                                                            });
+                                                        }} />
+                                                    <SspartIconButton
+                                                        icon='copy'
+                                                        label="Copy"
+                                                        size="small"
+                                                        onClick={() => {
+                                                            // Copying used to put the empty
+                                                            // string on the clipboard for
+                                                            // every stored row.
+                                                            const shown =
+                                                                r.revealedValue ?? r.value;
+                                                            if (shown !== '') {
+                                                                void copy(
+                                                                    shown,
+                                                                    r.key || 'value'
+                                                                );
+                                                                return;
+                                                            }
+                                                            if (!isStoredAndUntyped(r))
+                                                                return;
+                                                            void revealRow(
+                                                                r.rid,
+                                                                r.originalKey!
+                                                            ).then((v) => {
+                                                                if (v !== null) {
+                                                                    void copy(
+                                                                        v,
+                                                                        r.key || 'value'
+                                                                    );
+                                                                }
+                                                            });
+                                                        }} />
+                                        </>
+                                    }
+                                />
+                                <Box
+                                    sx={{
+                                        fontFamily: MONO,
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                        letterSpacing: '0.04em',
+                                        color: COLOR.text.secondary,
+                                        bgcolor: COLOR.neutral.bg,
+                                        px: 0.5,
+                                        py: 0.25,
+                                        borderRadius: '4px',
+                                        textAlign: 'center',
+                                        width: 'fit-content',
+                                    }}
+                                >
+                                    {repo ? 'repo' : 'project'}
                                 </Box>
-                            ))
-                        )}
-                    </Box>
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 2,
-                        px: 4,
-                        py: 3,
-                    }}
-                >
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                        onClick={addRow}
-                        disabled={!data}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            borderStyle: 'dashed',
-                            fontSize: 12,
-                        }}
-                    >
-                        Add variable
-                    </Button>
-                    <Typography
-                        sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
-                        {plainCount} key{plainCount === 1 ? '' : 's'}
-                    </Typography>
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 2,
-                        px: 4,
-                        py: 3,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        bgcolor: ATLAS_PALETTE.slate06,
-                    }}
-                >
-                    <Box
-                        sx={{
-                            fontSize: 12,
-                            color: dirtyCount > 0 ? ATLAS_PALETTE.warning : ATLAS_PALETTE.slate60,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1,
-                        }}
-                    >
-                        {dirtyCount > 0 && (
-                            <Box
-                                sx={{
-                                    width: 6,
-                                    height: 6,
-                                    borderRadius: '50%',
-                                    bgcolor: ATLAS_PALETTE.warning,
-                                }}
-                            />
-                        )}
-                        {dirtyCount > 0
-                            ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
-                            : 'no unsaved changes'}
-                    </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                        <Button
-                            onClick={onClose}
-                            sx={{
-                                textTransform: 'none',
-                                color: ATLAS_PALETTE.slate60,
-                            }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => void onSave()}
-                            disabled={
-                                save.isPending ||
-                                hasErrors ||
-                                noWorkspace ||
-                                // Save replaces the whole set: never send it before
-                                // the stored set has loaded, or it would wipe it.
-                                !data ||
-                                dirtyCount === 0
-                            }
-                            startIcon={
-                                save.isPending ? (
-                                    <CircularProgress size={14} color="inherit" />
-                                ) : null
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.success,
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
-                            }}
-                        >
-                            {save.isPending ? 'Saving…' : 'Save secrets'}
-                        </Button>
-                    </Box>
+                                <SspartIconButton icon='trash' label="Remove" size="small" onClick={() => removeRow(r.rid)} />
+                            </Box>
+                        ))
+                    )}
                 </Box>
             </Box>
-        </Dialog>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                    px: 2,
+                    py: 1.5,
+                }}
+            >
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='plus'
+                    onClick={addRow}
+                    disabled={!data}
+                >
+                    Add variable
+                </SspartButton>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
+                    {plainCount}{' '}key{plainCount === 1 ? '' : 's'}
+                </SspartText>
+            </Box>
+        </SspartDialog>
     );
 }

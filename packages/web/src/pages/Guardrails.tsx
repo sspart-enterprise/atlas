@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { GUARDRAIL_CATEGORIES, type GuardrailCategory, type IGuardrailRule } from '@atlas/shared';
 import {
     useGuardrails,
@@ -16,17 +11,21 @@ import {
 } from '../hooks/useGuardrails.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { GuardrailCategoryCard } from './guardrails/GuardrailCategoryCard.js';
 import { GuardrailRightRail } from './guardrails/GuardrailRightRail.js';
 import { GuardrailModal } from './guardrails/GuardrailModal.js';
 import { GuardrailScriptsTab } from './guardrails/GuardrailScriptsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { MOBILE_SHELL } from '../theme/tokens.js';
-
 import { relativeTime } from '../utils/time.js';
 import { PageHeader } from '../components/PageHeader.js';
+
 import { RetryAlert } from '../components/ApiErrorAlert.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 export function Guardrails() {
     useSetPageTitle('Guard-rails');
@@ -137,7 +136,7 @@ export function Guardrails() {
 
     if (isError) {
         return (
-            <Box sx={{ p: 3 }}>
+            <Box sx={{ p: 1.5 }}>
                 <RetryAlert error={error} label="Could not load guard-rails" onRetry={() => void refetch()} />
             </Box>
         );
@@ -145,8 +144,8 @@ export function Guardrails() {
 
     if (isLoading || !data) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -155,7 +154,7 @@ export function Guardrails() {
     const publishedAt = data.published_at;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, pb: 24, position: 'relative' }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, pt: 2 }}>
             <PageHeader
                 icon="shield"
                 title="Guard-rails"
@@ -173,7 +172,7 @@ export function Guardrails() {
                             </Box>{' '}
                             rule routes it to you.
                         </Box>
-                        <Box component="span" sx={{ display: 'block', mt: 1 }}>
+                        <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
                             {GUARDRAIL_CATEGORIES.length} categories · {totalRules} rules
                             {dirtyCount > 0 && ` · ${dirtyCount} dirty`}
                         </Box>
@@ -181,20 +180,24 @@ export function Guardrails() {
                 }
             />
 
-            <Tabs
-                value={tab}
-                onChange={(_, v: 'rules' | 'scripts') => setTab(v)}
-                variant="scrollable"
-                scrollButtons="auto"
+            <Box
                 sx={{
-                    mb: 4,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 },
-                }}
-            >
-                <Tab value="rules" label={`Rules  ${totalRules}`} />
-                <Tab value="scripts" label={`Scripts  ${scripts.length}`} />
-            </Tabs>
+                    mb: 2
+                }}>
+                <SspartTabs
+                    label='Guard-rail sections'
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'rules',
+                        label: 'Rules',
+                        count: totalRules
+                    }, {
+                        value: 'scripts',
+                        label: 'Scripts',
+                        count: scripts.length
+                    }]} />
+            </Box>
 
             {tab === 'rules' && (
                 <>
@@ -206,7 +209,7 @@ export function Guardrails() {
                                 xs: 'minmax(0, 1fr)',
                                 md: 'minmax(0, 1fr) 280px',
                             },
-                            gap: { xs: 4, md: 5 },
+                            gap: { xs: 2, md: 2.5 },
                             alignItems: 'flex-start',
                         }}
                     >
@@ -229,61 +232,53 @@ export function Guardrails() {
                     {/* Sticky bottom action bar */}
                     <Box
                         sx={{
-                            position: 'fixed',
-                            // Sidenav is hidden below md (drawer); inline 240px above md.
-                            left: { xs: 0, md: 240 },
-                            right: 0,
+                            position: 'sticky',
+                            mt: 3,
+                            mx: { xs: -1.5, md: -4 },
                             bottom: {
-                                xs: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
+                                // Measured from main's bottom padding, which already clears the phone's tab bar with room to spare.
+                                xs: `${MOBILE_SHELL.bottomNavHeight - MOBILE_SHELL.fabBottomOffset}px`,
                                 md: 0,
                             },
-                            bgcolor: ATLAS_PALETTE.white,
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            px: { xs: 3, md: 8 },
-                            py: 3,
+                            bgcolor: COLOR.bg.elevated,
+                            borderTop: `1px solid ${COLOR.border.base}`,
+                            px: { xs: 1.5, md: 4 },
+                            py: 1.5,
                             display: 'flex',
                             flexDirection: { xs: 'column', md: 'row' },
                             alignItems: { xs: 'stretch', md: 'center' },
                             justifyContent: 'space-between',
-                            gap: { xs: 2, md: 4 },
+                            gap: { xs: 1, md: 2 },
                             zIndex: 10,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {dirtyCount > 0
                                 ? `${dirtyCount} rule${dirtyCount === 1 ? '' : 's'} changed this session`
                                 : 'No unsaved changes'}
                             {publishedAt && ` · Saved ${relativeTime(publishedAt)} by Owner`}
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
                                 display: 'flex',
-                                gap: 2,
+                                gap: 1,
                                 justifyContent: { xs: 'flex-end', md: 'flex-start' },
                             }}
                         >
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => void handleDiscard()}
                                 disabled={dirtyCount === 0 || saveAll.isPending || discarding}
-                                sx={{ textTransform: 'none' }}
                             >
                                 Discard
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
+                            </SspartButton>
+                            <SspartButton
                                 onClick={() => void handleSaveAll()}
                                 disabled={saveAll.isPending}
-                                startIcon={
-                                    saveAll.isPending ? (
-                                        <CircularProgress size={14} color="inherit" />
-                                    ) : undefined
-                                }
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                loading={saveAll.isPending}>
                                 {saveAll.isPending ? 'Saving…' : 'Save Guard-rails'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 </>

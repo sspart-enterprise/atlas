@@ -1,21 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Divider from '@mui/material/Divider';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import VisibilityOffRounded from '@mui/icons-material/VisibilityOffRounded';
-import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -23,14 +9,23 @@ import { useToast } from '../hooks/useToast.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { TerminalXterm } from '../components/TerminalXterm.js';
 import { PaneChrome } from '../components/PaneChrome.js';
-import { StartSessionDialog } from '../components/StartSessionDialog.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     LayoutPickerMenu,
     LAYOUT_PANE_COUNT,
     type LayoutKind,
 } from '../components/LayoutPickerMenu.js';
-import { ATLAS_PALETTE, VISUALLY_HIDDEN } from '../theme/tokens.js';
+import { VISUALLY_HIDDEN } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { keyActivate } from '../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
+
+const StartSessionDialog = lazyNamed(() => import('../components/StartSessionDialog.js'), 'StartSessionDialog');
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -238,14 +233,23 @@ export function TerminalLayout() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                             fontSize: 13,
                         }}
                     >
                         Session not found — it may have been deleted.{' '}
-                        <Button size="small" onClick={() => setPane(idx, null)} sx={{ ml: 1 }}>
-                            Clear
-                        </Button>
+                        <Box
+                            sx={{
+                                ml: 0.5
+                            }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                size="small"
+                                onClick={() => setPane(idx, null)}>
+                                Clear
+                            </SspartButton>
+                        </Box>
                     </Box>
                 </Box>
             );
@@ -269,9 +273,9 @@ export function TerminalLayout() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: ATLAS_PALETTE.slate60,
+                                color: COLOR.text.secondary,
                                 fontSize: 13,
-                                px: 2,
+                                px: 1,
                                 textAlign: 'center',
                             }}
                         >
@@ -283,7 +287,7 @@ export function TerminalLayout() {
         );
     }
 
-    const handleStyle = { background: ATLAS_PALETTE.slate12 };
+    const handleStyle = { background: COLOR.neutral.bg };
 
     function renderTree(kind: LayoutKind) {
         switch (kind) {
@@ -433,44 +437,44 @@ export function TerminalLayout() {
             sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                height: 'calc(100vh - 64px)',
-                background: ATLAS_PALETTE.pageBg,
+                height: '100%',
+                background: COLOR.bg.surface,
                 overflow: 'hidden',
             }}
         >
-            <Typography component="h1" sx={VISUALLY_HIDDEN}>
+            <SspartText as='h1' sx={VISUALLY_HIDDEN}>
                 Terminal workspace
-            </Typography>
+            </SspartText>
             {/* Toolbar */}
             {!hideChrome && (
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        px: 2,
+                        gap: 0.75,
+                        px: 1,
                         height: 44,
                         flexShrink: 0,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate12}`,
-                        background: ATLAS_PALETTE.surfaceRaised,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                     }}
                 >
-                    <Tooltip title="Back to sessions">
-                        <IconButton size="small" onClick={() => navigate('/terminal')}>
-                            <ArrowBackRounded fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton
+                        icon='arrow-left'
+                        label="Back to sessions"
+                        size="small"
+                        onClick={() => navigate('/terminal')} />
                     <LayoutPickerMenu value={state.kind} onChange={changeKind} />
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {state.panes.filter((p) => p.sessionId).length} / {state.panes.length}{' '}
                         attached
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ flex: 1 }} />
-                    <Tooltip title="Hide chrome (more terminal area)">
-                        <IconButton size="small" onClick={() => setHideChrome(true)}>
-                            <VisibilityOffRounded fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton
+                        icon='eyeoff'
+                        label="Hide chrome (more terminal area)"
+                        size="small"
+                        onClick={() => setHideChrome(true)} />
                 </Box>
             )}
             {hideChrome && (
@@ -483,32 +487,34 @@ export function TerminalLayout() {
                         top: 64,
                         right: 16,
                         zIndex: 20,
-                        background: ATLAS_PALETTE.surfaceRaised,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '6px',
                         cursor: 'pointer',
-                        p: 0.5,
+                        p: 0.25,
                         opacity: 0.7,
                         '&:hover': { opacity: 1 },
                     }}
                 >
-                    <VisibilityRounded fontSize="small" />
+                    <SspartIcon name='eye' size={20} />
                 </Box>
             )}
 
             <Box sx={{ flex: 1, minHeight: 0 }}>{renderTree(state.kind)}</Box>
 
-            <StartSessionDialog
-                open={newDialogPaneIdx !== null}
-                onClose={() => setNewDialogPaneIdx(null)}
-                onCreated={(created) => {
-                    // The dialog is only open (and can only create) while a pane index is set.
-                    /* v8 ignore else */
-                    if (newDialogPaneIdx !== null) setPane(newDialogPaneIdx, created.id);
-                    setNewDialogPaneIdx(null);
-                    toast.show({ message: `Session "${created.title}" attached to pane` });
-                }}
-            />
+            {newDialogPaneIdx !== null && (
+                <Suspense fallback={null}>
+                    <StartSessionDialog
+                        open
+                        onClose={() => setNewDialogPaneIdx(null)}
+                        onCreated={(created) => {
+                            setPane(newDialogPaneIdx, created.id);
+                            setNewDialogPaneIdx(null);
+                            toast.show({ message: `Session "${created.title}" attached to pane` });
+                        }}
+                    />
+                </Suspense>
+            )}
         </Box>
     );
 }
@@ -520,7 +526,7 @@ const paneShellSx = {
     width: '100%',
     minWidth: 0,
     minHeight: 0,
-    background: ATLAS_PALETTE.pageBg,
+    background: COLOR.bg.surface,
     overflow: 'hidden',
 } as const;
 
@@ -544,135 +550,50 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: `1px dashed ${ATLAS_PALETTE.slate12}`,
+                border: `1px dashed ${COLOR.border.base}`,
             }}
         >
-            <Box sx={{ textAlign: 'center', maxWidth: 320, px: 2 }}>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
-                    Empty pane — connect a session
-                </Typography>
-                <Button
-                    variant="contained"
-                    size="small"
-                    onClick={(e) => setAnchor(e.currentTarget)}
+            <Box sx={{ textAlign: 'center', maxWidth: 320, px: 1 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        textTransform: 'none',
-                        background: ATLAS_PALETTE.green,
-                        '&:hover': { background: ATLAS_PALETTE.greenDark },
-                    }}
-                >
+                        mb: 1
+                    }}>
+                    Empty pane — connect a session
+                </SspartText>
+                <SspartButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
                     Connect ▾
-                </Button>
-                <Menu
+                </SspartButton>
+                <SspartMenu
+                    align="left"
                     anchorEl={anchor}
-                    open={Boolean(anchor)}
                     onClose={close}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                minWidth: 280,
-                                maxHeight: 400,
-                                borderRadius: '10px',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            },
-                        },
-                    }}
-                >
-                    <MenuItem
-                        onClick={() => {
-                            close();
-                            onNew();
-                        }}
-                    >
-                        <ListItemIcon>
-                            <AddRounded fontSize="small" />
-                        </ListItemIcon>
-                        <ListItemText>Start new session…</ListItemText>
-                    </MenuItem>
-                    <Divider />
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                            px: 2,
-                            py: 0.5,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
-                        }}
-                    >
-                        Attach to existing
-                    </Typography>
-                    {attachable.length === 0 ? (
-                        <MenuItem disabled>
-                            <ListItemText primary="No live sessions" secondary="Start one above" />
-                        </MenuItem>
-                    ) : (
-                        attachable.map((s) => {
-                            const taken = attachedSet.has(s.id);
-                            const CliIcon = cliIcon(s.cli);
-                            return (
-                                <MenuItem
-                                    key={s.id}
-                                    disabled={taken}
-                                    onClick={() => {
-                                        close();
-                                        onAttach(s.id);
-                                    }}
-                                >
-                                    <ListItemIcon>
-                                        <CliIcon fontSize="small" />
-                                    </ListItemIcon>
-                                    <ListItemText
-                                        primary={
-                                            <Fragment>
-                                                {s.title}
-                                                {taken ? (
-                                                    <Typography
-                                                        component="span"
-                                                        sx={{
-                                                            ml: 1,
-                                                            fontSize: 11,
-                                                            color: ATLAS_PALETTE.slate40,
-                                                        }}
-                                                    >
-                                                        (in another pane)
-                                                    </Typography>
-                                                ) : null}
-                                            </Fragment>
-                                        }
-                                        secondary={`${s.cli} · ${s.status} · ${s.worktree_branch ?? 'no branch'}`}
-                                        slotProps={{
-                                            primary: { sx: { fontSize: 13 } },
-                                            secondary: { sx: { fontSize: 11 } },
-                                        }}
-                                    />
-                                    <Box
-                                        sx={{
-                                            width: 6,
-                                            height: 6,
-                                            borderRadius: '50%',
-                                            ml: 1,
-                                            background:
-                                                s.status === 'active'
-                                                    ? ATLAS_PALETTE.success
-                                                    : ATLAS_PALETTE.warning,
-                                        }}
-                                    />
-                                </MenuItem>
-                            );
-                        })
-                    )}
-                    <Divider />
-                    <MenuItem onClick={close}>
-                        <ListItemIcon>
-                            <LinkRounded fontSize="small" />
-                        </ListItemIcon>
-                        <ListItemText
-                            primary="Cancel"
-                            slotProps={{ primary: { sx: { fontSize: 13 } } }}
-                        />
-                    </MenuItem>
-                </Menu>
+                    items={[
+                        { label: 'Start new session…', icon: 'plus', onClick: onNew },
+                        ...(attachable.length === 0
+                            ? [
+                                  {
+                                      label: 'No live sessions',
+                                      description: 'Start one above',
+                                      heading: 'Attach to existing',
+                                      divider: true,
+                                      disabled: true,
+                                  },
+                              ]
+                            : attachable.map((s, i) => {
+                                  const taken = attachedSet.has(s.id);
+                                  return {
+                                      label: taken ? `${s.title} (in another pane)` : s.title,
+                                      description: `${s.cli} · ${s.status} · ${s.worktree_branch ?? 'no branch'}`,
+                                      icon: cliIcon(s.cli),
+                                      disabled: taken,
+                                      onClick: () => onAttach(s.id),
+                                      ...(i === 0 && { heading: 'Attach to existing', divider: true }),
+                                  };
+                              })),
+                    ]}
+                />
             </Box>
         </Box>
     );

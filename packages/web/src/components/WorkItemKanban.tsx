@@ -1,8 +1,5 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
 import {
     ISSUE_STATUSES,
     STATUS_LABELS,
@@ -15,8 +12,11 @@ import { LiveDot } from './LiveDot.js';
 import { AgentChip } from './AgentChip.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE, STATUS_PALETTE } from '../theme/tokens.js';
+import { STATUS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export interface KanbanItem {
     id: string;
@@ -59,10 +59,10 @@ function ColumnHeader({ status, count }: { status: IssueStatus; count: number })
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.5,
-                py: 1,
-                px: 1.5,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                gap: 0.75,
+                py: 0.5,
+                px: 0.75,
+                borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
             {/* Single mid-tone `.dot` colour — the previous pastel-bg +
@@ -75,31 +75,23 @@ function ColumnHeader({ status, count }: { status: IssueStatus; count: number })
                     height: 8,
                     borderRadius: '9999px',
                     /* v8 ignore next -- every IssueStatus in COLUMN_ORDER has a STATUS_PALETTE entry with a dot; defensive fallback only */
-                    background: cfg?.dot ?? ATLAS_PALETTE.slate40,
+                    background: cfg?.dot ?? COLOR.neutral.mark,
                     flexShrink: 0,
                 }}
             />
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    flex: 1,
-                }}
-            >
+                    flex: 1
+                }}>
                 {STATUS_LABELS[status]}
-            </Typography>
-            <Typography
-                sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 11,
-                    color: ATLAS_PALETTE.slate40,
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' mono as='p'>
                 {count}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }
@@ -124,7 +116,7 @@ function Card({
     const assignee = item.assignee_agent_id ? agentsById.get(item.assignee_agent_id) : null;
     // ButtonBase: a card opens from the keyboard (Tab, Enter/Space) too.
     return (
-        <ButtonBase
+        <SspartPressable
             component="div"
             disableRipple
             draggable={draggable}
@@ -136,12 +128,12 @@ function Card({
                 display: 'block',
                 width: '100%',
                 textAlign: 'left',
-                '&.Mui-focusVisible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}` },
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}` },
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '10px',
-                p: 2,
-                mb: 1.5,
+                p: 1,
+                mb: 0.75,
                 cursor: draggable ? 'grab' : 'pointer',
                 transition: 'box-shadow 120ms ease, transform 120ms ease',
                 '&:hover': {
@@ -156,39 +148,30 @@ function Card({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 1,
-                    mb: 2,
+                    gap: 0.5,
+                    mb: 1,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <KindIcon kind={item.kind} size={14} />
-                    <Typography
-                        sx={{
-                            fontFamily: '"JetBrains Mono", monospace',
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {item.shortId}
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {item.status === 'in_progress' && <LiveDot />}
             </Box>
-            <Typography
+            <SspartText
+                variant='body3'
+                weight={500}
                 sx={{
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
-                    lineHeight: 1.4,
-                    fontWeight: 500,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
                     overflow: 'hidden',
-                    mb: 2,
-                }}
-            >
+                    mb: 1
+                }}>
                 {item.title}
-            </Typography>
+            </SspartText>
             {/* `minWidth: 0` lets AgentChip's inline-flex shrink below its
                 intrinsic content size, which is what activates the ellipsis
                 on long names like "PO Reviewer · Product Owner – Reviewer".
@@ -207,7 +190,7 @@ function Card({
                     <AgentChip agent={{ name: ownerName, accent_color: ownerAccent }} size="sm" />
                 )}
             </Box>
-        </ButtonBase>
+        </SspartPressable>
     );
 }
 
@@ -288,9 +271,9 @@ export function WorkItemKanban({
                     xs: `repeat(${COLUMN_ORDER.length}, minmax(200px, 1fr))`,
                     md: `repeat(${COLUMN_ORDER.length}, minmax(220px, 1fr))`,
                 },
-                gap: 2,
+                gap: 1,
                 overflowX: 'auto',
-                pb: 2,
+                pb: 1,
             }}
         >
             {COLUMN_ORDER.map((status) => {
@@ -307,9 +290,9 @@ export function WorkItemKanban({
                         sx={{
                             display: 'flex',
                             flexDirection: 'column',
-                            background: isOver ? ATLAS_PALETTE.cloud : ATLAS_PALETTE.slate06,
+                            background: isOver ? COLOR.neutral.bg : COLOR.neutral.bg,
                             border: isOver
-                                ? `1px dashed ${ATLAS_PALETTE.brandBlue}`
+                                ? `1px dashed ${COLOR.brand.mark}`
                                 : `1px solid transparent`,
                             borderRadius: '12px',
                             minHeight: 200,
@@ -317,7 +300,7 @@ export function WorkItemKanban({
                         }}
                     >
                         <ColumnHeader status={status} count={list.length} />
-                        <Box sx={{ p: 1.5, flex: 1 }}>
+                        <Box sx={{ p: 0.75, flex: 1 }}>
                             {list.slice(0, cap).map((item) => (
                                 <Box
                                     key={item.id}
@@ -338,28 +321,29 @@ export function WorkItemKanban({
                                 </Box>
                             ))}
                             {hidden > 0 && (
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
                                     size="small"
                                     fullWidth
                                     onClick={() =>
                                         setShown((m) => ({ ...m, [status]: cap + COLUMN_PAGE * 2 }))
-                                    }
-                                >
+                                    }>
                                     Show {Math.min(hidden, COLUMN_PAGE * 2)} more · {hidden} hidden
-                                </Button>
+                                </SspartButton>
                             )}
                             {list.length === 0 && (
-                                <Typography
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    align='center'
+                                    as='p'
                                     sx={{
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate40,
                                         fontStyle: 'italic',
-                                        textAlign: 'center',
-                                        mt: 2,
-                                    }}
-                                >
+                                        mt: 1
+                                    }}>
                                     {isMobile ? 'No items' : 'Drop here'}
-                                </Typography>
+                                </SspartText>
                             )}
                             {status === 'done' && doneFooter}
                         </Box>

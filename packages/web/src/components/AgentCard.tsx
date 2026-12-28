@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import type { IAgent, IAgentRun } from '@atlas/shared';
 import type { QualificationVerdict } from '../api/types.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 
 /** Short enough for a chip; the tooltip carries the sentence. */
 const QUALIFICATION_CHIP: Record<QualificationVerdict, string> = {
@@ -39,6 +37,13 @@ import {
 import { formatCostUsd } from '../utils/formatCost.js';
 import { LiveDot } from './LiveDot.js';
 import { keyActivate } from '../utils/keyActivate.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -124,12 +129,12 @@ export function AgentCard({
             onClick={handleCardClick}
             sx={{
                 position: 'relative',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                outline: focused ? `2px solid ${ATLAS_PALETTE.brandBlue}` : 'none',
+                background: COLOR.bg.elevated,
+                border: `1px solid ${focused ? COLOR.brand.mark : COLOR.border.base}`,
+                outline: focused ? `2px solid ${COLOR.brand.mark}` : 'none',
                 outlineOffset: focused ? '-2px' : 0,
                 borderRadius: '12px',
-                p: 3,
+                p: 1.5,
                 cursor: 'pointer',
                 transition: 'box-shadow 150ms ease, transform 150ms ease, border-color 150ms ease',
                 display: 'flex',
@@ -144,15 +149,15 @@ export function AgentCard({
                 '&:hover': {
                     boxShadow: '0 4px 12px rgba(0,0,14,.08)',
                     transform: 'translateY(-1px)',
-                    borderColor: focused ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate12,
+                    borderColor: focused ? COLOR.brand.mark : COLOR.border.base,
                 },
                 '&:focus-visible': {
-                    outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                    outline: `2px solid ${COLOR.brand.mark}`,
                     outlineOffset: '-2px',
                 },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
                 <Box
                     sx={{
                         width: 36,
@@ -166,54 +171,43 @@ export function AgentCard({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 20, color: agent.accent_color }}
-                    >
-                        {view.glyph}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(view.glyph)}
+                        size={20}
+                        style={{
+                            color: agent.accent_color
+                        }} />
                 </Box>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Typography
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <SspartText
+                            variant='h6'
+                            truncate
+                            as='p'
                             title={agent.name}
-                            {...keyActivate(onClick, 'link')}
-                            sx={{
-                                fontSize: 15,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                lineHeight: 1.25,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
+                            {...keyActivate(onClick, 'link')}>
                             {agent.name}
-                        </Typography>
+                        </SspartText>
                         {upgradeAvailable && (
-                            <Tooltip title="Marketplace upgrade available" arrow>
+                            <SspartTooltip title="Marketplace upgrade available">
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        bgcolor: ATLAS_PALETTE.warnSoft,
-                                        color: ATLAS_PALETTE.warnFg,
+                                        bgcolor: COLOR.warning.bg,
+                                        color: COLOR.warning.text,
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     Upgrade
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                         {/* What this agent's own tests say. It is here because
                             "which of my 24 agents is unproven" was otherwise a
@@ -226,73 +220,77 @@ export function AgentCard({
                             the Owner's (favourites, then category, then name)
                             and stays that way. */}
                         {qualification && qualification !== 'qualified' && (
-                            <Tooltip title={QUALIFICATION_HINT[qualification]} arrow>
+                            <SspartTooltip title={QUALIFICATION_HINT[qualification]}>
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
+
                                         bgcolor:
                                             qualification === 'failing'
-                                                ? ATLAS_PALETTE.dangerSoft
-                                                : ATLAS_PALETTE.slate06,
+                                                ? COLOR.error.bg
+                                                : COLOR.neutral.bg,
+
                                         color:
                                             qualification === 'failing'
-                                                ? ATLAS_PALETTE.red
-                                                : ATLAS_PALETTE.slate60,
+                                                ? COLOR.error.fg
+                                                : COLOR.text.secondary,
+
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     {QUALIFICATION_CHIP[qualification]}
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                         {cliWarning && (
-                            <Tooltip title={cliWarning} arrow>
+                            <SspartTooltip title={cliWarning}>
                                 <Box
                                     sx={{
                                         flexShrink: 0,
-                                        px: 1,
+                                        px: 0.5,
                                         height: 18,
                                         borderRadius: '9px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        bgcolor: ATLAS_PALETTE.warnSoft,
-                                        color: ATLAS_PALETTE.warnFg,
+                                        bgcolor: COLOR.warning.bg,
+                                        color: COLOR.warning.text,
                                         fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.04em',
-                                        textTransform: 'uppercase',
+                                        fontWeight: 600
                                     }}
                                 >
                                     CLI missing
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                     </Box>
-                    <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: '2px' }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mt: '2px'
+                        }}>
                         {agentSubtitle(agent)}
-                    </Typography>
+                    </SspartText>
                 </Box>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                     {onToggleFavorite ? (
-                        <Tooltip
-                            title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
-                            arrow
-                        >
+                        <SspartTooltip
+                            title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}>
                             <Box
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     onToggleFavorite();
                                 }}
                                 {...keyActivate(onToggleFavorite)}
+                                aria-label={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
                                 aria-pressed={isFavorite}
                                 sx={{
                                     width: 28,
@@ -302,29 +300,19 @@ export function AgentCard({
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     cursor: 'pointer',
-                                    color: isFavorite ? ATLAS_PALETTE.gold : ATLAS_PALETTE.slate40,
+                                    color: isFavorite ? COLOR.warning.fg : COLOR.text.secondary,
                                     transition: 'color 150ms ease, background 150ms ease',
                                     '&:hover': {
-                                        background: ATLAS_PALETTE.slate08,
+                                        background: COLOR.neutral.bg,
                                         color: isFavorite
-                                            ? ATLAS_PALETTE.gold
-                                            : ATLAS_PALETTE.slate60,
+                                            ? COLOR.warning.fg
+                                            : COLOR.text.secondary,
                                     },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{
-                                        fontSize: 18,
-                                        fontVariationSettings: isFavorite ? '"FILL" 1' : '"FILL" 0',
-                                    }}
-                                >
-                                    star
-                                </Box>
+                                <SspartIcon name='star' size={18} />
                             </Box>
-                        </Tooltip>
+                        </SspartTooltip>
                     ) : null}
                     {menuActions ? (
                         <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} name={agent.name} />
@@ -332,20 +320,19 @@ export function AgentCard({
                 </Box>
             </Box>
 
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12.5,
-                    color: ATLAS_PALETTE.slate70,
-                    lineHeight: 1.55,
-                    mb: 2.5,
+                    mb: 1.25,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                }}
-            >
+                    overflow: 'hidden'
+                }}>
                 {view.description}
-            </Typography>
+            </SspartText>
 
             <Box
                 sx={{
@@ -355,13 +342,13 @@ export function AgentCard({
                     // (content-based) for grid items, so a long Model name
                     // would push the whole card wider than its column.
                     gridTemplateColumns: 'auto minmax(0, 1fr)',
-                    columnGap: 1.5,
+                    columnGap: 0.75,
                     rowGap: '4px',
                     p: '10px 12px',
                     minWidth: 0,
-                    background: ATLAS_PALETTE.slate08,
+                    background: COLOR.neutral.bg,
                     borderRadius: '8px',
-                    mb: 2.5,
+                    mb: 1.25,
                 }}
             >
                 {[
@@ -370,38 +357,35 @@ export function AgentCard({
                     ['Effort', agent.effort],
                 ].map(([k, v]) => (
                     <Box key={k} sx={{ display: 'contents' }}>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={500}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate60,
-                                lineHeight: '18px',
-                            }}
-                        >
+                                lineHeight: '18px'
+                            }}>
                             {k}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                fontSize: 11.5,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
-                                lineHeight: '18px',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                lineHeight: '18px'
+                            }}>
                             {v}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 'auto' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 'auto' }}>
                 {/* gap=1.5 (12px) clears the LiveDot ripple's ~7px overshoot
                     at peak scale (2.6x of the 9px dot) so the expanding ring
                     never visually collides with the "Running" label. */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {statusLabel === 'Running' ? (
                         <LiveDot size={9} hex={statusColor} label={statusLabel} />
                     ) : (
@@ -414,26 +398,32 @@ export function AgentCard({
                             }}
                         />
                     )}
-                    <Typography sx={{ fontSize: 12, fontWeight: 500, color: agentStatusTextColor(statusLabel) }}>
+                    <SspartText
+                        variant='caption'
+                        weight={500}
+                        as='p'
+                        sx={{
+                            color: agentStatusTextColor(statusLabel)
+                        }}>
                         {statusLabel}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     queue {queueDepth}
-                </Typography>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40 }}>·</Typography>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>·</SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     {lastRunLabel}
-                </Typography>
+                </SspartText>
                 {stats.totalCostThisMonthUsd != null && (
                     <>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40 }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             ·
-                        </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             {formatCostUsd(stats.totalCostThisMonthUsd)} (
                             {new Date().toLocaleString('default', { month: 'short' })})
-                        </Typography>
+                        </SspartText>
                     </>
                 )}
             </Box>

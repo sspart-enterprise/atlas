@@ -1,7 +1,6 @@
 import type { IAgent, IAgentRun, AgentCategory } from '@atlas/shared';
 import { SDLC_ROLE_LABELS } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { iconOr } from '../../theme/icons.js';
+import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
 
 export interface AgentView {
@@ -105,9 +104,7 @@ export function getAgentView(agent: AgentSummary & { prompt_md?: string }): Agen
             .map((l) => l.trim())
             .find((l) => l.length > 0 && !l.startsWith('#') && !l.startsWith('```')) ??
         'Custom agent.';
-    // A stored glyph the icon-font subset doesn't carry falls back to the
-    // seed/category glyph rather than rendering as text.
-    const glyph = iconOr(agent.glyph?.trim(), seed?.glyph ?? CATEGORY_GLYPH[agent.category]);
+    const glyph = agent.glyph?.trim() || (seed?.glyph ?? CATEGORY_GLYPH[agent.category]);
     const description = agent.description?.trim()
         ? agent.description
         : (seed?.description ?? fallbackDescription);
@@ -228,19 +225,17 @@ export function getRuntimeStats(runs: readonly IAgentRun[] | undefined): AgentRu
     };
 }
 
-// Mercury collapses brand-hue slots (`green`, `gold`) to neutral accent, so
-// the live-state indicator uses the functional success/warning/error slots.
 export function agentStatusColor(label: AgentStatusLabel): string {
-    if (label === 'Paused') return ATLAS_PALETTE.slate60;
-    if (label === 'Failed') return ATLAS_PALETTE.error;
-    if (label === 'Queued') return ATLAS_PALETTE.warning;
-    return ATLAS_PALETTE.success;
+    if (label === 'Paused') return COLOR.text.secondary;
+    if (label === 'Failed') return COLOR.error.fg;
+    if (label === 'Queued') return COLOR.warning.fg;
+    return COLOR.success.fg;
 }
 
 /** The label's text colour: the dot hues for success and warning are under 4.5:1 as text (WCAG 1.4.3). */
 export function agentStatusTextColor(label: AgentStatusLabel): string {
-    if (label === 'Queued') return ATLAS_PALETTE.warnFg;
-    if (label === 'Running' || label === 'Idle') return ATLAS_PALETTE.successFg;
+    if (label === 'Queued') return COLOR.warning.text;
+    if (label === 'Running' || label === 'Idle') return COLOR.success.text;
     return agentStatusColor(label);
 }
 

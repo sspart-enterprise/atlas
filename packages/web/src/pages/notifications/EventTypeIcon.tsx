@@ -1,5 +1,8 @@
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
 
 interface IconMeta {
     icon: string;
@@ -11,15 +14,15 @@ interface IconMeta {
 const DEFAULT: IconMeta = {
     icon: 'notifications',
     label: 'Notification',
-    color: ATLAS_PALETTE.slate60,
-    bg: ATLAS_PALETTE.slate08,
+    color: COLOR.text.secondary,
+    bg: COLOR.neutral.bg,
 };
 
 // Soft fills from the theme so the chips flip with dark mode.
-const ok = { color: ATLAS_PALETTE.success, bg: ATLAS_PALETTE.successSoft };
-const bad = { color: ATLAS_PALETTE.error, bg: ATLAS_PALETTE.dangerSoft };
-const warn = { color: ATLAS_PALETTE.gold, bg: ATLAS_PALETTE.warnSoft };
-const info = { color: ATLAS_PALETTE.brandBlue, bg: ATLAS_PALETTE.accentSoft };
+const ok = { color: COLOR.success.fg, bg: COLOR.success.bg };
+const bad = { color: COLOR.error.fg, bg: COLOR.error.bg };
+const warn = { color: COLOR.warning.fg, bg: COLOR.warning.bg };
+const info = { color: COLOR.brand.fg, bg: COLOR.brand.bg };
 
 // One entry per event_type the API produces (grep `event_type:` / `eventType:`
 // in packages/api/src/services). `agent_completed` is no longer produced but
@@ -47,12 +50,10 @@ const EVENT_META: Record<string, IconMeta> = {
 };
 
 export function getEventMeta(eventType: string): IconMeta {
-    return (
-        EVENT_META[eventType] ?? {
-            ...DEFAULT,
-            label: eventType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        }
-    );
+    return (EVENT_META[eventType] ?? {
+        ...DEFAULT,
+        label: eventType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    });
 }
 
 interface Props {
@@ -75,14 +76,12 @@ export function EventTypeIcon({ eventType, size = 28 }: Props) {
                 flexShrink: 0,
             }}
         >
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: size * 0.6, color: meta.color }}
-            >
-                {meta.icon}
-            </Box>
+            <SspartIcon
+                name={iconFor(meta.icon)}
+                size={size * 0.6}
+                style={{
+                    color: meta.color
+                }} />
         </Box>
     );
 }

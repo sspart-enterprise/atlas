@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import LinearProgress from '@mui/material/LinearProgress';
-import Link from '@mui/material/Link';
-import Switch from '@mui/material/Switch';
-import Typography from '@mui/material/Typography';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { FixHint } from '../../components/FixHint.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { TRIGGER_LABEL, agentLabel } from '../workflows/labels.js';
 import { PriorityChip } from '../../components/PriorityChip.js';
 import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSwitch } from '@sspart/ui/inputs';
+import { SspartProgress } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -57,24 +58,26 @@ function stepName(run: IWorkflowRunSummary, agentsById: Map<string, AgentSummary
 function TaskRef({ id, title }: { id: string | null; title: string | null }) {
     if (!id) {
         return (
-            <Typography sx={{ flex: 1, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                Project run
-            </Typography>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    flex: 1
+                }}>Project run
+                                            </SspartText>
         );
     }
     return (
-        <Link
-            component={RouterLink}
+        <TextLink
             to={itemPath('task', id)}
             underline="hover"
-            sx={{ display: 'flex', gap: 1.5, minWidth: 0, flex: 1, color: ATLAS_PALETTE.slate }}
-        >
+            sx={{ display: 'flex', gap: 0.75, minWidth: 0, flex: 1, color: COLOR.text.primary }}>
             <Box
                 component="span"
                 sx={{
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                    fontFamily: font.mono,
                     fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                     flexShrink: 0,
                 }}
             >
@@ -91,20 +94,17 @@ function TaskRef({ id, title }: { id: string | null; title: string | null }) {
             >
                 {title}
             </Box>
-        </Link>
+        </TextLink>
     );
 }
 
 function RunLink({ run }: { run: IWorkflowRunSummary }) {
     return (
-        <Link
-            component={RouterLink}
+        <TextLink
             to={`/workflows/${run.workflow_id}/runs/${run.id}`}
             underline="hover"
-            sx={{ fontSize: 12, flexShrink: 0 }}
-        >
-            Open run
-        </Link>
+            sx={{ fontSize: 12, flexShrink: 0 }}>Open run
+                    </TextLink>
     );
 }
 
@@ -116,9 +116,9 @@ function Row({ children }: { children: ReactNode }) {
                 display: 'flex',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: 2,
-                py: 1.5,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                gap: 1,
+                py: 0.75,
+                borderTop: `1px solid ${COLOR.border.base}`,
             }}
         >
             {children}
@@ -138,12 +138,12 @@ function Section({
     if (count === 0) return null;
     return (
         <Box>
-            <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <SspartText variant='caption' tone='secondary'>
                 {label}{' '}
-                <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                <Box component="span" sx={{ fontFamily: font.mono }}>
                     {count}
                 </Box>
-            </Typography>
+            </SspartText>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                 {children}
             </Box>
@@ -181,70 +181,56 @@ export function WorkflowQueueCard({
             component="section"
             aria-label={wf.name}
             sx={{
-                p: 4,
+                p: 2,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 3,
+                gap: 1.5,
                 minWidth: 0,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${wf.id}`}
                         underline="hover"
-                        sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                    >
+                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
                         {wf.name}
-                    </Link>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    </TextLink>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {projectName} · {trigger}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            color: active ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate60,
-                        }}
-                    >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
+                    <SspartText variant='caption' tone={active ? 'success' : 'secondary'} as='p'>
                         {active ? 'Active' : 'Paused'}
-                    </Typography>
+                    </SspartText>
                     {onToggleActive && (
-                        <Switch
-                            size="small"
+                        <SspartSwitch
+                            size='small'
+                            label={`${wf.name} active`}
+                            hideLabel
                             checked={active}
-                            onChange={(e) => onToggleActive(e.target.checked)}
-                            slotProps={{ input: { 'aria-label': `${wf.name} active` } }}
-                        />
+                            onChange={onToggleActive} />
                     )}
                 </Box>
             </Box>
 
             <Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Running
-                    </Typography>
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate,
-                        }}
-                    >
+                    </SspartText>
+                    <SspartText variant='caption' mono as='p'>
                         {running.length} / {wf.max_parallel_runs}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <LinearProgress
-                    variant="determinate"
+                <SspartProgress
+                    label={`${wf.name} running slots`}
+                    hideLabel
                     value={Math.min(100, (running.length / wf.max_parallel_runs) * 100)}
-                    aria-label={`${wf.name} running slots`}
-                    sx={{ height: 6, borderRadius: 3, bgcolor: ATLAS_PALETTE.slate06 }}
                 />
             </Box>
 
@@ -256,11 +242,11 @@ export function WorkflowQueueCard({
                             component="span"
                             sx={{
                                 fontSize: 11.5,
-                                px: 1.5,
-                                py: 0.25,
+                                px: 0.75,
+                                py: 0.125,
                                 borderRadius: '6px',
-                                background: ATLAS_PALETTE.accentSoft,
-                                color: ATLAS_PALETTE.accentFg,
+                                background: COLOR.brand.bg,
+                                color: COLOR.brand.text,
                                 flexShrink: 0,
                             }}
                         >
@@ -278,15 +264,15 @@ export function WorkflowQueueCard({
                         <WorkflowRunStatusChip status={r.status} />
                         <RunLink run={r} />
                         {r.park_reason && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    flexBasis: '100%',
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.slate70,
-                                }}
-                            >
+                                    flexBasis: '100%'
+                                }}>
                                 {r.park_reason}
-                            </Typography>
+                            </SspartText>
                         )}
                         <FixHint hint={r.park_hint} />
                     </Row>
@@ -295,21 +281,24 @@ export function WorkflowQueueCard({
 
             <Section label="Queued" count={queued.length}>
                 {waitsOnYou && (
-                    <Typography
-                        component="li"
-                        sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, pb: 1 }}
-                    >
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='li'
+                        sx={{
+                            pb: 0.5
+                        }}>
                         {waitsOnYou}
-                    </Typography>
+                    </SspartText>
                 )}
                 {queued.map((t, i) => (
                     <Row key={t.id}>
                         <Box
                             component="span"
                             sx={{
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                fontFamily: font.mono,
                                 fontSize: 12,
-                                color: ATLAS_PALETTE.slate30,
+                                color: COLOR.text.tertiary,
                             }}
                         >
                             {i + 1}
@@ -319,32 +308,30 @@ export function WorkflowQueueCard({
                             <PriorityChip priority={t.priority} />
                         )}
                         {free > 0 && mayStart(t) && (
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                disabled={starting}
-                                onClick={() => onStart(t.id)}
+                            <Box
                                 sx={{
-                                    textTransform: 'none',
-                                    fontSize: 12,
-                                    py: 0,
-                                    minWidth: 0,
-                                    flexShrink: 0,
-                                }}
-                            >
-                                Start now
-                            </Button>
+                                    flexShrink: 0
+                                }}>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    size="small"
+                                    disabled={starting}
+                                    onClick={() => onStart(t.id)}
+                                >Start now
+                                                                </SspartButton>
+                            </Box>
                         )}
                         {waitReasons[t.id] && (
-                            <Typography
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
                                 sx={{
-                                    flexBasis: '100%',
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.slate70,
-                                }}
-                            >
+                                    flexBasis: '100%'
+                                }}>
                                 {waitReasons[t.id]}
-                            </Typography>
+                            </SspartText>
                         )}
                         <FixHint hint={waitHints[t.id]} />
                     </Row>
@@ -352,9 +339,9 @@ export function WorkflowQueueCard({
             </Section>
 
             {running.length + waiting.length + queued.length === 0 && (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     Nothing running or queued. Set a ready Task’s workflow to this one to queue it.
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

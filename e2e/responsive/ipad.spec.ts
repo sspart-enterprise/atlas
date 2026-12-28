@@ -6,15 +6,15 @@ import { API, chainGraph, createWorkflow } from '../helpers/api.js';
 // Every test title contains `@ipad` so the project's grep filter picks them up.
 //
 // NOTE: 834 px falls below MUI's `md` breakpoint (900 px), so `useIsMobile()`
-// returns true at this viewport. The shell renders BottomNav + MoreSheet instead
-// of the permanent inline Sidenav. Tests reflect this actual layout — the
-// MoreSheet drawer IS the nav surface accessible to iPad-portrait users.
+// returns true at this viewport. The shell renders the bottom bar and a menu drawer
+// instead of the permanent sidebar.
 
 test.describe('iPad responsive @ipad', () => {
-    test('BottomNav renders 4 labels at iPad portrait @ipad', async ({ page }) => {
+    test('the bottom bar shows at iPad portrait @ipad', async ({ page }) => {
         await goto(page, '/');
-        for (const label of ['Home', 'Tasks', 'Queue', 'More']) {
-            await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+        const quick = page.getByRole('navigation', { name: 'Quick' });
+        for (const label of ['Dashboard', 'Tasks', 'Queue', 'Notifications']) {
+            await expect(quick.getByRole('link', { name: label })).toBeVisible();
         }
     });
 

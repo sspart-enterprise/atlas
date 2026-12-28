@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 /** The centred card /login and /setup render in, outside the app shell. */
 export function AuthCard({
@@ -26,30 +24,32 @@ export function AuthCard({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: ATLAS_PALETTE.pageBg,
-                px: 2,
-                py: 4,
+                background: COLOR.bg.surface,
+                px: 1,
+                py: 2,
             }}
         >
-            <Paper variant="outlined" sx={{ width: '100%', maxWidth: width, p: { xs: 3, sm: 4 } }}>
-                <Stack spacing={1} sx={{ mb: 3 }}>
+            <SspartCard
+                sx={{
+                    width: '100%',
+                    maxWidth: width
+                }}>
+                <SspartStack spacing={0.5} sx={{ mb: 1.5 }}>
                     <AtlasLogo size={32} />
-                    <Typography variant="h2" component="h1">
+                    <SspartText variant='h4' as='h1'>
                         {title}
-                    </Typography>
+                    </SspartText>
                     {subtitle && (
-                        <Typography
-                            variant="body2"
-                            sx={{
-                                color: 'text.secondary',
-                            }}
-                        >
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'>
                             {subtitle}
-                        </Typography>
+                        </SspartText>
                     )}
-                </Stack>
+                </SspartStack>
                 {children}
-            </Paper>
+            </SspartCard>
         </Box>
     );
 }

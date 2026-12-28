@@ -1,19 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import {
@@ -23,6 +8,16 @@ import {
 } from '../../hooks/useScimTokens.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { CopyField } from './SamlForm.js';
+import { SspartButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -35,61 +30,56 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
         onClose();
     };
     return (
-        <Dialog open={open} onClose={secret ? undefined : close} maxWidth="sm" fullWidth>
-            <DialogTitle>New SCIM token</DialogTitle>
-            <DialogContent>
-                {secret ? (
-                    <Stack spacing={2} sx={{ pt: 1 }}>
-                        <CopyField label="Token" value={secret} />
-                        <Alert severity="warning">
-                            Copy this token into your identity provider now. You won't see it again.
-                            To rotate, create a new token, update your identity provider, then
-                            revoke the old one.
-                        </Alert>
-                    </Stack>
-                ) : (
-                    <Stack
-                        component="form"
-                        id="scim-token-form"
-                        spacing={2}
-                        sx={{ pt: 1 }}
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            create.mutate(label.trim());
-                        }}
-                    >
-                        <TextField
-                            label="Label"
-                            required
-                            autoFocus
-                            value={label}
-                            onChange={(e) => setLabel(e.target.value)}
-                            slotProps={{ htmlInput: { maxLength: 100 } }}
-                        />
-                        {create.error && <Alert severity="error">{create.error.message}</Alert>}
-                    </Stack>
-                )}
-            </DialogContent>
-            <DialogActions>
-                {secret ? (
-                    <Button variant="contained" onClick={close}>
-                        Done
-                    </Button>
-                ) : (
-                    <>
-                        <Button onClick={close}>Cancel</Button>
-                        <Button
-                            type="submit"
-                            form="scim-token-form"
-                            variant="contained"
-                            disabled={!label.trim() || create.isPending}
-                        >
-                            Create
-                        </Button>
-                    </>
-                )}
-            </DialogActions>
-        </Dialog>
+        <SspartDialog
+            open={open}
+            onClose={close}
+            persistent={Boolean(secret)}
+            title='New SCIM token'
+            actions={secret ? (
+                <SspartButton onClick={close}>
+                    Done
+                </SspartButton>
+            ) : (
+                <>
+                    <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                    <SspartButton
+                        type="submit"
+                        form="scim-token-form"
+                        disabled={!label.trim() || create.isPending}>
+                        Create
+                    </SspartButton>
+                </>
+            )}>
+            {secret ? (
+                <SspartStack spacing={1} sx={{ pt: 0.5 }}>
+                    <CopyField label="Token" value={secret} />
+                    <SspartAlert tone="warning">Copy this token into your identity provider now. You won't see it again.
+                                                    To rotate, create a new token, update your identity provider, then
+                                                    revoke the old one.
+                                                </SspartAlert>
+                </SspartStack>
+            ) : (
+                <SspartStack
+                    component="form"
+                    id="scim-token-form"
+                    spacing={1}
+                    sx={{ pt: 0.5 }}
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        create.mutate(label.trim());
+                    }}
+                >
+                    <SspartTextField
+                        label="Label"
+                        required
+                        autoFocus
+                        value={label}
+                        onChange={setLabel}
+                        maxLength={100} />
+                    {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
+                </SspartStack>
+            )}
+        </SspartDialog>
     );
 }
 
@@ -101,63 +91,52 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
     const [revoking, setRevoking] = useState<IScimToken | null>(null);
 
     return (
-        <Paper variant="outlined" sx={{ p: 3 }}>
-            <Stack spacing={2}>
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+        <SspartCard>
+            <SspartStack spacing={1}>
+                <SspartText variant='h6' as='h2'>
                     SCIM provisioning
-                </Typography>
-                <Typography
-                    variant="body2"
-                    sx={{
-                        color: 'text.secondary',
-                    }}
-                >
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'>
                     Your identity provider creates, updates and deactivates people through SCIM 2.0.
                     Deactivating someone there signs them out of Atlas and revokes their runners at
                     once.
-                </Typography>
+                </SspartText>
                 <CopyField label="SCIM base URL" value={org.scim_base_url} />
                 {tokens && tokens.length > 0 && (
-                    <Table size="small" aria-label="SCIM tokens">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Label</TableCell>
-                                <TableCell>Created</TableCell>
-                                <TableCell>Last used</TableCell>
-                                <TableCell />
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {tokens.map((t) => (
-                                <TableRow key={t.id}>
-                                    <TableCell>{t.label}</TableCell>
-                                    <TableCell>{formatAbsolute(t.created_at)}</TableCell>
-                                    <TableCell>
-                                        {t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        <Button
-                                            size="small"
-                                            color="error"
-                                            onClick={() => setRevoking(t)}
-                                        >
-                                            Revoke
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <SspartSimpleTable
+                        label="SCIM tokens"
+                        rows={tokens}
+                        columns={[
+                            { field: 'label', header: 'Label' },
+                            { field: 'created_at', header: 'Created', render: (t) => formatAbsolute(t.created_at) },
+                            {
+                                field: 'last_used_at',
+                                header: 'Last used',
+                                render: (t) => (t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'),
+                            },
+                        ]}
+                        rowActions={(t) => [
+                            { label: 'Revoke', icon: 'trash', destructive: true, onClick: () => setRevoking(t) },
+                        ]}
+                    />
                 )}
-                {revoke.error && <Alert severity="error">{revoke.error.message}</Alert>}
-                <Button
-                    variant="outlined"
-                    sx={{ alignSelf: 'flex-start' }}
-                    onClick={() => setCreating(true)}
-                >
-                    New token
-                </Button>
-            </Stack>
+                {revoke.error && <SspartAlert tone="error">{revoke.error.message}</SspartAlert>}
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => setCreating(true)}
+                    >
+                        New token
+                    </SspartButton>
+                </Box>
+            </SspartStack>
             <NewTokenDialog open={creating} onClose={() => setCreating(false)} />
             <ConfirmActionModal
                 open={revoking !== null}
@@ -172,6 +151,6 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                         revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) });
                 }}
             />
-        </Paper>
+        </SspartCard>
     );
 }

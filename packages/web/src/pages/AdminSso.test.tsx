@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IOrgSettings } from '@atlas/shared';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeOrgSettings, makeUser } from '../test-utils/factories.js';
 import { AdminSso } from './AdminSso.js';
 
@@ -239,7 +239,7 @@ describe('AdminSso — protocol toggle and SAML (W7 Task 6)', () => {
         expect(form.getByLabelText('Email attribute')).toHaveValue('mail');
         expect(form.getByText(/Off is safer\./)).toBeInTheDocument();
         const toggle = form.getByRole('switch', { name: 'Allow IdP-initiated sign-in' });
-        expect(toggle).toHaveAttribute('aria-describedby', 'saml-idp-initiated-help');
+        expect(toggle).toHaveAccessibleDescription(/Off is safer/);
         await userEvent.click(toggle);
         await userEvent.clear(form.getByLabelText('Email attribute'));
         await userEvent.type(form.getByLabelText('Name attribute'), ' displayName ');
@@ -262,7 +262,7 @@ describe('AdminSso — protocol toggle and SAML (W7 Task 6)', () => {
         renderSso('admin', { ...org, sso_protocol: 'saml' });
         const form = await samlForm();
         const upload = await form.findByRole('button', { name: 'Upload XML file' });
-        const input = upload.parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+        const input = upload.closest('form, .MuiStack-root')!.querySelector('input[type="file"]') as HTMLInputElement;
         expect(input).toHaveAttribute('tabindex', '-1');
         const opened = vi.spyOn(input, 'click');
         upload.focus();
@@ -373,7 +373,7 @@ describe('AdminSso — SCIM tokens (W7 Task 7)', () => {
         renderSso('admin', org, [TOKEN, { ...TOKEN, id: 'tok-2', label: 'Entra', last_used_at: '2026-11-02T10:00:00.000Z' }]);
         const table = within(await screen.findByRole('table', { name: 'SCIM tokens' }));
         expect(table.getByRole('row', { name: /Entra/ })).not.toHaveTextContent('Never');
-        await userEvent.click(within(table.getByRole('row', { name: /Okta/ })).getByRole('button', { name: 'Revoke' }));
+        await rowAction(table.getByRole('row', { name: /Okta/ }), 'Revoke');
         expect(
             await screen.findByText('Revoke Okta? Your identity provider stops provisioning until it has a new token.'),
         ).toBeInTheDocument();
@@ -392,12 +392,12 @@ describe('AdminSso — SCIM tokens (W7 Task 7)', () => {
             }),
         );
         renderSso('admin', org, [TOKEN]);
-        const revoke = await screen.findByRole('button', { name: 'Revoke' });
-        await userEvent.click(revoke);
+        const row = await findRow(TOKEN.label);
+        await rowAction(row, 'Revoke');
         await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(revoked).toEqual([]);
-        await userEvent.click(revoke);
+        await rowAction(row, 'Revoke');
         await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoke' }));
         expect(await screen.findByText('Token not found')).toBeInTheDocument();
         expect(revoked).toEqual(['tok-1']);

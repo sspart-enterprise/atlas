@@ -1,18 +1,10 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Menu from '@mui/material/Menu';
-import Divider from '@mui/material/Divider';
-import IconButton from '@mui/material/IconButton';
-import Skeleton from '@mui/material/Skeleton';
 import type { IAgent } from '@atlas/shared';
-
 import {
     HISTORY_BATCHES,
     useAgentCostEstimate,
+    useAgentCostEstimates,
     useAgentQualification,
     useAgentTestBatches,
     useAgentTests,
@@ -22,6 +14,7 @@ import {
     useRunAgentTest,
 } from '../../hooks/useAgentTests.js';
 import { useProjects } from '../../hooks/useProjects.js';
+
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import type {
@@ -32,13 +25,24 @@ import type {
     QualificationVerdict,
     StarterTest,
 } from '../../api/types.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SANDBOX_LABEL, TestForm, type TestFormSource } from './TestForm.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 // Agent tests (ADR 0023).
 //
@@ -111,22 +115,32 @@ function batchVerdict(batch: AgentTestBatch): { text: string; dot: string; note?
 function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
     const v = batchVerdict(batch);
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
             <Dot color={v.dot} />
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: ATLAS_PALETTE.slate, whiteSpace: 'nowrap' }}>
+            <SspartText
+                variant='caption'
+                weight={600}
+                as='p'
+                sx={{
+                    whiteSpace: 'nowrap'
+                }}>
                 {v.text}
-            </Typography>
+            </SspartText>
             {v.note && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='warning'
+                    as='p'
+                    sx={{
+                        whiteSpace: 'nowrap'
+                    }}
                     title={
                         batch.flaky
                             ? 'Passed in some samples, failed in others.'
                             : 'Dispatches that never started. Not counted in the score.'
-                    }
-                    sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, whiteSpace: 'nowrap' }}
-                >
+                    }>
                     · {v.note}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -135,7 +149,7 @@ function BatchVerdict({ batch }: { batch: AgentTestBatch }) {
 /** One dot per sample, in the order they were taken. Native titles: a Tooltip per dot was the heaviest thing on the page. */
 function SampleDots({ batch }: { batch: AgentTestBatch }) {
     return (
-        <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }} aria-label={`${batch.n_runs} samples`}>
+        <Box sx={{ display: 'flex', gap: 0.25, alignItems: 'center' }} aria-label={`${batch.n_runs} samples`}>
             {batch.runs.map((r) => (
                 <Box
                     key={r.id}
@@ -150,33 +164,46 @@ function SampleDots({ batch }: { batch: AgentTestBatch }) {
     );
 }
 
-const META = { fontSize: 12, color: ATLAS_PALETTE.slate60 } as const;
-const MONO = { fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate70 } as const;
+const META = { fontSize: 12, color: COLOR.text.secondary } as const;
+const MONO = { fontSize: 12, fontFamily: font.mono, color: COLOR.text.secondary } as const;
 
 function BatchRow({ batch }: { batch: AgentTestBatch }) {
     return (
-        <Box sx={{ py: 1.25, borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, '&:first-of-type': { borderTop: 0 } }}>
-            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Box sx={{ py: 0.625, borderTop: `1px solid ${COLOR.border.base}`, '&:first-of-type': { borderTop: 0 } }}>
+            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                 <BatchVerdict batch={batch} />
                 {batch.n_runs > 1 && <SampleDots batch={batch} />}
-                <Typography sx={META}>{relativeTime(batch.created_at)}</Typography>
-                {batch.cost_usd > 0 && <Typography sx={MONO}>{formatCostUsd(batch.cost_usd)}</Typography>}
-                {batch.duration_s_p50 != null && <Typography sx={META}>{batch.duration_s_p50}s median</Typography>}
+                <SspartText sx={META}>{relativeTime(batch.created_at)}</SspartText>
+                {batch.cost_usd > 0 && <SspartText sx={MONO}>{formatCostUsd(batch.cost_usd)}</SspartText>}
+                {batch.duration_s_p50 != null && <SspartText sx={META}>{batch.duration_s_p50}s median</SspartText>}
                 {batch.label && (
-                    <Typography
-                        sx={{ ...MONO, fontSize: 11, background: ATLAS_PALETTE.slate06, borderRadius: '4px', px: 1 }}
-                    >
+                    <SspartText
+                        variant='caption2'
+                        as='p'
+                        sx={{
+                            ...MONO,
+                            background: COLOR.neutral.bg,
+                            borderRadius: '4px',
+                            px: 0.5
+                        }}>
                         {batch.label}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {/* WHICH expectation was unstable, not merely that something was.
                 "3 of 5 runs" is the part a single verdict cannot express. */}
             {batch.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: ATLAS_PALETTE.dangerFg, mt: 0.5 }}>
+                <SspartText
+                    key={f.failure}
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        mt: 0.25
+                    }}>
                     • {batch.n_runs > 1 ? `${f.count} of ${batch.n_runs} runs: ` : ''}
                     {f.failure}
-                </Typography>
+                </SspartText>
             ))}
         </Box>
     );
@@ -185,15 +212,18 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
 /** Mounted only while a row is open, so a closed row costs no request. */
 function TestHistory({ testId }: { testId: string }) {
     const { data: batches } = useAgentTestBatches(testId);
-    if (!batches) return <Skeleton variant="rounded" height={48} />;
-    if (batches.length === 0) return <Typography sx={META}>Never run.</Typography>;
+    if (!batches) return <SspartSkeleton variant='rect' height={48} />;
+    if (batches.length === 0) return <SspartText sx={META}>Never run.</SspartText>;
     return (
         <>
             {batches.map((b) => (
                 <BatchRow key={b.batch_id} batch={b} />
             ))}
             {batches.length >= HISTORY_BATCHES && (
-                <Typography sx={{ ...META, pt: 1 }}>Showing the newest {HISTORY_BATCHES} runs.</Typography>
+                <SspartText sx={{
+                    ...META,
+                    pt: 0.5
+                }}>Showing the newest {HISTORY_BATCHES} runs.</SspartText>
             )}
         </>
     );
@@ -237,21 +267,24 @@ function expectationSummary(e: AgentTest['expectations']): string[] {
  * per-agent — ADR 0023 forbids ranking agents on pass@1.
  */
 const VERDICT_LABEL: Record<QualificationVerdict, { label: string; bg: string; fg: string }> = {
-    qualified: { label: 'QUALIFIED', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    running: { label: 'RUNNING…', bg: ATLAS_PALETTE.accentSoft, fg: ATLAS_PALETTE.accentFg },
-    failing: { label: 'FAILING', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+    qualified: { label: 'QUALIFIED', bg: COLOR.success.bg, fg: COLOR.success.text },
+    running: { label: 'RUNNING…', bg: COLOR.brand.bg, fg: COLOR.brand.text },
+    failing: { label: 'FAILING', bg: COLOR.error.bg, fg: COLOR.error.text },
     // Amber, not red: nothing is known to be wrong, it is that nothing is known.
-    stale: { label: 'STALE', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    blocked: { label: 'BLOCKED', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    never_run: { label: 'NEVER RUN', bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate60 },
-    no_tests: { label: 'NO TESTS', bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate60 },
+    stale: { label: 'STALE', bg: COLOR.warning.bg, fg: COLOR.warning.text },
+    blocked: { label: 'BLOCKED', bg: COLOR.warning.bg, fg: COLOR.warning.text },
+    never_run: { label: 'NEVER RUN', bg: COLOR.neutral.bg, fg: COLOR.text.secondary },
+    no_tests: { label: 'NO TESTS', bg: COLOR.neutral.bg, fg: COLOR.text.secondary },
 };
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ ...META, mb: 0.5 }}>{label}</Typography>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{children}</Typography>
+            <SspartText sx={{
+                ...META,
+                mb: 0.25
+            }}>{label}</SspartText>
+            <SspartText weight={600}>{children}</SspartText>
         </Box>
     );
 }
@@ -276,56 +309,55 @@ function Qualification({
         <InfoPanel
             label="Qualification"
             headerRight={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Typography
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <SspartText
+                        variant='caption2'
+                        weight={700}
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            letterSpacing: '0.06em',
                             color: v.fg,
                             background: v.bg,
                             borderRadius: '6px',
-                            px: 1.5,
-                            py: 0.5,
-                        }}
-                    >
+                            px: 0.75,
+                            py: 0.25
+                        }}>
                         {v.label}
-                    </Typography>
+                    </SspartText>
                     {q.fixtures > 0 && (
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            variant="outlined"
                             disabled={runSuite.isPending}
                             onClick={() =>
                                 runSuite.mutate(
                                     projectId ? { project_id: projectId, repo_id: repoId || null } : { sandbox: true },
                                     {
                                         onSuccess: () => toast.show({ message: `${q.fixtures} tests started` }),
-                                        onError: (e) => toast.show({ message: (e as Error).message }),
+                                        onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
                                     },
                                 )
-                            }
-                        >
+                            }>
                             {runSuite.isPending
                                 ? 'Starting…'
                                 : estimate?.estimated_total_usd != null
                                   ? `Run all ${q.fixtures} · ~${formatCostUsd(estimate.estimated_total_usd)}`
                                   : `Run all ${q.fixtures}`}
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             }
         >
             {q.fixtures === 0 ? (
-                <Typography sx={META}>
+                <SspartText sx={META}>
                     Nothing here has been proven. A test runs this agent on a throwaway item and checks the outcome.
-                </Typography>
+                </SspartText>
             ) : (
                 <>
                     <Box
                         sx={{
                             display: 'grid',
-                            gap: 2,
+                            gap: 1,
                             gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' },
                         }}
                     >
@@ -350,14 +382,23 @@ function Qualification({
                     {/* The actionable half of a stale badge. "Something changed"
                         is a shrug; naming the field is a next step. */}
                     {q.stale_reason && (
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, mt: 2 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='warning'
+                            as='p'
+                            sx={{
+                                mt: 1
+                            }}>
                             {q.stale_reason} — re-run to re-qualify.
-                        </Typography>
+                        </SspartText>
                     )}
                     {q.never_run > 0 && !q.stale_reason && (
-                        <Typography sx={{ ...META, mt: 2 }}>
+                        <SspartText sx={{
+                            ...META,
+                            mt: 1
+                        }}>
                             {q.never_run} of {q.fixtures} have never run.
-                        </Typography>
+                        </SspartText>
                     )}
                 </>
             )}
@@ -373,13 +414,36 @@ const PROVENANCE: Record<string, string> = {
 };
 
 /** "Run 5× · ~$1.20" — the TOTAL, fetched only while the menu is open. */
-function RunSamplesItem({ agentId, n, onRun }: { agentId: string; n: number; onRun: (n: number) => void }) {
-    const { data: estimate } = useAgentCostEstimate(agentId, n);
+/** Mounted while open, so the run estimates are only asked for then. */
+function TestMenu({
+    agentId,
+    anchorEl,
+    onClose,
+    onRun,
+    items,
+}: {
+    agentId: string;
+    anchorEl: HTMLElement | null;
+    onClose: () => void;
+    onRun: (n: number) => void;
+    items: SspartMenuItem[];
+}) {
+    const estimates = useAgentCostEstimates(agentId, SAMPLE_CHOICES);
     return (
-        <MenuItem onClick={() => onRun(n)}>
-            Run {n}×
-            {estimate?.estimated_total_usd != null ? ` · ~${formatCostUsd(estimate.estimated_total_usd)}` : ''}
-        </MenuItem>
+        <SspartMenu
+            anchorEl={anchorEl}
+            onClose={onClose}
+            items={[
+                ...SAMPLE_CHOICES.map((n, i) => {
+                    const usd = estimates[i]?.data?.estimated_total_usd;
+                    return {
+                        label: usd != null ? `Run ${n}× · ~${formatCostUsd(usd)}` : `Run ${n}×`,
+                        onClick: () => onRun(n),
+                    };
+                }),
+                ...items,
+            ]}
+        />
     );
 }
 
@@ -418,7 +482,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
             },
             {
                 onSuccess: () => toast.show({ message: samples > 1 ? `${samples} runs started` : 'Test started' }),
-                onError: (e) => toast.show({ message: (e as Error).message }),
+                onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
             },
         );
     };
@@ -428,7 +492,7 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
     };
 
     return (
-        <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, '&:first-of-type': { borderTop: 0 } }}>
+        <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, '&:first-of-type': { borderTop: 0 } }}>
             <Box
                 role="button"
                 tabIndex={0}
@@ -445,92 +509,98 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                     gridTemplateColumns: COLUMNS,
                     gridTemplateAreas: AREAS,
                     alignItems: 'center',
-                    columnGap: 2,
-                    rowGap: 1,
-                    py: 1.5,
-                    px: 1,
-                    mx: -1,
+                    columnGap: 1,
+                    rowGap: 0.5,
+                    py: 0.75,
+                    px: 0.5,
+                    mx: -0.5,
                     borderRadius: '6px',
                     cursor: 'pointer',
-                    '&:hover': { background: ATLAS_PALETTE.cloud },
-                    '&:focus-visible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}`, outlineOffset: '-2px' },
+                    '&:hover': { background: COLOR.neutral.bg },
+                    '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: '-2px' },
                 }}
             >
                 <Box sx={{ gridArea: 'name', minWidth: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
                         <Box
                             component="span"
-                            className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
-                                fontSize: 18,
-                                color: ATLAS_PALETTE.slate40,
+                                display: 'inline-flex',
                                 transform: open ? 'rotate(90deg)' : 'none',
                                 transition: 'transform 120ms ease',
-                            }}
-                        >
-                            chevron_right
+                                color: COLOR.text.secondary
+                            }}>
+                            <SspartIcon name='chev' size={18} />
                         </Box>
-                        <Typography
-                            sx={{
-                                fontSize: 14,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                        <SspartText weight={600} truncate>
                             {test.name}
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box sx={{ pl: '21px' }}>
-                        <Typography sx={{ ...META, mt: 0.25 }}>
+                        <SspartText sx={{
+                            ...META,
+                            mt: 0.125
+                        }}>
                             {test.item_template.issue_type === 'sub_task' ? 'Sub-task' : 'Task'}: {test.item_template.title}
                             {test.expectations.outcome_kind ? ` · expects ${test.expectations.outcome_kind}` : ''}
-                        </Typography>
+                        </SspartText>
                         {/* A test whose assertions you cannot see is half a test. */}
                         {checks.length > 0 && (
-                            <Typography
+                            <SspartText
                                 sx={{
                                     ...META,
-                                    mt: 0.25,
+                                    mt: 0.125,
                                     display: '-webkit-box',
                                     WebkitLineClamp: open ? 'none' : 2,
                                     WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
+                                    overflow: 'hidden'
                                 }}
                             >
                                 Checks: {checks.join(' · ')}
-                            </Typography>
+                            </SspartText>
                         )}
                         {/* Whose fixture this is: it decides whether an upgrade may rewrite it. */}
                         {provenance && (
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40, mt: 0.25 }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mt: 0.125
+                                }}>
                                 {PROVENANCE[provenance] ?? provenance}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </Box>
                 <Box sx={{ gridArea: 'verdict', minWidth: 0, pl: { xs: '21px', md: 0 } }}>
-                    {last ? <BatchVerdict batch={last} /> : <Typography sx={META}>Never run</Typography>}
+                    {last ? <BatchVerdict batch={last} /> : <SspartText sx={META}>Never run</SspartText>}
                 </Box>
                 <Box sx={{ gridArea: 'samples', display: { xs: 'none', md: 'block' } }}>
                     {last && <SampleDots batch={last} />}
                 </Box>
-                <Typography sx={{ ...META, gridArea: 'last', display: { xs: 'none', md: 'block' } }}>
+                <SspartText sx={{
+                    ...META,
+                    gridArea: 'last',
+                    display: { xs: 'none', md: 'block' }
+                }}>
                     {last ? relativeTime(last.created_at) : '—'}
-                </Typography>
-                <Typography sx={{ ...MONO, gridArea: 'cost', display: { xs: 'none', md: 'block' } }}>
+                </SspartText>
+                <SspartText sx={{
+                    ...MONO,
+                    gridArea: 'cost',
+                    display: { xs: 'none', md: 'block' }
+                }}>
                     {last && last.cost_usd > 0 ? formatCostUsd(last.cost_usd) : '—'}
-                </Typography>
-                <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'end' }}>
-                    <Button
+                </SspartText>
+                <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.25, justifySelf: 'end' }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
                         disabled={runTest.isPending}
                         onClick={stop(() => run(1))}
-                        sx={{ whiteSpace: 'nowrap' }}
                     >
                         {/* The spend, before the click: surprise cost is what
                             stops people running tests at all (ADR 0023). */}
@@ -539,61 +609,34 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             : estimate?.estimated_total_usd != null
                               ? `Run · ~${formatCostUsd(estimate.estimated_total_usd)}`
                               : 'Run'}
-                    </Button>
-                    <IconButton
+                    </SspartButton>
+                    <SspartIconButton
+                        icon='more'
+                        label={`More actions for ${test.name}`}
                         ref={menuAnchor}
                         size="small"
-                        aria-label={`More actions for ${test.name}`}
-                        onClick={stop(() => setMenuOpen(true))}
-                    >
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 20 }}>
-                            more_vert
-                        </Box>
-                    </IconButton>
+                        onClick={stop(() => setMenuOpen(true))} />
                 </Box>
             </Box>
             {menuOpen && (
-                <Menu
+                <TestMenu
+                    agentId={agentId}
                     anchorEl={menuAnchor.current}
-                    open
                     onClose={() => setMenuOpen(false)}
-                    onClick={(e) => e.stopPropagation()}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                >
-                    {SAMPLE_CHOICES.map((n) => (
-                        <RunSamplesItem key={n} agentId={agentId} n={n} onRun={run} />
-                    ))}
-                    <Divider />
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            setOpen((v) => !v);
-                        }}
-                    >
-                        {open ? 'Hide history' : 'History'}
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            onEdit(test);
-                        }}
-                    >
-                        Edit
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            removeTest.mutate(test.id);
-                        }}
-                        sx={{ color: ATLAS_PALETTE.dangerFg }}
-                    >
-                        Delete
-                    </MenuItem>
-                </Menu>
+                    onRun={run}
+                    items={[
+                        {
+                            label: open ? 'Hide history' : 'History',
+                            divider: true,
+                            onClick: () => setOpen((v) => !v),
+                        },
+                        { label: 'Edit', onClick: () => onEdit(test) },
+                        { label: 'Delete', tone: 'error', onClick: () => removeTest.mutate(test.id) },
+                    ]}
+                />
             )}
             {open && (
-                <Box sx={{ pl: '21px', pb: 1.5 }}>
+                <Box sx={{ pl: '21px', pb: 0.75 }}>
                     <TestHistory testId={test.id} />
                 </Box>
             )}
@@ -602,22 +645,29 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
 });
 
 function ColumnHeads() {
-    const head = { fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: ATLAS_PALETTE.slate60 } as const;
+    const head = {
+        fontSize: 11,
+        fontWeight: 600,
+        color: COLOR.text.secondary
+    } as const;
     return (
         <Box
             sx={{
                 display: { xs: 'none', md: 'grid' },
                 gridTemplateColumns: COLUMNS.md,
-                columnGap: 2,
-                pb: 1,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                columnGap: 1,
+                pb: 0.5,
+                borderBottom: `1px solid ${COLOR.border.base}`,
             }}
         >
-            <Typography sx={{ ...head, pl: '21px' }}>Test</Typography>
-            <Typography sx={head}>Verdict</Typography>
-            <Typography sx={head}>Samples</Typography>
-            <Typography sx={head}>Last run</Typography>
-            <Typography sx={head}>Cost</Typography>
+            <SspartText sx={{
+                ...head,
+                pl: '21px'
+            }}>Test</SspartText>
+            <SspartText sx={head}>Verdict</SspartText>
+            <SspartText sx={head}>Samples</SspartText>
+            <SspartText sx={head}>Last run</SspartText>
+            <SspartText sx={head}>Cost</SspartText>
             <Box />
         </Box>
     );
@@ -643,29 +693,37 @@ function StarterTests({
 
     return (
         <InfoPanel label="Ships with this agent">
-            <Typography sx={{ ...META, mb: 1 }}>Add makes your own copy. Upgrades never change it.</Typography>
+            <SspartText sx={{
+                ...META,
+                mb: 0.5
+            }}>Add makes your own copy. Upgrades never change it.</SspartText>
             {available.map((t) => (
                 <Box
                     key={t.id}
                     sx={{
                         display: 'flex',
-                        gap: 2,
+                        gap: 1,
                         alignItems: 'center',
-                        py: 1.5,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        py: 0.75,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>{t.name}</Typography>
+                        <SspartText weight={600}>{t.name}</SspartText>
                         {/* What it asserts; the rationale is a hover, not an essay. */}
-                        <Typography title={t.notes} sx={META}>
+                        <SspartText sx={META} title={t.notes}>
                             {expectationSummary(t.expectations).join(' · ')}
-                        </Typography>
+                        </SspartText>
                     </Box>
-                    <Button size="small" variant="outlined" onClick={() => onAdopt(t)} sx={{ flexShrink: 0 }}>
-                        Add
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton tone='neutral' variant='outline' size="small" onClick={() => onAdopt(t)}>
+                            Add
+                        </SspartButton>
+                    </Box>
                 </Box>
             ))}
         </InfoPanel>
@@ -722,62 +780,60 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
 
     return (
         // No padding of its own: `AgentDetail` already pads the tab column.
-        <Box sx={{ display: 'grid', gap: 2.5 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60, lineHeight: 1.4 }}>
+        <Box sx={{ display: 'grid', gap: 1.25 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                <SspartText variant='caption' tone='secondary'>
                     Tests
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40 }}>· {(tests ?? []).length}</Typography>
-                <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                </SspartText>
+                <SspartText variant='caption' tone='secondary' as='p'>· {(tests ?? []).length}</SspartText>
+                <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {/* Where a run makes its throwaway item. Never one of the
                         Owner's projects by default: empty means the Tests sandbox. */}
-                    <TextField
-                        select
-                        size="small"
-                        label="Run in"
-                        value={suiteProject}
-                        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                        onChange={(e) => {
-                            setSuiteProject(e.target.value);
-                            setSuiteRepo('');
-                            remember(SUITE_PROJECT_KEY, e.target.value);
-                            remember(SUITE_REPO_KEY, '');
-                        }}
-                        sx={{ minWidth: 180 }}
-                    >
-                        <MenuItem value="">{SANDBOX_LABEL}</MenuItem>
-                        {projectList.map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    {(suiteRepos ?? []).length > 1 && (
-                        <TextField
-                            select
-                            size="small"
-                            label="Repo"
-                            value={suiteRepo}
-                            onChange={(e) => {
-                                setSuiteRepo(e.target.value);
-                                remember(SUITE_REPO_KEY, e.target.value);
+                    <Box sx={{ minWidth: 180 }}>
+                        <SspartSelect
+                            label="Run in"
+                            value={suiteProject}
+                            onChange={(v) => {
+                                setSuiteProject(v);
+                                setSuiteRepo('');
+                                remember(SUITE_PROJECT_KEY, v);
+                                remember(SUITE_REPO_KEY, '');
                             }}
-                            sx={{ minWidth: 140 }}
-                        >
-                            {(suiteRepos ?? []).map((r) => (
-                                <MenuItem key={r.id} value={r.id}>
-                                    {r.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            options={[{
+                                value: "",
+                                label: SANDBOX_LABEL
+                            }, ...projectList.map((p) => (
+                                ({
+                                    value: p.id,
+                                    label: p.name
+                                })
+                            ))]} />
+                    </Box>
+                    {(suiteRepos ?? []).length > 1 && (
+                        <Box sx={{ minWidth: 140 }}>
+                            <SspartSelect
+                                label="Repo"
+                                value={suiteRepo}
+                                onChange={(v) => {
+                                    setSuiteRepo(v);
+                                    remember(SUITE_REPO_KEY, v);
+                                }}
+                                options={(suiteRepos ?? []).map((r) => (
+                                    ({
+                                        value: r.id,
+                                        label: r.name
+                                    })
+                                ))} />
+                        </Box>
                     )}
-                    <Button
-                        variant="contained"
-                        sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                        onClick={() => (form ? setForm(null) : openForm({ kind: 'new' }))}
-                    >
-                        {form ? 'Cancel' : 'New test'}
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton onClick={() => (form ? setForm(null) : openForm({ kind: 'new' }))}>
+                            {form ? 'Cancel' : 'New test'}
+                        </SspartButton>
+                    </Box>
                 </Box>
             </Box>
 
@@ -796,28 +852,23 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
             )}
 
             {isLoading ? (
-                <Box sx={{ display: 'grid', gap: 1.5 }}>
-                    <Skeleton variant="rounded" height={72} />
-                    <Skeleton variant="rounded" height={72} />
+                <Box sx={{ display: 'grid', gap: 0.75 }}>
+                    <SspartSkeleton variant='rect' height={72} />
+                    <SspartSkeleton variant='rect' height={72} />
                 </Box>
             ) : (tests ?? []).length === 0 ? (
-                // No action button: "New test" is already in the header row, and
-                // a second control with the same name makes it ambiguous.
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 32 }}>
-                            science
-                        </Box>
-                    }
-                    title="No tests yet"
-                    description="A test runs this agent on a throwaway item and checks the outcome. Run it again after a prompt change to see what broke."
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flask'
+                        title="No tests yet"
+                        description="A test runs this agent on a throwaway item and checks the outcome. Run it again after a prompt change to see what broke." />
+                </SspartCard>
             ) : (
                 <Box
                     sx={{
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         p: '16px 18px',
                     }}

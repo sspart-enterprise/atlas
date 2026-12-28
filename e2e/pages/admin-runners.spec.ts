@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { goto } from '../helpers/nav.js';
+import { goto, rowMenu } from '../helpers/nav.js';
 import { API } from '../helpers/api.js';
 import { caps, connectRunner, registerRunner, type FakeRunner } from '../helpers/fake-runner.js';
 
@@ -18,10 +18,10 @@ test('an org admin edits a runner and revokes it after a confirm', async ({ page
     runner = await connectRunner(await registerRunner(request, NAME), caps({ claude: true }));
 
     await goto(page, '/admin/runners');
-    const row = page.getByTestId(`runner-row-${NAME}`);
+    const row = page.getByRole('row', { name: new RegExp(NAME) });
     await expect(row.getByText('Online')).toBeVisible();
 
-    await row.getByRole('button', { name: 'Edit' }).click();
+    await row.getByRole('button', { name: /^Edit/ }).click();
     const dialog = page.getByRole('dialog', { name: `Edit runner ${NAME}` });
     const save = dialog.getByRole('button', { name: 'Save' });
     await dialog.getByLabel('Tasks at once').fill('0');
@@ -35,12 +35,12 @@ test('an org admin edits a runner and revokes it after a confirm', async ({ page
     expect(saved).toMatchObject({ labels: ['gpu', 'linux'], max_parallel_jobs: 3 });
 
     // Revoke asks first; Cancel keeps it.
-    await row.getByRole('button', { name: 'Revoke' }).click();
+    await rowMenu(row, 'Revoke');
     const confirm = page.getByRole('dialog', { name: `Revoke ${NAME}?` });
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(row.getByText('Online')).toBeVisible();
-    await row.getByRole('button', { name: 'Revoke' }).click();
+    await rowMenu(row, 'Revoke');
     await page.getByRole('dialog').getByRole('button', { name: 'Revoke runner' }).click();
     await expect(row.getByText('Revoked')).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
 });

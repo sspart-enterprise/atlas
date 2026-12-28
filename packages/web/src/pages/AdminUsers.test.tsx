@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
 import { AdminUsers } from './AdminUsers.js';
 import { AdminAudit } from './AdminAudit.js';
@@ -31,9 +31,9 @@ describe('AdminUsers', () => {
             }),
         );
         renderUsers();
-        const bobRow = await screen.findByTestId('user-row-bob@x.io');
-        expect(within(screen.getByTestId('user-row-ada@x.io')).queryByRole('button', { name: 'Deactivate' })).toBeNull();
-        await userEvent.click(within(bobRow).getByRole('button', { name: 'Deactivate' }));
+        const bobRow = await findRow('bob@x.io');
+        expect(within((await findRow('ada@x.io'))).queryByRole('button', { name: /^More actions/ })).toBeNull();
+        await rowAction(bobRow, 'Deactivate');
         await waitFor(() => expect(sent).toEqual({ status: 'deactivated' }));
     });
 
@@ -46,7 +46,7 @@ describe('AdminUsers', () => {
             }),
         );
         renderUsers();
-        const bobRow = await screen.findByTestId('user-row-bob@x.io');
+        const bobRow = await findRow('bob@x.io');
         const reportsTo = () => within(bobRow).getAllByRole('combobox')[1]!;
         await userEvent.click(reportsTo());
         // Nobody reports to themselves: Bob is not offered for Bob.

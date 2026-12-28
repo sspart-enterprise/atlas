@@ -1,17 +1,19 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
 import { api } from '../../api/api.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -71,46 +73,42 @@ export function MemoryTabContent({ agent, memory }: Props) {
         <Box>
             <Box
                 sx={{
-                    px: 2,
-                    py: 1.5,
-                    mb: 3,
+                    px: 1,
+                    py: 0.75,
+                    mb: 1.5,
                     borderRadius: '8px',
                     background: 'rgba(0, 122, 201, 0.06)',
                     border: `1px solid rgba(0, 122, 201, 0.18)`,
                     display: 'flex',
-                    gap: 1.5,
+                    gap: 0.75,
                     alignItems: 'flex-start',
                 }}
             >
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 18,
-                        color: ATLAS_PALETTE.brandBlue,
-                        mt: '2px',
-                        fontVariationSettings: "'FILL' 1",
-                    }}
-                >
-                    auto_awesome
+                        display: 'inline-flex',
+                        color: COLOR.brand.fg,
+                        mt: '2px'
+                    }}>
+                    <SspartIcon name='sparkle' size={18} />
                 </Box>
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='brand'
+                        weight={600}
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.brandBlue,
-                            mb: 0.5,
-                        }}
-                    >
+                            mb: 0.25
+                        }}>
                         Procedural memory — course corrections only.
-                    </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate70 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         The agent auto-writes this <code>memory.md</code> after each run by
                         reflecting on what went wrong and what to do differently next time. You can
                         edit it directly — your edits are kept.
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
 
@@ -119,78 +117,49 @@ export function MemoryTabContent({ agent, memory }: Props) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2,
+                    gap: 1,
+                    mb: 1,
                     flexWrap: 'wrap',
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <Typography
-                        sx={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
-                        }}
-                    >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                    <SspartText variant='caption' weight={600} as='p'>
                         {sourceLabel}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         · updated {updatedLabel}
-                    </Typography>
+                    </SspartText>
                     {memory.last_run_id ? (
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate60,
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             · last run {memory.last_run_id.slice(0, 8)}
-                        </Typography>
+                        </SspartText>
                     ) : null}
                 </Box>
 
                 {isAdmin && (
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        variant='outline'
                         onClick={handleRegenerate}
                         disabled={regenerate.isPending}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 18,
-                                    animation: regenerate.isPending
-                                        ? 'mem-spin 1s linear infinite'
-                                        : 'none',
-                                    '@keyframes mem-spin': {
-                                        from: { transform: 'rotate(0deg)' },
-                                        to: { transform: 'rotate(360deg)' },
-                                    },
-                                }}
-                            >
-                                refresh
-                            </Box>
-                        }
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13,
-                            color: ATLAS_PALETTE.brandBlue,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            bgcolor: ATLAS_PALETTE.white,
-                            px: 2,
-                            py: 0.75,
-                            '&:hover': {
-                                borderColor: ATLAS_PALETTE.brandBlue,
-                                bgcolor: 'rgba(0, 122, 201, 0.04)',
-                            },
-                        }}
-                    >
+                        icon={<Box
+                            component="span"
+                            aria-hidden="true"
+                            sx={{
+                                display: 'inline-flex',
+
+                                animation: regenerate.isPending
+                                    ? 'mem-spin 1s linear infinite'
+                                    : 'none',
+
+                                '@keyframes mem-spin': {
+                                    from: { transform: 'rotate(0deg)' },
+                                    to: { transform: 'rotate(360deg)' },
+                                }
+                            }}>
+                            <SspartIcon name='refresh' size={18} />
+                        </Box>}>
                         {regenerate.isPending ? 'Regenerating…' : 'Regenerate from runs'}
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
 
@@ -213,40 +182,34 @@ export function MemoryTabContent({ agent, memory }: Props) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
+                            gap: 0.5,
                             fontSize: 11.5,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate60,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             version {memory.version}.0
-                        </Typography>
-                        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40 }}>
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             ·
-                        </Typography>
+                        </SspartText>
                         <Box
                             sx={{
-                                px: 1,
+                                px: 0.5,
                                 py: '2px',
                                 borderRadius: '4px',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
+
                                 background:
                                     memory.source === 'ai-generated'
                                         ? 'rgba(49, 171, 70, 0.12)'
                                         : 'rgba(0, 122, 201, 0.12)',
+
                                 color:
                                     memory.source === 'ai-generated'
-                                        ? ATLAS_PALETTE.green
-                                        : ATLAS_PALETTE.brandBlue,
+                                        ? COLOR.brand.fg
+                                        : COLOR.brand.fg
                             }}
                         >
                             {memory.source === 'ai-generated' ? 'AI-GEN' : 'MANUAL'}
@@ -269,30 +232,28 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
     });
     if (!data || data.length === 0) return null;
     const triggerColor: Record<string, string> = {
-        manual: ATLAS_PALETTE.brandBlue,
-        cadence: ATLAS_PALETTE.green,
+        manual: COLOR.brand.fg,
+        cadence: COLOR.brand.fg,
         high_signal: '#D97706',
-        mcp_update: ATLAS_PALETTE.slate70,
+        mcp_update: COLOR.text.secondary,
     };
     return (
-        <Box sx={{ mb: 3 }}>
-            <Typography
+        <Box sx={{ mb: 1.5 }}>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={700}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 1.5,
-                }}
-            >
+                    mb: 0.75
+                }}>
                 Regeneration history
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '8px',
-                    bgcolor: ATLAS_PALETTE.white,
+                    bgcolor: COLOR.bg.elevated,
                     overflow: 'hidden',
                 }}
             >
@@ -302,98 +263,73 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.5,
-                            px: 2,
-                            py: 1,
+                            gap: 0.75,
+                            px: 1,
+                            py: 0.5,
                             borderBottom:
                                 idx < data.length - 1
-                                    ? `1px solid ${ATLAS_PALETTE.slate12}`
+                                    ? `1px solid ${COLOR.border.base}`
                                     : 'none',
                             fontSize: 12.5,
                         }}
                     >
                         <Box
                             sx={{
-                                px: 1,
+                                px: 0.5,
                                 py: '2px',
                                 borderRadius: '4px',
                                 fontSize: 10,
                                 fontWeight: 700,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                bgcolor: `${triggerColor[row.trigger] ?? ATLAS_PALETTE.slate60}1f`,
-                                color: triggerColor[row.trigger] ?? ATLAS_PALETTE.slate70,
+                                bgcolor: `${triggerColor[row.trigger] ?? COLOR.neutral.mark}1f`,
+                                color: triggerColor[row.trigger] ?? COLOR.text.secondary,
                                 minWidth: 76,
-                                textAlign: 'center',
+                                textAlign: 'center'
                             }}
                         >
                             {row.trigger.replace('_', ' ')}
                         </Box>
                         {row.boundary_flags.length > 0 ? (
-                            <Tooltip
-                                arrow
-                                title={`Boundary violations detected: ${row.boundary_flags.join(', ')}. Memory was persisted; soft filter — review and edit the body if these are product-specific facts.`}
-                            >
+                            <SspartTooltip
+                                title={`Boundary violations detected: ${row.boundary_flags.join(', ')}. Memory was persisted; soft filter — review and edit the body if these are product-specific facts.`}>
                                 <Box
                                     sx={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: 0.5,
-                                        px: 1,
+                                        gap: 0.25,
+                                        px: 0.5,
                                         py: '2px',
                                         borderRadius: '4px',
                                         fontSize: 10,
                                         fontWeight: 700,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
                                         bgcolor: 'rgba(217, 119, 6, 0.14)',
                                         color: '#B45309',
-                                        cursor: 'help',
+                                        cursor: 'help'
                                     }}
                                 >
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 14, fontVariationSettings: "'FILL' 1" }}
-                                    >
-                                        warning
-                                    </Box>
+                                    <SspartIcon name='warning' size={14} />
                                     boundary
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         ) : null}
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate70,
-                            }}
-                        >
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             v{row.prev_version} → v{row.new_version}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.green,
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' tone='brand' mono as='p'>
                             +{row.chars_added}
-                        </Typography>
-                        <Typography
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            mono
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.error ?? '#dc2626',
-                            }}
-                        >
+                                color: COLOR.error.fg ?? '#dc2626'
+                            }}>
                             −{row.chars_removed}
-                        </Typography>
+                        </SspartText>
                         <Box sx={{ flex: 1 }} />
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption2' tone='secondary' as='p'>
                             {relativeTime(row.created_at)}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>

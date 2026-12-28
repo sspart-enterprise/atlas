@@ -4,11 +4,17 @@ import { cleanup, configure } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import React from 'react';
 import { _resetSseHubForTest } from './hooks/sse-hub.js';
+import { toast } from '@sspart/ui/feedback-store';
+import { addIcons } from '@sspart/ui/icon';
+import { MORE_ICONS } from '@sspart/ui/icons-more';
 import { markdownReady } from './components/MarkdownPreview.js';
 
 // The markdown renderer loads on its own chunk; have it in place before any
 // test renders so markdown asserts stay synchronous.
 await markdownReady;
+
+// As main.tsx does at start-up.
+addIcons(MORE_ICONS);
 
 // v8 coverage instrumentation triples async-wait time. Default waitFor
 // timeout of 1s is enough under `pnpm test` but flakes under
@@ -41,6 +47,7 @@ beforeAll(() => {
 
 afterEach(() => {
     cleanup();
+    toast.dismiss();
     server.resetHandlers();
     MockEventSource.reset();
     // sse-hub is module-scoped: clear its subscriber set and drop any
@@ -158,6 +165,9 @@ Object.defineProperty(window, 'matchMedia', {
         dispatchEvent: vi.fn(),
     })),
 });
+
+// No canvas either: charts are checked through their data table.
+HTMLCanvasElement.prototype.getContext = () => null;
 
 // `IntersectionObserver` / `ResizeObserver` aren't in jsdom either; some MUI
 // components (e.g. AutoSizer-style ones) reference them at module load.

@@ -68,8 +68,8 @@ test.describe('state transitions — non-destructive', () => {
         await page.goto('/settings?tab=profile');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
 
-        const darkBtn = page.getByRole('radio', { name: /Dark/i });
-        const lightBtn = page.getByRole('radio', { name: /Light/i });
+        const darkBtn = page.getByRole('button', { name: 'Dark', exact: true });
+        const lightBtn = page.getByRole('button', { name: 'Light', exact: true });
 
         await darkBtn.click();
         const themeAfterDark = await page
@@ -195,17 +195,11 @@ test.describe('state transitions — non-destructive', () => {
         }
     });
 
-    // 4. Sidebar link → route change. Atlas's Sidenav uses
-    // `<Box onClick>` (not `<a href>`), so we locate by visible text
-    // within the sidebar `<aside>` and click.
+    // 4. Sidebar link → route change.
     test('sidebar nav: clicking Agents row navigates to /agents', async ({ page }) => {
         await page.goto('/settings');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
-        // Atlas's sidebar is the <aside> on the left. There are TWO
-        // "Agents" text nodes — the group header (no onClick) and the
-        // row (clickable Box). The row appears AFTER the header in
-        // DOM order, so `.nth(1)` picks the navigable one.
-        const agentsRow = page.locator('aside').getByText('Agents', { exact: true }).nth(1);
+        const agentsRow = page.getByTestId('nav-item-agents');
         const exists = (await agentsRow.count()) > 0;
         if (!exists) {
             record({
@@ -263,11 +257,6 @@ test.describe('state transitions — non-destructive', () => {
         // tablist before clicking individual tabs.
         await page.goto(href);
         await page.waitForSelector('[role="tab"]', { timeout: 10000 }).catch(() => undefined);
-        // ProjectDetail Tabs render a Material-Symbols icon as a
-        // <Box component="span"> whose textContent ("dashboard",
-        // "flag", etc.) is included in the role=tab accessible name.
-        // So the actual name is "dashboard Overview", "flag Tasks  3",
-        // etc. We match by substring rather than anchoring to start.
         const PROJECT_LABELS: Record<string, RegExp> = {
             overview: /Overview/i,
             tasks: /Tasks/i,
@@ -332,8 +321,6 @@ test.describe('state transitions — non-destructive', () => {
             return;
         }
         const tabs = ['overview', 'prompt', 'test', 'runs', 'memory'] as const;
-        // AgentDetail Tabs also render Material-Symbols icons; the
-        // role=tab name includes the icon text. Match by substring.
         const AGENT_LABELS: Record<string, RegExp> = {
             overview: /Overview/i,
             prompt: /Prompt/i,
@@ -470,10 +457,6 @@ test.describe('state transitions — non-destructive', () => {
     test('modal: Shortcuts in top bar opens + closes', async ({ page }) => {
         await page.goto('/');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
-        // Topbar Shortcuts is a `<Box tabIndex={0} role="button">` with
-        // a Typography child showing "Shortcuts". Locate by visible
-        // text within the topbar / page chrome — getByText with
-        // exact match is the most resilient option.
         const trigger = page.getByText('Shortcuts', { exact: true }).first();
         const exists = (await trigger.count()) > 0;
         if (!exists) {

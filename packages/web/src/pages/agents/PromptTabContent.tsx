@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentPromptVersion } from '@atlas/shared';
 import {
     useAgentPromptVersions,
@@ -10,10 +8,16 @@ import {
 } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -21,7 +25,7 @@ interface Props {
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
-const MONO = TYPOGRAPHY.fontFamilyMono;
+const MONO = font.mono;
 
 function ViewModeChip({
     mode,
@@ -41,19 +45,19 @@ function ViewModeChip({
             {...keyActivate(onClick)}
             aria-pressed={active}
             sx={{
-                px: 1.5,
+                px: 0.75,
                 height: 26,
                 display: 'inline-flex',
                 alignItems: 'center',
                 fontSize: 12,
                 fontWeight: active ? 600 : 500,
-                color: active ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate60,
-                background: active ? ATLAS_PALETTE.white : 'transparent',
+                color: active ? COLOR.text.primary : COLOR.text.secondary,
+                background: active ? COLOR.bg.elevated : 'transparent',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 boxShadow: active ? '0 1px 2px rgba(0,0,14,.08)' : 'none',
                 transition: 'all 120ms ease',
-                '&:hover': { color: ATLAS_PALETTE.slate },
+                '&:hover': { color: COLOR.text.primary },
             }}
         >
             {label}
@@ -141,11 +145,11 @@ function PromptEditorCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box
@@ -153,57 +157,47 @@ function PromptEditorCard({
                     display: 'flex',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    px: 3,
-                    py: 2,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    gap: 1,
+                    px: 1.5,
+                    py: 1,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
-                >
-                    {headerIcon}
-                </Box>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <SspartIcon
+                    name={iconFor(headerIcon)}
+                    size={18}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
+                <SspartText weight={600}>
                     {headerLabel} · v{version}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
-                        fontFamily: MONO,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        minWidth: 0
+                    }}>
                     {fileName}
-                </Typography>
+                </SspartText>
                 <Box sx={{ flex: 1 }} />
                 {!readOnly && (
-                    <Typography
-                        sx={{
-                            fontSize: 11.5,
-                            color: dirty ? ATLAS_PALETTE.orange : ATLAS_PALETTE.slate40,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption2' tone={dirty ? 'warning' : 'secondary'} mono as='p'>
                         {statusLabel}
-                    </Typography>
+                    </SspartText>
                 )}
                 {!readOnly && (
                     <Box
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            p: 0.5,
-                            gap: 0.25,
+                            p: 0.25,
+                            gap: 0.125,
                             borderRadius: '8px',
-                            background: ATLAS_PALETTE.slate08,
+                            background: COLOR.neutral.bg,
                         }}
                     >
                         <ViewModeChip
@@ -245,13 +239,13 @@ function PromptEditorCard({
                                 xs: 'none',
                                 md:
                                     mode === 'split'
-                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                        ? `1px solid ${COLOR.border.base}`
                                         : 'none',
                             },
                             borderBottom: {
                                 xs:
                                     mode === 'split'
-                                        ? `1px solid ${ATLAS_PALETTE.slate06}`
+                                        ? `1px solid ${COLOR.border.base}`
                                         : 'none',
                                 md: 'none',
                             },
@@ -273,19 +267,19 @@ function PromptEditorCard({
                                 border: 'none',
                                 outline: 'none',
                                 resize: 'none',
-                                p: 3,
+                                p: 1.5,
                                 fontFamily: MONO,
                                 fontSize: 12.5,
                                 lineHeight: 1.7,
-                                color: ATLAS_PALETTE.slate,
+                                color: COLOR.text.primary,
                                 background: 'transparent',
-                                '&::placeholder': { color: ATLAS_PALETTE.slate40 },
+                                '&::placeholder': { color: COLOR.text.secondary },
                             }}
                         />
                     </Box>
                 )}
                 {(mode === 'preview' || mode === 'split') && (
-                    <Box sx={{ p: 3, overflow: 'auto' }}>
+                    <Box sx={{ p: 1.5, overflow: 'auto' }}>
                         <MarkdownPreview source={value} />
                     </Box>
                 )}
@@ -296,38 +290,30 @@ function PromptEditorCard({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        px: 3,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                        background: ATLAS_PALETTE.cloud,
+                        gap: 1,
+                        px: 1.5,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.neutral.bg,
                     }}
                 >
-                    <Typography
-                        sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, fontFamily: MONO }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {statusLabel} · {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ flex: 1 }} />
                     {dirty && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={onDiscard}
                             disabled={isSaving}
-                            sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
                         >
                             Discard
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="contained"
-                        color="success"
-                        onClick={handleSave}
-                        disabled={!dirty || isSaving}
-                        sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
-                    >
+                    <SspartButton onClick={handleSave} disabled={!dirty || isSaving}>
                         {isSaving ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
         </Box>
@@ -351,42 +337,32 @@ function VersionHistoryCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
-                    px: 3,
-                    py: 2,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    gap: 0.75,
+                    px: 1.5,
+                    py: 1,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                >
-                    history
-                </Box>
-                <Typography
-                    sx={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                <SspartIcon
+                    name='history'
+                    size={18}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
+                <SspartText variant='caption2' tone='secondary' weight={700} as='p'>
                     Version history ({versions.length})
-                </Typography>
+                </SspartText>
             </Box>
 
             <Box sx={{ maxHeight: 360, overflow: 'auto' }}>
@@ -395,12 +371,12 @@ function VersionHistoryCard({
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: '60px 1fr 140px 120px 100px',
-                            gap: 1.5,
+                            gap: 0.75,
                             alignItems: 'center',
-                            px: 3,
-                            py: 1.25,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
-                            background: ATLAS_PALETTE.cloud,
+                            px: 1.5,
+                            py: 0.625,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
+                            background: COLOR.neutral.bg,
                             position: 'sticky',
                             top: 0,
                             zIndex: 1,
@@ -408,30 +384,26 @@ function VersionHistoryCard({
                         }}
                     >
                         {['Version', 'Created', 'Edited by', 'Status', 'Action'].map((h, i) => (
-                            <Typography
+                            <SspartText
                                 key={h}
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontSize: 10.5,
-                                    color: ATLAS_PALETTE.slate60,
-                                    fontWeight: 600,
-                                    letterSpacing: '0.04em',
-                                    textTransform: 'uppercase',
-                                    textAlign: i === 4 ? 'right' : 'left',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}
-                            >
+                                    textAlign: i === 4 ? 'right' : 'left'
+                                }}>
                                 {h}
-                            </Typography>
+                            </SspartText>
                         ))}
                     </Box>
 
                     {versions.length === 0 ? (
-                        <Box sx={{ p: 4, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ p: 2, textAlign: 'center' }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 No prompt history yet. Saving a new version starts the trail.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ) : (
                         versions.map((row) => {
@@ -443,73 +415,53 @@ function VersionHistoryCard({
                                         display: 'grid',
                                         gridTemplateColumns: '60px 1fr 140px 120px 100px',
                                         alignItems: 'center',
-                                        gap: 1.5,
-                                        px: 3,
-                                        py: 1.5,
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        gap: 0.75,
+                                        px: 1.5,
+                                        py: 0.75,
+                                        borderBottom: `1px solid ${COLOR.border.base}`,
                                         '&:last-of-type': { borderBottom: 'none' },
                                         boxSizing: 'border-box',
                                     }}
                                 >
-                                    <Typography
-                                        sx={{
-                                            fontSize: 12.5,
-                                            fontFamily: MONO,
-                                            fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                    <SspartText variant='caption' weight={600} mono truncate as='p'>
                                         v{row.version}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        truncate
+                                        as='p'
+                                        sx={{
+                                            minWidth: 0
+                                        }}
                                         title={
                                             row.reverted_from
                                                 ? `${relativeTime(row.created_at)} · reverted from v${row.reverted_from}`
                                                 : relativeTime(row.created_at)
-                                        }
-                                        sx={{
-                                            fontSize: 12.5,
-                                            color: ATLAS_PALETTE.slate70,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            minWidth: 0,
-                                        }}
-                                    >
+                                        }>
                                         {relativeTime(row.created_at)}
                                         {row.reverted_from ? (
                                             <Box
                                                 component="span"
                                                 sx={{
-                                                    ml: 1,
+                                                    ml: 0.5,
                                                     fontFamily: MONO,
                                                     fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
+                                                    color: COLOR.text.secondary,
                                                 }}
                                             >
                                                 · rev v{row.reverted_from}
                                             </Box>
                                         ) : null}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 12.5,
-                                            color: ATLAS_PALETTE.slate70,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                    </SspartText>
+                                    <SspartText variant='caption' tone='secondary' truncate as='p'>
                                         {row.edited_by}
-                                    </Typography>
+                                    </SspartText>
                                     <Box
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: 0.75,
+                                            gap: 0.375,
                                             minWidth: 0,
                                         }}
                                     >
@@ -520,24 +472,18 @@ function VersionHistoryCard({
                                                 borderRadius: '9999px',
                                                 flexShrink: 0,
                                                 background: isActive
-                                                    ? ATLAS_PALETTE.green
-                                                    : ATLAS_PALETTE.slate40,
+                                                    ? COLOR.brand.fill
+                                                    : COLOR.neutral.mark,
                                             }}
                                         />
-                                        <Typography
-                                            sx={{
-                                                fontSize: 12,
-                                                fontWeight: 500,
-                                                color: isActive
-                                                    ? ATLAS_PALETTE.green
-                                                    : ATLAS_PALETTE.slate60,
-                                                whiteSpace: 'nowrap',
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                            }}
-                                        >
+                                        <SspartText
+                                            variant='caption'
+                                            tone={isActive ? 'brand' : 'secondary'}
+                                            weight={500}
+                                            truncate
+                                            as='p'>
                                             {isActive ? 'Active' : 'Replaced'}
-                                        </Typography>
+                                        </SspartText>
                                     </Box>
                                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                                         {!isActive ? (
@@ -549,9 +495,9 @@ function VersionHistoryCard({
                                                     sx={{
                                                         display: 'inline-flex',
                                                         alignItems: 'center',
-                                                        gap: 0.5,
+                                                        gap: 0.25,
                                                         fontSize: 12,
-                                                        color: ATLAS_PALETTE.brandBlue,
+                                                        color: COLOR.brand.fg,
                                                         cursor: isReverting ? 'wait' : 'pointer',
                                                         pointerEvents: isReverting
                                                             ? 'none'
@@ -561,14 +507,7 @@ function VersionHistoryCard({
                                                         },
                                                     }}
                                                 >
-                                                    <Box
-                                                        component="span"
-                                                        className="material-symbols-rounded"
-                                                        aria-hidden="true"
-                                                        sx={{ fontSize: 14 }}
-                                                    >
-                                                        undo
-                                                    </Box>
+                                                    <SspartIcon name='undo' size={14} />
                                                     <Box
                                                         component="span"
                                                         className="icon-link-text"
@@ -578,15 +517,15 @@ function VersionHistoryCard({
                                                 </Box>
                                             )
                                         ) : (
-                                            <Typography
+                                            <SspartText
+                                                variant='caption2'
+                                                tone='secondary'
+                                                as='p'
                                                 sx={{
-                                                    fontSize: 11,
-                                                    color: ATLAS_PALETTE.slate40,
-                                                    fontStyle: 'italic',
-                                                }}
-                                            >
+                                                    fontStyle: 'italic'
+                                                }}>
                                                 current
-                                            </Typography>
+                                            </SspartText>
                                         )}
                                     </Box>
                                 </Box>
@@ -621,33 +560,23 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.cloud,
-                border: `1px dashed ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.neutral.bg,
+                border: `1px dashed ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 2.5,
-                mb: 2,
+                p: 1.25,
+                mb: 1,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}
-                >
-                    auto_awesome
-                </Box>
-                <Typography
-                    sx={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+                <SspartIcon
+                    name='sparkle'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
+                <SspartText variant='caption2' tone='secondary' weight={700} as='p'>
                     Auto-prepended at run time — you don't need to add this
-                </Typography>
+                </SspartText>
             </Box>
             <Box
                 component="pre"
@@ -656,7 +585,7 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
                     fontFamily: MONO,
                     fontSize: 12,
                     lineHeight: 1.65,
-                    color: ATLAS_PALETTE.slate70,
+                    color: COLOR.text.secondary,
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
                 }}

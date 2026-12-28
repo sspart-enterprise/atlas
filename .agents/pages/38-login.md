@@ -46,7 +46,7 @@ None.
 
 ## Edge cases / quirks
 - A 401 from `/auth/login` never triggers the global redirect (the client skips `/auth/*`).
-- Signing out (Sidenav `UserMenu` → Sign out) calls `POST /auth/logout`, drops every cached query and navigates here.
+- Signing out (account menu in the top bar → Sign out) calls `POST /auth/logout`, drops every cached query and navigates here.
 
 ## Connectivity
 - **Pages**: [Setup](37-setup.md) — fresh installs are sent there; [Dashboard](01-dashboard.md) — post-sign-in target.

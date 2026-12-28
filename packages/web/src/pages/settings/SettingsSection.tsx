@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     title?: string;
@@ -14,11 +14,11 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
-                mb: 4,
+                p: 2.5,
+                mb: 2,
                 ...sx,
             }}
         >
@@ -28,32 +28,27 @@ export function SettingsSection({ title, subtitle, rightAdornment, children, sx 
                         display: 'flex',
                         alignItems: 'flex-start',
                         justifyContent: 'space-between',
-                        gap: 3,
-                        mb: subtitle ? 1 : 4,
+                        gap: 1.5,
+                        mb: subtitle ? 0.5 : 2,
                     }}
                 >
                     {title && (
-                        <Typography
-                            sx={{
-                                fontSize: 20,
-                                fontWeight: 700,
-                                color: ATLAS_PALETTE.slate,
-                                lineHeight: 1.3,
-                                letterSpacing: '-0.005em',
-                            }}
-                        >
+                        <SspartText variant='h4' weight={700} as='p'>
                             {title}
-                        </Typography>
+                        </SspartText>
                     )}
                     {rightAdornment}
                 </Box>
             )}
             {subtitle && (
-                <Typography
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 5, lineHeight: 1.5 }}
-                >
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 2.5
+                    }}>
                     {subtitle}
-                </Typography>
+                </SspartText>
             )}
             {children}
         </Box>

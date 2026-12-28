@@ -1,8 +1,8 @@
 import { Suspense, lazy } from 'react';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { IProject } from '@atlas/shared';
 import { useProjectGuardrailScripts } from '../../hooks/useProjectGuardrails.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const ProjectGuardrailsBody = lazy(() =>
     import('../ProjectGuardrails.js').then((m) => ({ default: m.ProjectGuardrailsBody }))
@@ -20,9 +20,9 @@ export function GuardrailsTab({ project }: Props) {
     return (
         <Suspense
             fallback={
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '12px' }} />
-                    <Skeleton variant="rectangular" height={300} sx={{ borderRadius: '12px' }} />
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <SspartSkeleton variant='rect' height={120} />
+                    <SspartSkeleton variant='rect' height={300} />
                 </Box>
             }
         >

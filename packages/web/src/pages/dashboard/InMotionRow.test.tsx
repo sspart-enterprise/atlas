@@ -3,6 +3,7 @@ import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { InMotionRow } from './InMotionRow.js';
 import { makeAgent } from '../../test-utils/factories.js';
+import { iconsNamed } from '../../test-utils/icons.js';
 
 describe('InMotionRow', () => {
     it('renders title with agent', () => {
@@ -181,6 +182,6 @@ describe('InMotionRow', () => {
             />
         );
         // The fallback glyph is 'smart_toy'.
-        expect(screen.getByText('smart_toy')).toBeInTheDocument();
+        expect(iconsNamed('bot')[0]!).toBeInTheDocument();
     });
 });

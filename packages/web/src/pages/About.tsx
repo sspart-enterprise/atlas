@@ -1,10 +1,4 @@
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { setGetStartedHidden } from '../utils/getStarted.js';
@@ -12,15 +6,19 @@ import { useAbout } from '../hooks/useAbout.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
 const REPO_URL = 'https://github.com/sspartorg/atlas';
 const DOCS_URL = 'https://github.com/sspartorg/atlas/tree/main/docs';
 
 const LINK_SX = {
-    color: ATLAS_PALETTE.brandBlue,
+    color: COLOR.brand.fg,
     textDecoration: 'none',
     wordBreak: 'break-all',
     '&:hover': { textDecoration: 'underline' },
@@ -29,8 +27,8 @@ const LINK_SX = {
 function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
-            <Box sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, minWidth: 0 }}>{children}</Box>
+            <SspartText variant='body3' tone='secondary'>{label}</SspartText>
+            <Box sx={{ fontSize: 13, color: COLOR.text.primary, minWidth: 0 }}>{children}</Box>
         </>
     );
 }
@@ -45,9 +43,9 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 
 function Plain({ children }: { children: React.ReactNode }) {
     return (
-        <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate }}>
+        <SspartText variant='body3' as='span'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -61,16 +59,9 @@ const GRID_SX = {
 
 function Mono({ children }: { children: React.ReactNode }) {
     return (
-        <Typography
-            component="span"
-            sx={{
-                fontSize: 13,
-                fontFamily: '"JetBrains Mono", monospace',
-                color: ATLAS_PALETTE.slate,
-            }}
-        >
+        <SspartText variant='body3' mono as='span'>
             {children}
-        </Typography>
+        </SspartText>
     );
 }
 
@@ -86,7 +77,7 @@ export function About() {
     const navigate = useNavigate();
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="help"
                 title="Help & About"
@@ -97,13 +88,13 @@ export function About() {
                 <ApiErrorAlert
                     error={error}
                     contextLabel="Couldn't load the server build"
-                    sx={{ mb: 4 }}
+                    sx={{ mb: 2 }}
                 />
             )}
 
             <SettingsSection title="Build">
                 {isLoading ? (
-                    <Skeleton variant="rounded" height={140} />
+                    <SspartSkeleton variant='rect' height={140} />
                 ) : (
                     about && (
                         <Box sx={GRID_SX}>
@@ -142,47 +133,49 @@ export function About() {
                 <Box sx={GRID_SX}>
                     <FactRow label="Documentation">
                         <ExternalLink href={DOCS_URL}>Docs on GitHub</ExternalLink>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             Root overview, section pages, and per-page walkthroughs for every route
                             in Atlas.
-                        </Typography>
+                        </SspartText>
                     </FactRow>
                     <FactRow label="Source">
                         <ExternalLink href={REPO_URL}>github.com/sspartorg/atlas</ExternalLink>
                     </FactRow>
                 </Box>
-                <Box sx={{ mt: 4, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<GitHubIcon />}
+                <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon='branch'
                         href={REPO_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        sx={{ textTransform: 'none' }}
-                    >
+                        target="_blank">
                         Open on GitHub
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<MenuBookRounded />}
+                    </SspartButton>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon='book'
                         href={DOCS_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        sx={{ textTransform: 'none' }}
-                    >
+                        target="_blank">
                         Open docs
-                    </Button>
+                    </SspartButton>
                     {me && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => {
                                 setGetStartedHidden(me.id, false);
                                 navigate('/');
                             }}
-                            sx={{ textTransform: 'none' }}
                         >
                             Show the Get started checklist
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </SettingsSection>
@@ -191,27 +184,17 @@ export function About() {
                 title="Report a bug"
                 subtitle="Found something broken? Open the tracker below."
             >
-                <Button
-                    variant="contained"
-                    startIcon={<OpenInNewRounded />}
-                    href={FEEDBACK_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton icon='external' href={FEEDBACK_URL} target="_blank">
                     Open GitHub Issues
-                </Button>
+                </SspartButton>
             </SettingsSection>
 
             <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
-                        <Typography
-                            component="span"
-                            sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
-                        >
+                        <SspartText variant='body3' weight={500} as='span'>
                             sspart
-                        </Typography>
+                        </SspartText>
                         {' · '}
                         <ExternalLink href="mailto:sspart.org@gmail.com">
                             sspart.org@gmail.com

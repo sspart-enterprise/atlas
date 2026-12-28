@@ -1,7 +1,6 @@
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useMediaQuery } from '@sspart/ui/hooks';
 
+/** Below the theme's `md` breakpoint. */
 export function useIsMobile(): boolean {
-    const theme = useTheme();
-    return useMediaQuery(theme.breakpoints.down('md'));
+    return useMediaQuery('(max-width: 899.95px)');
 }

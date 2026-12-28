@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { makeTlsPair, startFakeSyslog, startFakeWebhook, type FakeSyslog, type FakeWebhook, type TlsPair } from '../../packages/api/tests/_log-receivers.js';
 import { API, FAKE_LOG_SYSLOG_PORT, FAKE_LOG_WEBHOOK_PORT, apiPost } from '../helpers/api.js';
 import { one, sql } from '../helpers/db.js';
+import { rowMenu } from '../helpers/nav.js';
 
 // Log streaming end to end (Wave 8, ADR 0045): a signed HTTPS webhook (6098)
 // and an RFC 5425 syslog-over-TLS receiver (6099), both trusting a throwaway
@@ -65,7 +66,7 @@ test('a webhook sink from Now: test event, then a real event, signed', async ({ 
     // The secret is never echoed back.
     expect(JSON.stringify(await (await request.get(`${API}/api/admin/log-sinks`)).json())).not.toContain(SECRET);
 
-    await sinkRow(page, WEBHOOK).getByRole('button', { name: 'Send test event' }).click();
+    await sinkRow(page, WEBHOOK).getByRole('button', { name: /^Send a test event/ }).click();
     await expect(page.getByText('Test event delivered')).toBeVisible();
     expect(hook.deliveries).toHaveLength(1);
     expect(hook.deliveries[0]).toMatchObject({ signatureOk: true, events: [{ action: 'log_sink.test' }] });
@@ -91,7 +92,7 @@ test('a syslog sink gets an octet-counted RFC 5424 frame', async ({ page }) => {
     await d.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Sink saved')).toBeVisible();
 
-    await sinkRow(page, SYSLOG).getByRole('button', { name: 'Send test event' }).click();
+    await sinkRow(page, SYSLOG).getByRole('button', { name: /^Send a test event/ }).click();
     await expect(page.getByText('Test event delivered')).toBeVisible();
     await expect.poll(() => syslog.frames.length).toBeGreaterThan(0);
     expect(syslog.frames[0]).toMatch(/^<110>1 /);
@@ -121,11 +122,11 @@ test('turned off, then on with a date: the off-period events arrive', async ({ p
         const t = new Date(Date.now() - 60_000);
         return new Date(t.getTime() - t.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
     });
-    await sinkRow(page, WEBHOOK).getByRole('button', { name: `Turn off ${WEBHOOK}` }).click();
+    await rowMenu(sinkRow(page, WEBHOOK), 'Turn off');
     await expect(sinkRow(page, WEBHOOK)).toContainText('Off');
     const id = await team(request, 'LSE-3');
 
-    await sinkRow(page, WEBHOOK).getByRole('button', { name: `Turn on ${WEBHOOK}` }).click();
+    await rowMenu(sinkRow(page, WEBHOOK), 'Turn on');
     const d = page.getByRole('dialog', { name: 'Turn on sink' });
     await d.getByLabel('A date and time').check();
     await d.getByLabel('Events from').fill(from);

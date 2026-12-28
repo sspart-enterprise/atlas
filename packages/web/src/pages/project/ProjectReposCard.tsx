@@ -1,22 +1,6 @@
 import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import Skeleton from '@mui/material/Skeleton';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import SourceRounded from '@mui/icons-material/SourceRounded';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import {
@@ -29,18 +13,33 @@ import { useToast } from '../../hooks/useToast.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
-import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
 // Lazy: the dialog and its folder picker load when someone adds a repo.
 const AddRepoDialog = lazyNamed(() => import('./AddRepoDialog.js'), 'AddRepoDialog');
+const RecloneProjectModal = lazyNamed(() => import('../projects/RecloneProjectModal.js'), 'RecloneProjectModal');
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 import { safeHref } from '../../utils/safeHref.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+
+import { SspartText } from '@sspart/ui/layout';
+
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -72,7 +71,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
             await remove.mutateAsync(removing.id);
             toast.show({ message: `Removed ${removing.name}` });
         } catch (e) {
-            toast.show({ message: e instanceof Error ? e.message : 'Could not remove the repo' });
+            toast.show({ tone: 'error', message: e instanceof Error ? e.message : 'Could not remove the repo' });
         }
         setRemoving(null);
     }
@@ -92,48 +91,60 @@ export function ProjectReposCard({ project, displayId }: Props) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
+                p: 2,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
+                    <SspartText
+                        variant='h6'
+                        as='p'
                         sx={{
-                            fontSize: 16,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
-                        }}
-                    >
-                        <SourceRounded sx={{ fontSize: 20, color: ATLAS_PALETTE.brandBlue }} />
+                            gap: 0.5
+                        }}>
+                        <SspartIcon
+                            name='code'
+                            size={20}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                         Repositories
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         A Task works on the repos it picks; each gets its own checkout on the
                         Task&apos;s branch. Every repo carries its own branch, credential and setup
                         scripts — the scripts live on the Setup tab.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<AddRounded />}
-                        onClick={() => setAdding(true)}
-                        sx={{ textTransform: 'none', flexShrink: 0 }}
-                    >
-                        Add repo
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            size="small"
+                            icon='plus'
+                            onClick={() => setAdding(true)}
+                        >Add repo
+                                                </SspartButton>
+                    </Box>
                 )}
             </Box>
 
             {isLoading && (
-                <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />
+                <SspartSkeleton variant='rect' height={64} />
             )}
             {error && !repos && (
                 <RetryAlert
@@ -144,13 +155,18 @@ export function ProjectReposCard({ project, displayId }: Props) {
             )}
 
             {repos?.length === 0 && (
-                <Box sx={{ py: 5, textAlign: 'center' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ py: 2.5, textAlign: 'center' }}>
+                    <SspartText weight={600}>
                         No repos yet
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Add a repo to give this project&apos;s Tasks something to check out.
-                    </Typography>
+                    </SspartText>
                 </Box>
             )}
 
@@ -161,41 +177,24 @@ export function ProjectReposCard({ project, displayId }: Props) {
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box
-                            sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={600} mono>
                                 {repo.name}
-                            </Typography>
-                            <Chip
-                                label={repo.default_branch}
-                                size="small"
-                                sx={{ fontFamily: MONO, fontSize: 11 }}
-                            />
+                            </SspartText>
+                            <SspartBadge>{repo.default_branch}</SspartBadge>
                             {repo.max_concurrent_tasks > 1 && (
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     up to {repo.max_concurrent_tasks} Tasks at once
-                                </Typography>
+                                </SspartText>
                             )}
                             <CloneStatusChip status={repo.clone_status} />
                             {repo.provider === 'generic' && <GenericGitChip />}
@@ -209,7 +208,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 12,
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                     textDecoration: 'none',
                                     '&:hover': { textDecoration: 'underline' },
                                 }}
@@ -219,14 +218,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
                         )}
                     </Box>
                     {canWrite && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for ${repo.name}`}
+                        <SspartRowMenu
+                            label={`Actions for ${repo.name}`}
                             items={[
                                 ...(canAdmin
                                     ? [
                                           {
                                               label: 'Edit',
-                                              icon: <EditRounded fontSize="small" />,
+                                              icon: 'edit' as const,
                                               onClick: () => setEditing(repo),
                                           },
                                           // A linked repo has no server clone to pull into.
@@ -234,7 +233,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                               ? [
                                                     {
                                                         label: 'Pull from remote…',
-                                                        icon: <RefreshRounded fontSize="small" />,
+                                                        icon: 'refresh' as const,
                                                         onClick: () => setRecloning(repo),
                                                     },
                                                 ]
@@ -243,17 +242,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                     : []),
                                 {
                                     label: 'Open folder',
-                                    icon: <FolderOpenRounded fontSize="small" />,
+                                    icon: 'folder-open' as const,
                                     onClick: () => void openFolder(repo),
                                 },
                                 ...(canAdmin
                                     ? [
                                           {
                                               label: 'Remove',
-                                              icon: <DeleteOutlineRounded fontSize="small" />,
+                                              icon: 'trash' as const,
                                               onClick: () => setRemoving(repo),
-                                              danger: true,
-                                              dividerAbove: true,
+                                              tone: 'error' as const,
+                                              divider: true,
                                           },
                                       ]
                                     : []),
@@ -276,13 +275,15 @@ export function ProjectReposCard({ project, displayId }: Props) {
                 />
             )}
             {recloning && (
-                <RecloneProjectModal
-                    open
-                    project={project}
-                    repo={recloning}
-                    displayId={displayId}
-                    onClose={() => setRecloning(null)}
-                />
+                <Suspense fallback={null}>
+                    <RecloneProjectModal
+                        open
+                        project={project}
+                        repo={recloning}
+                        displayId={displayId}
+                        onClose={() => setRecloning(null)}
+                    />
+                </Suspense>
             )}
             <ConfirmActionModal
                 open={removing !== null}
@@ -300,14 +301,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
 
 /** A repo on a host with no pull-request support in Atlas. */
 export function GenericGitChip() {
-    return (
-        <Chip
-            label="Generic git: push only"
-            size="small"
-            variant="outlined"
-            sx={{ fontSize: 11 }}
-        />
-    );
+    return <SspartBadge variant='outline'>Generic git: push only</SspartBadge>;
 }
 
 function EditRepoDialog({
@@ -360,106 +354,103 @@ function EditRepoDialog({
     }
 
     return (
-        <Dialog open onClose={update.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 600 }}>
-                Edit{' '}
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={update.isPending}
+            title={<>Edit{' '}
                 <Box component="span" sx={{ fontFamily: MONO }}>
                     {repo.name}
                 </Box>
-            </DialogTitle>
-            <DialogContent>
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Default branch"
-                    value={branch}
-                    onChange={(e) => setBranch(e.target.value)}
-                    sx={{ mt: 1 }}
-                />
-                <Box sx={{ mt: 2 }}>
-                    {mismatch && (
-                        <Alert severity="warning" sx={{ mb: 2 }}>
-                            {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential,
-                            but this is a {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull
-                            requests stop until you pick a {GIT_PROVIDER_LABELS[repo.provider]}{' '}
-                            credential.
-                        </Alert>
+            </>}
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    onClick={onClose}
+                    disabled={update.isPending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void save().catch(() => {})}
+                    disabled={!branch.trim() || !limitValid || update.isPending}>
+                    {update.isPending ? 'Saving…' : 'Save'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField label="Default branch" value={branch} onChange={setBranch} />
+            </Box>
+            <Box sx={{ mt: 1 }}>
+                {mismatch && (
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="warning">
+                            {mismatch.label}{' '}is a{' '}{GIT_PROVIDER_LABELS[mismatch.host]}{' '}credential, but this is a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}repo. Pushes and pull requests stop until you pick a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}credential.
+                                                    </SspartAlert>
+                    </Box>
+                )}
+                <CredentialSelect
+                    // The server refuses a credential of another provider, and a member a
+                    // Generic one other than the repo's own (it fits any host).
+                    credentials={credentials.filter(
+                        (c) =>
+                            c.host === repo.provider &&
+                            (isOrgAdmin || c.host !== 'generic' || c.id === repo.credential_id)
                     )}
-                    <CredentialSelect
-                        // The server refuses a credential of another provider, and a member a
-                        // Generic one other than the repo's own (it fits any host).
-                        credentials={credentials.filter(
-                            (c) =>
-                                c.host === repo.provider &&
-                                (isOrgAdmin || c.host !== 'generic' || c.id === repo.credential_id)
-                        )}
-                        value={shownCredentialId}
-                        onChange={setCredentialId}
-                        onManage={() => {
-                            onClose();
-                            navigate('/admin/credentials');
-                        }}
-                        githubHost={githubHost}
-                        emptyMessage={`Add a ${GIT_PROVIDER_LABELS[repo.provider]} credential in Admin → Service credentials first.`}
-                    />
-                </Box>
-                {repo.provider === 'generic' && (
-                    <TextField
-                        fullWidth
-                        size="small"
+                    value={shownCredentialId}
+                    onChange={setCredentialId}
+                    onManage={() => {
+                        onClose();
+                        navigate('/admin/credentials');
+                    }}
+                    githubHost={githubHost}
+                    emptyMessage={`Add a ${GIT_PROVIDER_LABELS[repo.provider]} credential in Admin → Service credentials first.`}
+                />
+            </Box>
+            {repo.provider === 'generic' && (
+                <Box sx={{ mt: 1 }}>
+                    <SspartTextField
                         label="Branch link"
                         value={template}
-                        onChange={(e) => setTemplate(e.target.value)}
                         placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
-                        helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
-                        slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
-                        sx={{ mt: 2 }}
-                    />
-                )}
-                <TextField
-                    fullWidth
-                    size="small"
+                        hint="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
+                        onChange={setTemplate}
+                        mono />
+                </Box>
+            )}
+            <Box sx={{ mt: 1 }}>
+                <SspartTextField
                     type="number"
                     label="Tasks at once"
                     value={limit}
-                    onChange={(e) => setLimit(e.target.value)}
-                    error={!limitValid}
-                    helperText={
-                        limitValid
-                            ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
-                            : 'Enter a whole number from 1 to 10.'
-                    }
-                    sx={{ mt: 2 }}
-                    slotProps={{
-                        htmlInput: { min: 1, max: 10, step: 1 },
-                    }}
-                />
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 2 }}>
-                    This repo&apos;s setup scripts live on the Setup tab.
-                </Typography>
-                {update.isError && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    error={limitValid ? null : 'Enter a whole number from 1 to 10.'}
+                    hint="How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve."
+                    onChange={setLimit}
+                    min={1}
+                    max={10}
+                    step={1} />
+            </Box>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 1
+                }}>
+                This repo&apos;s setup scripts live on the Setup tab.
+            </SspartText>
+            {update.isError && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
                         {update.error instanceof Error ? update.error.message : 'Could not save'}
-                    </Alert>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2.5 }}>
-                <Button
-                    onClick={onClose}
-                    disabled={update.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
-                    Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={() => void save().catch(() => {})}
-                    disabled={!branch.trim() || !limitValid || update.isPending}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                >
-                    {update.isPending ? 'Saving…' : 'Save'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }

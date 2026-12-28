@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { setThemeMode } from '../helpers/theme.js';
 import AxeBuilder from '@axe-core/playwright';
 import { goto } from '../helpers/nav.js';
 import { expectActionsOnTitleRow, expectBoxesContainTheirContent, noHorizontalOverflow } from '../helpers/layout.js';
@@ -255,7 +256,7 @@ test.describe('/notifications feed routing', () => {
 for (const mode of ['light', 'dark'] as const) {
     test.describe(`/notifications axe · ${mode}`, () => {
         test.beforeEach(async ({ page }) => {
-            await page.addInitScript((m) => localStorage.setItem('atlas.themeMode', m), mode);
+            await setThemeMode(page, mode);
             await serveFixture(page);
         });
         for (const tab of ['external', 'in-app'] as const) {

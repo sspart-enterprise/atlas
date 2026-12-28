@@ -20,7 +20,7 @@ Every agent that took a workflow step in the window, side by side, plus what the
 - H1 **Fleet performance**; metadata subtitle "Workflow steps and deliveries over the last {N} days. Ad-hoc runs are not counted, and agent tests are left out of deliveries."
 - **Window** toggle (mode tier): `30 days` / `90 days` (default 90). Stored in the URL as `?days=30` (90 clears the param); pressing the selected button keeps it.
 
-**Delivery tiles** (`KpiTile` ×4)
+**Delivery tiles** (`SspartStatCard` ×4)
 - **PRs merged** — `prs_merged`, caption `of {prs_opened} opened`. Merged = the PR link's last polled state on its git host (GitHub PR or GitLab MR); the KPI caption reads "Merged as last checked on the git host."
 - **Cost per merged Task** — `cost_per_merged_task_usd` or `—`; caption "<tasks_merged> delivered · every step, failed ones too" (tooltip: every step of the delivered Tasks' runs, Task run and sub-task runs, failed ones included, ÷ Tasks whose every PR merged). Per Task, not per PR: a multi-repo Task opens one PR per repo, and dividing by PRs halved the price of every two-repo delivery.
 - **Median time to PR** — `median_s_to_pr` as `45s` / `12m` / `1.5h` / `3.0d`, or `—`; caption "from run start".

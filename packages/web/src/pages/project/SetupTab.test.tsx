@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import { SetupTab, scriptSummary } from './SetupTab.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import * as apiModule from '../../api/api.js';
 
 const BASE = '/api';
@@ -52,7 +52,7 @@ describe('SetupTab — list', () => {
             })
         );
         renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
-        expect(screen.getByRole('progressbar')).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading repos' })).toBeInTheDocument();
     });
 
     it('says so when the repos fail to load, instead of spinning', async () => {
@@ -120,7 +120,7 @@ describe('SetupTab — dialog', () => {
         renderWithProviders(
             <>
                 <SetupTab projectId={PROJECT_ID} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const dialog = await openRepo('api');

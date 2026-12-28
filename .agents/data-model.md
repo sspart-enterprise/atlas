@@ -59,7 +59,7 @@ Fields (`IAgent`): `id, name, category, cli, model, effort, framework, prompt_md
 - `prompt_version` increments on each prompt edit; history lives in `agent_prompt_versions`.
 - `accent_color` is a hex string used for chips/avatars
 - `description` is the free-text blurb shown on cards and the Overview tab; editable from the Overview tab.
-- `glyph` is a Material Symbols icon name used on the card avatar + agent chips; editable via the Identity panel's "Replace glyph" picker. Empty falls back to a per-category default.
+- `glyph` is an icon name (the web app's `theme/icons.ts` maps it to a drawn icon) used on the card avatar + agent chips; editable via the Identity panel's "Replace glyph" picker. Empty falls back to a per-category default.
 - **Delete guard (ADR 0014):** `DELETE /api/agents/:id` → 409 while any `workflows.graph` references the agent.
 - **Identity + lifecycle columns**:
   - `designation` — human-readable role label (e.g. "Product Owner", "Code Review Lead"). Shown next to the agent name in the Sidebar identity panel. With A08 it acts as an optional **per-agent display override** on top of `role_id`; empty falls back to the role's canonical label (then category).

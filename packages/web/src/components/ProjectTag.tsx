@@ -1,7 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     projectId?: string;
@@ -37,34 +39,31 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
                 px: '8px',
                 borderRadius: '6px',
                 background: 'rgba(46,46,46,.05)',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 cursor: handleClick ? 'pointer' : 'default',
                 transition: 'all 150ms ease',
                 '&:hover': handleClick
-                    ? { background: 'rgba(46,46,46,.08)', borderColor: ATLAS_PALETTE.slate30 }
+                    ? { background: 'rgba(46,46,46,.08)', borderColor: COLOR.border.control }
                     : undefined,
                 flexShrink: 0,
             }}
         >
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: iconSize, color: ATLAS_PALETTE.slate60 }}
-            >
-                folder
-            </Box>
-            <Typography
+            <SspartIcon
+                name='folder'
+                size={iconSize}
+                style={{
+                    color: COLOR.text.secondary
+                }} />
+            <SspartText
+                tone='secondary'
+                weight={500}
+                mono
                 sx={{
                     fontSize,
-                    fontWeight: 500,
-                    color: ATLAS_PALETTE.slate60,
-                    fontFamily: '"JetBrains Mono", monospace',
-                    lineHeight: 1,
-                }}
-            >
+                    lineHeight: 1
+                }}>
                 {name}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

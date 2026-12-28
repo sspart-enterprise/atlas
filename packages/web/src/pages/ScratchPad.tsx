@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import StickyNote2Rounded from '@mui/icons-material/StickyNote2Rounded';
 import type { IScratchPad } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
-import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { ScratchPadEditor } from '../components/ScratchPadEditor.js';
 import { useScratchPadList, useCreateScratchPad } from '../hooks/useScratchPad.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { keyActivate } from '../utils/keyActivate.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 // P12 — Scratch Pad page. Tile-grid of free-form markdown notes that don't
 // belong to any project / agent / issue. The list is rendered as a
@@ -61,7 +61,7 @@ export function ScratchPad() {
         // padding); the desktop "New tile" button hides on mobile (xs) and
         // `<PageFab>` self-renders as a bottom-right FAB only on mobile,
         // exactly like the Tasks page.
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="sticky_note_2"
                 title="Scratch Pad"
@@ -74,32 +74,25 @@ export function ScratchPad() {
                 hideActionsOnMobile
                 actions={
                     <>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                            onClick={openNew}
-                            sx={{ textTransform: 'none', fontWeight: 500 }}
-                        >
+                        <SspartButton icon='plus' onClick={openNew}>
                             New tile
-                        </Button>
+                        </SspartButton>
                     </>
                 }
             />
 
             {!isLoading && tiles.length === 0 ? (
-                <HeroEmptyState
-                    icon={
-                        <StickyNote2Rounded sx={{ fontSize: 30, color: ATLAS_PALETTE.slate60 }} />
-                    }
+                <SspartEmptyState
+                    size='page'
+                    icon='note'
                     title="No scratch pad tiles yet"
-                    description="Use New tile to capture a thought. Tiles autosave every 5 seconds while open."
-                />
+                    description="Use New tile to capture a thought. Tiles autosave every 5 seconds while open." />
             ) : (
                 <Box
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                        gap: 4,
+                        gap: 2,
                     }}
                 >
                     {tiles.map((tile) => (
@@ -147,66 +140,57 @@ function TileCard({ tile, onOpen }: TileCardProps) {
             sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 1,
                 minHeight: 160,
-                px: 4,
-                py: 4,
+                px: 2,
+                py: 2,
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.white,
+                border: `1px solid ${COLOR.border.base}`,
+                background: COLOR.bg.elevated,
                 cursor: 'pointer',
                 transition: 'all 150ms ease',
                 '&:hover': {
-                    borderColor: ATLAS_PALETTE.slate30,
-                    background: ATLAS_PALETTE.cloud,
+                    borderColor: COLOR.border.control,
+                    background: COLOR.neutral.bg,
                 },
             }}
         >
-            <Typography
+            <SspartText
+                variant='h6'
+                as='p'
                 sx={{
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: ATLAS_PALETTE.slate,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {title}
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
                     flex: 1,
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
                     whiteSpace: 'pre-wrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     display: '-webkit-box',
                     WebkitLineClamp: 5,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {preview || (
                     <Box
                         component="span"
-                        sx={{ fontStyle: 'italic', color: ATLAS_PALETTE.slate40 }}
+                        sx={{ fontStyle: 'italic', color: COLOR.text.secondary }}
                     >
                         Empty tile. Click to start writing.
                     </Box>
                 )}
-            </Typography>
-            <Typography
-                sx={{
-                    fontSize: 11,
-                    color: ATLAS_PALETTE.slate60,
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
+            </SspartText>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 {updatedLabel}
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

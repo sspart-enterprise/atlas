@@ -39,7 +39,7 @@ describe('PageHeader', () => {
         renderWithProviders(
             <PageHeader
                 title="Credentials"
-                breadcrumbs={[{ label: 'Settings', to: '/settings' }, { label: 'Credentials' }]}
+                breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Credentials' }]}
             />
         );
         expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();

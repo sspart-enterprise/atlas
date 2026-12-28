@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Card, ChartEmpty, Eyebrow, MetricMarquee, ChartTitle, Hero } from './_chrome.js';
+import { ChartEmpty, Eyebrow, MetricMarquee, ChartTitle, Hero } from './_chrome.js';
+import { SspartCard } from '@sspart/ui/layout';
 
 describe('analytics chrome', () => {
     it('Eyebrow renders children', () => {
@@ -16,9 +17,9 @@ describe('analytics chrome', () => {
 
     it('Card wraps its children', () => {
         renderWithProviders(
-            <Card>
+            <SspartCard>
                 <span>child</span>
-            </Card>
+            </SspartCard>
         );
         expect(screen.getByText('child')).toBeInTheDocument();
     });

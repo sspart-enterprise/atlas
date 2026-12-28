@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -53,15 +52,25 @@ export function DefaultWorkflowCard({ project }: Props) {
     }
 
     return (
-        <Box sx={{ mb: 5 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate, mb: 0.5 }}>
+        <Box sx={{ mb: 2.5 }}>
+            <SspartText
+                variant='h6'
+                as='p'
+                sx={{
+                    mb: 0.25
+                }}>
                 Default workflow
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 New Tasks for this project start on this workflow when you submit them. You can
                 still pick another, or none, on the form. Jira imports use their source&apos;s
                 workflow instead.
-            </Typography>
+            </SspartText>
             {loadError && workflows.length === 0 ? (
                 // Showing "None" here would misstate the saved default.
                 <RetryAlert
@@ -70,24 +79,23 @@ export function DefaultWorkflowCard({ project }: Props) {
                     onRetry={() => void refetch()}
                 />
             ) : (
-                <TextField
-                    select
-                    label="Default workflow"
-                    value={value}
-                    onChange={(e) => void change(e.target.value)}
-                    disabled={update.isPending || isLoading}
-                    error={error !== null}
-                    helperText={error}
-                    slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                    sx={{ minWidth: 280 }}
-                >
-                    <MenuItem value="">None — Tasks wait until you pick one</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ minWidth: 280 }}>
+                    <SspartSelect
+                        label="Default workflow"
+                        value={value}
+                        disabled={update.isPending || isLoading}
+                        error={error}
+                        onChange={(v) => void change(v)}
+                        options={[{
+                            value: "",
+                            label: 'None — Tasks wait until you pick one'
+                        }, ...options.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
+                </Box>
             )}
         </Box>
     );

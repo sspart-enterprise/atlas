@@ -1,11 +1,11 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import { EmptyState } from '../../components/EmptyState.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import type { FilterState } from './searchViewModel.js';
+import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 interface Props {
     filters: FilterState;
@@ -25,113 +25,59 @@ export function SearchEmptyState({
     const canCreateTask = (filters.types[0] ?? 'task') === 'task';
 
     return (
-        <EmptyState
-            icon={
+        <SspartCard sx={{ textAlign: 'center' }}>
+            <SspartEmptyState
+                titleAs='p'
+                icon='globe'
+                title="No Items Match"
+                description="The query parses cleanly but no tasks, sub-tasks, prompts, or conversations match."
+                action={
+                    <>
+                        {filters.status !== 'any' ? (
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                size="small"
+                                onClick={onDropStatus}
+                                icon='filter'
+                            >
+                                Drop the Status Filter
+                            </SspartButton>
+                        ) : null}
+                        {filters.projectIds.length > 0 ? (
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                size="small"
+                                onClick={onDropProject}
+                                icon='swap'
+                            >
+                                Try a Different Project
+                            </SspartButton>
+                        ) : null}
+                        {canCreateTask ? (
+                            <SspartButton size="small" onClick={onCreateTask} icon='plus'>
+                                Create a Task
+                            </SspartButton>
+                        ) : null}
+                    </>
+                } />
+            {queryText ? (
                 <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 28, color: ATLAS_PALETTE.slate60 }}
+                    sx={{
+                        display: 'inline-block',
+                        background: COLOR.neutral.bg,
+                        border: `1px solid ${COLOR.brand.muted}`,
+                        borderRadius: '8px',
+                        px: 1.25,
+                        py: 0.75,
+                    }}
                 >
-                    travel_explore
+                    <SspartText variant='caption' mono as='code'>
+                        {queryText}
+                    </SspartText>
                 </Box>
-            }
-            title="No Items Match"
-            description="The query parses cleanly but no tasks, sub-tasks, prompts, or conversations match."
-            supplemental={
-                queryText ? (
-                    <Box
-                        sx={{
-                            display: 'inline-block',
-                            background: ATLAS_PALETTE.cloud,
-                            border: `1px solid ${ATLAS_PALETTE.brandBlue}30`,
-                            borderRadius: '8px',
-                            px: 2.5,
-                            py: 1.5,
-                        }}
-                    >
-                        <Typography
-                            component="code"
-                            sx={{ fontFamily: MONO, fontSize: 12, color: ATLAS_PALETTE.slate }}
-                        >
-                            {queryText}
-                        </Typography>
-                    </Box>
-                ) : undefined
-            }
-            actions={
-                <>
-                    {filters.status !== 'any' ? (
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={onDropStatus}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    filter_alt_off
-                                </Box>
-                            }
-                            sx={{ textTransform: 'none', fontSize: 12.5 }}
-                        >
-                            Drop the Status Filter
-                        </Button>
-                    ) : null}
-                    {filters.projectIds.length > 0 ? (
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={onDropProject}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    swap_horiz
-                                </Box>
-                            }
-                            sx={{ textTransform: 'none', fontSize: 12.5 }}
-                        >
-                            Try a Different Project
-                        </Button>
-                    ) : null}
-                    {canCreateTask ? (
-                        <Button
-                            variant="contained"
-                            size="small"
-                            onClick={onCreateTask}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    add
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontSize: 12.5,
-                                background: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                '&:hover': {
-                                    background: ATLAS_PALETTE.greenDark,
-                                    boxShadow: 'none',
-                                },
-                            }}
-                        >
-                            Create a Task
-                        </Button>
-                    ) : null}
-                </>
-            }
-        />
+            ) : undefined}
+        </SspartCard>
     );
 }

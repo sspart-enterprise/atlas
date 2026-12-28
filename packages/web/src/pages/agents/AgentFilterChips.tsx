@@ -1,11 +1,14 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import type { AgentCategory, SdlcRole } from '@atlas/shared';
 import { SDLC_ROLES, SDLC_ROLE_LABELS } from '@atlas/shared';
 import { FilterPill } from '../../components/filterPrimitives.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type FilterKey = 'all' | AgentCategory | 'favorites';
 export type SortKey = 'category-role' | 'role' | 'last-run' | 'queue-depth';
@@ -28,43 +31,43 @@ const CHIPS: ChipDef[] = [
         key: 'all',
         label: 'All',
         icon: 'apps',
-        activeBg: ATLAS_PALETTE.slate,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.text.primary,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'software-dev',
         label: 'Software dev',
         icon: 'developer_board',
-        activeBg: ATLAS_PALETTE.brandBlue,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'marketing',
         label: 'Marketing',
         icon: 'campaign',
-        activeBg: ATLAS_PALETTE.fuchsia,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'content',
         label: 'Content',
         icon: 'edit_note',
-        activeBg: ATLAS_PALETTE.eggplant,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.brand.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'design',
         label: 'Design',
         icon: 'palette',
-        activeBg: ATLAS_PALETTE.orange,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.warning.fill,
+        activeFg: COLOR.brand.onFill,
     },
     {
         key: 'favorites',
         label: 'My favorites',
         icon: 'star',
-        activeBg: ATLAS_PALETTE.gold,
-        activeFg: ATLAS_PALETTE.onAccent,
+        activeBg: COLOR.warning.fill,
+        activeFg: COLOR.brand.onFill,
     },
 ];
 
@@ -97,21 +100,21 @@ export function AgentFilterChips({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 4,
-                mb: 6,
+                gap: 2,
+                mb: 3,
                 flexWrap: 'wrap',
             }}
         >
             <Box
                 sx={{
                     display: 'flex',
-                    gap: 1.5,
+                    gap: 0.75,
                     alignItems: 'center',
                     flexWrap: { xs: 'nowrap', md: 'wrap' },
                     overflowX: { xs: 'auto', md: 'visible' },
-                    pb: { xs: 1, md: 0 },
-                    mx: { xs: -3, md: 0 },
-                    px: { xs: 3, md: 0 },
+                    pb: { xs: 0.5, md: 0 },
+                    mx: { xs: -1.5, md: 0 },
+                    px: { xs: 1.5, md: 0 },
                     '&::-webkit-scrollbar': { display: 'none' },
                     msOverflowStyle: 'none',
                     scrollbarWidth: 'none',
@@ -129,74 +132,61 @@ export function AgentFilterChips({
                         icon={
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, opacity: active === chip.key ? 1 : 0.7 }}
-                            >
-                                {chip.icon}
-                            </Box>
+                                sx={{
+                                    display: 'inline-flex',
+                                    opacity: active === chip.key ? 1 : 0.7
+                                }}>
+<SspartIcon name={iconFor(chip.icon)} size={16} />
+</Box>
                         }
                         accentColor={{ bg: chip.activeBg, fg: chip.activeFg }}
                     />
                 ))}
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {onRoleChange ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Role:
-                        </Typography>
-                        <Select
-                            inputProps={{ 'aria-label': 'Filter by role' }}
+                        </SspartText>
+                        <SspartSelect
+                            aria-label='Filter by role'
                             value={role}
-                            onChange={(e) => onRoleChange(e.target.value as RoleFilterKey)}
-                            variant="standard"
-                            disableUnderline
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiSelect-select': { py: 0.5, pr: 3 },
-                            }}
-                        >
-                            <MenuItem value="all">
-                                All roles{roleCounts ? ` (${roleCounts.all})` : ''}
-                            </MenuItem>
-                            {SDLC_ROLES.map((r) => {
-                                const n = roleCounts?.[r] ?? 0;
-                                return (
-                                    <MenuItem key={r} value={r}>
-                                        {SDLC_ROLE_LABELS[r]}
-                                        {roleCounts ? ` (${n})` : ''}
-                                    </MenuItem>
-                                );
-                            })}
-                        </Select>
+                            quiet
+                            onChange={(v) => onRoleChange(v as RoleFilterKey)}
+                            options={[{
+                                value: "all",
+                                label: `All roles${roleCounts ? ` (${roleCounts.all})` : ''}`
+                            }, ...SDLC_ROLES.map(r => ({
+                                value: r,
+                                label: `${SDLC_ROLE_LABELS[r]}${roleCounts ? ` (${roleCounts?.[r] ?? 0})` : ''}`
+                            }))]} />
                     </Box>
                 ) : null}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         Sort:
-                    </Typography>
-                    <Select
-                        inputProps={{ 'aria-label': 'Sort agents' }}
+                    </SspartText>
+                    <SspartSelect
+                        aria-label='Sort agents'
                         value={sort}
-                        onChange={(e) => onSortChange(e.target.value as SortKey)}
-                        variant="standard"
-                        disableUnderline
-                        sx={{
-                            fontSize: 12.5,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
-                            '& .MuiSelect-select': { py: 0.5, pr: 3 },
-                        }}
-                    >
-                        <MenuItem value="category-role">Category, then role</MenuItem>
-                        <MenuItem value="role">Role A → Z</MenuItem>
-                        <MenuItem value="last-run">Last run</MenuItem>
-                        <MenuItem value="queue-depth">Queue depth</MenuItem>
-                    </Select>
+                        quiet
+                        onChange={(v) => onSortChange(v as SortKey)}
+                        options={[{
+                            value: "category-role",
+                            label: 'Category, then role'
+                        }, {
+                            value: "role",
+                            label: 'Role A → Z'
+                        }, {
+                            value: "last-run",
+                            label: 'Last run'
+                        }, {
+                            value: "queue-depth",
+                            label: 'Queue depth'
+                        }]} />
                 </Box>
             </Box>
         </Box>

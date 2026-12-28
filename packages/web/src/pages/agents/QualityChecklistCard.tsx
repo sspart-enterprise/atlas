@@ -1,20 +1,17 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { FormHeading } from '../../components/FormHeading.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormSection } from '../../components/FormSection.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface ChecklistDraft {
     key: string; // stable client-side row key (id-as-string for persisted, "new-…" for unsaved)
@@ -91,37 +88,42 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
 
     return (
         <FormSection label="Quality checklist">
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: -1, mb: 2 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: -0.5,
+                    mb: 1
+                }}>
                 The agent reports each check in its outcome. A failed required check sends the work
                 down the workflow&apos;s fail path.
-            </Typography>
+            </SspartText>
             {checks.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate40,
-                        py: 1.5,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        py: 0.75,
+                        fontStyle: 'italic'
+                    }}>
                     {isAdmin
                         ? 'No checks yet. Add one to enforce a quality gate.'
                         : 'No checks yet.'}
-                </Typography>
+                </SspartText>
             ) : !isAdmin ? (
                 checks.map((c) => (
-                    <Typography
+                    <SspartText
                         key={c.key}
+                        variant='body3'
                         sx={{
-                            fontSize: 13,
-                            color: ATLAS_PALETTE.slate,
-                            py: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
-                            '&:last-of-type': { borderBottom: 'none' },
-                        }}
-                    >
+                            py: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
+                            '&:last-of-type': { borderBottom: 'none' }
+                        }}>
                         {c.label}
-                    </Typography>
+                    </SspartText>
                 ))
             ) : (
                 checks.map((c, idx) => (
@@ -130,42 +132,25 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.5,
-                            py: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
+                            gap: 0.75,
+                            py: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                             '&:last-of-type': { borderBottom: 'none' },
                         }}
                     >
-                        <TextField
-                            fullWidth
-                            variant="standard"
+                        <SspartTextField
+                            quiet
+                            aria-label="Checklist item"
                             value={c.label}
-                            onChange={(e) =>
-                                setChecks((xs) =>
-                                    xs.map((x, i) =>
-                                        i === idx ? { ...x, label: e.target.value } : x
-                                    )
-                                )
+                            onChange={(label) =>
+                                setChecks((xs) => xs.map((x, i) => (i === idx ? { ...x, label } : x)))
                             }
-                            slotProps={{
-                                input: { disableUnderline: true },
-                                htmlInput: { 'aria-label': 'Checklist item' },
-                            }}
-                            sx={{
-                                '& .MuiInputBase-input': {
-                                    fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
-                                },
-                            }}
                         />
-                        <IconButton
+                        <SspartIconButton
+                            icon='trash'
+                            label={`Remove checklist item: ${c.label || 'untitled'}`}
                             size="small"
-                            onClick={() => setPendingDeleteIdx(idx)}
-                            aria-label={`Remove checklist item: ${c.label || 'untitled'}`}
-                            sx={{ color: ATLAS_PALETTE.slate40 }}
-                        >
-                            <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-                        </IconButton>
+                            onClick={() => setPendingDeleteIdx(idx)} />
                     </Box>
                 ))
             )}
@@ -175,86 +160,45 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 2,
-                        mt: 2,
+                        gap: 1,
+                        mt: 1,
                     }}
                 >
-                    <Button
+                    <SspartButton
+                        variant='ghost'
                         size="small"
                         onClick={addCheck}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.brandBlue }}
                     >
                         Add check
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         size="small"
                         onClick={() => void handleSave()}
-                        disabled={saving || !hydrated || !dirty}
-                        sx={{
-                            textTransform: 'none',
-                            bgcolor: ATLAS_PALETTE.green,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
-                        }}
-                    >
+                        disabled={saving || !hydrated || !dirty}>
                         {saving ? 'Saving…' : 'Save checklist'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
 
-            <Dialog
-                aria-labelledby="delete-check-title"
+            <SspartDialog
                 open={pendingDeleteCheck !== null}
                 onClose={() => setPendingDeleteIdx(null)}
-                maxWidth="xs"
-                fullWidth
-                slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: { xs: 2, sm: 4 } } },
-                }}
-            >
-                <Box sx={{ p: 5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <FormHeading id="delete-check-title">
-                                Delete this checklist item?
-                            </FormHeading>
-                            <Typography
-                                sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}
-                            >
-                                <strong>
-                                    {pendingDeleteCheck?.label.trim() || 'this checklist item'}
-                                </strong>{' '}
-                                will be removed. The change is local until you click{' '}
-                                <strong>Save checklist</strong>.
-                            </Typography>
-                        </Box>
-                        <IconButton
-                            size="small"
-                            onClick={() => setPendingDeleteIdx(null)}
-                            aria-label="Close"
-                        >
-                            <CloseRounded fontSize="small" />
-                        </IconButton>
-                    </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                        <Button
-                            onClick={() => setPendingDeleteIdx(null)}
-                            sx={{ textTransform: 'none' }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            onClick={confirmRemove}
-                            variant="contained"
-                            color="error"
-                            startIcon={<DeleteOutlineRounded />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                            Delete item
-                        </Button>
-                    </Box>
-                </Box>
-            </Dialog>
+                title='Delete this checklist item?'
+                description={<>
+                    <strong>
+                        {pendingDeleteCheck?.label.trim() || 'this checklist item'}
+                    </strong>{' '}will be removed. The change is local until you click{' '}
+                    <strong>Save checklist</strong>.
+                                                </>}
+                size="xs"
+                actions={<>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setPendingDeleteIdx(null)}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={confirmRemove} icon='trash'>
+                        Delete item
+                    </SspartButton>
+                </>} />
         </FormSection>
     );
 }

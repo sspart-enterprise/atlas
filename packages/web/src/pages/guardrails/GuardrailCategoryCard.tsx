@@ -1,14 +1,16 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import AddRounded from '@mui/icons-material/AddRounded';
 import {
     GUARDRAIL_CATEGORY_META,
     type GuardrailCategory,
     type IGuardrailRule,
 } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GuardrailRuleRow } from './GuardrailRuleRow.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     category: GuardrailCategory;
@@ -22,60 +24,62 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
     return (
         <Box
             sx={{
-                bgcolor: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                bgcolor: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
-                mb: 4,
+                p: 2.5,
+                mb: 2,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                 <Box
                     sx={{
                         width: 28,
                         height: 28,
                         borderRadius: '8px',
-                        bgcolor: ATLAS_PALETTE.cloud,
+                        bgcolor: COLOR.neutral.bg,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }}
-                    >
-                        {meta.icon}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(meta.icon)}
+                        size={16}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 </Box>
-                <Typography
-                    sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate, flex: 1 }}
-                >
-                    {meta.label}
-                </Typography>
-                <Typography
+                <SspartText
+                    variant='h6'
+                    as='p'
                     sx={{
-                        fontFamily: '"JetBrains Mono", monospace',
-                        fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                        flex: 1
+                    }}>
+                    {meta.label}
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {rules.length} rule{rules.length === 1 ? '' : 's'}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3, ml: 5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5,
+                    ml: 2.5
+                }}>
                 {meta.sub}
-            </Typography>
+            </SspartText>
 
-            <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, pt: 1 }}>
+            <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, pt: 0.5 }}>
                 {rules.length === 0 ? (
-                    <Box sx={{ py: 4, textAlign: 'center', color: ATLAS_PALETTE.slate40 }}>
-                        <Typography sx={{ fontSize: 12 }}>
+                    <Box sx={{ py: 2, textAlign: 'center', color: COLOR.text.secondary }}>
+                        <SspartText variant='caption' as='p' tone='secondary'>
                             No rules in this category yet.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ) : (
                     rules.map((rule) => (
@@ -84,20 +88,15 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                 )}
             </Box>
 
-            <Box sx={{ pt: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate06}`, mt: 2 }}>
-                <Button
+            <Box sx={{ pt: 1, borderTop: `1px solid ${COLOR.border.base}`, mt: 1 }}>
+                <SspartButton
+                    variant='ghost'
                     size="small"
                     onClick={onAdd}
-                    startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.brandBlue,
-                        fontWeight: 500,
-                    }}
+                    icon='plus'
                 >
                     Add rule to {meta.label}
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

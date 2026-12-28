@@ -1,13 +1,13 @@
 import { Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import { AtlasApiError } from '../api/api.js';
 import { useLogout, useMeQuery, useSetupStatus } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { BrandedFallback } from './BrandedFallback.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
 
 // Only a person whose password an admin set sees it: kept out of the startup bundle.
 const ChangePasswordForm = lazyNamed(() => import('./ChangePasswordForm.js'), 'ChangePasswordForm');
@@ -37,7 +37,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: ATLAS_PALETTE.pageBg,
+                        background: COLOR.bg.surface,
                     }}
                 >
                     <BrandedFallback />
@@ -62,37 +62,52 @@ function ForcedPasswordChange() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: ATLAS_PALETTE.pageBg,
-                px: 2,
+                background: COLOR.bg.surface,
+                px: 1,
             }}
         >
             <Box
                 sx={{
                     width: '100%',
                     maxWidth: 400,
-                    p: 4,
+                    p: 2,
                     borderRadius: '12px',
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                    background: ATLAS_PALETTE.surfaceRaised,
+                    border: `1px solid ${COLOR.border.base}`,
+                    background: COLOR.bg.elevated,
                 }}
             >
-                <Typography component="h1" sx={{ fontSize: 20, fontWeight: 600, mb: 1 }}>
+                <SspartText
+                    variant='h4'
+                    as='h1'
+                    sx={{
+                        mb: 0.5
+                    }}>
                     Set a new password
-                </Typography>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     An admin set your current password. Choose your own to continue.
-                </Typography>
+                </SspartText>
                 {/* Holds the form's height while its chunk loads, so Sign out does not jump. */}
                 <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
                     <ChangePasswordForm />
                 </Suspense>
-                <Button
-                    size="small"
-                    sx={{ mt: 2 }}
-                    onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}
-                >
-                    Sign out
-                </Button>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        size="small"
+                        onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}>
+                        Sign out
+                    </SspartButton>
+                </Box>
             </Box>
         </Box>
     );

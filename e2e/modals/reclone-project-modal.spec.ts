@@ -20,8 +20,7 @@ async function openReclone(page: import('@playwright/test').Page) {
 test.describe('RecloneProjectModal', () => {
     test('open from the Repos tab — repo actions → Pull from remote', async ({ page }) => {
         const dialog = await openReclone(page);
-        // FormHeading renders as <p>. Confirm view shows this text.
-        await expect(dialog.getByText('Pull from remote?', { exact: true })).toBeVisible();
+        await expect(dialog.getByRole('heading', { name: /^Pull from remote\?/ })).toBeVisible();
     });
 
     test('confirm view — repo chip and git status table visible', async ({ page }) => {

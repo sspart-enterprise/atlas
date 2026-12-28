@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IUser } from '@atlas/shared';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
 import { AdminUsers } from './AdminUsers.js';
 
@@ -39,25 +39,25 @@ describe('AdminUsers — managing people', () => {
             }),
         );
         mount([me, gone]);
-        const row = await screen.findByTestId('user-row-gone@x.io');
+        const row = await findRow('gone@x.io');
         expect(within(row).getByText('SSO')).toBeInTheDocument();
         expect(within(row).getByText('Deactivated')).toBeInTheDocument();
         expect(within(row).queryByText('Never')).not.toBeInTheDocument();
-        await userEvent.click(within(row).getByRole('button', { name: 'Reactivate' }));
+        await rowAction(row, 'Reactivate');
         await waitFor(() => expect(sent).toEqual({ status: 'active' }));
     });
 
-    it('changes an org role and shows a refused change on the row', async () => {
+    it('changes an org role and shows a refused change', async () => {
         server.use(
             http.patch(`${BASE}/admin/users/u-gone`, () =>
                 HttpResponse.json({ error: 'At least one admin must remain', kind: 'conflict' }, { status: 409 }),
             ),
         );
         mount([me, gone]);
-        const row = await screen.findByTestId('user-row-gone@x.io');
+        const row = await findRow('gone@x.io');
         await userEvent.click(within(row).getAllByRole('combobox')[0]!);
         await userEvent.click(screen.getByRole('option', { name: 'Admin' }));
-        expect(await within(row).findByText('At least one admin must remain')).toBeInTheDocument();
+        expect(await screen.findByText('At least one admin must remain')).toBeInTheDocument();
     });
 
     it('asks before an admin demotes themselves; Cancel sends nothing', async () => {
@@ -69,7 +69,7 @@ describe('AdminUsers — managing people', () => {
             }),
         );
         mount([me, gone]);
-        const row = await screen.findByTestId('user-row-ada@x.io');
+        const row = await findRow('ada@x.io');
         await userEvent.click(within(row).getAllByRole('combobox')[0]!);
         await userEvent.click(screen.getByRole('option', { name: 'Member' }));
         const dialog = await screen.findByRole('dialog', { name: /remove your own admin role/i });

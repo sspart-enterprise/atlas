@@ -1,7 +1,7 @@
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, ELEVATION } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IShortcutsDialogProps {
     open: boolean;
@@ -52,9 +52,9 @@ function Kbd({ children }: { children: React.ReactNode }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                bgcolor: ATLAS_PALETTE.slate06,
-                color: ATLAS_PALETTE.slate,
-                border: `1px solid ${ATLAS_PALETTE.slate08}`,
+                bgcolor: COLOR.neutral.bg,
+                color: COLOR.text.primary,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '4px',
                 padding: '2px 6px',
                 fontFamily: MONO_FONT,
@@ -70,69 +70,31 @@ function Kbd({ children }: { children: React.ReactNode }) {
 
 export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
     return (
-        <Dialog
-            aria-labelledby="shortcuts-title"
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            sx={{
-                '& .MuiBackdrop-root': {
-                    backgroundColor: 'rgba(46, 46, 46, 0.4)',
-                },
-            }}
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '8px',
-                        boxShadow: ELEVATION.overlay,
-                        p: 6,
-                        bgcolor: 'background.paper',
-                        position: 'relative',
-                        zIndex: 1,
-                        m: { xs: 2, sm: 4 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
+            title="Keyboard shortcuts"
+            description="Press ? from anywhere to open this dialog."
         >
-            <Box>
-                <Typography
-                    id="shortcuts-title"
-                    sx={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
-                        letterSpacing: '-0.01em',
-                    }}
-                >
-                    Keyboard Shortcuts
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                    Press ? from anywhere to open this dialog.
-                </Typography>
-            </Box>
 
             {SECTIONS.map((section) => (
-                <Box key={section.title} sx={{ mt: 4 }}>
-                    <Typography
+                <Box key={section.title} sx={{ mt: 2 }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: '0.6875rem',
-                            fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 2,
-                        }}
-                    >
+                            mb: 1
+                        }}>
                         {section.title}
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: 'auto 1fr',
-                            columnGap: 4,
-                            rowGap: 2,
+                            columnGap: 2,
+                            rowGap: 1,
                             alignItems: 'center',
                         }}
                     >
@@ -142,37 +104,35 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
                     </Box>
                 </Box>
             ))}
-        </Dialog>
+        </SspartDialog>
     );
 }
 
 function RowFragment({ row }: { row: IShortcutRow }) {
     return (
         <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                 {row.keys.map((k, i) => (
                     <Box
                         key={`${k}-${i}`}
                         component="span"
-                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}
                     >
                         {i > 0 && (
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
                                 sx={{
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    mx: 0.25,
-                                }}
-                            >
+                                    mx: 0.125
+                                }}>
                                 {row.sequence ? 'then' : '+'}
-                            </Typography>
+                            </SspartText>
                         )}
                         <Kbd>{k}</Kbd>
                     </Box>
                 ))}
             </Box>
-            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate }}>{row.desc}</Typography>
+            <SspartText>{row.desc}</SspartText>
         </>
     );
 }

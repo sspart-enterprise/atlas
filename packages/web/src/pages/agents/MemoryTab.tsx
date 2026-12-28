@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { MemoryTabContent } from './MemoryTabContent.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     agent: IAgent;
@@ -12,8 +12,13 @@ interface Props {
 function MemoryTabSkeleton() {
     return (
         <Box>
-            <Skeleton variant="rounded" height={64} sx={{ mb: 2 }} />
-            <Skeleton variant="rounded" height={320} />
+            <Box
+                sx={{
+                    mb: 1
+                }}>
+                <SspartSkeleton variant='rect' height={64} />
+            </Box>
+            <SspartSkeleton variant='rect' height={320} />
         </Box>
     );
 }

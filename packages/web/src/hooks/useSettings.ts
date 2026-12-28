@@ -9,7 +9,7 @@ import { api, type UpdateConfigRepoInput, type UpdateEmailInput, type UpdateOrgS
 // `packages/api/src/routes/settings.ts:18`). If the Owner edits the
 // root `.env` and restarts the API, the cached `ai_enabled: false`
 // from before the restart would persist forever — the SimulatedBadge
-// in the Topbar stays stuck "on" until the user hard-reloads the tab.
+// in the top bar stays stuck "on" until the user hard-reloads the tab.
 //
 // Fix: refetch on window focus. Cost is one cheap GET per tab focus,
 // which paints over the env-restart staleness without thrashing on
@@ -25,7 +25,7 @@ export function useSettings() {
         gcTime: Infinity,
         // The QueryClient default is `refetchOnMount: 'always'`, which would
         // override staleTime and re-fetch every time a new component mounts
-        // (RouteGuard + Sidenav + Topbar + page = 4 mounts on cold load).
+        // (RouteGuard + AppShell + HeaderStatus + page = 4 mounts on cold load).
         // We want one fetch per session, not one per mount.
         refetchOnMount: false,
         // Refetch when the tab regains focus — picks up `ai_enabled`

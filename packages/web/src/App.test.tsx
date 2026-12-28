@@ -9,7 +9,7 @@ import { http, HttpResponse } from 'msw';
 import { render } from '@testing-library/react';
 import { server } from './test-setup.js';
 import { defaultHandlers } from './test-utils/mock-handlers.js';
-import { ThemeModeProvider } from './components/ThemeModeProvider.js';
+import { AtlasTheme } from './theme/AtlasTheme.js';
 import { makeUser } from './test-utils/factories.js';
 import { App, queryClient } from './App.js';
 
@@ -41,9 +41,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.querySelector('img[alt="Atlas"]')).toBeTruthy());
         release();
@@ -71,9 +71,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(dashboardEarly).toBe(true));
         release();
@@ -88,9 +88,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(window.location.pathname).toBe('/setup'));
         expect(await screen.findByText('Set up Atlas')).toBeInTheDocument();
@@ -108,9 +108,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(window.location.pathname).toBe('/login'));
         expect(await screen.findByRole('heading', { name: 'Sign in to Acme' })).toBeInTheDocument();
@@ -131,9 +131,9 @@ describe('App', () => {
                 ...defaultHandlers
             );
             render(
-                <ThemeModeProvider>
+                <AtlasTheme>
                     <App />
-                </ThemeModeProvider>
+                </AtlasTheme>
             );
             await waitFor(() => expect(registerSpy).toHaveBeenCalledWith('/sw.js'), {
                 timeout: 3000,
@@ -146,35 +146,35 @@ describe('App', () => {
         }
     });
 
-    it('AppShell: opens/closes ShortcutsDialog when Topbar shortcutsOpen button clicked', async () => {
+    it('AppShell: opens/closes ShortcutsDialog when the Shortcuts button is clicked', async () => {
         server.use(
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         // App shell renders; shortcutsOpen starts false. Verify no crash.
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
     });
 
-    it('AppShell (desktop): onShortcutsOpen — Topbar Shortcuts button opens ShortcutsDialog (L138)', async () => {
-        // Desktop mode: isMobile = false → Topbar renders (not MobileAppBar)
+    it('AppShell (desktop): onShortcutsOpen — the Shortcuts button opens ShortcutsDialog (L138)', async () => {
+        // Desktop mode: isMobile = false → the desktop top bar renders
         isMobileOverride = false;
         server.use(
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
 
         // Wait for settings to resolve and shell to mount
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
 
-        // The Topbar renders a role="button" with tooltip "Ctrl + K" for shortcuts.
+        // The Shortcuts button has the tooltip "Ctrl + K".
         // Find it by its aria-haspopup="dialog" + child text "Shortcuts".
         // It may not be visible due to display:{xs:'none',md:'flex'} in jsdom
         // but it is still in the DOM. Use getAllByRole to find it.
@@ -213,9 +213,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
 
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
@@ -242,9 +242,9 @@ describe('App', () => {
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
 
@@ -256,66 +256,19 @@ describe('App', () => {
         });
     });
 
-    it('AppShell (desktop): isMobile=false renders Topbar not MobileAppBar (L134 false branch)', async () => {
+    it('AppShell (desktop): isMobile=false renders the desktop top bar', async () => {
         isMobileOverride = false;
         server.use(
             ...defaultHandlers
         );
         render(
-            <ThemeModeProvider>
+            <AtlasTheme>
                 <App />
-            </ThemeModeProvider>
+            </AtlasTheme>
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
-        // In desktop mode (isMobile=false), the Topbar is rendered; its "Shortcuts" pill is in the DOM.
-        // BottomNav's "More" tab label is NOT in the document (BottomNav only renders when isMobile=true).
-        expect(document.querySelectorAll('[data-testid="nav-item-home"]').length).toBe(0);
-        // Verify the Topbar's shortcuts pill is present (desktop-only element)
+        // In desktop mode (isMobile=false), the top bar's Shortcuts button is in the DOM.
+        // Verify the Shortcuts button is present (desktop-only element)
         expect(document.body.textContent).toContain('Shortcuts');
     });
-
-    it('AppShell (mobile): isMobile=true renders MobileAppBar + BottomNav + MoreSheet (L134/L160 true branches + L162/L163)', async () => {
-        isMobileOverride = true;
-        server.use(
-            ...defaultHandlers
-        );
-        render(
-            <ThemeModeProvider>
-                <App />
-            </ThemeModeProvider>
-        );
-        await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
-
-        // BottomNav renders the "More" tab when isMobile is true (L160 true branch)
-        await waitFor(() => expect(screen.queryByText('More')).toBeTruthy(), { timeout: 3000 });
-
-        // Click "More" in BottomNav → fires onOpenMore → setMoreOpen(true) (L162)
-        const moreBtns = screen.getAllByText('More');
-        const moreBtn = moreBtns[0]!;
-        act(() => {
-            fireEvent.click(moreBtn);
-        });
-
-        // MoreSheet (Drawer) should now be open — its heading "More" appears in the sheet
-        await waitFor(
-            () => {
-                // The MoreSheet Drawer contains multiple "More" text nodes; just verify body is truthy
-                expect(document.body).toBeTruthy();
-            },
-            { timeout: 3000 }
-        );
-
-        // Close the MoreSheet via backdrop click → onClose → setMoreOpen(false) (L163)
-        // MUI Drawer renders a backdrop role="presentation" when open
-        const backdrop = document.querySelector('.MuiBackdrop-root');
-        if (backdrop) {
-            act(() => {
-                fireEvent.click(backdrop);
-            });
-        }
-        await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 1000 });
-
-        isMobileOverride = false; // reset
-    });
-
 });

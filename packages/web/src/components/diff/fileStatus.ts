@@ -3,7 +3,7 @@
 // moved here from `StopSessionModal.tsx` so the three surfaces can't drift.
 
 import type { CliSessionDiffFile } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 export type DiffFileStatus = CliSessionDiffFile['status'];
 
@@ -69,14 +69,14 @@ export function statusColor(status: DiffFileStatus): string {
     switch (status) {
         case 'added':
         case 'untracked':
-            return ATLAS_PALETTE.successFg;
+            return COLOR.success.text;
         case 'deleted':
-            return ATLAS_PALETTE.dangerFg;
+            return COLOR.error.text;
         case 'renamed':
         case 'copied':
-            return ATLAS_PALETTE.accentFg;
+            return COLOR.brand.text;
         default:
-            return ATLAS_PALETTE.warnFg;
+            return COLOR.warning.text;
     }
 }
 

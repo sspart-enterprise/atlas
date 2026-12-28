@@ -1,12 +1,9 @@
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import type { SchedulePreset } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const PRESETS: Array<{ value: SchedulePreset; label: string; sub: string }> = [
     { value: 'hourly', label: 'Every hour', sub: 'on the hour' },
@@ -29,51 +26,46 @@ export function SelectableCard({ title, sub, selected, onClick }: SelectableCard
     return (
         // A real <button>: Tab reaches it, Enter / Space press it, and the
         // theme's focus ring shows on keyboard focus.
-        <ButtonBase
+        <SspartPressable
             aria-pressed={selected}
             onClick={onClick}
             sx={{
                 display: 'block',
                 width: '100%',
                 textAlign: 'left',
-                px: 2,
-                py: 1.5,
+                px: 1,
+                py: 0.75,
                 borderRadius: '10px',
                 cursor: 'pointer',
-                border: `1.5px solid ${selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                bgcolor: selected ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.white,
+                border: `1.5px solid ${selected ? COLOR.brand.mark : COLOR.border.base}`,
+                bgcolor: selected ? COLOR.brand.bg : COLOR.bg.elevated,
                 transition: 'background 120ms ease, border-color 120ms ease',
                 '&:hover': {
-                    borderColor: selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate30,
-                    bgcolor: selected ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.slate06,
+                    borderColor: selected ? COLOR.brand.mark : COLOR.border.control,
+                    bgcolor: selected ? COLOR.brand.bg : COLOR.neutral.bg,
                 },
             }}
         >
-            <Typography
-                component="span"
+            <SspartText
+                variant='body3'
+                tone={selected ? 'brand' : 'primary'}
+                weight={600}
+                as='span'
                 sx={{
-                    display: 'block',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate,
-                    lineHeight: 1.2,
-                }}
-            >
+                    display: 'block'
+                }}>
                 {title}
-            </Typography>
-            <Typography
-                component="span"
+            </SspartText>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
                 sx={{
                     display: 'block',
-                    fontSize: 11,
-                    color: ATLAS_PALETTE.slate60,
-                    mt: 0.5,
-                    lineHeight: 1.3,
-                }}
-            >
+                    mt: 0.25
+                }}>
                 {sub}
-            </Typography>
-        </ButtonBase>
+            </SspartText>
+        </SspartPressable>
     );
 }
 
@@ -101,8 +93,8 @@ export function SchedulePresetFields({ value, onChange, columns = 3 }: Props) {
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: `repeat(${columns}, 1fr)`,
-                    gap: 1.5,
-                    mb: 3,
+                    gap: 0.75,
+                    mb: 1.5,
                 }}
             >
                 {PRESETS.map((p) => (
@@ -125,36 +117,29 @@ export function SchedulePresetFields({ value, onChange, columns = 3 }: Props) {
             </Box>
 
             {value.preset === 'weekly' && (
-                <TextField
-                    label="Weekday"
-                    select
-                    value={value.weekday ?? 1}
-                    onChange={(e) => onChange({ weekday: Number(e.target.value) })}
-                    size="small"
-                    fullWidth
-                    sx={{ mb: 3 }}
-                >
-                    {WEEKDAYS.map((name, i) => (
-                        <MenuItem key={name} value={i}>
-                            {name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartSelect
+                        label="Weekday"
+                        value={value.weekday ?? 1}
+                        onChange={(v) => onChange({ weekday: Number(v) })}
+                        options={WEEKDAYS.map((name, i) => (
+                            ({
+                                value: i,
+                                label: name
+                            })
+                        ))} />
+                </Box>
             )}
 
             {value.preset === 'custom' && (
-                <TextField
-                    label="Cron expression"
-                    helperText="5-field standard cron (min hour dom month dow)"
-                    value={value.cronExpression}
-                    onChange={(e) => onChange({ cronExpression: e.target.value })}
-                    fullWidth
-                    size="small"
-                    sx={{ mb: 3 }}
-                    slotProps={{
-                        htmlInput: { style: { fontFamily: MONO, fontSize: 13 } },
-                    }}
-                />
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartTextField
+                        label="Cron expression"
+                        value={value.cronExpression}
+                        hint="5-field standard cron (min hour dom month dow)"
+                        onChange={(v) => onChange({ cronExpression: v })}
+                        mono />
+                </Box>
             )}
         </>
     );

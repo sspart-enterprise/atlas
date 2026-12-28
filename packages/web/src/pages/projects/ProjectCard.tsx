@@ -1,17 +1,8 @@
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
 import type { IProject, IProjectRepo } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
-
-const MONO_FONT = '"JetBrains Mono", monospace';
 
 interface IProjectCardProps {
     project: IProject;
@@ -39,20 +30,27 @@ function repoCountLabel(n: number): string {
 
 import { relativeTime } from '../../utils/time.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
+
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
-        <Stack
+        <SspartStack
             direction="row"
-            spacing={1}
+            spacing={0.5}
             sx={{
                 alignItems: 'baseline',
             }}
         >
-            <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+            <SspartText weight={600}>
                 {value === null ? '—' : value}
-            </Typography>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{label}</Typography>
-        </Stack>
+            </SspartText>
+            <SspartText variant='caption' tone='secondary' as='p'>{label}</SspartText>
+        </SspartStack>
     );
 }
 
@@ -65,17 +63,13 @@ export function ProjectCard({
     onDelete,
 }: IProjectCardProps) {
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                p: 6,
                 display: 'flex',
                 flexDirection: 'column',
-                height: '100%',
+                height: '100%'
             }}
+            padding={3}
         >
             {/* Header row */}
             <Box
@@ -83,118 +77,89 @@ export function ProjectCard({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 2,
+                    gap: 1,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                     <Box
                         sx={{
                             width: 32,
                             height: 32,
                             borderRadius: '12px',
-                            bgcolor: ATLAS_PALETTE.cloud,
+                            bgcolor: COLOR.neutral.bg,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexShrink: 0,
                         }}
                     >
-                        <FolderOpenRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 18 }} />
+                        <SspartIcon
+                            name='folder-open'
+                            size={18}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
-                    <Typography
-                        variant="h3"
-                        component="h2"
-                        sx={{
-                            fontSize: 16,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
+                    <SspartText
+                        variant='h6'
+                        truncate
+                        as='h2'
                     >
                         {project.name}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                    <Chip
-                        size="small"
-                        label={displayId}
-                        sx={{
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate60,
-                            fontFamily: MONO_FONT,
-                            fontSize: '0.6875rem',
-                            fontWeight: 600,
-                            height: 22,
-                            minWidth: 56,
-                            '& .MuiChip-label': { px: 1.5 },
-                        }}
-                    />
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
+                    <SspartBadge>{displayId}</SspartBadge>
                     <ProjectRowMenu projectId={project.id} onDelete={onDelete} />
                 </Box>
             </Box>
 
             {/* Every repo the project holds, none primary (ADR 0018) */}
-            <Tooltip title={repos.map((r) => r.git_url || r.git_path).join('\n')}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 4, minWidth: 0 }}>
-                    <LinkRounded
-                        sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60, flexShrink: 0 }}
-                    />
-                    <Typography
-                        sx={{
-                            fontFamily: MONO_FONT,
-                            fontSize: 13,
-                            color: ATLAS_PALETTE.slate60,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+            <SspartTooltip title={repos.map((r) => r.git_url || r.git_path).join('\n')}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 2, minWidth: 0 }}>
+                    <SspartIcon
+                        name='link'
+                        size={14}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
+                    <SspartText variant='body3' tone='secondary' mono truncate>
                         {repoNames(repos)}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontFamily: MONO_FONT,
-                            fontSize: 12,
-                            color: ATLAS_PALETTE.slate40,
                             flexShrink: 0,
-                            ml: 'auto',
-                        }}
-                    >
+                            ml: 'auto'
+                        }}>
                         {repoCountLabel(repos.length)}
-                    </Typography>
+                    </SspartText>
                 </Box>
-            </Tooltip>
+            </SspartTooltip>
 
             {/* Counters */}
-            <Stack
+            <SspartStack
                 direction="row"
-                spacing={4}
+                spacing={2}
                 sx={{
                     alignItems: 'center',
-                    mt: 4,
+                    mt: 2,
                 }}
             >
                 <Counter value={taskCount} label="tasks" />
                 <Counter value={subTaskCount} label="sub-tasks" />
                 {project.team_name && (
-                    <Chip
-                        size="small"
-                        label={project.team_name}
-                        aria-label={`Team ${project.team_name}`}
-                        sx={{
-                            ml: 'auto !important',
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate70,
-                            height: 22,
-                        }}
-                    />
+                    <Box component="span" role="img" aria-label={`Team ${project.team_name}`}>
+                        <SspartBadge>{project.team_name}</SspartBadge>
+                    </Box>
                 )}
-            </Stack>
+            </SspartStack>
 
             {/* Divider */}
-            <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate08}`, mt: 4, mb: 4 }} />
+            <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, mt: 2, mb: 2 }} />
 
             {/* Footer */}
             <Box
@@ -205,14 +170,14 @@ export function ProjectCard({
                     mt: 'auto',
                 }}
             >
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Last activity {relativeTime(project.last_activity_at)}
-                </Typography>
+                </SspartText>
                 <Box
                     component={RouterLink}
                     to={`/projects/${project.id}`}
                     sx={{
-                        color: ATLAS_PALETTE.brandBlue,
+                        color: COLOR.brand.fg,
                         fontWeight: 600,
                         fontSize: 13,
                         textDecoration: 'none',
@@ -222,6 +187,6 @@ export function ProjectCard({
                     Open →
                 </Box>
             </Box>
-        </Paper>
+        </SspartCard>
     );
 }

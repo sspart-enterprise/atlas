@@ -3,6 +3,7 @@ import { screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { EditableTitle } from './EditableTitle.js';
+import { hasIcon } from '../test-utils/icons.js';
 
 describe('EditableTitle', () => {
     it('renders the read-only value', () => {
@@ -58,7 +59,7 @@ describe('EditableTitle', () => {
         const buttons = screen.getAllByRole('button');
         // In edit mode: [check, close] buttons
         const cancelBtn =
-            buttons.find((b) => b.querySelector('svg[data-testid="CloseRoundedIcon"]') !== null) ??
+            buttons.find((b) => hasIcon(b, 'x')) ??
             buttons[buttons.length - 1]!;
         fireEvent.click(cancelBtn);
         expect(screen.getByText('Title')).toBeInTheDocument();

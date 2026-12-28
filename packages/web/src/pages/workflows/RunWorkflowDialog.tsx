@@ -1,18 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Button from '@mui/material/Button';
-import Alert from '@mui/material/Alert';
-import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface ReadyItem {
     id: string;
@@ -49,52 +46,48 @@ export function RunWorkflowDialog({
     }
 
     return (
-        <Dialog open onClose={start.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>
-                Run {workflow.name}
-            </DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
-            >
-                <TextField
-                    select
-                    label="Ready task"
-                    value={itemId}
-                    onChange={(e) => setItemId(e.target.value)}
-                    disabled={isLoading}
-                    fullWidth
-                >
-                    {items.map((i) => (
-                        <MenuItem key={i.id} value={i.id}>
-                            {i.id} — {i.title}
-                            {i.queued ? ' (queued here)' : ''}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {!isLoading && items.length === 0 && (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                        No ready tasks in this project. Move a task to Ready to run it here.
-                    </Typography>
-                )}
-                {start.error && <Alert severity="error">{start.error.message}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={start.isPending}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={start.isPending}
+            title={<>Run{' '}{workflow.name}
+            </>}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={start.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     disabled={!itemId || start.isPending}
-                    onClick={() => void handleStart().catch(() => undefined)}
-                    sx={{
-                        bgcolor: ATLAS_PALETTE.green,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                    }}
-                >
+                    onClick={() => void handleStart().catch(() => undefined)}>
                     {start.isPending ? 'Starting…' : 'Start run'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartSelect
+                label="Ready task"
+                value={itemId}
+                disabled={isLoading}
+                onChange={setItemId}
+                options={items.map((i) => (
+                    ({
+                        value: i.id,
+                        label: `${i.id} — ${i.title}${i.queued ? ' (queued here)' : ''}`
+                    })
+                ))} />
+            {!isLoading && items.length === 0 && (
+                <SspartText variant='body3' tone='secondary'>
+                    No ready tasks in this project. Move a task to Ready to run it here.
+                </SspartText>
+            )}
+            {start.error && <SspartAlert tone="error">{start.error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }

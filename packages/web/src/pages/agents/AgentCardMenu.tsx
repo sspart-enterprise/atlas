@@ -1,12 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
-import Box from '@mui/material/Box';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Divider from '@mui/material/Divider';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartRowMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 export interface AgentCardMenuActions {
     onOpen?: () => void;
@@ -20,202 +12,23 @@ export interface AgentCardMenuActions {
 
 /** `name`: the agent's, so a list of cards does not read as N identical "Agent actions" buttons. */
 export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions; name?: string }) {
-    const [open, setOpen] = useState(false);
-    const anchorRef = useRef<HTMLDivElement | null>(null);
-
-    function handleTrigger(e: MouseEvent) {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(true);
-    }
-
-    function run(fn?: () => void) {
-        return (e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setOpen(false);
-            fn?.();
-        };
-    }
-
-    return (
-        <>
-            <Box
-                ref={anchorRef}
-                onClick={handleTrigger}
-                {...keyActivate(() => setOpen(true))}
-                aria-label={name ? `Actions for ${name}` : 'Agent actions'}
-                aria-haspopup="menu"
-                sx={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: ATLAS_PALETTE.slate60,
-                    cursor: 'pointer',
-                    transition: 'background 150ms ease',
-                    '&:hover': { background: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate },
-                }}
-            >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 20 }}
-                >
-                    more_vert
-                </Box>
-            </Box>
-
-            <Menu
-                anchorEl={anchorRef.current}
-                open={open}
-                onClose={() => setOpen(false)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            minWidth: 160,
-                            borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            boxShadow: '0 8px 24px rgba(0,0,14,.10)',
-                            mt: 0.5,
-                        },
-                    },
-                }}
-            >
-                {actions.onOpen ? (
-                    <MenuItem onClick={run(actions.onOpen)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                open_in_new
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13 } },
-                            }}
-                        >
-                            Open
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-                {actions.onEdit ? (
-                    <MenuItem onClick={run(actions.onEdit)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                edit
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13 } },
-                            }}
-                        >
-                            Edit
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-                {actions.onDuplicate ? (
-                    <MenuItem onClick={run(actions.onDuplicate)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                content_copy
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13 } },
-                            }}
-                        >
-                            Duplicate
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-                {actions.onExport ? (
-                    <MenuItem onClick={run(actions.onExport)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                download
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13 } },
-                            }}
-                        >
-                            Export zip
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-                {actions.onPause ? <Divider sx={{ my: 0.5 }} /> : null}
-                {actions.onPause ? (
-                    <MenuItem onClick={run(actions.onPause)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                {actions.paused ? 'play_arrow' : 'pause'}
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13 } },
-                            }}
-                        >
-                            {actions.paused ? 'Resume' : 'Pause'}
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-                {actions.onDelete ? <Divider sx={{ my: 0.5 }} /> : null}
-                {actions.onDelete ? (
-                    <MenuItem onClick={run(actions.onDelete)}>
-                        <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.error }}
-                            >
-                                delete
-                            </Box>
-                        </ListItemIcon>
-                        <ListItemText
-                            slotProps={{
-                                primary: { sx: { fontSize: 13, color: ATLAS_PALETTE.error } },
-                            }}
-                        >
-                            Delete
-                        </ListItemText>
-                    </MenuItem>
-                ) : null}
-            </Menu>
-        </>
-    );
+    const { onOpen, onEdit, onDuplicate, onExport, onPause, onDelete, paused } = actions;
+    const items: SspartMenuItem[] = [
+        ...(onOpen ? [{ label: 'Open', icon: 'external' as const, onClick: onOpen }] : []),
+        ...(onEdit ? [{ label: 'Edit', icon: 'edit' as const, onClick: onEdit }] : []),
+        ...(onDuplicate ? [{ label: 'Duplicate', icon: 'copy' as const, onClick: onDuplicate }] : []),
+        ...(onExport ? [{ label: 'Export zip', icon: 'download' as const, onClick: onExport }] : []),
+        ...(onPause
+            ? [{
+                  label: paused ? 'Resume' : 'Pause',
+                  icon: paused ? ('play' as const) : ('pause' as const),
+                  onClick: onPause,
+                  divider: true,
+              }]
+            : []),
+        ...(onDelete
+            ? [{ label: 'Delete', icon: 'trash' as const, tone: 'error' as const, onClick: onDelete, divider: true }]
+            : []),
+    ];
+    return <SspartRowMenu label={name ? `Actions for ${name}` : 'Agent actions'} items={items} />;
 }

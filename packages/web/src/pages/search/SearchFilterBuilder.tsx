@@ -1,11 +1,7 @@
 import { useState, useRef } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import Checkbox from '@mui/material/Checkbox';
 import type { IProject } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import {
     type FilterState,
     type SearchType,
@@ -13,6 +9,10 @@ import {
     type StatusFilter,
     TYPE_LABEL,
 } from './searchViewModel.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -73,13 +73,13 @@ function PillContainer({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.5,
-                pl: 1.5,
-                pr: onRemove ? 0.75 : 1.5,
-                py: 0.75,
+                gap: 0.25,
+                pl: 0.75,
+                pr: onRemove ? 0.375 : 0.75,
+                py: 0.375,
                 borderRadius: '9999px',
-                background: `${color}10`,
-                border: `1px solid ${color}40`,
+                background: `color-mix(in srgb, ${color} 6%, transparent)`,
+                border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`,
                 fontFamily: MONO,
                 fontSize: 11.5,
             }}
@@ -89,6 +89,7 @@ function PillContainer({
                 <Box
                     role="button"
                     tabIndex={0}
+                    aria-label="Remove filter"
                     onClick={(e) => {
                         e.stopPropagation();
                         onRemove();
@@ -100,7 +101,7 @@ function PillContainer({
                         }
                     }}
                     sx={{
-                        ml: 0.5,
+                        ml: 0.25,
                         width: 18,
                         height: 18,
                         borderRadius: '9999px',
@@ -108,18 +109,11 @@ function PillContainer({
                         alignItems: 'center',
                         justifyContent: 'center',
                         cursor: 'pointer',
-                        color: `${color}b0`,
-                        '&:hover': { background: `${color}20`, color },
+                        color: `color-mix(in srgb, ${color} 70%, transparent)`,
+                        '&:hover': { background: `color-mix(in srgb, ${color} 13%, transparent)`, color },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        close
-                    </Box>
+                    <SspartIcon name='x' size={14} />
                 </Box>
             ) : null}
         </Box>
@@ -146,11 +140,6 @@ export function SearchFilterBuilder({
         else setAddAnchor(anchor);
     }
 
-    function closeAdd() {
-        setAddAnchor(null);
-        setEditingPill(null);
-    }
-
     function toggleType(t: SearchType) {
         const next = filters.types.includes(t)
             ? filters.types.filter((x) => x !== t)
@@ -160,17 +149,14 @@ export function SearchFilterBuilder({
 
     function setProject(id: string | null) {
         setFilters({ ...filters, projectIds: id ? [id] : [] });
-        closeAdd();
     }
 
     function setUpdated(u: UpdatedRange) {
         setFilters({ ...filters, updated: u });
-        closeAdd();
     }
 
     function setStatus(s: StatusFilter) {
         setFilters({ ...filters, status: s });
-        closeAdd();
     }
 
     function toggleLabel(label: string) {
@@ -194,7 +180,7 @@ export function SearchFilterBuilder({
             key: 'type',
             label: 'Type',
             value: filters.types.map((t) => t.replace('_', '-')).join(', '),
-            color: ATLAS_PALETTE.brandBlue,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'type'),
             onRemove: () => setFilters({ ...filters, types: [] }),
         });
@@ -208,7 +194,7 @@ export function SearchFilterBuilder({
             key: 'project',
             label: 'Project',
             value: name,
-            color: ATLAS_PALETTE.emerald,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'project'),
             onRemove: () => setFilters({ ...filters, projectIds: [] }),
         });
@@ -220,7 +206,7 @@ export function SearchFilterBuilder({
             key: 'updated',
             label: 'Updated',
             value: label,
-            color: ATLAS_PALETTE.gold,
+            color: COLOR.warning.fg,
             onClick: (e) => openAdd(e.currentTarget, 'updated'),
             onRemove: () => setFilters({ ...filters, updated: 'any' }),
         });
@@ -232,7 +218,7 @@ export function SearchFilterBuilder({
             key: 'status',
             label: 'Status',
             value: label,
-            color: ATLAS_PALETTE.orange,
+            color: COLOR.warning.fg,
             onClick: (e) => openAdd(e.currentTarget, 'status'),
             onRemove: () => setFilters({ ...filters, status: 'any' }),
         });
@@ -242,21 +228,49 @@ export function SearchFilterBuilder({
             key: 'labels',
             label: 'Labels',
             value: filters.labels.join(', '),
-            color: ATLAS_PALETTE.purple,
+            color: COLOR.brand.fg,
             onClick: (e) => openAdd(e.currentTarget, 'labels'),
             onRemove: () => setFilters({ ...filters, labels: [] }),
         });
     }
 
+    const pillItems: Record<AddOption['key'], SspartMenuItem[]> = {
+        type: TYPE_VALUES.map((t) => ({
+            label: TYPE_LABEL[t],
+            checked: filters.types.includes(t),
+            onClick: () => toggleType(t),
+        })),
+        project: [
+            { label: '(any project)', onClick: () => setProject(null) },
+            ...projects.map((p) => ({ label: p.name, onClick: () => setProject(p.id) })),
+        ],
+        updated: [
+            { label: '(any time)', onClick: () => setUpdated('any') },
+            ...UPDATED_OPTIONS.map((o) => ({ label: o.label, onClick: () => setUpdated(o.value) })),
+        ],
+        status: [
+            { label: '(any status)', onClick: () => setStatus('any') },
+            ...STATUS_OPTIONS.map((o) => ({ label: o.label, onClick: () => setStatus(o.value) })),
+        ],
+        labels:
+            availableLabels.length === 0
+                ? [{ label: 'No labels exist yet', disabled: true }]
+                : availableLabels.map((l) => ({
+                      label: l,
+                      checked: filters.labels.includes(l),
+                      onClick: () => toggleLabel(l),
+                  })),
+    };
+
     return (
         <Box
             ref={builderRef}
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 4,
+                p: 2,
+                mb: 2,
             }}
         >
             <Box
@@ -264,46 +278,48 @@ export function SearchFilterBuilder({
                     display: 'flex',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
                     <Box
                         sx={{
                             width: 28,
                             height: 28,
                             borderRadius: '6px',
-                            background: `${ATLAS_PALETTE.brandBlue}14`,
-                            border: `1px solid ${ATLAS_PALETTE.brandBlue}30`,
+                            background: COLOR.brand.bg,
+                            border: `1px solid ${COLOR.brand.muted}`,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexShrink: 0,
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue }}
-                        >
-                            tune
-                        </Box>
+                        <SspartIcon
+                            name='sliders'
+                            size={16}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                     <Box>
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                        >
+                        <SspartText variant='body3' weight={600}>
                             Pill builder
-                        </Typography>
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.25 }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.125
+                            }}>
                             Click any pill to edit · drag to reorder · X to remove
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             </Box>
 
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
                 {activePills.map((p) => (
                     <Box
                         key={p.key}
@@ -319,28 +335,23 @@ export function SearchFilterBuilder({
                         sx={{ cursor: 'pointer' }}
                     >
                         <PillContainer color={p.color} onRemove={p.onRemove}>
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption2'
+                                weight={600}
+                                mono
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11.5,
-                                    color: p.color,
-                                    fontWeight: 600,
-                                }}
-                            >
+                                    color: p.color
+                                }}>
                                 {p.label}:
-                            </Typography>
-                            <Typography
-                                component="span"
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                mono
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11.5,
-                                    color: ATLAS_PALETTE.slate,
-                                    ml: 0.5,
-                                }}
-                            >
+                                    ml: 0.25
+                                }}>
                                 {p.value}
-                            </Typography>
+                            </SspartText>
                         </PillContainer>
                     </Box>
                 ))}
@@ -355,201 +366,76 @@ export function SearchFilterBuilder({
                     sx={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 0.5,
-                        px: 1.5,
-                        py: 0.75,
+                        gap: 0.25,
+                        px: 0.75,
+                        py: 0.375,
                         borderRadius: '9999px',
-                        border: `1px dashed ${ATLAS_PALETTE.slate30}`,
-                        color: ATLAS_PALETTE.slate60,
+                        border: `1px dashed ${COLOR.border.control}`,
+                        color: COLOR.text.secondary,
                         fontFamily: MONO,
                         fontSize: 11.5,
                         cursor: 'pointer',
                         transition: 'background 150ms ease, border-color 150ms ease',
                         '&:hover': {
-                            background: ATLAS_PALETTE.cloud,
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            color: ATLAS_PALETTE.brandBlue,
+                            background: COLOR.neutral.bg,
+                            borderColor: COLOR.brand.mark,
+                            color: COLOR.brand.fg,
                         },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        add
-                    </Box>
+                    <SspartIcon name='plus' size={14} />
                     Add Filter
                 </Box>
             </Box>
 
             {/* Add menu */}
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={addAnchor}
-                open={Boolean(addAnchor)}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 200 } } }}
-            >
-                {ADD_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.key}
-                        onClick={(e) => {
-                            setAddAnchor(null);
-                            setEditingPill({ key: o.key, anchor: e.currentTarget });
-                        }}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
+                onClose={() => setAddAnchor(null)}
+                items={ADD_OPTIONS.map((o) => ({
+                    label: o.label,
+                    onClick: () => addAnchor && setEditingPill({ key: o.key, anchor: addAnchor }),
+                }))}
+            />
 
             {/* Edit pill menus */}
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'type'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 200 } } }}
-            >
-                {TYPE_VALUES.map((t) => (
-                    <MenuItem key={t} onClick={() => toggleType(t)} sx={{ fontSize: 13, gap: 1 }}>
-                        <Checkbox
-                            checked={filters.types.includes(t)}
-                            size="small"
-                            sx={{ p: 0.5 }}
-                        />
-                        {TYPE_LABEL[t]}
-                    </MenuItem>
-                ))}
-            </Menu>
 
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'project'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 240, maxHeight: 320 } } }}
-            >
-                <MenuItem
-                    onClick={() => setProject(null)}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
-                >
-                    (any project)
-                </MenuItem>
-                {projects.map((p) => (
-                    <MenuItem key={p.id} onClick={() => setProject(p.id)} sx={{ fontSize: 13 }}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'updated'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220 } } }}
-            >
-                <MenuItem
-                    onClick={() => setUpdated('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
-                >
-                    (any time)
-                </MenuItem>
-                {UPDATED_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.value}
-                        onClick={() => setUpdated(o.value)}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'status'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220 } } }}
-            >
-                <MenuItem
-                    onClick={() => setStatus('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
-                >
-                    (any status)
-                </MenuItem>
-                {STATUS_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.value}
-                        onClick={() => setStatus(o.value)}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'labels'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220, maxHeight: 320 } } }}
-            >
-                {availableLabels.length === 0 ? (
-                    <MenuItem
-                        disabled
-                        sx={{ fontSize: 13, fontStyle: 'italic', color: ATLAS_PALETTE.slate60 }}
-                    >
-                        No labels exist yet
-                    </MenuItem>
-                ) : (
-                    availableLabels.map((l) => (
-                        <MenuItem
-                            key={l}
-                            onClick={() => toggleLabel(l)}
-                            sx={{ fontSize: 13, gap: 1 }}
-                        >
-                            <Checkbox
-                                checked={filters.labels.includes(l)}
-                                size="small"
-                                sx={{ p: 0.5 }}
-                            />
-                            {l}
-                        </MenuItem>
-                    ))
-                )}
-            </Menu>
+                onClose={() => setEditingPill(null)}
+                items={editingPill ? pillItems[editingPill.key] : []}
+            />
 
             {/* Status row — count summary for the current filters */}
             <Box
                 sx={{
-                    mt: 3,
-                    pt: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: `1px solid ${COLOR.border.base}`,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1.5,
+                    gap: 0.75,
                     flexWrap: 'wrap',
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }}
-                >
-                    visibility
-                </Box>
-                <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: ATLAS_PALETTE.slate60 }}>
+                <SspartIcon
+                    name='eye'
+                    size={14}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     Showing{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultCount} result{resultCount === 1 ? '' : 's'}
                     </Box>{' '}
                     across{' '}
-                    <Box component="b" sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}>
+                    <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>
                         {resultTypeCount} type{resultTypeCount === 1 ? '' : 's'}
                     </Box>
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );

@@ -1,26 +1,21 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -106,7 +101,6 @@ export function AdminAudit() {
     const [action, setAction] = useState('');
     const [fromDay, setFromDay] = useState('');
     const [toDay, setToDay] = useState('');
-    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
     const filter = useMemo(
         () => ({ ...(action ? { action } : {}), ...dayRange(fromDay, toDay) }),
         [action, fromDay, toDay],
@@ -120,7 +114,7 @@ export function AdminAudit() {
 
     if (me && me.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="history"
                 title="Audit log"
@@ -131,145 +125,135 @@ export function AdminAudit() {
                 sx={{
                     display: 'flex',
                     flexWrap: 'wrap',
-                    gap: 2,
+                    gap: 1,
                     alignItems: 'flex-start',
-                    mb: 3,
+                    mb: 1.5,
                     // The theme makes text fields full width: here they share the row and wrap when it is narrow.
                     '& > .MuiFormControl-root': { width: 'auto', flex: '1 1 180px', maxWidth: 260 },
                 }}
             >
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Action"
                     value={action}
-                    onChange={(e) => setAction(e.target.value)}
-                >
-                    <MenuItem value="">All actions</MenuItem>
-                    {ACTIONS.map((a) => (
-                        <MenuItem key={a} value={a}>
-                            {a}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
+                    onChange={setAction}
+                    options={[{
+                        value: "",
+                        label: 'All actions'
+                    }, ...ACTIONS.map((a) => (
+                        ({
+                            value: a,
+                            label: a
+                        })
+                    ))]} />
+                <SspartTextField
                     type="date"
-                    size="small"
                     label="From"
                     value={fromDay}
-                    onChange={(e) => setFromDay(e.target.value)}
-                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: toDay || undefined } }}
-                />
-                <TextField
+                    onChange={setFromDay}
+                    max={toDay || undefined} />
+                <SspartTextField
                     type="date"
-                    size="small"
                     label="To"
                     value={toDay}
-                    onChange={(e) => setToDay(e.target.value)}
-                    error={badRange}
-                    helperText={badRange ? 'To is before From' : undefined}
-                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
+                    error={badRange ? 'To is before From' : null}
+                    onChange={setToDay}
+                    min={fromDay || undefined} />
+                <SspartMenu
+                    align="left"
+                    items={[
+                        { label: 'CSV', href: api.admin.auditExportUrl('csv', filter) },
+                        { label: 'JSON (NDJSON)', href: api.admin.auditExportUrl('json', filter) },
+                    ]}
+                    trigger={(open, expanded) => (
+                        <SspartButton
+                            tone="neutral"
+                            variant="outline"
+                            icon="download"
+                            disabled={badRange}
+                            aria-haspopup="menu"
+                            aria-expanded={expanded}
+                            onClick={open}
+                        >
+                            Download
+                        </SspartButton>
+                    )}
                 />
-                <Button
-                    variant="outlined"
-                    disabled={badRange}
-                    aria-haspopup="menu"
-                    aria-expanded={menuAnchor ? true : undefined}
-                    onClick={(e) => setMenuAnchor(e.currentTarget)}
-                    startIcon={
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
-                            download
-                        </Box>
-                    }
-                >
-                    Download
-                </Button>
-                <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-                    <MenuItem
-                        component="a"
-                        href={api.admin.auditExportUrl('csv', filter)}
-                        download
-                        onClick={() => setMenuAnchor(null)}
-                    >
-                        CSV
-                    </MenuItem>
-                    <MenuItem
-                        component="a"
-                        href={api.admin.auditExportUrl('json', filter)}
-                        download
-                        onClick={() => setMenuAnchor(null)}
-                    >
-                        JSON (NDJSON)
-                    </MenuItem>
-                </Menu>
             </Box>
             {badRange ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary' role="alert">
                     Pick a To date on or after the From date.
-                </Typography>
+                </SspartText>
             ) : error ? (
-                <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary' role="alert">
                     {error.message}
-                </Typography>
+                </SspartText>
             ) : isLoading || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : entries.length === 0 && (action || fromDay || toDay) ? (
-                <EmptyState
-                    icon="filter_alt_off"
-                    title="No audit entries match"
-                    description="Change the filters or the date range."
-                    actions={
-                        <Button
-                            variant="outlined"
-                            onClick={() => {
-                                setAction('');
-                                setFromDay('');
-                                setToDay('');
-                            }}
-                        >
-                            Clear filters
-                        </Button>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='filter'
+                        title="No audit entries match"
+                        description="Change the filters or the date range."
+                        action={
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                onClick={() => {
+                                    setAction('');
+                                    setFromDay('');
+                                    setToDay('');
+                                }}>
+                                Clear filters
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : entries.length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No audit entries.</Typography>
+                <SspartText variant='body3' tone='secondary'>No audit entries.</SspartText>
             ) : (
                 <>
-                    <Table size="small" aria-label="Audit log">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>When</TableCell>
-                                <TableCell>Who</TableCell>
-                                <TableCell>Action</TableCell>
-                                <TableCell>Target</TableCell>
-                                <TableCell>Detail</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {entries.map((e) => (
-                                <TableRow key={e.id}>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, whiteSpace: 'nowrap' }}>
-                                        {new Date(e.created_at).toLocaleString()}
-                                    </TableCell>
-                                    <TableCell sx={{ fontSize: 13 }}>{nameOf(e.user_id)}</TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>{e.action}</TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 }}>
-                                        {e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''}
-                                    </TableCell>
-                                    <TableCell sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12, wordBreak: 'break-all' }}>
+                    <SspartSimpleTable
+                        label="Audit log"
+                        rows={entries}
+                        columns={[
+                            {
+                                field: 'created_at',
+                                header: 'When',
+                                nowrap: true,
+                                render: (e) => new Date(e.created_at).toLocaleString(),
+                            },
+                            { field: 'user_id', header: 'Who', render: (e) => nameOf(e.user_id) },
+                            { field: 'action', header: 'Action', mono: true },
+                            {
+                                field: 'target_type',
+                                header: 'Target',
+                                mono: true,
+                                render: (e) => (e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''),
+                            },
+                            {
+                                field: 'detail',
+                                header: 'Detail',
+                                mono: true,
+                                render: (e) => (
+                                    <Box sx={{ wordBreak: 'break-all' }}>
                                         {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                                    </Box>
+                                ),
+                            },
+                        ]}
+                    />
                     {hasNextPage && (
-                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-                            <Button variant="outlined" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                onClick={() => void fetchNextPage()}
+                                disabled={isFetchingNextPage}>
                                 Load more
-                            </Button>
+                            </SspartButton>
                         </Box>
                     )}
                 </>

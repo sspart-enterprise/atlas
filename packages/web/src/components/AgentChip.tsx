@@ -1,8 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { InitialAvatar } from './InitialAvatar.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: Pick<IAgent, 'name' | 'accent_color'> & { designation?: string };
@@ -62,64 +61,37 @@ export function AgentChip({ agent, size = 'md', showName = true, layout = 'inlin
             />
             {showName && stack ? (
                 <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                    <Typography
+                    <SspartText
+                        weight={500}
+                        truncate
                         sx={{
-                            fontSize: nameFontSize,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            lineHeight: 1.2,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        }}
-                    >
+                            fontSize: nameFontSize
+                        }}>
                         {agent.name}
-                    </Typography>
+                    </SspartText>
                     {agent.designation && (
-                        <Typography
+                        <SspartText
+                            tone='secondary'
+                            truncate
                             sx={{
-                                fontSize: designationFontSize,
-                                color: ATLAS_PALETTE.slate60,
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                lineHeight: 1.2,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
+                                fontSize: designationFontSize
+                            }}>
                             {agent.designation}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             ) : showName ? (
-                <Typography
+                <SspartText
+                    weight={500}
+                    truncate
                     sx={{
                         fontSize: nameFontSize,
-                        fontWeight: 500,
-                        // Name uses the theme-aware `slate` rather than the
-                        // per-agent `accent_color`. The colored avatar already
-                        // carries the agent's identity; the name needs to be
-                        // readable on every surface in both modes (the human
-                        // owner's default accent `#2E2E2E` was painting the
-                        // name invisible on dark kanban cards).
-                        color: ATLAS_PALETTE.slate,
-                        fontFamily: '"Inter", system-ui, sans-serif',
                         lineHeight: 1,
-                        // Truncate long labels like "PO Reviewer · Product
-                        // Owner – Reviewer" so they don't overflow narrow
-                        // kanban cards. Same pattern the stacked layout uses
-                        // above. `minWidth: 0` is already on the parent at
-                        // L47 so the ellipsis engages in flex/grid parents.
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        minWidth: 0,
+                        minWidth: 0
                     }}
-                    title={inlineLabel}
-                >
+                    title={inlineLabel}>
                     {inlineLabel}
-                </Typography>
+                </SspartText>
             ) : null}
         </Box>
     );

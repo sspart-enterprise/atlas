@@ -1,24 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Popover from '@mui/material/Popover';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import Home from '@mui/icons-material/Home';
-import Check from '@mui/icons-material/Check';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import type { api, FsListResponse } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartPopover } from '@sspart/ui/overlays';
+import { SspartListRow } from '@sspart/ui/list-row';
+import { SspartText } from '@sspart/ui/layout';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -30,12 +23,9 @@ interface Props {
      *  associated with the input — without this it has no accessible name. */
     ariaLabel?: string;
     placeholder?: string;
-    error?: boolean;
     autoFocus?: boolean;
     fullWidth?: boolean;
     size?: 'small' | 'medium';
-    textFieldSx?: object;
-    inputStyle?: CSSProperties;
     onEnterCommit?: () => void;
     /** Whose folders to browse — a runner's (`api.runners.fs(id)`, `local.rpc`).
      *  Without one the picker is a plain path field: the server lists no folders. */
@@ -44,19 +34,15 @@ interface Props {
 
 type FsSource = ReturnType<typeof api.runners.fs>;
 
-const MONO = '"JetBrains Mono", monospace';
-
 export function FolderPicker(props: Props) {
     const {
         value,
         onChange,
         ariaLabel,
         placeholder,
-        error = false,
         autoFocus = false,
         fullWidth = true,
         size = 'medium',
-        textFieldSx,
         onEnterCommit,
         fs,
     } = props;
@@ -191,34 +177,35 @@ export function FolderPicker(props: Props) {
 
     const statAdornment = (() => {
         if (stat === 'checking') {
-            return (
-                <CircularProgress
-                    size={14}
-                    aria-label="Checking folder"
-                    sx={{ color: ATLAS_PALETTE.slate40 }}
-                />
-            );
+            return <SspartSpinner size='small' label="Checking folder" inline />;
         }
         if (stat === 'exists') {
             return (
-                <Tooltip title="Folder exists">
-                    <Check sx={{ fontSize: 18, color: ATLAS_PALETTE.success }} />
-                </Tooltip>
+                <SspartTooltip title="Folder exists">
+                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                        name='check'
+                        size={18}
+                        style={{
+                            color: COLOR.success.fg
+                        }} /></Box>
+                </SspartTooltip>
             );
         }
         if (stat === 'missing' || stat === 'not_a_directory') {
             return (
-                <Tooltip
-                    title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}
-                >
-                    <ErrorOutline sx={{ fontSize: 18, color: ATLAS_PALETTE.orange }} />
-                </Tooltip>
+                <SspartTooltip
+                    title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}>
+                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                        name='alert'
+                        size={18}
+                        style={{
+                            color: COLOR.warning.fg
+                        }} /></Box>
+                </SspartTooltip>
             );
         }
         return null;
     })();
-
-    const open = anchorEl !== null;
 
     return (
         <Box
@@ -226,92 +213,54 @@ export function FolderPicker(props: Props) {
                 display: 'flex',
                 flexDirection: { xs: 'column', sm: 'row' },
                 alignItems: { xs: 'stretch', sm: 'stretch' },
-                gap: 1.5,
+                gap: 0.75,
                 flex: fullWidth ? 1 : undefined,
             }}
         >
-            <TextField
+            <SspartTextField
+                aria-label={ariaLabel}
                 value={value}
-                onChange={(e) => onChange(e.target.value)}
-                {...(placeholder !== undefined ? { placeholder } : {})}
-                error={error}
+                onChange={onChange}
+                placeholder={placeholder}
                 autoFocus={autoFocus}
                 size={size}
                 fullWidth={fullWidth}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' && onEnterCommit) onEnterCommit();
-                }}
-                {...(textFieldSx ? { sx: textFieldSx } : {})}
-                slotProps={{
-                    input: {
-                        endAdornment: statAdornment ? (
-                            <Box sx={{ display: 'flex', alignItems: 'center', mr: 0.5 }}>
-                                {statAdornment}
-                            </Box>
-                        ) : null,
-                        sx: { fontFamily: MONO, fontSize: 14 },
-                    },
-                    // Merged here on purpose: a second `slotProps` prop would
-                    // replace this object wholesale rather than merge.
-                    ...(ariaLabel !== undefined ? { htmlInput: { 'aria-label': ariaLabel } } : {}),
-                }}
+                mono
+                onEnter={() => onEnterCommit?.()}
+                suffix={statAdornment}
             />
             {fs && (
-                <Button
+                <SspartButton
+                    variant='outline'
                     ref={buttonRef}
-                    variant="outlined"
-                    startIcon={<FolderOutlined />}
-                    onClick={() => void handleOpen()}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 500,
-                        color: ATLAS_PALETTE.brandBlue,
-                        borderColor: ATLAS_PALETTE.brandBlue,
-                        whiteSpace: 'nowrap',
-                        '&:hover': {
-                            bgcolor: 'rgba(0,122,201,.06)',
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                        },
-                    }}
-                >
+                    icon='folder'
+                    onClick={() => void handleOpen()}>
                     Browse…
-                </Button>
+                </SspartButton>
             )}
             {fs && (
-                <Popover
-                    open={open}
+                <SspartPopover
+                    align="right"
+                    width={460}
+                    flush
+                    label="Choose a folder"
                     anchorEl={anchorEl}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                width: 460,
-                                maxHeight: 480,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                mt: 1,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            },
-                        },
-                    }}
                 >
                     <Box
                         sx={{
-                            px: 2,
-                            py: 1.5,
+                            px: 1,
+                            py: 0.75,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            gap: 0.5,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
+                            bgcolor: COLOR.neutral.bg,
                         }}
                     >
-                        <Tooltip title="Up">
-                            <span>
-                                <IconButton
-                                    aria-label="Up one folder"
+                        <SspartIconButton
+                                    icon='arrow-up'
+                                    label="Up one folder"
                                     size="small"
                                     onClick={() => void goUp()}
                                     disabled={
@@ -319,34 +268,23 @@ export function FolderPicker(props: Props) {
                                         listing.path === '' ||
                                         (listing.parent === null &&
                                             !listing.path.match(/^[A-Za-z]:\\?$/))
-                                    }
-                                >
-                                    <ArrowUpward sx={{ fontSize: 18 }} />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Tooltip title="Home">
-                            <IconButton size="small" onClick={() => void goHome()}>
-                                <Home sx={{ fontSize: 18 }} />
-                            </IconButton>
-                        </Tooltip>
-                        <Typography
+                                    } />
+                        <SspartIconButton icon='home' label="Home" size="small" onClick={() => void goHome()} />
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                flex: 1,
-                                fontFamily: MONO,
-                                fontSize: 12,
-                                color: ATLAS_PALETTE.slate70,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                flex: 1
                             }}
-                            title={listing?.path ?? ''}
-                        >
+                            title={listing?.path ?? ''}>
                             {listing?.path === '' ? 'Drives' : (listing?.path ?? '—')}
-                        </Typography>
+                        </SspartText>
                     </Box>
 
-                    <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200 }}>
+                    <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200, maxHeight: 380 }}>
                         {listLoading ? (
                             <Box
                                 sx={{
@@ -356,27 +294,27 @@ export function FolderPicker(props: Props) {
                                     height: 200,
                                 }}
                             >
-                                <CircularProgress size={20} aria-label="Loading folders" />
+                                <SspartSpinner size='small' label="Loading folders" inline />
                             </Box>
                         ) : listError ? (
                             <Box
                                 sx={{
-                                    p: 3,
-                                    color: ATLAS_PALETTE.orange,
+                                    p: 1.5,
+                                    color: COLOR.warning.fg,
                                     fontSize: 13,
                                     display: 'flex',
-                                    gap: 1,
+                                    gap: 0.5,
                                     alignItems: 'center',
                                 }}
                             >
-                                <ErrorOutline sx={{ fontSize: 18 }} />
+                                <SspartIcon name='alert' size={18} />
                                 {listError}
                             </Box>
                         ) : listing && listing.entries.length === 0 ? (
                             <Box
                                 sx={{
-                                    p: 3,
-                                    color: ATLAS_PALETTE.slate60,
+                                    p: 1.5,
+                                    color: COLOR.text.secondary,
                                     fontSize: 13,
                                     textAlign: 'center',
                                 }}
@@ -384,87 +322,43 @@ export function FolderPicker(props: Props) {
                                 No subfolders here.
                             </Box>
                         ) : (
-                            <List dense disablePadding>
+                            <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                                 {listing?.entries.map((entry) => (
-                                    <ListItemButton
-                                        key={entry.name}
-                                        onClick={() => void descendInto(entry.name)}
-                                        sx={{
-                                            py: 0.75,
-                                            '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
-                                        }}
-                                    >
-                                        <ListItemIcon sx={{ minWidth: 32 }}>
-                                            {listing.path === '' ? (
-                                                <StorageOutlined
-                                                    sx={{
-                                                        fontSize: 18,
-                                                        color: ATLAS_PALETTE.slate60,
-                                                    }}
-                                                />
-                                            ) : (
-                                                <FolderOutlined
-                                                    sx={{
-                                                        fontSize: 18,
-                                                        color: ATLAS_PALETTE.brandBlue,
-                                                    }}
-                                                />
-                                            )}
-                                        </ListItemIcon>
-                                        <ListItemText
-                                            primary={entry.name}
-                                            slotProps={{
-                                                primary: {
-                                                    sx: {
-                                                        fontFamily: MONO,
-                                                        fontSize: 13,
-                                                        color: ATLAS_PALETTE.slate,
-                                                    },
-                                                },
-                                            }}
+                                    <li key={entry.name}>
+                                        <SspartListRow
+                                            density="compact"
+                                            title={entry.name}
+                                            icon={listing.path === '' ? 'database' : 'folder'}
+                                            onClick={() => void descendInto(entry.name)}
                                         />
-                                    </ListItemButton>
+                                    </li>
                                 ))}
-                            </List>
+                            </Box>
                         )}
                     </Box>
 
                     <Box
                         sx={{
-                            px: 2,
-                            py: 1.5,
+                            px: 1,
+                            py: 0.75,
                             display: 'flex',
                             justifyContent: 'flex-end',
-                            gap: 1,
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
-                            bgcolor: ATLAS_PALETTE.slate06,
+                            gap: 0.5,
+                            borderTop: `1px solid ${COLOR.border.base}`,
+                            bgcolor: COLOR.neutral.bg,
                         }}
                     >
-                        <Button
-                            size="small"
-                            onClick={handleClose}
-                            sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate70 }}
-                        >
+                        <SspartButton tone='neutral' variant='ghost' size="small" onClick={handleClose}>
                             Cancel
-                        </Button>
-                        <Button
+                        </SspartButton>
+                        <SspartButton
                             size="small"
-                            variant="contained"
                             disabled={!listing || listing.path === ''}
-                            onClick={useThisFolder}
-                            sx={{
-                                textTransform: 'none',
-                                bgcolor: ATLAS_PALETTE.brandBlue,
-                                '&:hover': {
-                                    bgcolor: ATLAS_PALETTE.brandBlue,
-                                    filter: 'brightness(.95)',
-                                },
-                            }}
-                        >
+                            onClick={useThisFolder}>
                             Use this folder
-                        </Button>
+                        </SspartButton>
                     </Box>
-                </Popover>
+                </SspartPopover>
             )}
         </Box>
     );

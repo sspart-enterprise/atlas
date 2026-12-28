@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { useClearSlackApp, useSaveSlackApp, useSlackApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // ADR 0052 — the org's Slack app: people DM it to talk to the assistant.
 // Socket Mode, so Atlas needs no public URL.
@@ -50,9 +52,9 @@ export function SlackAppSection() {
                     : 'Let people DM the assistant in Slack. Create a Slack app from the manifest below, install it, then paste its two tokens.'
             }
         >
-            <Stack
+            <SspartStack
                 component="form"
-                spacing={3}
+                spacing={1.5}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
@@ -67,63 +69,67 @@ export function SlackAppSection() {
                     );
                 }}
             >
-                <TextField
+                <SspartTextField
                     label="Bot token"
                     type="password"
                     autoComplete="off"
                     value={bot}
-                    onChange={(e) => setBot(e.target.value)}
-                    helperText="OAuth & Permissions → Bot User OAuth Token (xoxb-…)."
-                    slotProps={{ htmlInput: { placeholder: data?.configured ? 'Stored. Type to replace.' : '' } }}
-                />
-                <TextField
+                    hint="OAuth & Permissions → Bot User OAuth Token (xoxb-…)."
+                    onChange={setBot}
+                    placeholder={data?.configured ? 'Stored. Type to replace.' : ''} />
+                <SspartTextField
                     label="App-level token"
                     type="password"
                     autoComplete="off"
                     value={app}
-                    onChange={(e) => setApp(e.target.value)}
-                    helperText="Basic Information → App-Level Tokens, with the connections:write scope (xapp-…)."
-                    slotProps={{ htmlInput: { placeholder: data?.configured ? 'Stored. Type to replace.' : '' } }}
-                />
-                {save.error && <Alert severity="error">{save.error.message}</Alert>}
-                <Stack direction="row" spacing={2}>
-                    <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
+                    hint="Basic Information → App-Level Tokens, with the connections:write scope (xapp-…)."
+                    onChange={setApp}
+                    placeholder={data?.configured ? 'Stored. Type to replace.' : ''} />
+                {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+                <SspartStack direction="row" spacing={1}>
+                    <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Slack app'}
-                    </Button>
+                    </SspartButton>
                     {data?.configured && (
-                        <Button
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='ghost'
                             disabled={clear.isPending}
                             onClick={() =>
                                 clear.mutate(undefined, {
                                     onSuccess: () => toast.show({ message: 'Slack disconnected' }),
                                 })
-                            }
-                        >
+                            }>
                             Disconnect
-                        </Button>
+                        </SspartButton>
                     )}
-                </Stack>
-                <Typography variant="subtitle2">App manifest</Typography>
-                <TextField
+                </SspartStack>
+                <SspartText variant='subtitle2' as='h6'>App manifest</SspartText>
+                <SspartTextField
                     multiline
                     minRows={4}
                     maxRows={12}
                     value={SLACK_MANIFEST}
-                    slotProps={{ htmlInput: { readOnly: true, 'aria-label': 'Slack app manifest', style: { fontFamily: 'monospace', fontSize: 12 } } }}
-                />
-                <Button
-                    variant="outlined"
-                    sx={{ alignSelf: 'flex-start' }}
-                    onClick={() =>
-                        void navigator.clipboard
-                            ?.writeText(SLACK_MANIFEST)
-                            .then(() => toast.show({ message: 'Manifest copied' }))
-                    }
-                >
-                    Copy manifest
-                </Button>
-            </Stack>
+                    readOnly
+                    aria-label='Slack app manifest'
+                    mono />
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() =>
+                            void navigator.clipboard
+                                ?.writeText(SLACK_MANIFEST)
+                                .then(() => toast.show({ message: 'Manifest copied' }))
+                        }
+                    >
+                        Copy manifest
+                    </SspartButton>
+                </Box>
+            </SspartStack>
         </SettingsSection>
     );
 }

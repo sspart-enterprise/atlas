@@ -1,6 +1,8 @@
-import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 /**
  * Marks an item an agent test run made (ADR 0023 amendment).
@@ -11,7 +13,7 @@ import { ATLAS_PALETTE } from '../theme/tokens.js';
  */
 export function TestItemTag() {
     return (
-        <Tooltip title="Created by an agent test run" arrow placement="top">
+        <SspartTooltip title="Created by an agent test run" placement="top">
             <Box
                 component="span"
                 role="img"
@@ -19,27 +21,23 @@ export function TestItemTag() {
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 0.5,
-                    px: 0.75,
-                    py: 0.25,
+                    gap: 0.25,
+                    px: 0.375,
+                    py: 0.125,
                     borderRadius: '9999px',
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                    color: ATLAS_PALETTE.slate60,
+                    border: `1px solid ${COLOR.border.base}`,
+                    color: COLOR.text.secondary,
                     fontSize: 10,
                     fontWeight: 600,
-                    letterSpacing: '0.04em',
-                    textTransform: 'uppercase',
                     lineHeight: 1,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
-                    cursor: 'help',
+                    cursor: 'help'
                 }}
             >
-                <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 12 }}>
-                    science
-                </Box>
+                <SspartIcon name='flask' size={12} />
                 Test
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

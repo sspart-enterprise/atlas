@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { PaneChrome } from './PaneChrome.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import type { ICliSession } from '@atlas/shared';
@@ -44,7 +44,7 @@ function renderChrome(
                 onDetach={onDetach}
                 {...(onStopped !== undefined ? { onStopped } : {})}
             />
-            <Toast />
+            <SspartToaster />
         </>
     );
     return { onDetach, onStopped };

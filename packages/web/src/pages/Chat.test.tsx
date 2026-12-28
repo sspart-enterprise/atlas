@@ -10,7 +10,7 @@ import type {
     IChatMessage,
     SSEEvent,
 } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
@@ -86,7 +86,7 @@ function renderChat({ settings = on, role = 'admin', list = [], details = {} }: 
     return renderWithProviders(
         <>
             <Chat />
-            <Toast />
+            <SspartToaster />
         </>,
         { initialEntries: ['/chat'] }
     );
@@ -130,7 +130,7 @@ describe('Chat — empty states', () => {
         await userEvent.click(buttons[buttons.length - 1] as HTMLElement);
         expect(await screen.findByText(/Ask for something in Atlas/)).toBeInTheDocument();
         const chats = screen.getByRole('list', { name: 'Chats' });
-        expect(within(chats).getByRole('button', { name: /^Fresh/ })).toHaveClass('Mui-selected');
+        expect(within(chats).getByRole('button', { name: /^Fresh/ })).toHaveAttribute('aria-current', 'true');
     });
 
     it('toasts when a chat cannot be started', async () => {
@@ -357,7 +357,7 @@ describe('Chat — thread', () => {
         await userEvent.type(composer(), '{Enter}');
         await waitFor(() => expect(sent).toEqual([{ content: 'line one\nline two' }]));
         await waitFor(() => expect(composer()).toHaveValue(''));
-        expect(screen.getByRole('progressbar', { name: 'Assistant is thinking' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Assistant is thinking' })).toBeInTheDocument();
 
         // While waiting, nothing more goes out.
         await userEvent.type(composer(), 'again');
@@ -368,7 +368,7 @@ describe('Chat — thread', () => {
         // Streaming text replaces the spinner while it lasts.
         act(() => push({ type: 'chat_delta', conversationId: 'c1', chatDelta: 'Looking' }));
         expect(await screen.findByText('Looking')).toBeInTheDocument();
-        expect(screen.queryByRole('progressbar', { name: 'Assistant is thinking' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Assistant is thinking' })).not.toBeInTheDocument();
 
         // A tool-calling assistant message is mid-turn: still waiting.
         act(() =>
@@ -385,7 +385,7 @@ describe('Chat — thread', () => {
             })
         );
         expect(await screen.findByText('list_queue')).toBeInTheDocument();
-        expect(screen.getByRole('progressbar', { name: 'Assistant is thinking' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Assistant is thinking' })).toBeInTheDocument();
         expect(sendBtn()).toBeDisabled();
 
         act(() =>
@@ -403,7 +403,7 @@ describe('Chat — thread', () => {
         expect(await screen.findByText('Nothing queued')).toBeInTheDocument();
         await waitFor(() =>
             expect(
-                screen.queryByRole('progressbar', { name: 'Assistant is thinking' })
+                screen.queryByRole('status', { name: 'Assistant is thinking' })
             ).not.toBeInTheDocument()
         );
         expect(sendBtn()).toBeEnabled();

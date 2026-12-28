@@ -144,21 +144,23 @@ test.describe('GitHub Issues bridge', () => {
         await expect(page.locator(`a[href="https://github.com/${repoSlug}/issues/1"]`).first()).toBeVisible();
 
         // The workflow works the Task; no PR in e2e, so the run ends it Done.
+        calls = [];
         const run = await request.post(`${API}/api/workflows/${wf.id}/runs`, { data: { item_id: task.id } });
         expect(run.status(), await run.text()).toBeLessThan(300);
         await expect
             .poll(async () => (await apiGet<{ status: string }>(request, `/api/tasks/${task.id}`)).status, { timeout: 60_000, intervals: [1_000] })
             .toBe('done');
 
-        // The next sync reports Done on the issue and closes it.
-        calls = [];
+        // The next sync reports Done on the issue and closes it. Atlas also syncs on every clock minute and may
+        // get there before the click, so what GitHub received counts, not the button's own tally.
         await goto(page, `/projects/${project.id}?tab=jira`);
         await page.getByRole('button', { name: 'Sync now' }).first().click();
-        await expect(page.getByText(/Imported 0 .*1 comment\(s\) out\./)).toBeVisible();
-        const final = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/issues/1/comments'));
+        await expect(page.getByText(/Imported 0 .*comment\(s\) out\./)).toBeVisible();
+        const final = calls.filter(
+            (c) => c.method === 'POST' && c.path.endsWith('/issues/1/comments') && JSON.stringify(c.body).includes('done.'),
+        );
         expect(final).toHaveLength(1);
         expect(JSON.stringify(final[0]?.body)).toContain(`**Atlas ${task.id}**`);
-        expect(JSON.stringify(final[0]?.body)).toContain('done.');
         const close = calls.filter((c) => c.method === 'PATCH' && c.path === `/repos/${repoSlug}/issues/1`);
         expect(close.map((c) => c.body)).toEqual([{ state: 'closed', state_reason: 'completed' }]);
 

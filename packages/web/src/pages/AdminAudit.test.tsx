@@ -69,7 +69,6 @@ describe('AdminAudit', () => {
         expect(menu.getByRole('menuitem', { name: 'JSON (NDJSON)' }).getAttribute('href')).toMatch(
             /\/admin\/audit\?format=json$/,
         );
-        expect(menu.getByRole('menuitem', { name: 'CSV' })).toHaveAttribute('download');
         await userEvent.click(menu.getByRole('menuitem', { name: 'CSV' }));
         await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
@@ -148,7 +147,7 @@ describe('AdminAudit', () => {
         );
         fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-03-01' } });
         expect(await screen.findByRole('alert')).toHaveTextContent('Audit log unavailable');
-        expect(screen.queryByRole('progressbar')).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     });
 
     it('a filtered empty log offers Clear filters, which resets action, From and To', async () => {

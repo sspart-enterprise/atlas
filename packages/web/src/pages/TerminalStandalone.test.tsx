@@ -14,7 +14,7 @@ import type { ICliSession, ICredential } from '@atlas/shared';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { TerminalStandalone } from './TerminalStandalone.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -211,7 +211,7 @@ describe('TerminalStandalone', () => {
         renderWithProviders(
             <>
                 <TerminalStandalone />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/terminal/standalone'] }
         );

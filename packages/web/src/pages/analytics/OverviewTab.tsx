@@ -1,33 +1,14 @@
 import { useMemo } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow } from '@atlas/shared';
 import { useAnalyticsDelivery, useAnalyticsSpend, useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
-import {
-    AXIS_TICK,
-    bucketLabel,
-    Card,
-    CHART_COLORS,
-    ChartTitle,
-    FORMAT,
-    formatRate,
-    Hero,
-    mondayOf,
-    StatTile,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    trendFor,
-    usdTick,
-    usdTooltip,
-} from './_chrome.js';
+import { bucketLabel, ChartTitle, FORMAT, formatRate, Hero, mondayOf, StatTile, TabSkeleton, TileGrid, trendFor } from './_chrome.js';
+import { BucketBars, wholeTick } from './_charts.js';
 import { pickInsight, totalSpend } from './_insight.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const spend = useAnalyticsSpend(window);
@@ -59,7 +40,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     }, [s, d]);
 
     const error = spend.error ?? delivery.error ?? workflows.error;
-    if (error) return <Alert severity="error">Could not load analytics: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!s || !d || !w) return <TabSkeleton />;
 
     const insight = pickInsight(s, d, w);
@@ -69,13 +50,13 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const unit = d.period.bucket === 'week' ? 'week' : 'day';
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <Hero
                 titleComponent="h2"
                 breadcrumb={
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: ATLAS_PALETTE.accentFg }}>
+                    <SspartText variant='caption' tone='brand' weight={600} as='p'>
                         {insight.label}
-                    </Typography>
+                    </SspartText>
                 }
                 title={insight.sentence}
             />
@@ -121,38 +102,49 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                 />
             </TileGrid>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title={`Shipped and spent, per ${unit}`}
                     sub={`Two charts on one time axis, each on its own scale: Tasks first moved into Done, then what agent runs and terminal sessions cost in the same ${unit}.`}
                 />
                 <Box>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 0.5 }}>Tasks shipped</Typography>
-                    <ResponsiveContainer width="100%" height={150}>
-                        <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
-                            <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                            <XAxis dataKey="label" hide />
-                            <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} />
-                            <Tooltip {...TOOLTIP_STYLE} />
-                            <Bar dataKey="tasks" name="Tasks shipped" fill={CHART_COLORS.task} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                        </BarChart>
-                    </ResponsiveContainer>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.25
+                        }}>Tasks shipped</SspartText>
+                    <BucketBars
+                        label={`Tasks shipped per ${unit}`}
+                        rows={series}
+                        series={[{ key: 'tasks', name: 'Tasks shipped', color: 'task' }]}
+                        format={wholeTick}
+                        height={150}
+                    />
                 </Box>
-                <Box sx={{ mt: 2 }}>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: ATLAS_PALETTE.slate60, mb: 0.5 }}>Spend</Typography>
-                    <ResponsiveContainer width="100%" height={190}>
-                        <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
-                            <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                            <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                            <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
-                            <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
-                            <Legend {...LEGEND_PROPS} />
-                            <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                            <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                        </BarChart>
-                    </ResponsiveContainer>
+                <Box sx={{ mt: 1 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.25
+                        }}>Spend</SspartText>
+                    <BucketBars
+                        label={`Spend per ${unit}`}
+                        rows={series}
+                        series={[
+                            { key: 'agentic', name: 'Agent runs', color: 'cost' },
+                            { key: 'terminal', name: 'Terminal sessions', color: 'terminal' },
+                        ]}
+                        format={formatCostUsd}
+                        height={190}
+                    />
                 </Box>
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

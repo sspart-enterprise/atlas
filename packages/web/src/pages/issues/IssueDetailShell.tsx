@@ -1,20 +1,30 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import type { IssueType } from '@atlas/shared';
 import { CopyLinkButton } from '../../components/CopyLinkButton.js';
 import { EditableTitle } from '../../components/EditableTitle.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText } from '@sspart/ui/layout';
 
 export function IssueDetailLoading({ withBreadcrumb = false }: { withBreadcrumb?: boolean }) {
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-            {withBreadcrumb && <Skeleton variant="text" width={200} height={20} sx={{ mb: 3 }} />}
-            <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '12px', mb: 4 }} />
-            <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+            {withBreadcrumb && <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartSkeleton width={200} height={20} />
+            </Box>}
+            <Box
+                sx={{
+                    mb: 2
+                }}>
+                <SspartSkeleton variant='rect' height={120} />
+            </Box>
+            <SspartSkeleton variant='rect' height={400} />
         </Box>
     );
 }
@@ -60,13 +70,13 @@ export function IssueDetailShell({
     const lastIndex = breadcrumbs.length - 1;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
                 items={breadcrumbs.map((step, i) => ({
                     label: step.label,
-                    to: step.href,
-                    mono: step.mono,
-                    icon: i === lastIndex ? <KindIcon kind={issueType} size={14} /> : undefined,
+                    ...(step.href ? { href: step.href } : {}),
+                    mono: !!step.mono,
+                    ...(i === lastIndex && { icon: <KindIcon kind={issueType} size={14} /> }),
                 }))}
                 after={<CopyLinkButton />}
             />
@@ -79,8 +89,8 @@ export function IssueDetailShell({
                     display: 'flex',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    gap: 4,
-                    mb: headerExtras ? 3 : 6,
+                    gap: 2,
+                    mb: headerExtras ? 1.5 : 3,
                     flexWrap: 'wrap',
                 }}
             >
@@ -88,7 +98,7 @@ export function IssueDetailShell({
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
+                        gap: 1,
                         minWidth: 0,
                         flex: 1,
                     }}
@@ -96,16 +106,20 @@ export function IssueDetailShell({
                     {onTitleSave ? (
                         <EditableTitle value={title} onSave={onTitleSave} saving={titleSaving} />
                     ) : (
-                        <Typography
-                            component="h1"
-                            sx={{ ...PAGE_TITLE_SX, minWidth: 0, overflowWrap: 'anywhere' }}
+                        <SspartText
+                            as='h1'
+                            sx={{
+                                ...PAGE_TITLE_SX,
+                                minWidth: 0,
+                                overflowWrap: 'anywhere'
+                            }}
                         >
                             {title}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {actions ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
                         {actions}
                     </Box>
                 ) : null}
@@ -114,23 +128,23 @@ export function IssueDetailShell({
             {/* `+` add-menu row — sits below the title row so the title +
              *  3-dots actions group reads cleanly on its own line. Only
              *  rendered when the consumer supplies headerExtras. */}
-            {headerExtras ? <Box sx={{ mb: 6 }}>{headerExtras}</Box> : null}
+            {headerExtras ? <Box sx={{ mb: 3 }}>{headerExtras}</Box> : null}
 
             {/* Body: 2-column grid (rail stacks below content on mobile) */}
             <Box
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 360px' },
-                    gap: { xs: 4, md: 6 },
+                    gap: { xs: 2, md: 3 },
                     alignItems: 'flex-start',
                 }}
             >
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{children}</Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{children}</Box>
                 <Box
                     sx={{
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 4,
+                        gap: 2,
                         position: 'sticky',
                         top: 24,
                     }}

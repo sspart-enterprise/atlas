@@ -1,21 +1,19 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { useMutation } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { toastFromError } from '../../utils/apiErrorToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { PromptPreviewDialog } from './PromptPreviewDialog.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -55,111 +53,52 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
     });
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            fullWidth
-            maxWidth="sm"
-            slotProps={{
-                paper: { sx: { borderRadius: '12px' } },
-            }}
-        >
-            <DialogTitle
-                sx={{
-                    fontSize: 18,
-                    fontWeight: 700,
-                    color: ATLAS_PALETTE.slate,
-                    pb: 1,
-                }}
-            >
-                {`Run ${agent.name}`}
-            </DialogTitle>
-            <DialogContent sx={{ pt: 1 }}>
-                <Typography
-                    sx={{
-                        fontSize: 12.5,
-                        color: ATLAS_PALETTE.slate60,
-                        mb: 3,
-                    }}
-                >
-                    Starts a run with no item. It spawns immediately and streams output into the
-                    Runs tab. To run an agent on an item, assign the item to a workflow.
-                </Typography>
-
-                {triggerRun.error && (
-                    <Box sx={{ mb: 2 }}>
-                        <ApiErrorAlert error={triggerRun.error} contextLabel="Couldn't start run" />
-                    </Box>
-                )}
-
-                <CliUnavailableAlert cli={agent.cli} sx={{ mb: 2 }} />
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 3, gap: 1, flexWrap: 'wrap' }}>
-                <Button
-                    onClick={onClose}
-                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                >
+            title={`Run ${agent.name}`}
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
-                </Button>
+                </SspartButton>
                 <Box sx={{ flex: 1 }} />
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    variant='outline'
                     onClick={() => compilePreview.mutate()}
                     disabled={compilePreview.isPending || triggerRun.isPending}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            visibility
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        color: ATLAS_PALETTE.brandBlue,
-                        borderColor: ATLAS_PALETTE.slate12,
-                        bgcolor: ATLAS_PALETTE.white,
-                        '&:hover': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            bgcolor: ATLAS_PALETTE.cloud,
-                        },
-                    }}
-                >
+                    icon='eye'>
                     {compilePreview.isPending ? 'Compiling…' : 'Preview prompt'}
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => triggerRun.mutate()}
                     disabled={triggerRun.isPending}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            play_arrow
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: ATLAS_PALETTE.green,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                    }}
-                >
+                    icon='play'>
                     {triggerRun.isPending ? 'Starting…' : 'Run now'}
-                </Button>
-            </DialogActions>
+                </SspartButton>
+            </>}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5
+                }}>
+                Starts a run with no item. It spawns immediately and streams output into the
+                Runs tab. To run an agent on an item, assign the item to a workflow.
+            </SspartText>
 
+            {triggerRun.error && (
+                <Box sx={{ mb: 1 }}>
+                    <ApiErrorAlert error={triggerRun.error} contextLabel="Couldn't start run" />
+                </Box>
+            )}
+
+            <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
             <PromptPreviewDialog
                 open={previewOpen}
                 data={compilePreview.data ?? null}
                 onClose={() => setPreviewOpen(false)}
             />
-        </Dialog>
+        </SspartDialog>
     );
 }

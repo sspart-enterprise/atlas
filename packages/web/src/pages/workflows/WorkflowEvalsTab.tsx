@@ -1,19 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
-
 import { api } from '../../api/api.js';
 import { useAgentTestBatches, useRunAgentTest } from '../../hooks/useAgentTests.js';
 import { useToast } from '../../hooks/useToast.js';
+
 import type { AgentTest, AgentTestBatch, ParkedFixture } from '../../api/types.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner, SspartAlert } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // Workflow evals (ADR 0023 phase 3, ATL-173).
 //
@@ -35,52 +33,67 @@ import { relativeTime } from '../../utils/time.js';
 // ever sees its own branch.
 
 function verdictOf(batch: AgentTestBatch | undefined): { label: string; color: string } {
-    if (!batch) return { label: 'never run', color: ATLAS_PALETTE.slate60 };
-    if (batch.running > 0) return { label: 'running…', color: ATLAS_PALETTE.slate60 };
+    if (!batch) return { label: 'never run', color: COLOR.text.secondary };
+    if (batch.running > 0) return { label: 'running…', color: COLOR.text.secondary };
     const judged = batch.n_runs - batch.errored;
-    if (judged === 0) return { label: 'could not run', color: ATLAS_PALETTE.amber };
-    if (batch.flaky) return { label: `${batch.passed}/${judged} passed · flaky`, color: ATLAS_PALETTE.amber };
+    if (judged === 0) return { label: 'could not run', color: COLOR.warning.fg };
+    if (batch.flaky) return { label: `${batch.passed}/${judged} passed · flaky`, color: COLOR.warning.fg };
     return batch.passed === judged
-        ? { label: judged > 1 ? `${judged}/${judged} passed` : 'passed', color: ATLAS_PALETTE.greenDark }
-        : { label: 'failed', color: ATLAS_PALETTE.red };
+        ? { label: judged > 1 ? `${judged}/${judged} passed` : 'passed', color: COLOR.brand.fg }
+        : { label: 'failed', color: COLOR.error.fg };
 }
 
 function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflowId: string }) {
     if (parked.length === 0) return null;
     return (
-        <Alert severity="warning" sx={{ mb: 2.5 }}>
-            <AlertTitle>
-                {parked.length} {parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you
-            </AlertTitle>
-            <Typography sx={{ fontSize: 12, mb: 1.5 }}>
-                Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
-                answers are visible to each other here, so two of them cannot contradict.
-            </Typography>
-            <Box sx={{ display: 'grid', gap: 1 }}>
-                {parked.map((p) => (
-                    <Box key={p.run_id} sx={{ display: 'flex', gap: 1.5, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, minWidth: 180 }}>{p.test_name}</Typography>
-                        {p.parked_node_id && (
-                            <Typography
-                                sx={{ fontSize: 11, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}
-                            >
-                                {p.parked_node_id}
-                            </Typography>
-                        )}
-                        <Typography sx={{ fontSize: 12, flex: 1, minWidth: 200 }}>
-                            {p.park_reason ?? 'No reason recorded.'}
-                        </Typography>
-                        <Button
-                            size="small"
-                            component={RouterLink}
-                            to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}
-                        >
-                            Answer
-                        </Button>
+        <Box sx={{ mb: 1.25 }}><SspartAlert tone="warning" title={`${parked.length} ${parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you`}>
+                    <SspartText
+                        variant='caption'
+                        as='p'
+                        sx={{
+                            mb: 0.75,
+                            color: 'inherit'
+                        }}>
+                        Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
+                        answers are visible to each other here, so two of them cannot contradict.
+                    </SspartText>
+                    <Box sx={{ display: 'grid', gap: 0.5 }}>
+                        {parked.map((p) => (
+                            <Box key={p.run_id} sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                                <SspartText
+                                    variant='body3'
+                                    weight={600}
+                                    sx={{
+                                        minWidth: 180,
+                                        color: 'inherit'
+                                    }}>{p.test_name}</SspartText>
+                                {p.parked_node_id && (
+                                    <SspartText variant='caption2' tone='secondary' mono as='p'>
+                                        {p.parked_node_id}
+                                    </SspartText>
+                                )}
+                                <SspartText
+                                    variant='caption'
+                                    as='p'
+                                    sx={{
+                                        flex: 1,
+                                        minWidth: 200,
+                                        color: 'inherit'
+                                    }}>
+                                    {p.park_reason ?? 'No reason recorded.'}
+                                </SspartText>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
+                                    size="small"
+                                    component={RouterLink}
+                                    to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}>
+                                    Answer
+                                </SspartButton>
+                            </Box>
+                        ))}
                     </Box>
-                ))}
-            </Box>
-        </Alert>
+                </SspartAlert></Box>
     );
 }
 
@@ -92,41 +105,65 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
     const v = verdictOf(last);
 
     return (
-        <Box sx={{ border: `1px solid ${ATLAS_PALETTE.slate12}`, borderRadius: 1, p: 2, mb: 1.5 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{fixture.name}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>{v.label}</Typography>
+        <Box sx={{ border: `1px solid ${COLOR.border.base}`, borderRadius: 1, p: 1, mb: 0.75 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                <SspartText
+                    weight={600}
+                    sx={{
+                        flex: 1
+                    }}>{fixture.name}</SspartText>
+                <SspartText
+                    variant='caption'
+                    weight={700}
+                    as='p'
+                    sx={{
+                        color: v.color
+                    }}>{v.label}</SspartText>
                 {last && last.cost_usd > 0 && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {formatCostUsd(last.cost_usd)} · {relativeTime(last.created_at)}
-                    </Typography>
+                    </SspartText>
                 )}
-                <Button
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     size="small"
-                    variant="outlined"
                     disabled={run.isPending}
                     onClick={() =>
                         run.mutate(
                             { testId: fixture.id },
                             {
                                 onSuccess: () => toast.show({ message: 'Eval started' }),
-                                onError: (e) => toast.show({ message: (e as Error).message }),
+                                onError: (e) => toast.show({ tone: 'error', message: (e as Error).message }),
                             },
                         )
-                    }
-                >
+                    }>
                     Run
-                </Button>
+                </SspartButton>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.25
+                }}>
                 {fixture.item_template.title}
                 {fixture.suite ? ` · in "${fixture.suite}"` : ''}
-            </Typography>
+            </SspartText>
             {last?.failure_histogram.map((f) => (
-                <Typography key={f.failure} sx={{ fontSize: 12, color: ATLAS_PALETTE.red, pl: 0.5, mt: 0.5 }}>
+                <SspartText
+                    key={f.failure}
+                    variant='caption'
+                    tone='error'
+                    as='p'
+                    sx={{
+                        pl: 0.25,
+                        mt: 0.25
+                    }}>
                     • {last.n_runs > 1 ? `${f.count} of ${last.n_runs} runs: ` : ''}
                     {f.failure}
-                </Typography>
+                </SspartText>
             ))}
         </Box>
     );
@@ -146,20 +183,25 @@ export function WorkflowEvalsTab({ workflowId }: { workflowId: string }) {
         refetchInterval: 15_000,
     });
 
-    if (isLoading) return <CircularProgress size={20} />;
+    if (isLoading) return <SspartSpinner size='small' inline />;
 
     return (
         <Box>
             <ParkedInbox parked={parked} workflowId={workflowId} />
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
                 A fixture is an input item, a repo and what should happen. Run one through this whole workflow and it
                 is measured end to end — the same primitive the Tests tab runs through a single agent.
-            </Typography>
+            </SspartText>
             {(fixtures ?? []).length === 0 ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     No fixtures point at this workflow yet. One run of a delivery chain is dollars and tens of
                     minutes, so they are written deliberately — through the API or MCP, or seeded from the golden set.
-                </Typography>
+                </SspartText>
             ) : (
                 (fixtures ?? []).map((f) => <FixtureRow key={f.id} fixture={f} />)
             )}

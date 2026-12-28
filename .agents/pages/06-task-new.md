@@ -41,7 +41,7 @@ Single-page form to draft a Task and either save it as a draft or submit it. Sub
 - **Assignee default PO Writer** — PO Writer is the agent that splits a Task into sub-tasks.
 
 ## Modals / drawers
-- **Discard draft?** (`DraftGuardProvider` → `ConfirmActionModal`) — when an app-level navigation (global `g`+`<key>` shortcut, Sidenav row, BottomNav / More sheet) would drop typed text.
+- **Discard draft?** (`DraftGuardProvider` → `ConfirmActionModal`) — when an app-level navigation (global `g`+`<key>` shortcut, sidebar link, phone bottom bar or menu drawer) would drop typed text.
 
 ## Hooks used
 - `useCreateTask()`, `useTransitionTask()` (`hooks/useTasks.ts`)

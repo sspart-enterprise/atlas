@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY, MOTION } from '../../theme/tokens.js';
+import { MOTION } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartCheckbox } from '@sspart/ui/inputs';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -52,39 +52,39 @@ export function DiffFileList({
 
     if (files.length === 0) {
         return (
-            <Box sx={{ p: 3 }}>
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ p: 1.5 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No changes in this view.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
 
     return (
-        <Stack sx={{ minHeight: 0, height: '100%' }}>
+        <SspartStack sx={{ minHeight: 0, height: '100%' }}>
             {selectable && (
-                <Stack
+                <SspartStack
                     direction="row"
                     sx={{
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        px: 1.5,
-                        py: 0.5,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                        px: 0.75,
+                        py: 0.25,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
                         flexShrink: 0,
                     }}
                 >
-                    <Typography variant="caption" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption2' tone='secondary'>
                         {files.filter((f) => selected[f.path]).length} of {files.length} selected
-                    </Typography>
-                    <Button
+                    </SspartText>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         size="small"
-                        onClick={() => onToggleAll(!allChecked)}
-                        sx={{ textTransform: 'none' }}
-                    >
+                        onClick={() => onToggleAll(!allChecked)}>
                         {allChecked ? 'Uncheck all' : 'Check all'}
-                    </Button>
-                </Stack>
+                    </SspartButton>
+                </SspartStack>
             )}
 
             <Box sx={{ overflowY: 'auto', minHeight: 0, flex: 1 }}>
@@ -92,144 +92,136 @@ export function DiffFileList({
                     const { dir, base } = splitPath(f.path);
                     const isActive = f.path === activePath;
                     return (
-                        <Stack
+                        <SspartStack
                             key={f.path}
                             direction="row"
-                            spacing={0.5}
+                            spacing={0.25}
                             onClick={() => onActivate(f.path)}
                             {...keyActivate(() => onActivate(f.path))}
                             aria-current={isActive || undefined}
                             onMouseEnter={() => onPrefetch?.(f.path)}
                             sx={{
                                 alignItems: 'center',
-                                px: 1,
-                                py: 0.5,
+                                px: 0.5,
+                                py: 0.25,
                                 cursor: 'pointer',
-                                bgcolor: isActive ? ATLAS_PALETTE.accentSoft : 'transparent',
-                                borderLeft: `2px solid ${isActive ? ATLAS_PALETTE.accentFg : 'transparent'}`,
+                                bgcolor: isActive ? COLOR.brand.bg : 'transparent',
+                                borderLeft: `2px solid ${isActive ? COLOR.brand.text : 'transparent'}`,
                                 transition: `background ${MOTION.hover}ms ease`,
 
                                 '&:hover': {
                                     bgcolor: isActive
-                                        ? ATLAS_PALETTE.accentSoft
-                                        : ATLAS_PALETTE.slate06,
+                                        ? COLOR.brand.bg
+                                        : COLOR.neutral.bg,
                                 },
                             }}
                         >
                             {selectable && (
-                                <Checkbox
-                                    size="small"
-                                    checked={Boolean(selected[f.path])}
-                                    onChange={(e) => onToggle(f.path, e.target.checked)}
-                                    // The row's onClick selects the file for
-                                    // viewing; the checkbox means "stage this".
-                                    // Without this the two fight.
-                                    onClick={(e) => e.stopPropagation()}
-                                    slotProps={{ input: { 'aria-label': `Stage ${f.path}` } }}
-                                    sx={{ p: 0.5 }}
-                                />
+                                // The row opens the file; the checkbox stages it. Without this the two fight.
+                                <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex' }}>
+                                    <SspartCheckbox
+                                        size="small"
+                                        label={`Stage ${f.path}`}
+                                        hideLabel
+                                        checked={Boolean(selected[f.path])}
+                                        onChange={(on) => onToggle(f.path, on)}
+                                    />
+                                </Box>
                             )}
-                            <Tooltip title={describeStatus(f.status)}>
-                                <Typography
-                                    variant="caption"
+                            <SspartTooltip title={describeStatus(f.status)}>
+                                <SspartText
+                                    variant='caption2'
+                                    weight={700}
+                                    mono
+                                    align='center'
                                     sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                        fontWeight: 700,
                                         color: statusColor(f.status),
                                         width: 14,
-                                        flexShrink: 0,
-                                        textAlign: 'center',
-                                    }}
-                                >
+                                        flexShrink: 0
+                                    }}>
                                     {statusLetter(f.status)}
-                                </Typography>
-                            </Tooltip>
+                                </SspartText>
+                            </SspartTooltip>
                             <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography
-                                    variant="caption"
+                                <SspartText
+                                    variant='caption2'
+                                    mono
+                                    truncate
+                                    align='left'
                                     sx={{
-                                        fontFamily: TYPOGRAPHY.fontFamilyMono,
                                         display: 'block',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        direction: 'rtl',
-                                        textAlign: 'left',
+                                        direction: 'rtl'
                                     }}
-                                    title={f.old_path ? `${f.old_path} → ${f.path}` : f.path}
-                                >
+                                    title={f.old_path ? `${f.old_path} → ${f.path}` : f.path}>
                                     {/* `rtl` above puts the ellipsis on the left, so a long
                                         path keeps its file name. The path itself must stay an
                                         isolated LTR run, or the bidi algorithm moves leading
                                         and trailing punctuation: `.gitignore` drew as
                                         `gitignore.` */}
                                     <bdi dir="ltr">
-                                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                                        <Box component="span" sx={{ color: COLOR.text.secondary }}>
                                             {dir}
                                         </Box>
-                                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate }}>
+                                        <Box component="span" sx={{ color: COLOR.text.primary }}>
                                             {base}
                                         </Box>
                                     </bdi>
-                                </Typography>
+                                </SspartText>
                                 {f.old_path && (
-                                    <Typography
-                                        variant="caption"
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        truncate
                                         sx={{
-                                            display: 'block',
-                                            color: ATLAS_PALETTE.slate60,
-                                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                            fontSize: 10,
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                        }}
-                                    >
+                                            display: 'block'
+                                        }}>
                                         ← {f.old_path}
-                                    </Typography>
+                                    </SspartText>
                                 )}
                             </Box>
-                            <Typography
-                                variant="caption"
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                mono
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    fontSize: 10,
-                                    flexShrink: 0,
-                                    color: ATLAS_PALETTE.slate60,
-                                }}
-                            >
+                                    flexShrink: 0
+                                }}>
                                 {f.binary ? (
                                     'bin'
                                 ) : (
                                     <>
                                         <Box
                                             component="span"
-                                            sx={{ color: ATLAS_PALETTE.successFg }}
+                                            sx={{ color: COLOR.success.text }}
                                         >
                                             +{f.additions}
                                         </Box>{' '}
                                         <Box
                                             component="span"
-                                            sx={{ color: ATLAS_PALETTE.dangerFg }}
+                                            sx={{ color: COLOR.error.text }}
                                         >
                                             −{f.deletions}
                                         </Box>
                                     </>
                                 )}
-                            </Typography>
-                        </Stack>
+                            </SspartText>
+                        </SspartStack>
                     );
                 })}
 
                 {truncated && (
-                    <Typography
-                        variant="caption"
-                        sx={{ display: 'block', p: 1.5, color: ATLAS_PALETTE.warnFg }}
-                    >
+                    <SspartText
+                        variant='caption2'
+                        tone='warning'
+                        sx={{
+                            display: 'block',
+                            p: 0.75
+                        }}>
                         Showing {files.length} of {totalFiles} changed files.
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }

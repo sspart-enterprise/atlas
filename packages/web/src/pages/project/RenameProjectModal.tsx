@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -55,158 +54,64 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
     }
 
     return (
-        <Dialog
-            aria-labelledby="rename-project-title"
+        <SspartDialog
             open={open}
-            onClose={updateProject.isPending ? undefined : onClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                        // Stay a centered dialog on phones (matches NewProjectModal /
-                        // ConfirmDeleteModal); fullScreen on mobile produced a
-                        // page-like sheet that broke continuity with the parent UI.
-                        m: { xs: 2, sm: 4 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ p: 0 }}>
-                <Box
+            onClose={onClose}
+            persistent={updateProject.isPending}
+            title={<>Rename project{' '}<Box
+                    component="span"
                     sx={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 2.5,
-                        px: 4,
-                        pt: 4,
-                        pb: 3,
+                        fontFamily: MONO,
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        px: 0.5,
+                        py: 0.125,
+                        borderRadius: '4px',
+                        bgcolor: COLOR.neutral.bg,
                     }}
                 >
-                    <Box
-                        sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '8px',
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
-                        <DriveFileRenameOutlineRounded sx={{ fontSize: 20 }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Typography
-                                id="rename-project-title"
-                                sx={{
-                                    fontSize: 16,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                }}
-                            >
-                                Rename project
-                            </Typography>
-                            <Box
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    px: 1,
-                                    py: 0.25,
-                                    borderRadius: '4px',
-                                    bgcolor: ATLAS_PALETTE.slate06,
-                                }}
-                            >
-                                {displayId}
-                            </Box>
-                        </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
-                            Display label only. The workspace folder on disk and all git operations
-                            are unaffected.
-                        </Typography>
-                    </Box>
-                    <IconButton
-                        onClick={onClose}
-                        size="small"
-                        aria-label="Close"
-                        disabled={updateProject.isPending}
-                    >
-                        <CloseRounded />
-                    </IconButton>
-                </Box>
+                    {displayId}
+                </Box></>}
+            icon='edit'
+            description='Display label only. The workspace folder on disk and all git operations are unaffected.'
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    onClick={onClose}
+                    disabled={updateProject.isPending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton onClick={() => void handleSave()} disabled={!canSave}>
+                    {updateProject.isPending ? 'Saving…' : 'Save'}
+                </SspartButton>
+            </>}>
 
-                <Box sx={{ px: 4, pb: 4 }}>
-                    <TextField
-                        fullWidth
-                        autoFocus
-                        size="small"
-                        label="Project name"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter' && canSave) {
-                                e.preventDefault();
-                                void handleSave();
-                            }
-                        }}
-                        disabled={updateProject.isPending}
-                        slotProps={{
-                            htmlInput: { maxLength: 120 },
-                        }}
-                    />
-                    {error && (
-                        <Alert
-                            severity="error"
-                            sx={{
-                                mt: 2,
-                                py: 0.5,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.5 },
-                            }}
-                        >
-                            {error}
-                        </Alert>
-                    )}
-                </Box>
+            <SspartTextField
+                autoFocus
+                label="Project name"
+                value={draft}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' && canSave) {
+                        e.preventDefault();
+                        void handleSave();
+                    }
+                }}
+                disabled={updateProject.isPending}
+                onChange={setDraft}
+                maxLength={120} />
 
+            {error && (
                 <Box
                     sx={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 1.5,
-                        px: 4,
-                        py: 3,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    }}
-                >
-                    <Button
-                        onClick={onClose}
-                        disabled={updateProject.isPending}
-                        sx={{ textTransform: 'none', fontWeight: 500 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void handleSave()}
-                        disabled={!canSave}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
-                        {updateProject.isPending ? 'Saving…' : 'Save'}
-                    </Button>
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error}
+                    </SspartAlert>
                 </Box>
-            </Box>
-        </Dialog>
+            )}
+
+        </SspartDialog>
     );
 }

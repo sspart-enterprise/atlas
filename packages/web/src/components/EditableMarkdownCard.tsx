@@ -1,11 +1,13 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { keyActivate } from '../utils/keyActivate.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     title: string;
@@ -61,10 +63,10 @@ export function EditableMarkdownCard({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 5,
+                p: 2.5,
             }}
         >
             <Box
@@ -72,125 +74,67 @@ export function EditableMarkdownCard({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    mb: meta ? 1 : 2,
+                    mb: meta ? 0.5 : 1,
                 }}
             >
-                <Typography
-                    component="h2"
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate60,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' weight={600} as='h2'>
                     {title}
-                </Typography>
+                </SspartText>
                 {!editing && onSave && (
-                    <Button
-                        variant="text"
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={startEdit}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                edit
-                            </Box>
-                        }
-                        sx={{
-                            height: 26,
-                            minWidth: 0,
-                            px: 1.5,
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            fontSize: 12,
-                            color: ATLAS_PALETTE.slate60,
-                            '&:hover': {
-                                color: ATLAS_PALETTE.slate,
-                                background: ATLAS_PALETTE.slate06,
-                            },
-                        }}
+                        icon='edit'
                     >
                         Edit
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
 
-            {meta && !editing ? <Box sx={{ mb: 2 }}>{meta}</Box> : null}
+            {meta && !editing ? <Box sx={{ mb: 1 }}>{meta}</Box> : null}
 
             {editing ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <TextField
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <SspartTextField
                         multiline
                         minRows={minRows}
                         autoFocus
-                        fullWidth
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
                         placeholder={placeholder ?? ''}
-                        slotProps={{
-                            htmlInput: { 'aria-label': title },
-                            input: {
-                                sx: {
-                                    fontSize: 14,
-                                    lineHeight: 1.7,
-                                    color: ATLAS_PALETTE.slate80,
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                },
-                            },
-                        }}
-                    />
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
-                        <Button
-                            variant="outlined"
+                        onChange={setDraft}
+                        aria-label={title} />
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={cancelEdit}
                             disabled={saving}
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontSize: 12.5,
-                            }}
                         >
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => void save()}
-                            disabled={saving}
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontSize: 12.5,
-                            }}
-                        >
+                        </SspartButton>
+                        <SspartButton onClick={() => void save()} disabled={saving}>
                             Save
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Box>
             ) : body ? (
                 <MarkdownPreview source={body} />
             ) : !onSave ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                <SspartText variant='body3' tone='secondary'>—</SspartText>
             ) : (
-                <Typography
-                    onClick={startEdit}
-                    {...keyActivate(startEdit)}
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.slate40,
                         fontStyle: 'italic',
                         cursor: 'pointer',
-                        '&:hover': { color: ATLAS_PALETTE.slate60 },
+                        '&:hover': { color: COLOR.text.secondary }
                     }}
-                >
+                    onClick={startEdit}
+                    {...keyActivate(startEdit)}>
                     {emptyHint ?? 'Click to add…'}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );

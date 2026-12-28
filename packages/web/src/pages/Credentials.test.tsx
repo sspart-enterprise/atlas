@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
@@ -51,7 +51,7 @@ describe('Credentials page', () => {
             );
             renderWithProviders(<Credentials />, { initialEntries: ['/credentials'] });
             await screen.findByText('GitHub PAT');
-            const fab = document.querySelector('.MuiFab-root') as HTMLElement;
+            const fab = within(screen.getByTestId('page-fab')).getByRole('button');
             expect(fab).toHaveAccessibleName('Add credential');
             fireEvent.click(fab);
             expect(await screen.findByRole('dialog')).toBeInTheDocument();

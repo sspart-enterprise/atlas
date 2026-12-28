@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Locator } from '@playwright/test';
 
 // Theme 13 — `goto(page, path)` wrapper that fails the test on
 // console errors or failed network requests. Specs that exercise
@@ -53,13 +53,6 @@ export async function goto(
         if (/\/api\/events\b/.test(summary) && /ERR_ABORTED|net::ERR_/.test(summary)) {
             return;
         }
-        // Google Fonts material-symbols-rounded woff2 requests sometimes
-        // ERR_ABORTED on slow tests (the icon stylesheet kicks off the
-        // font fetch, the page navigates away before the woff2 lands).
-        // The font is purely decorative — abort is benign.
-        if (/fonts\.gstatic\.com.*woff2?/.test(summary) && /ERR_ABORTED|net::ERR_/.test(summary)) {
-            return;
-        }
         if (allow.some((r) => r.test(summary))) return;
         networkFailures.push(summary);
     };
@@ -86,4 +79,10 @@ export async function goto(
             `[goto:${path}] network failure(s):\n  ${networkFailures.slice(0, 5).join('\n  ')}`,
         );
     }
+}
+
+/** Picks from a table row's menu, where every destructive action lives. */
+export async function rowMenu(row: Locator, item: string): Promise<void> {
+    await row.getByRole('button', { name: /^More actions/ }).click();
+    await row.page().getByRole('menuitem', { name: item, exact: true }).click();
 }

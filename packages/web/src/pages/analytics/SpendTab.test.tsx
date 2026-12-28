@@ -43,8 +43,8 @@ describe('SpendTab', () => {
             ],
         });
         renderWithProviders(<SpendTab window="90d" />);
-        expect(await screen.findByText('Spend per week')).toBeInTheDocument();
-        expect(screen.getByText('Tokens per week')).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Spend per week' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Tokens per week' })).toBeInTheDocument();
         expect(screen.getByText('1 Task shipped')).toBeInTheDocument();
         const byModel = screen.getByRole('table', { name: 'Cost per PR and Task by model' });
         expect(within(byModel).getByText('Unknown model')).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('SpendTab', () => {
             buckets: [...s.buckets, '2026-10-04'],
         });
         renderWithProviders(<SpendTab window="month" />);
-        expect(await screen.findByText('Spend per day')).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Spend per day' })).toBeInTheDocument();
         // Agent runs alone still make the window's spend, so the charts are not empty.
         expect(screen.queryByText('No tokens in this window')).not.toBeInTheDocument();
         expect(screen.getByRole('list', { name: 'Spend by source' })).toHaveTextContent(/0 sessions · 0%/);

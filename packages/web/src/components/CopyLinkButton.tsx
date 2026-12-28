@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     url?: string | undefined;
-    size?: number | undefined;
 }
 
-export function CopyLinkButton({ url, size = 16 }: Props) {
+export function CopyLinkButton({ url }: Props) {
     const [copied, setCopied] = useState(false);
 
     const handleClick = async () => {
@@ -27,22 +23,11 @@ export function CopyLinkButton({ url, size = 16 }: Props) {
     };
 
     return (
-        <Tooltip title={copied ? 'Copied' : 'Copy link'} placement="top">
-            <IconButton
-                size="small"
-                onClick={handleClick}
-                sx={{
-                    p: 0.25,
-                    color: copied ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate40,
-                    '&:hover': { color: ATLAS_PALETTE.slate },
-                }}
-            >
-                {copied ? (
-                    <CheckRounded sx={{ fontSize: size }} />
-                ) : (
-                    <LinkRounded sx={{ fontSize: size }} />
-                )}
-            </IconButton>
-        </Tooltip>
+        <SspartIconButton
+            icon={copied ? 'check' : 'link'}
+            label={copied ? 'Copied' : 'Copy link'}
+            tone='brand'
+            size="small"
+            onClick={handleClick} />
     );
 }

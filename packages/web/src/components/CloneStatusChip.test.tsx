@@ -15,9 +15,6 @@ describe('CloneStatusChip', () => {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
     });
 
-    // The inline map this replaced coloured `ready` with ATLAS_PALETTE.green and
-    // `cloning` with brandBlue — both #4F46E5 in Mercury, so a finished clone
-    // looked exactly like one still running.
     it('gives ready and cloning different colours', () => {
         const { unmount } = renderWithProviders(<CloneStatusChip status="ready" />);
         const ready = getComputedStyle(screen.getByLabelText('Ready')).color;
@@ -29,10 +26,10 @@ describe('CloneStatusChip', () => {
         expect(ready).not.toBe(cloning);
     });
 
-    // ATLAS_PALETTE.success on the pale green fill measured 2.6:1 (axe, e2e/a11y/projects-tasks.spec.ts).
+    // The plain success colour on its own pale fill fails AA.
     it('writes ready in the dark success tone, which passes AA on its fill', () => {
         renderWithProviders(<CloneStatusChip status="ready" />);
-        expect(getComputedStyle(screen.getByLabelText('Ready')).color).toMatch(/^var\(--atlas-successfg\)$/i);
+        expect(getComputedStyle(screen.getByLabelText('Ready')).color).toMatch(/^var\(--ss-success-text\)$/);
     });
 
     it('falls back to Pending for a status this build does not know', () => {

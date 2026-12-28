@@ -3,9 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IBudget } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeProject, makeUser } from '../test-utils/factories.js';
 import { AdminBudgets } from './AdminBudgets.js';
 
@@ -26,7 +26,7 @@ function mount(budgets: IBudget[], sent: unknown[] = []) {
             return new HttpResponse(null, { status: 204 });
         }),
     );
-    return renderWithProviders(<><AdminBudgets /><Toast /></>, { initialEntries: ['/admin/budgets'] });
+    return renderWithProviders(<><AdminBudgets /><SspartToaster /></>, { initialEntries: ['/admin/budgets'] });
 }
 
 describe('AdminBudgets', () => {
@@ -97,7 +97,7 @@ describe('AdminBudgets', () => {
         const sent: unknown[] = [];
         mount([budget({ id: 3, scope: 'user', scope_id: 'u-ann', monthly_usd: 5 })], sent);
         const table = await screen.findByRole('table', { name: 'Budgets' });
-        await userEvent.click(within(table).getByRole('button', { name: 'Remove' }));
+        await rowAction((await within(table).findAllByRole('row'))[1]!, 'Remove');
         await waitFor(() => expect(sent).toEqual([{ scope: 'user', scope_id: 'u-ann', monthly_usd: null }]));
         expect(await screen.findByText('Budget removed')).toBeInTheDocument();
     });
@@ -106,7 +106,7 @@ describe('AdminBudgets', () => {
         mount([budget({ id: 3, scope: 'user', scope_id: 'u-ann', monthly_usd: 5 })]);
         server.use(http.put(`${BASE}/budgets`, () => HttpResponse.json({ error: 'Budget changed, try again', kind: 'conflict' }, { status: 409 })));
         const table = await screen.findByRole('table', { name: 'Budgets' });
-        await userEvent.click(within(table).getByRole('button', { name: 'Remove' }));
+        await rowAction((await within(table).findAllByRole('row'))[1]!, 'Remove');
         expect(await screen.findByText('Could not remove the budget')).toBeInTheDocument();
         expect(screen.getByText('Budget changed, try again')).toBeInTheDocument();
     });
@@ -115,7 +115,7 @@ describe('AdminBudgets', () => {
         const sent: unknown[] = [];
         mount([budget({})], sent);
         const table = await screen.findByRole('table', { name: 'Budgets' });
-        await userEvent.click(within(table).getByRole('button', { name: 'Edit' }));
+        await rowAction((await within(table).findAllByRole('row'))[1]!, 'Edit');
         const dialog = await screen.findByRole('dialog', { name: 'Edit budget' });
         expect(within(dialog).getByRole('combobox', { name: 'For' })).toHaveAttribute('aria-disabled', 'true');
         const amount = within(dialog).getByRole('spinbutton', { name: 'Monthly budget (USD)' });

@@ -17,7 +17,7 @@ describe('AgentSelect', () => {
     it('shows the selected agent name in the input', () => {
         const agents = [makeAgent({ id: 'a1', name: 'Coder' })];
         renderWithProviders(
-            <AgentSelect agents={agents} value="a1" onChange={() => {}} label="Pick" />
+            <AgentSelect agents={agents} value="a1" onChange={() => {}} />
         );
         const input = screen.getByRole('combobox') as HTMLInputElement;
         expect(input.value).toBe('Coder');
@@ -49,18 +49,6 @@ describe('AgentSelect', () => {
         const opt = screen.getByText('Coder');
         fireEvent.click(opt);
         expect(onChange).toHaveBeenCalledWith('a1');
-    });
-
-    it('size="small" renders a smaller combobox input', () => {
-        const agents = [makeAgent({ id: 'a1', name: 'Coder' })];
-        renderWithProviders(
-            <AgentSelect agents={agents} value="" onChange={() => {}} size="small" />
-        );
-        // The MUI Autocomplete with size="small" adds sizeSmall to the root
-        const root = document.querySelector('.MuiAutocomplete-root');
-        expect(root).toBeTruthy();
-        // combobox is still present
-        expect(screen.getByRole('combobox')).toBeInTheDocument();
     });
 
     it('custom placeholder is shown when no value selected', () => {

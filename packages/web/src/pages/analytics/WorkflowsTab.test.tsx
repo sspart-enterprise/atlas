@@ -1,35 +1,22 @@
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import type * as Recharts from 'recharts';
+import type { SspartChartProps } from '@sspart/ui/chart';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { workflowsFixture } from '../../test-utils/analyticsFixtures.js';
 import { WorkflowsTab } from './WorkflowsTab.js';
 
-// jsdom has no layout, so ResponsiveContainer measures 0×0 and draws nothing:
-// give the chart a fixed size. The hover tooltip never opens without a pointer
-// either, so render its content for each hover state it can be handed.
-vi.mock('recharts', async (importOriginal) => {
-    const actual = await importOriginal<typeof Recharts>();
-    const dot = { payload: { name: 'Coder', cost: 1, applied: 89, steps: 9 } };
-    return {
-        ...actual,
-        ResponsiveContainer: ({ children }: { children: ReactNode }) =>
-            isValidElement(children) ? cloneElement(children as ReactElement<{ width: number; height: number }>, { width: 400, height: 240 }) : null,
-        Tooltip: ({ content }: { content?: ReactElement<{ active?: boolean; payload?: unknown[] }> }) =>
-            content ? (
-                <foreignObject>
-                    {cloneElement(content, { active: false })}
-                    {cloneElement(content, { active: true, payload: [] })}
-                    {cloneElement(content, { active: true, payload: [dot] })}
-                </foreignObject>
-            ) : null,
-    };
-});
+// jsdom has no canvas, so keep what the page hands the chart and ask it for the hovered dot's words.
+const chart = vi.hoisted(() => ({ props: null as SspartChartProps | null }));
+vi.mock('@sspart/ui/chart', () => ({
+    SspartChart: (props: SspartChartProps) => {
+        chart.props = props;
+        return <div role="img" aria-label={props.label} />;
+    },
+}));
 
 const BASE = 'http://localhost:3000/api';
 
@@ -57,10 +44,12 @@ describe('WorkflowsTab', () => {
             )
         );
         renderWithProviders(<WorkflowsTab window="month" />);
-        expect(await screen.findByText('$1.00 a step · 89% applied first time · 9 steps')).toBeInTheDocument();
-        // Only the active hover with a dot draws a tooltip.
-        expect(screen.getAllByText(/a step ·/)).toHaveLength(1);
-        expect(screen.getByText('100%')).toBeInTheDocument();
+        expect(await screen.findByRole('img', { name: 'Agents: cost per step and share applied first time' })).toBeInTheDocument();
+        const names = chart.props?.series.map((x) => x.label) ?? [];
+        expect(names).not.toContain('Free agent');
+        expect(chart.props?.tooltipLines?.(0, names.indexOf('Coder'))).toEqual(['Coder', '$1.00 a step · 89% applied first time · 9 steps']);
+        expect(chart.props?.tooltipLines?.(0, names.length)).toEqual([]);
+        expect(chart.props?.format?.(100)).toBe('100%');
         expect(screen.getByText('1 run')).toBeInTheDocument();
         const free = screen.getByText('Free agent').closest('tr') as HTMLElement;
         expect(within(free).getByText('—')).toBeInTheDocument();

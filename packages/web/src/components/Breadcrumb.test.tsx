@@ -6,7 +6,7 @@ import { Breadcrumb } from './Breadcrumb.js';
 describe('Breadcrumb', () => {
     it('renders parents as links and the leaf as the current page', () => {
         renderWithProviders(
-            <Breadcrumb items={[{ label: 'Projects', to: '/projects' }, { label: 'Acme' }]} />
+            <Breadcrumb items={[{ label: 'Projects', href: '/projects' }, { label: 'Acme' }]} />
         );
         expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
@@ -15,7 +15,7 @@ describe('Breadcrumb', () => {
     });
 
     it('never links the leaf, even when it has a `to`', () => {
-        renderWithProviders(<Breadcrumb items={[{ label: 'Acme', to: '/projects/1' }]} />);
+        renderWithProviders(<Breadcrumb items={[{ label: 'Acme', href: '/projects/1' }]} />);
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
 

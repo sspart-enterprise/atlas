@@ -54,7 +54,7 @@ Full read of a single `agent_runs` row: status header, issue link card, **per-ev
 - Below the viewer, only on `completed` / `error` runs **and only when a `type:"result"` event was emitted**. Shows the final agent wrap-up by pulling `result.result` out of that event (Claude's own natural-language summary of the turn — the same text the model would print in `--output-format=text`). Header reads **Summary** for completed runs, **Error tail** for errored runs (left border colored to match: green / red). Hidden while the run is queued/in-progress and for non-Claude CLIs (e.g. `gh copilot`) that don't emit a structured result event.
 
 **Mobile sticky bar**
-- Below `md`: hero action buttons collapse into a fixed bottom bar (Re-run + Copy log), sitting `bottomNavHeight + safe-area-inset-bottom` above the page's bottom edge so it doesn't overlap the global `BottomNav`.
+- Below `md`: hero action buttons collapse into a fixed bottom bar (Re-run + Copy log), sitting `bottomNavHeight + safe-area-inset-bottom` above the page's bottom edge so it doesn't overlap the phone's bottom bar.
 
 ### How it worked (`RunTracePanel`) — ADR 0023
 

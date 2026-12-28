@@ -1,21 +1,13 @@
-import { useMemo, useState, type MouseEvent } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import Paper from '@mui/material/Paper';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import TableSortLabel from '@mui/material/TableSortLabel';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { InitialAvatar } from '../../components/InitialAvatar.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
-
-const MONO_FONT = '"JetBrains Mono", monospace';
+import { RowLink } from '../../components/RouterLink.js';
+import { SspartBadge } from '@sspart/ui/data';
+import type { SspartListSort } from '@sspart/ui/ribbon';
+import { SspartCard } from '@sspart/ui/layout';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 export interface ProjectRow {
     id: string;
@@ -31,9 +23,6 @@ export interface ProjectRow {
     team?: string;
 }
 
-type SortKey = keyof ProjectRow;
-type SortDir = 'asc' | 'desc';
-
 interface IProjectsTableProps {
     rows: ProjectRow[];
     ownerName: string;
@@ -41,256 +30,92 @@ interface IProjectsTableProps {
     onDelete: (id: string) => void;
 }
 
-type ColumnKey = SortKey | 'owner' | 'actions';
-
-interface IColumn {
-    key: ColumnKey;
-    label: string;
-    sortable?: boolean;
-}
-
-const COLUMNS: IColumn[] = [
-    { key: 'displayId', label: 'ID' },
-    { key: 'name', label: 'Project' },
-    { key: 'gitPath', label: 'Repos' },
-    { key: 'tasks', label: 'Tasks' },
-    { key: 'subTasks', label: 'Sub-tasks' },
-    { key: 'lastActivity', label: 'Last Activity' },
-    { key: 'owner', label: 'Owner', sortable: false },
-    { key: 'actions', label: '', sortable: false },
-];
-
-function compare(a: ProjectRow, b: ProjectRow, key: SortKey, dir: SortDir): number {
-    let av: string | number;
-    let bv: string | number;
-    if (key === 'lastActivity') {
-        av = new Date(a.updatedAt).getTime();
-        bv = new Date(b.updatedAt).getTime();
-    } else {
-        const ax = a[key];
-        const bx = b[key];
-        av = typeof ax === 'number' ? ax : String(ax);
-        bv = typeof bx === 'number' ? bx : String(bx);
-    }
-    if (av < bv) return dir === 'asc' ? -1 : 1;
-    if (av > bv) return dir === 'asc' ? 1 : -1;
-    return 0;
+function compare(a: ProjectRow, b: ProjectRow, key: keyof ProjectRow): number {
+    // The column shows "2 days ago"; it sorts by the date behind it.
+    if (key === 'lastActivity') return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+    const [x, y] = [a[key] ?? '', b[key] ?? ''];
+    return x < y ? -1 : x > y ? 1 : 0;
 }
 
 export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjectsTableProps) {
-    const [sortKey, setSortKey] = useState<SortKey>('lastActivity');
-    const [sortDir, setSortDir] = useState<SortDir>('desc');
-
+    const [sort, setSort] = useState<SspartListSort>({ field: 'lastActivity', dir: 'desc' });
     const sorted = useMemo(() => {
-        const copy = [...rows];
-        copy.sort((a, b) => compare(a, b, sortKey, sortDir));
-        return copy;
-    }, [rows, sortKey, sortDir]);
-
-    function handleSort(key: SortKey) {
-        if (key === sortKey) {
-            setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-        } else {
-            setSortKey(key);
-            setSortDir('asc');
-        }
-    }
+        const sign = sort.dir === 'asc' ? 1 : -1;
+        return [...rows].sort((a, b) => sign * compare(a, b, sort.field as keyof ProjectRow));
+    }, [rows, sort]);
 
     return (
-        <Paper
-            elevation={0}
-            sx={{
-                borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                overflow: 'hidden',
-                bgcolor: 'background.paper',
-            }}
-        >
-            <Box sx={{ overflowX: 'auto' }}>
-                <Table sx={{ minWidth: 980 }}>
-                    <TableHead>
-                        <TableRow sx={{ bgcolor: ATLAS_PALETTE.white }}>
-                            {COLUMNS.map((col) => {
-                                const isSortable = col.sortable !== false;
-                                const isActive = isSortable && sortKey === col.key;
-                                return (
-                                    <TableCell
-                                        key={col.key}
-                                        align="left"
-                                        {...(isActive
-                                            ? {
-                                                  'aria-sort':
-                                                      sortDir === 'asc'
-                                                          ? 'ascending'
-                                                          : 'descending',
-                                              }
-                                            : {})}
-                                        sx={{
-                                            textTransform: 'uppercase',
-                                            fontSize: '0.6875rem',
-                                            fontWeight: 600,
-                                            letterSpacing: '0.08em',
-                                            color: ATLAS_PALETTE.slate60,
-                                            p: 4,
-                                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                        }}
-                                    >
-                                        {isSortable ? (
-                                            <TableSortLabel
-                                                active={isActive}
-                                                direction={isActive ? sortDir : 'asc'}
-                                                onClick={() => handleSort(col.key as SortKey)}
-                                                sx={{
-                                                    color: 'inherit !important',
-                                                    '& .MuiTableSortLabel-icon': {
-                                                        opacity: 1,
-                                                        color: ATLAS_PALETTE.slate40,
-                                                    },
-                                                    '&.Mui-active .MuiTableSortLabel-icon': {
-                                                        color: ATLAS_PALETTE.slate,
-                                                    },
-                                                }}
-                                            >
-                                                {col.label}
-                                            </TableSortLabel>
-                                        ) : (
-                                            col.label
-                                        )}
-                                    </TableCell>
-                                );
-                            })}
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {sorted.map((row) => (
-                            <TableRow
-                                key={row.id}
-                                hover={false}
-                                onClick={() => onRowClick(row.id)}
-                                sx={{
-                                    cursor: 'pointer',
-                                    transition: 'background 150ms ease',
-                                    '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
-                                    '&:not(:last-of-type) td': {
-                                        borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
-                                    },
-                                    '&:last-of-type td': { borderBottom: 'none' },
-                                }}
+        <SspartCard padding={0} radius="md">
+            <SspartSimpleTable
+                label="Projects"
+                minWidth={980}
+                rows={sorted}
+                sort={sort}
+                onSortChange={setSort}
+                onRowClick={(row) => onRowClick(row.id)}
+                empty="No projects match this filter."
+                columns={[
+                    { field: 'displayId', header: 'ID', sortable: true, mono: true },
+                    {
+                        field: 'name',
+                        header: 'Project',
+                        sortable: true,
+                        render: (row) => (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                <RowLink href={`/projects/${row.id}`}>{row.name}</RowLink>
+                                {row.team && (
+                                    <Box component="span" role="img" aria-label={`Team ${row.team}`}>
+                                        <SspartBadge>{row.team}</SspartBadge>
+                                    </Box>
+                                )}
+                            </Box>
+                        ),
+                    },
+                    {
+                        field: 'gitPath',
+                        header: 'Repos',
+                        sortable: true,
+                        render: (row) => (
+                            <Box
+                                title={row.gitPath}
+                                sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                             >
-                                <TableCell
-                                    sx={{
-                                        p: 4,
-                                        fontFamily: MONO_FONT,
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
-                                    {row.displayId}
-                                </TableCell>
-                                <TableCell
-                                    sx={{
-                                        p: 4,
-                                        fontSize: 14,
-                                        fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
-                                    }}
-                                >
-                                    <Stack
-                                        direction="row"
-                                        spacing={1}
-                                        sx={{
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        {/* The row click is for the mouse; the link is the keyboard path. */}
-                                        <Box
-                                            component={RouterLink}
-                                            to={`/projects/${row.id}`}
-                                            onClick={(e: MouseEvent) => e.stopPropagation()}
-                                            sx={{ color: 'inherit', textDecoration: 'none' }}
-                                        >
-                                            {row.name}
-                                        </Box>
-                                        {row.team && (
-                                            <Chip
-                                                size="small"
-                                                label={row.team}
-                                                aria-label={`Team ${row.team}`}
-                                                sx={{
-                                                    bgcolor: ATLAS_PALETTE.slate08,
-                                                    color: ATLAS_PALETTE.slate70,
-                                                    height: 22,
-                                                }}
-                                            />
-                                        )}
-                                    </Stack>
-                                </TableCell>
-                                <TableCell
-                                    sx={{
-                                        p: 4,
-                                        fontFamily: MONO_FONT,
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate60,
-                                        maxWidth: 280,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    {row.gitPath || 'No repos'}
-                                </TableCell>
-                                <TableCell sx={{ p: 4, fontSize: 14, color: ATLAS_PALETTE.slate }}>
-                                    {row.tasks}
-                                </TableCell>
-                                <TableCell sx={{ p: 4, fontSize: 14, color: ATLAS_PALETTE.slate }}>
-                                    {row.subTasks}
-                                </TableCell>
-                                <TableCell
-                                    sx={{ p: 4, fontSize: 12, color: ATLAS_PALETTE.slate60 }}
-                                >
-                                    {row.lastActivity}
-                                </TableCell>
-                                <TableCell sx={{ p: 4 }}>
-                                    <Stack
-                                        direction="row"
-                                        spacing={1.5}
-                                        sx={{
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        <InitialAvatar
-                                            name={ownerName}
-                                            color={ATLAS_PALETTE.slate}
-                                            size={20}
-                                            fontSize={11}
-                                            fontWeight={600}
-                                        />
-                                        <Typography
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate }}
-                                        >
-                                            {ownerName}
-                                        </Typography>
-                                    </Stack>
-                                </TableCell>
-                                <TableCell
-                                    sx={{ p: 4, width: 56 }}
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    <ProjectRowMenu
-                                        projectId={row.id}
-                                        onDelete={() => onDelete(row.id)}
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </Box>
-            {sorted.length === 0 && (
-                <Box sx={{ p: 8, textAlign: 'center', color: ATLAS_PALETTE.slate40 }}>
-                    No projects match this filter.
-                </Box>
-            )}
-        </Paper>
+                                {row.gitPath || 'No repos'}
+                            </Box>
+                        ),
+                    },
+                    { field: 'tasks', header: 'Tasks', sortable: true, type: 'number' },
+                    { field: 'subTasks', header: 'Sub-tasks', sortable: true, type: 'number' },
+                    { field: 'lastActivity', header: 'Last activity', sortable: true },
+                    {
+                        field: 'owner',
+                        header: 'Owner',
+                        render: () => (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                                <InitialAvatar
+                                    name={ownerName}
+                                    color={COLOR.text.primary}
+                                    size={20}
+                                    fontSize={11}
+                                    fontWeight={600}
+                                />
+                                {ownerName}
+                            </Box>
+                        ),
+                    },
+                    {
+                        field: 'actions',
+                        header: 'Actions',
+                        align: 'right',
+                        // Not `rowActions`: whether a row has a menu is that project's own role query.
+                        render: (row) => (
+                            <Box onClick={(e) => e.stopPropagation()}>
+                                <ProjectRowMenu projectId={row.id} onDelete={() => onDelete(row.id)} />
+                            </Box>
+                        ),
+                    },
+                ]}
+            />
+        </SspartCard>
     );
 }

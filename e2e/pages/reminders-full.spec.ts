@@ -112,7 +112,7 @@ test.describe('/reminders — create', () => {
                 await expect(r.getByText(k.shows)).toBeVisible();
                 await expect(r.getByRole('img', { name: c.icon, exact: true })).toBeVisible();
                 await expect(r.getByText(`Body of ${label}`)).toBeVisible();
-                await expect(r.getByText('active', { exact: true })).toBeVisible();
+                await expect(r.getByText('Active', { exact: true })).toBeVisible();
                 await expect(r.getByText(/^Next (in|on) /)).toBeVisible();
             }
         }
@@ -224,10 +224,10 @@ test.describe('/reminders — row actions', () => {
         await goto(page, '/reminders');
         (await openMenu(page, 'Snoozy')).getByRole('menuitem', { name: 'Pause' }).click();
         await expect(page.getByText('Reminder "Snoozy" paused')).toBeVisible();
-        await expect(row(page, 'Snoozy').getByText('paused', { exact: true })).toBeVisible();
+        await expect(row(page, 'Snoozy').getByText('Paused', { exact: true })).toBeVisible();
         (await openMenu(page, 'Snoozy')).getByRole('menuitem', { name: 'Resume' }).click();
         await expect(page.getByText('Reminder "Snoozy" resumed')).toBeVisible();
-        await expect(row(page, 'Snoozy').getByText('active', { exact: true })).toBeVisible();
+        await expect(row(page, 'Snoozy').getByText('Active', { exact: true })).toBeVisible();
 
         const minutesOut = async () => (new Date((await apiGet<Reminder>(request, `/api/reminders/${r.id}`)).next_fire_at).getTime() - Date.now()) / 60_000;
         (await openMenu(page, 'Snoozy')).getByRole('menuitem', { name: 'Snooze 10 minutes' }).click();
@@ -255,7 +255,7 @@ test.describe('/reminders — row actions', () => {
         await expect(dlg).toContainText('Cancel me — It will stop firing and move to history.');
         await dlg.getByRole('button', { name: 'Keep' }).click();
         await expect(dlg).toHaveCount(0);
-        await expect(row(page, 'Cancel me').getByText('active', { exact: true })).toBeVisible();
+        await expect(row(page, 'Cancel me').getByText('Active', { exact: true })).toBeVisible();
 
         (await openMenu(page, 'Cancel me')).getByRole('menuitem', { name: 'Cancel reminder' }).click();
         await expect(dlg).toBeVisible();
@@ -267,7 +267,7 @@ test.describe('/reminders — row actions', () => {
         await expect(page.getByText('No active reminders')).toBeVisible();
 
         await page.getByRole('switch', { name: 'Show history' }).check();
-        await expect(row(page, 'Cancel me').getByText('cancelled', { exact: true })).toBeVisible();
+        await expect(row(page, 'Cancel me').getByText('Cancelled', { exact: true })).toBeVisible();
         (await openMenu(page, 'Cancel me')).getByRole('menuitem', { name: 'Delete' }).click();
         const del = page.getByRole('dialog', { name: 'Delete reminder?' });
         await expect(del).toContainText('removed from history for good');
@@ -358,7 +358,7 @@ test.describe('/reminders — history, fire log, refresh', () => {
             const [made] = await apiGet<Reminder[]>(request, '/api/reminders?status=active');
             await tool('pause_reminder', { id: made!.id });
             await page.getByRole('button', { name: 'Refresh reminders' }).click();
-            await expect(r.getByText('paused', { exact: true })).toBeVisible();
+            await expect(r.getByText('Paused', { exact: true })).toBeVisible();
         } finally {
             sql(`DELETE FROM agent_runs WHERE id = '${runId}'`);
         }

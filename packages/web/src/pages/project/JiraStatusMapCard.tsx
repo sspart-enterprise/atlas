@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IJiraStatusMap, IProject, IssueStatus } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -123,86 +124,82 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mt: 4,
+                p: 2,
+                mt: 2,
             }}
         >
-            <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+            <SspartText variant='h6' as='p'>
                 Status mapping
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5, mb: 3 }}>
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mt: 0.25,
+                    mb: 1.5
+                }}>
                 Which Jira statuses mean each Atlas status on this project's board, comma-separated.
                 Only issues in a Draft or Ready status import (leave Draft empty if your board has
                 no backlog column); moving one to Ready in Jira queues it; Atlas moves the Jira
                 issue to the first status listed as work progresses; and moving a Done issue back to
                 Draft or Ready (in Jira or here) reopens the same Task. A mapping needs at least one
                 Ready status; to ignore Jira's status, don't save one (or use Clear mapping).
-            </Typography>
+            </SspartText>
             {!project.jira_status_map && (
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    Not set: Jira's status is ignored and every issue the JQL finds imports.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Not set: Jira's status is ignored and every issue the JQL finds imports.
+                                        </SspartAlert>
+                </Box>
             )}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {ROWS.map((r) => (
                     <Box
                         key={r.status}
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', sm: '160px 1fr' },
-                            gap: { xs: 1, sm: 3 },
+                            gap: { xs: 0.5, sm: 1.5 },
                             alignItems: 'start',
                         }}
                     >
-                        <Box sx={{ pt: { sm: 1 } }}>
-                            <Typography
-                                sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                            >
+                        <Box sx={{ pt: { sm: 0.5 } }}>
+                            <SspartText variant='body3' weight={600}>
                                 {r.label}
-                            </Typography>
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' as='p'>
                                 {r.hint}
-                            </Typography>
+                            </SspartText>
                         </Box>
-                        <TextField
-                            size="small"
-                            fullWidth
+                        <SspartTextField
                             value={values[r.status]}
                             placeholder={r.example}
-                            onChange={(e) => setValues({ ...values, [r.status]: e.target.value })}
-                            error={touched && Boolean(problems[r.status])}
-                            helperText={touched ? problems[r.status] : undefined}
-                            slotProps={{
-                                htmlInput: { 'aria-label': `Jira statuses for ${r.label}` },
-                            }}
-                        />
+                            error={touched ? problems[r.status] : null}
+                            onChange={(v) => setValues({ ...values, [r.status]: v })}
+                            aria-label={`Jira statuses for ${r.label}`} />
                     </Box>
                 ))}
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 3 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
                 {project.jira_status_map && (
-                    <Button
-                        color="error"
+                    <SspartButton
+                        tone='error'
+                        variant='ghost'
                         size="small"
                         onClick={() => save(null)}
                         disabled={update.isPending}
-                        sx={{ textTransform: 'none' }}
                     >
                         Clear mapping
-                    </Button>
+                    </SspartButton>
                 )}
-                <Button
-                    variant="contained"
-                    size="small"
-                    onClick={submit}
-                    disabled={!dirty || update.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton size="small" onClick={submit} disabled={!dirty || update.isPending}>
                     Save mapping
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

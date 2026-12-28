@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IConfigRepo } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -20,9 +13,14 @@ import {
     useUpdateConfigRepo,
 } from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -47,9 +45,9 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const configured = !!saved.repo_url;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -63,64 +61,52 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                 );
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Repository URL"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://github.com/acme/atlas-config.git"
-                helperText="A private repo only this server pushes to. Leave empty to turn backups off."
-            />
-            <TextField
-                select
+                hint="A private repo only this server pushes to. Leave empty to turn backups off."
+                onChange={setUrl} />
+            <SspartSelect
                 label="Service credential"
                 // Empty until the list has it: while it loads, or if that credential was deleted.
                 value={credentials.some((c) => c.id === credentialId) ? credentialId : ''}
-                onChange={(e) => setCredentialId(e.target.value)}
-                helperText="Needs write access to the repo. Add one under Service credentials."
-            >
-                {credentials.map((c) => (
-                    <MenuItem key={c.id} value={c.id}>
-                        {c.label}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <TextField
-                label="Branch"
-                required
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-            />
-            <TextField
+                hint="Needs write access to the repo. Add one under Service credentials."
+                onChange={setCredentialId}
+                options={credentials.map((c) => (
+                    ({
+                        value: c.id,
+                        label: c.label
+                    })
+                ))} />
+            <SspartTextField label="Branch" required value={branch} onChange={setBranch} />
+            <SspartTextField
                 label="Back up every (minutes)"
                 required
                 type="number"
                 value={every}
-                onChange={(e) => setEvery(e.target.value)}
-                error={!intervalOk}
-                helperText="A backup is only committed when the configuration changed. At least 5."
-            />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+                error={!intervalOk ? "A backup is only committed when the configuration changed. At least 5." : null}
+                hint="A backup is only committed when the configuration changed. At least 5."
+                onChange={setEvery} />
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {configured && saved.last_sync_at && (
-                <Alert severity={saved.last_ok ? 'success' : 'error'}>
-                    {saved.last_message} · {new Date(saved.last_sync_at).toLocaleString()}
-                </Alert>
+                <SspartAlert tone={saved.last_ok ? 'success' : 'error'}>
+                    {saved.last_message}{' '}·{' '}{new Date(saved.last_sync_at).toLocaleString()}
+                </SspartAlert>
             )}
-            <Stack
+            <SspartStack
                 direction="row"
-                spacing={2}
-                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}
+                spacing={1}
+                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
             >
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!dirty || !valid || save.isPending}
-                >
+                <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
-                </Button>
+                </SspartButton>
                 {configured && (
                     <>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty || backup.isPending}
                             onClick={() =>
                                 backup.mutate(undefined, {
@@ -129,30 +115,27 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                                     onError: (err) =>
                                         toast.show({ message: `Backup failed: ${err.message}` }),
                                 })
-                            }
-                        >
+                            }>
                             {backup.isPending ? 'Backing up…' : 'Back up now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty}
-                            onClick={() => setConfirming(true)}
-                        >
+                            onClick={() => setConfirming(true)}>
                             Restore from repo
-                        </Button>
+                        </SspartButton>
                         {dirty && (
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    color: 'text.secondary',
-                                }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'>
                                 Save first to use these settings.
-                            </Typography>
+                            </SspartText>
                         )}
                     </>
                 )}
-            </Stack>
+            </SspartStack>
             <ConfirmActionModal
                 open={confirming}
                 title="Restore configuration?"
@@ -172,7 +155,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                     })
                 }
             />
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -184,15 +167,15 @@ export function AdminConfigRepo() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="sync"
                 title="Config repo"
                 subtitle="Atlas commits its configuration to this git repo, with secrets still encrypted. To move to a new server, start it with the same ATLAS_MASTER_KEY, point it at this repo and restore."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

@@ -1,18 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import RadioGroup from '@mui/material/RadioGroup';
-import Radio from '@mui/material/Radio';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormLabel from '@mui/material/FormLabel';
-import Checkbox from '@mui/material/Checkbox';
-import Switch from '@mui/material/Switch';
 import {
     SetReminderSchema,
     type SetReminderInput,
@@ -24,7 +11,13 @@ import { useCreateReminder, useUpdateReminder } from '../../hooks/useReminders.j
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { fromZonedInput, resolveZone, toZonedInput } from './snooze.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { useIsMobile } from '../../hooks/useIsMobile.js';
+
+import { SspartCheckbox, SspartSwitch, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -47,6 +40,7 @@ const WEEKDAYS: { value: number; label: string }[] = [
 ];
 
 export function NewReminderModal({ open, onClose, editing }: Props) {
+    const isMobile = useIsMobile();
     const toast = useToast();
     const createReminder = useCreateReminder();
     const updateReminder = useUpdateReminder();
@@ -170,229 +164,22 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            fullWidth
-            maxWidth="sm"
-            // The dialog's focus trap takes focus to its paper after `autoFocus`
-            // ran, so a keyboard user landed nowhere; put it on Label once open.
-            slotProps={{ transition: { onEntered: () => labelRef.current?.focus() } }}
-        >
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {isEdit ? 'Edit reminder' : 'New reminder'}
-            </DialogTitle>
-            <DialogContent dividers>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <TextField
-                        label="Label"
-                        value={label}
-                        onChange={(e) => setLabel(e.target.value)}
-                        required
-                        size="small"
-                        inputRef={labelRef}
-                        helperText={`${label.length}/${LABEL_MAX}`}
-                        autoFocus
-                        slotProps={{
-                            htmlInput: { maxLength: LABEL_MAX },
-                        }}
-                    />
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                checked={askAssistant}
-                                onChange={(e) => setAskAssistant(e.target.checked)}
-                            />
-                        }
-                        label="Ask the Atlas Assistant"
-                    />
-                    <TextField
-                        label={askAssistant ? 'What should the assistant do?' : 'Body (optional)'}
-                        helperText={
-                            askAssistant
-                                ? 'e.g. “Summarise what got done in Billing this week”. The reply arrives in your Telegram or Slack, or in Chat.'
-                                : undefined
-                        }
-                        value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        size="small"
-                        multiline
-                        minRows={1}
-                        maxRows={6}
-                        slotProps={{
-                            inputLabel: { shrink: true },
-                        }}
-                    />
-
-                    <Box>
-                        <FormLabel sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                            Schedule
-                        </FormLabel>
-                        <RadioGroup
-                            row
-                            value={kind}
-                            onChange={(_, v) => setKind(v as ReminderScheduleKind)}
-                            // Two by two on a phone: four in a row left "Cron" alone on a second line.
-                            sx={{
-                                mt: 1,
-                                display: 'grid',
-                                gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' },
-                                justifyContent: 'start',
-                            }}
-                        >
-                            <FormControlLabel
-                                value="once"
-                                control={<Radio size="small" />}
-                                label="Once"
-                            />
-                            <FormControlLabel
-                                value="daily"
-                                control={<Radio size="small" />}
-                                label="Daily"
-                            />
-                            <FormControlLabel
-                                value="weekly"
-                                control={<Radio size="small" />}
-                                label="Weekly"
-                            />
-                            <FormControlLabel
-                                value="cron"
-                                control={<Radio size="small" />}
-                                label="Cron"
-                            />
-                        </RadioGroup>
-
-                        {kind === 'once' && (
-                            <TextField
-                                label="When"
-                                type="datetime-local"
-                                value={once}
-                                onChange={(e) => setOnce(e.target.value)}
-                                size="small"
-                                helperText={`In ${zone}`}
-                                sx={{ mt: 2, width: 280, maxWidth: '100%' }}
-                                slotProps={{
-                                    inputLabel: { shrink: true },
-                                }}
-                            />
-                        )}
-                        {kind === 'daily' && (
-                            <TextField
-                                label="Time"
-                                type="time"
-                                value={daily}
-                                onChange={(e) => setDaily(e.target.value)}
-                                size="small"
-                                sx={{ mt: 2, width: 160 }}
-                                slotProps={{
-                                    inputLabel: { shrink: true },
-                                }}
-                            />
-                        )}
-                        {kind === 'weekly' && (
-                            <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                <TextField
-                                    label="Time"
-                                    type="time"
-                                    value={weeklyTime}
-                                    onChange={(e) => setWeeklyTime(e.target.value)}
-                                    size="small"
-                                    sx={{ width: 160 }}
-                                    slotProps={{
-                                        inputLabel: { shrink: true },
-                                    }}
-                                />
-                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                                    {WEEKDAYS.map((w) => (
-                                        <FormControlLabel
-                                            key={w.value}
-                                            control={
-                                                <Checkbox
-                                                    size="small"
-                                                    checked={weekdays.includes(w.value)}
-                                                    onChange={(e) =>
-                                                        toggleWeekday(w.value, e.target.checked)
-                                                    }
-                                                />
-                                            }
-                                            label={
-                                                <Typography sx={{ fontSize: 13 }}>
-                                                    {w.label}
-                                                </Typography>
-                                            }
-                                        />
-                                    ))}
-                                </Box>
-                            </Box>
-                        )}
-                        {kind === 'cron' && (
-                            <TextField
-                                label="Cron expression"
-                                value={cron}
-                                onChange={(e) => setCron(e.target.value)}
-                                size="small"
-                                fullWidth
-                                helperText="e.g. 0 9 * * 1-5 (Mon–Fri 9 AM)"
-                                sx={{ mt: 2 }}
-                            />
-                        )}
-                    </Box>
-
-                    <Box sx={{ display: askAssistant ? 'none' : undefined }}>
-                        <FormLabel sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                            Channel
-                        </FormLabel>
-                        <RadioGroup
-                            row
-                            value={channel}
-                            onChange={(_, v) => setChannel(v as ReminderChannel)}
-                            // A column on a phone, so "Both" never sits alone on a second line.
-                            sx={{
-                                mt: 1,
-                                display: 'grid',
-                                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, auto)' },
-                                justifyContent: 'start',
-                            }}
-                        >
-                            <FormControlLabel
-                                value="notification"
-                                control={<Radio size="small" />}
-                                label="In-app"
-                            />
-                            <FormControlLabel
-                                value="external"
-                                control={<Radio size="small" />}
-                                label="External Notification"
-                            />
-                            <FormControlLabel
-                                value="both"
-                                control={<Radio size="small" />}
-                                label="Both"
-                            />
-                        </RadioGroup>
-                    </Box>
-
-                    {error && (
-                        <Typography role="alert" sx={{ fontSize: 13, color: ATLAS_PALETTE.error }}>
-                            {error}
-                        </Typography>
-                    )}
-                </Box>
-            </DialogContent>
-            <DialogActions>
-                <Button
+            title={isEdit ? 'Edit reminder' : 'New reminder'}
+            dividers
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={handleClose}
-                    disabled={mutation.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
+                    disabled={mutation.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={handleSubmit}
-                    disabled={mutation.isPending || label.trim() === ''}
-                    sx={{ textTransform: 'none' }}
-                >
+                    disabled={mutation.isPending || label.trim() === ''}>
                     {mutation.isPending
                         ? isEdit
                             ? 'Saving…'
@@ -400,9 +187,114 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         : isEdit
                           ? 'Save changes'
                           : 'Create reminder'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <SspartTextField
+                    label="Label"
+                    value={label}
+                    required
+                    autoFocus
+                    hint={`${label.length}/${LABEL_MAX}`}
+                    onChange={setLabel}
+                    ref={labelRef}
+                    maxLength={LABEL_MAX} />
+                <SspartSwitch
+                    size='small'
+                    label="Ask the Atlas Assistant"
+                    checked={askAssistant}
+                    onChange={setAskAssistant} />
+                <SspartTextField
+                    label={askAssistant ? 'What should the assistant do?' : 'Body (optional)'}
+                    value={body}
+                    multiline
+                    minRows={1}
+                    maxRows={6}
+                    hint={askAssistant
+                        ? 'e.g. “Summarise what got done in Billing this week”. The reply arrives in your Telegram or Slack, or in Chat.'
+                        : undefined}
+                    onChange={setBody} />
+
+                <Box>
+                    <SspartRadioGroup
+                        label="Schedule"
+                        direction={'row'}
+                        value={kind}
+                        onChange={setKind}
+                        options={[
+                            { value: 'once', label: 'Once' },
+                            { value: 'daily', label: 'Daily' },
+                            { value: 'weekly', label: 'Weekly' },
+                            { value: 'cron', label: 'Cron' },
+                        ]}
+                    />
+
+                    {kind === 'once' && (
+                        <Box sx={{ mt: 1, width: 280, maxWidth: '100%' }}>
+                            <SspartTextField
+                                label="When"
+                                type="datetime-local"
+                                value={once}
+                                hint={`In ${zone}`}
+                                onChange={setOnce} />
+                        </Box>
+                    )}
+                    {kind === 'daily' && (
+                        <Box sx={{ mt: 1, width: 160 }}>
+                            <SspartTextField label="Time" type="time" value={daily} onChange={setDaily} />
+                        </Box>
+                    )}
+                    {kind === 'weekly' && (
+                        <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <Box sx={{ width: 160 }}>
+                                <SspartTextField label="Time" type="time" value={weeklyTime} onChange={setWeeklyTime} />
+                            </Box>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                                {WEEKDAYS.map((w) => (
+                                    <SspartCheckbox
+                                        size='small'
+                                        label={<SspartText variant='body3'>
+                                            {w.label}
+                                        </SspartText>}
+                                        checked={weekdays.includes(w.value)}
+                                        onChange={(on) =>
+                                            toggleWeekday(w.value, on)} />
+                                ))}
+                            </Box>
+                        </Box>
+                    )}
+                    {kind === 'cron' && (
+                        <Box sx={{ mt: 1 }}>
+                            <SspartTextField
+                                label="Cron expression"
+                                value={cron}
+                                hint="e.g. 0 9 * * 1-5 (Mon–Fri 9 AM)"
+                                onChange={setCron} />
+                        </Box>
+                    )}
+                </Box>
+
+                <Box sx={{ display: askAssistant ? 'none' : undefined }}>
+                    <SspartRadioGroup
+                        label="Channel"
+                        direction={isMobile ? 'column' : 'row'}
+                        value={channel}
+                        onChange={setChannel}
+                        options={[
+                            { value: 'notification', label: 'In-app' },
+                            { value: 'external', label: 'External Notification' },
+                            { value: 'both', label: 'Both' },
+                        ]}
+                    />
+                </Box>
+
+                {error && (
+                    <SspartText variant='body3' tone='error' role="alert">
+                        {error}
+                    </SspartText>
+                )}
+            </Box>
+        </SspartDialog>
     );
 }
 

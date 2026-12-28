@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import Button from '@mui/material/Button';
 import { notificationLinkUrl, type INotification, type NotificationKind } from '@atlas/shared';
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
 import { useNow } from '../../hooks/useNow.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { EmptyState } from '../../components/EmptyState.js';
+import { COLOR } from '../../theme/colors.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { relativeShort } from './timeFormat.js';
 import { ReminderSnoozeButton } from '../reminders/ReminderSnoozeButton.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartCard } from '@sspart/ui/layout';
 
 type Filter = 'all' | NotificationKind;
 
@@ -61,26 +62,21 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
     return (
         <Box>
             {needsYouCount > 0 && (
-                <Alert
-                    icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.warning }} />}
+                <Box
                     sx={{
-                        mb: 3,
-                        bgcolor: ATLAS_PALETTE.warnSoft,
-                        border: `1px solid ${ATLAS_PALETTE.warning}`,
-                        color: ATLAS_PALETTE.warnFg,
-                        '& .MuiAlert-message': { fontSize: 13 },
-                    }}
-                >
-                    <strong>
-                        {needsYouCount === 1
-                            ? '1 item needs you.'
-                            : `${needsYouCount} items need you.`}
-                    </strong>{' '}
-                    Tap any row below to open it.
-                </Alert>
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="warning" icon='warning'>
+                        <strong>
+                            {needsYouCount === 1
+                                ? '1 item needs you.'
+                                : `${needsYouCount} items need you.`}
+                        </strong>{' '}Tap any row below to open it.
+                                        </SspartAlert>
+                </Box>
             )}
 
-            <Box sx={{ mb: 3 }}>
+            <Box sx={{ mb: 1.5 }}>
                 <PillRow label="Filter notifications">
                     <FilterPill
                         label="All"
@@ -110,18 +106,24 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
             </Box>
 
             {filtered.length === 0 ? (
-                <EmptyState
-                    icon="notifications"
-                    title="Nothing here"
-                    description="When a workflow needs you or a Task changes, it shows up here."
-                    actions={
-                        <Button variant="outlined" component={RouterLink} to="/settings?tab=notifications">
-                            Notification settings
-                        </Button>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='bell'
+                        title="Nothing here"
+                        description="When a workflow needs you or a Task changes, it shows up here."
+                        action={
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                component={RouterLink}
+                                to="/settings?tab=notifications">
+                                Notification settings
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {filtered.map((row) => (
                         <FeedItem
                             key={row.id}
@@ -165,7 +167,7 @@ function FeedItem({
             meta={
                 <>
                     {shortId && (
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.brandBlue }}>
+                        <Box component="span" sx={{ color: COLOR.brand.fg }}>
                             {shortId}
                             {' · '}
                         </Box>
@@ -174,7 +176,7 @@ function FeedItem({
                     {agentName && (
                         <Box
                             component="span"
-                            sx={{ color: agent?.accent_color ?? ATLAS_PALETTE.slate70 }}
+                            sx={{ color: agent?.accent_color ?? COLOR.text.secondary }}
                         >
                             {agentName}
                             {' · '}
@@ -191,14 +193,13 @@ function FeedItem({
                         onOpenReminders={onOpen}
                     />
                 ) : (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 20, color: ATLAS_PALETTE.slate40, mt: 1 }}
-                    >
-                        chevron_right
-                    </Box>
+                    <SspartIcon
+                        name='chev'
+                        size={20}
+                        style={{
+                            color: COLOR.text.secondary,
+                            marginTop: 4
+                        }} />
                 )
             }
             tone={unread ? 'unread' : 'default'}
@@ -217,14 +218,13 @@ function NeedsYouChip() {
                 fontSize: 11,
                 fontWeight: 600,
                 lineHeight: 1.6,
-                px: 1.5,
+                px: 0.75,
                 borderRadius: '9999px',
-                bgcolor: ATLAS_PALETTE.warnSoft,
-                color: ATLAS_PALETTE.warnFg,
+                bgcolor: COLOR.warning.bg,
+                color: COLOR.warning.text,
                 whiteSpace: 'nowrap',
             }}
-        >
-            Needs you
-        </Box>
+        >Needs you
+                    </Box>
     );
 }

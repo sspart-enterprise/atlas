@@ -1,18 +1,19 @@
 import { Suspense, useCallback } from 'react';
 import Box from '@mui/material/Box';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useSearchParams } from 'react-router-dom';
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useTabParam } from '../hooks/useTabParam.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { TabSkeleton, WINDOW_LABEL } from './analytics/_chrome.js';
+
+import { iconFor } from '../theme/icons.js';
+
+import { SspartTabs } from '@sspart/ui/layout';
+import { SspartSegmented } from '@sspart/ui/inputs';
 
 // /analytics — four URL-synced tabs (`?tab=`) over one window (`?window=`).
 // Every tab is its own chunk, and each fetches only what it shows, so the
@@ -77,91 +78,44 @@ export function Analytics() {
             : `the last ${WINDOW_LABEL[window]}`;
 
     return (
-        <Box sx={{ px: { xs: 2, sm: 3, md: 8 }, py: { xs: 3, md: 4 }, minWidth: 0 }}>
+        <Box sx={{ px: { xs: 1, sm: 1.5, md: 4 }, py: { xs: 1.5, md: 2 }, minWidth: 0 }}>
             <PageHeader
                 icon="analytics"
                 title="Analytics"
                 subtitle={`What shipped, how fast, how the workflows ran and what it cost, for ${span}. Times are in ${tz}.`}
                 actions={
-                    <ToggleButtonGroup
-                        size="small"
-                        exclusive
-                        value={window}
-                        aria-label="Window"
-                        // Phones: on its own line under the title, the four windows share it evenly.
+                    <Box
                         sx={{
-                            width: { xs: '100%', sm: 'auto' },
-                            '& > *': { flex: { xs: 1, sm: 'none' } },
-                        }}
-                        onChange={(_e, v: AnalyticsWindow | null) => {
-                            if (v !== null) setWindow(v);
-                        }}
-                    >
-                        {ANALYTICS_WINDOWS.map((w) => (
-                            <ToggleButton
-                                key={w}
-                                value={w}
-                                sx={{
-                                    textTransform: 'none',
-                                    px: { xs: 1.25, sm: 2 },
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {WINDOW_LABEL[w]}
-                            </ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
+                            width: { xs: '100%', sm: 'auto' }
+                        }}>
+                        <SspartSegmented
+                            label='Window'
+                            value={window}
+                            onChange={setWindow}
+                            options={ANALYTICS_WINDOWS.map(w => ({
+                                value: w,
+                                label: WINDOW_LABEL[w]
+                            }))} />
+                    </Box>
                 }
             />
 
             <Box
                 sx={{
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    mb: { xs: 3, md: 4 },
-                    mt: -3,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
+                    mb: { xs: 1.5, md: 2 },
+                    mt: -1.5,
                 }}
             >
-                <Tabs
+                <SspartTabs
+                    label='Analytics sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    aria-label="Analytics sections"
-                    // The app's tab style (Notifications): ink indicator and ink selected label.
-                    sx={{
-                        minHeight: 44,
-                        '& .MuiTabs-indicator': { backgroundColor: ATLAS_PALETTE.slate, height: 2 },
-                        '& .MuiTab-root': {
-                            minHeight: 44,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13,
-                            color: ATLAS_PALETTE.slate60,
-                            px: { xs: 1.5, md: 2 },
-                            '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
-                        },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
-                    }}
-                >
-                    {tabs.map((t) => (
-                        <Tab
-                            key={t.key}
-                            value={t.key}
-                            label={t.label}
-                            iconPosition="start"
-                            icon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    {t.icon}
-                                </Box>
-                            }
-                        />
-                    ))}
-                </Tabs>
+                    onChange={setTab}
+                    tabs={tabs.map(t => ({
+                        value: t.key,
+                        label: t.label,
+                        icon: iconFor(t.icon)
+                    }))} />
             </Box>
 
             <Suspense fallback={<TabSkeleton />}>

@@ -1,18 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import CircularProgress from '@mui/material/CircularProgress';
-import Autocomplete from '@mui/material/Autocomplete';
-import AddRounded from '@mui/icons-material/AddRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
 import type { AgentCli, ICliSession, IIssueTreeResponse } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -27,7 +14,13 @@ import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
 import { useRunnerMode } from '../hooks/useRunners.js';
 import { RunnerPicker } from './RunnerPicker.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField, SspartAutocomplete, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface ItemPickerOption {
     id: string;
@@ -105,8 +98,8 @@ export function StartSessionDialog({
     const modelsForCli = useMemo(() => cliModels.filter((m) => m.cli === cli), [cliModels, cli]);
     const defaultModelForCli = DEFAULT_MODEL_BY_CLI[cli];
 
-    function handleCliChange(_: unknown, next: AgentCli | null) {
-        if (!next || next === cli) return;
+    function handleCliChange(next: AgentCli) {
+        if (next === cli) return;
         setCli(next);
         // The previously selected model is almost certainly from another CLI's
         // registry, so reset to that CLI's default. The model select renders
@@ -166,278 +159,162 @@ export function StartSessionDialog({
             },
         });
     }
-
-    const accent = ATLAS_PALETTE.green;
     const isPending = createMutation.isPending;
 
     return (
-        <Dialog
-            aria-labelledby="start-session-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: 720,
-                        maxWidth: '92vw',
-                        borderRadius: '14px',
-                        overflow: 'hidden',
-                        m: 2,
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, p: 4, pb: 3 }}>
-                <Box
+            title='Start a Terminal session'
+            icon='terminal'
+            size="md"
+            description='Spawns Claude Code, GitHub Copilot, Codex, Gemini or OpenCode in a fresh worktree for the chosen project.'
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={isPending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={handleStart}
+                    disabled={!projectId || (runnerMode && !runnerId) || isPending}
+                    loading={isPending}
+                    icon={'plus'}>
+                    {isPending ? 'Starting…' : 'Start session'}
+                </SspartButton>
+            </>}>
+
+            {runnerMode && (
+                <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
+            )}
+
+            <Box sx={{ mb: 1.5 }}>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
                     sx={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '8px',
-                        background: `${accent}1A`,
-                        color: accent,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                    }}
-                >
-                    <TerminalRounded sx={{ fontSize: 20 }} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                        id="start-session-title"
-                        sx={{
-                            fontSize: 18,
-                            fontWeight: 700,
-                            color: ATLAS_PALETTE.slate,
-                            lineHeight: 1.2,
-                        }}
-                    >
-                        Start a Terminal session
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        Spawns Claude Code, GitHub Copilot, Codex, Gemini or OpenCode in a fresh
-                        worktree for the chosen project.
-                    </Typography>
-                </Box>
-                <IconButton
-                    aria-label="Close"
-                    onClick={handleClose}
-                    size="small"
-                    disabled={isPending}
-                    sx={{ color: ATLAS_PALETTE.slate60, flexShrink: 0 }}
-                >
-                    <CloseRounded fontSize="small" />
-                </IconButton>
-            </Box>
-
-            <Box sx={{ px: 4, pt: 3, pb: 3, maxHeight: '62vh', overflow: 'auto' }}>
-                {runnerMode && (
-                    <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
-                )}
-
-                <Box sx={{ mb: 3 }}>
-                    <Typography
-                        variant="caption"
-                        sx={{ display: 'block', color: ATLAS_PALETTE.slate60, mb: 1 }}
-                    >
-                        CLI
-                    </Typography>
-                    <ToggleButtonGroup
-                        value={cli}
-                        exclusive
-                        onChange={handleCliChange}
-                        disabled={isPending}
-                        size="small"
-                        fullWidth
-                    >
-                        {CLI_OPTIONS.map((opt) => (
-                            <ToggleButton
-                                key={opt.value}
-                                value={opt.value}
-                                sx={{ textTransform: 'none' }}
-                            >
-                                {opt.label}
-                            </ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        columnGap: 4,
-                        rowGap: 3,
-                        mb: 3,
-                    }}
-                >
-                    <TextField
-                        select
-                        size="small"
-                        label="Project"
-                        value={projectId}
-                        onChange={(e) => {
-                            setProjectId(e.target.value);
-                            setRepoId('');
-                            setItemId('');
-                        }}
-                        required
-                        fullWidth
-                        autoFocus
-                        disabled={isPending}
-                    >
-                        {projects.map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    {repos.length > 1 && (
-                        <TextField
-                            select
-                            size="small"
-                            label="Repo"
-                            value={effectiveRepoId}
-                            onChange={(e) => setRepoId(e.target.value)}
-                            required
-                            fullWidth
-                            disabled={isPending}
-                            helperText="Which repo this terminal opens on"
-                        >
-                            {repos.map((r) => (
-                                <MenuItem key={r.id} value={r.id}>
-                                    {r.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                    )}
-                    <TextField
-                        select
-                        size="small"
-                        label="Model"
-                        value={model}
-                        onChange={(e) => setModel(e.target.value)}
-                        fullWidth
-                        disabled={isPending}
-                    >
-                        {modelsForCli.length === 0 ? (
-                            <MenuItem value={defaultModelForCli}>{defaultModelForCli}</MenuItem>
-                        ) : (
-                            modelsForCli.map((m) => (
-                                <MenuItem key={m.id} value={m.model_name}>
-                                    {m.model_name}
-                                    {m.note ? ` — ${m.note}` : ''}
-                                </MenuItem>
-                            ))
-                        )}
-                    </TextField>
-                </Box>
-
-                <Box sx={{ mb: 3 }}>
-                    <Autocomplete<ItemPickerOption>
-                        options={itemOptions}
-                        value={itemOptions.find((o) => o.id === itemId) ?? null}
-                        onChange={(_, next) => setItemId(next?.id ?? '')}
-                        groupBy={(o) => o.groupLabel}
-                        getOptionLabel={(o) => `${o.id} — ${o.title}`}
-                        isOptionEqualToValue={(a, b) => a.id === b.id}
-                        disabled={!projectId || isPending}
-                        fullWidth
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                size="small"
-                                label="Item (optional)"
-                                placeholder={
-                                    projectId ? 'Search by id or title…' : 'Pick a project first'
-                                }
-                                helperText="Anchors the session to an Atlas item — Atlas writes the item context into `.atlas/current-task.md` (with your initial prompt appended). Sub-tasks created from the CLI nest under this item."
-                            />
-                        )}
-                    />
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        columnGap: 4,
-                        rowGap: 3,
-                        mb: 3,
-                    }}
-                >
-                    <TextField
-                        size="small"
-                        label="Title (optional)"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Defaults to Session <short-id>"
-                        fullWidth
-                        disabled={isPending}
-                    />
-                    <TextField
-                        size="small"
-                        label="Branch name (optional)"
-                        value={branchName}
-                        onChange={(e) => setBranchName(e.target.value)}
-                        placeholder="<prefix>/terminal/<short-id>"
-                        helperText="Leave empty to auto-generate with the project's branch prefix."
-                        fullWidth
-                        disabled={isPending}
-                    />
-                </Box>
-
-                <TextField
-                    size="small"
-                    label="Initial prompt (optional)"
-                    value={initialPrompt}
-                    onChange={(e) => setInitialPrompt(e.target.value)}
-                    placeholder="e.g. What files are in this repo?"
-                    helperText="Typed into the PTY after the welcome screen renders."
-                    multiline
-                    minRows={2}
-                    maxRows={6}
+                        display: 'block',
+                        mb: 0.5
+                    }}>
+                    CLI
+                </SspartText>
+                <SspartSegmented
+                    label='CLI'
+                    value={cli}
+                    onChange={handleCliChange}
                     fullWidth
                     disabled={isPending}
+                    options={CLI_OPTIONS.map(opt => ({
+                        value: opt.value,
+                        label: opt.label
+                    }))} />
+            </Box>
+
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                    columnGap: 2,
+                    rowGap: 1.5,
+                    mb: 1.5,
+                }}
+            >
+                <SspartSelect
+                    label="Project"
+                    value={projectId}
+                    required
+                    autoFocus
+                    disabled={isPending}
+                    onChange={(v) => {
+                        setProjectId(v);
+                        setRepoId('');
+                        setItemId('');
+                    }}
+                    options={projects.map((p) => (
+                        ({
+                            value: p.id,
+                            label: p.name
+                        })
+                    ))} />
+                {repos.length > 1 && (
+                    <SspartSelect
+                        label="Repo"
+                        value={effectiveRepoId}
+                        required
+                        disabled={isPending}
+                        hint="Which repo this terminal opens on"
+                        onChange={setRepoId}
+                        options={repos.map((r) => (
+                            ({
+                                value: r.id,
+                                label: r.name
+                            })
+                        ))} />
+                )}
+                <SspartSelect
+                    label="Model"
+                    value={model}
+                    onChange={setModel}
+                    disabled={isPending}
+                    options={
+                        modelsForCli.length === 0
+                            ? [{ value: defaultModelForCli, label: defaultModelForCli }]
+                            : modelsForCli.map((m) => ({
+                                  value: m.model_name,
+                                  label: m.note ? `${m.model_name} — ${m.note}` : m.model_name,
+                              }))
+                    }
+                />
+            </Box>
+
+            <Box sx={{ mb: 1.5 }}>
+                <SspartAutocomplete<ItemPickerOption>
+                    label="Item (optional)"
+                    placeholder={projectId ? 'Search by id or title…' : 'Pick a project first'}
+                    hint="Anchors the session to an Atlas item — Atlas writes the item context into `.atlas/current-task.md` (with your initial prompt appended). Sub-tasks created from the CLI nest under this item."
+                    options={itemOptions}
+                    value={itemOptions.find((o) => o.id === itemId) ?? null}
+                    onChange={(next) => setItemId(next?.id ?? '')}
+                    groupBy={(o) => o.groupLabel}
+                    getLabel={(o) => `${o.id} — ${o.title}`}
+                    isEqual={(a, b) => a.id === b.id}
+                    disabled={!projectId || isPending}
                 />
             </Box>
 
             <Box
                 sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    gap: 2,
-                    px: 4,
-                    py: 3,
-                    borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                    columnGap: 2,
+                    rowGap: 1.5,
+                    mb: 1.5,
                 }}
             >
-                <Button
-                    onClick={handleClose}
+                <SspartTextField
+                    label="Title (optional)"
+                    value={title}
+                    placeholder="Defaults to Session <short-id>"
                     disabled={isPending}
-                    sx={{ color: ATLAS_PALETTE.slate60, textTransform: 'none' }}
-                >
-                    Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={handleStart}
-                    disabled={!projectId || (runnerMode && !runnerId) || isPending}
-                    startIcon={
-                        isPending ? <CircularProgress size={16} color="inherit" /> : <AddRounded />
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        background: ATLAS_PALETTE.green,
-                        '&:hover': { background: ATLAS_PALETTE.greenDark },
-                    }}
-                >
-                    {isPending ? 'Starting…' : 'Start session'}
-                </Button>
+                    onChange={setTitle} />
+                <SspartTextField
+                    label="Branch name (optional)"
+                    value={branchName}
+                    placeholder="<prefix>/terminal/<short-id>"
+                    disabled={isPending}
+                    hint={"Leave empty to auto-generate with the project's branch prefix."}
+                    onChange={setBranchName} />
             </Box>
-        </Dialog>
+
+            <SspartTextField
+                label="Initial prompt (optional)"
+                value={initialPrompt}
+                placeholder="e.g. What files are in this repo?"
+                multiline
+                minRows={2}
+                maxRows={6}
+                disabled={isPending}
+                hint="Typed into the PTY after the welcome screen renders."
+                onChange={setInitialPrompt} />
+
+        </SspartDialog>
     );
 }

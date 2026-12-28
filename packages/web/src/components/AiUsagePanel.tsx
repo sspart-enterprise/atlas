@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../utils/formatCost.js';
+import { SspartText } from '@sspart/ui/layout';
 
 // Compact "AI Usage" card used by both the agent-run detail page and the
 // terminal-session history page. Renders four rows:
@@ -48,50 +48,41 @@ export function AiUsagePanel({
     return (
         <Box
             sx={{
-                mt: 2,
-                p: 2,
-                background: ATLAS_PALETTE.slate06,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mt: 1,
+                p: 1,
+                background: COLOR.neutral.bg,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '8px',
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={600}
+                as='p'
                 sx={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: ATLAS_PALETTE.slate60,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    mb: 1.5,
-                }}
-            >
+                    mb: 0.75
+                }}>
                 AI Usage
-            </Typography>
+            </SspartText>
             {rows.map(({ label, value, sub }) => (
-                <Box key={label} sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.75 }}>
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate40, minWidth: 90 }}>
-                        {label}
-                    </Typography>
-                    <Typography
+                <Box key={label} sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mb: 0.375 }}>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        as='p'
                         sx={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate,
-                        }}
-                    >
+                            minWidth: 90
+                        }}>
+                        {label}
+                    </SspartText>
+                    <SspartText variant='body3' weight={600} mono>
                         {value}
-                    </Typography>
+                    </SspartText>
                     {sub && (
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate40,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             ({sub})
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
             ))}

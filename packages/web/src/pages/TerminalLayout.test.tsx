@@ -4,8 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TerminalLayout } from './TerminalLayout.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { makeProject, makeUser } from '../test-utils/factories.js';
+import { hasIcon, iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -106,7 +107,7 @@ describe('TerminalLayout', () => {
             .getAllByRole('button')
             .find(
                 (b) =>
-                    b.querySelector('[data-testid="VisibilityOffRoundedIcon"]') ||
+                    hasIcon(b, 'eyeoff') ||
                     b.getAttribute('aria-label')?.includes('Hide')
             );
         // Just verify the button count changes after clicking hide
@@ -255,7 +256,7 @@ describe('TerminalLayout', () => {
             .getAllByRole('button')
             .find(
                 (b) =>
-                    b.querySelector('[data-testid="ArrowBackRoundedIcon"]') ||
+                    hasIcon(b, 'arrow-left') ||
                     b.getAttribute('aria-label')?.includes('Back') ||
                     b.closest('[title*="Back"]')
             );
@@ -269,7 +270,7 @@ describe('TerminalLayout', () => {
         const allBtns = screen.getAllByRole('button');
         // Find button near "VisibilityOffRounded" or by title
         const hideBtn = allBtns.find((b) =>
-            b.querySelector('[data-testid="VisibilityOffRoundedIcon"]')
+            hasIcon(b, 'eyeoff')
         );
         if (hideBtn) {
             fireEvent.click(hideBtn);
@@ -484,7 +485,7 @@ describe('TerminalLayout', () => {
         renderWithProviders(
             <>
                 <TerminalLayout />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/terminal/layout?k=grid2x2&s=,,,'] }
         );
@@ -524,7 +525,7 @@ describe('TerminalLayout', () => {
         expect(screen.getByText(/0 \/ 2 attached/i)).toBeInTheDocument();
     });
 
-    it('EmptyPane close() via Cancel menu item resets anchor', async () => {
+    it('Escape closes the Connect menu', async () => {
         renderWithProviders(<TerminalLayout />, { initialEntries: ['/terminal/layout'] });
         await waitFor(() => screen.getByText(/Empty pane/i));
 
@@ -532,9 +533,7 @@ describe('TerminalLayout', () => {
         fireEvent.click(screen.getByRole('button', { name: /Connect/i }));
         await waitFor(() => expect(screen.getByText(/Start new session/i)).toBeInTheDocument());
 
-        // Click the "Cancel" menu item — this calls close() which sets anchor to null
-        const cancelItem = screen.getByText('Cancel');
-        fireEvent.click(cancelItem);
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
         // Menu should be closed (Start new session no longer visible)
         await waitFor(() =>
@@ -576,7 +575,7 @@ describe('TerminalLayout', () => {
         // Find and click the hide-chrome button (VisibilityOffRounded icon)
         const btns = screen.getAllByRole('button');
         const hideBtn = btns.find((b) =>
-            b.querySelector('[data-testid="VisibilityOffRoundedIcon"]')
+            hasIcon(b, 'eyeoff')
         );
         expect(hideBtn).toBeTruthy();
         fireEvent.click(hideBtn!);
@@ -586,7 +585,7 @@ describe('TerminalLayout', () => {
 
         // The restore icon (VisibilityRounded) is rendered in a Box with onClick=setHideChrome(false)
         // It contains a VisibilityRounded SVG icon
-        const revealIcon = document.querySelector('[data-testid="VisibilityRoundedIcon"]');
+        const revealIcon = iconsNamed('eye')[0];
         expect(revealIcon).toBeTruthy();
         // Click the parent Box element (the reveal overlay)
         const revealBox = revealIcon!.closest('div') as HTMLElement;
@@ -797,7 +796,7 @@ describe('TerminalLayout', () => {
         await waitFor(
             () => {
                 const menu = document.querySelector('[role="menu"]') as HTMLElement | null;
-                expect(menu && within(menu).queryByText('Taken Session')).toBeTruthy();
+                expect(menu && within(menu).queryByText(/^Taken Session/)).toBeTruthy();
             },
             { timeout: 15000 }
         );
@@ -846,14 +845,14 @@ describe('TerminalLayout — pane kebab, layout toasts, new session', () => {
         return renderWithProviders(
             <>
                 <TerminalLayout />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: [url] }
         );
     }
 
     async function openKebab() {
-        const kebab = (await screen.findByTestId('MoreVertRoundedIcon')).closest('button')!;
+        const kebab = (await waitFor(() => { const [i] = iconsNamed('more'); expect(i).toBeDefined(); return i!; })).closest('button')!;
         fireEvent.click(kebab);
     }
 

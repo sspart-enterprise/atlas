@@ -1,14 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import TextField from '@mui/material/TextField';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { AgentCardMenu, type AgentCardMenuActions } from './AgentCardMenu.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
@@ -22,6 +18,14 @@ import {
     type AgentRuntimeStats,
 } from './agentViewModel.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 function hexToRgba(hex: string, alpha: number): string {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.replace('#', ''));
@@ -103,12 +107,12 @@ export const AgentHero = memo(function AgentHero({
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
-                gap: 4,
-                mb: 4,
+                gap: 2,
+                mb: 2,
                 flexWrap: 'wrap',
             }}
         >
-            <Box sx={{ display: 'flex', gap: 2.5, flex: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', gap: 1.25, flex: 1, minWidth: 0 }}>
                 <Box
                     sx={{
                         width: 52,
@@ -122,14 +126,12 @@ export const AgentHero = memo(function AgentHero({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 28, color: agent.accent_color }}
-                    >
-                        {view.glyph}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(view.glyph)}
+                        size={28}
+                        style={{
+                            color: agent.accent_color
+                        }} />
                 </Box>
 
                 <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -137,53 +139,45 @@ export const AgentHero = memo(function AgentHero({
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                             flexWrap: 'wrap',
-                            mb: 1,
+                            mb: 0.5,
                         }}
                     >
                         {editingTitle && isAdmin ? (
-                            <TextField
-                                inputRef={titleInputRef}
-                                value={titleDraft}
-                                onChange={(e) => setTitleDraft(e.target.value)}
-                                onBlur={commitTitle}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitTitle();
-                                    if (e.key === 'Escape') {
-                                        setTitleDraft(agent.name);
-                                        setEditingTitle(false);
-                                    }
-                                }}
-                                size="small"
-                                autoFocus
-                                disabled={updateAgent.isPending}
+                            <Box
                                 sx={{
                                     flex: '1 1 220px',
                                     minWidth: 220,
-                                    maxWidth: '100%',
-                                    '& .MuiOutlinedInput-input': {
-                                        fontSize: '1.6rem',
-                                        fontWeight: 700,
-                                        py: 0.5,
-                                        color: ATLAS_PALETTE.slate,
-                                    },
-                                }}
-                                slotProps={{
-                                    htmlInput: { maxLength: 100 },
-                                }}
-                            />
+                                    maxWidth: '100%'
+                                }}>
+                                <SspartTextField
+                                    value={titleDraft}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitTitle();
+                                        if (e.key === 'Escape') {
+                                            setTitleDraft(agent.name);
+                                            setEditingTitle(false);
+                                        }
+                                    }}
+                                    autoFocus
+                                    disabled={updateAgent.isPending}
+                                    onChange={setTitleDraft}
+                                    onBlur={commitTitle}
+                                    ref={titleInputRef}
+                                    maxLength={100} />
+                            </Box>
                         ) : (
                             <Box
                                 onClick={isAdmin ? () => setEditingTitle(true) : undefined}
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 1,
+                                    gap: 0.5,
                                     cursor: isAdmin ? 'pointer' : 'default',
                                     borderRadius: '6px',
-                                    px: 0.5,
-                                    mx: -0.5,
+                                    px: 0.25,
+                                    mx: -0.25,
                                     // Allow the title block to shrink inside
                                     // the flex parent and bound it at 100%
                                     // of the available row width so a long
@@ -192,68 +186,55 @@ export const AgentHero = memo(function AgentHero({
                                     minWidth: 0,
                                     maxWidth: '100%',
                                     ...(isAdmin && {
-                                        '&:hover': { background: ATLAS_PALETTE.slate06 },
+                                        '&:hover': { background: COLOR.neutral.bg },
                                         '&:hover .agent-title-edit-icon': { opacity: 1 },
                                     }),
                                 }}
                             >
-                                <Typography
-                                    component="h1"
-                                    title={agent.name}
+                                <SspartText
+                                    truncate
+                                    as='h1'
                                     sx={{
                                         ...PAGE_TITLE_SX,
                                         minWidth: 0,
-                                        maxWidth: '100%',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
+                                        maxWidth: '100%'
                                     }}
-                                >
+                                    title={agent.name}>
                                     {agent.name}
-                                </Typography>
+                                </SspartText>
                                 {isAdmin && (
-                                    <IconButton
-                                        size="small"
-                                        className="agent-title-edit-icon"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setEditingTitle(true);
-                                        }}
+                                    <Box
                                         sx={{
                                             opacity: 0,
                                             flexShrink: 0,
-                                            color: ATLAS_PALETTE.slate60,
-                                            transition: 'opacity 120ms ease',
-                                        }}
-                                        aria-label="Rename agent"
-                                    >
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 18 }}
-                                        >
-                                            edit
-                                        </Box>
-                                    </IconButton>
+                                            transition: 'opacity 120ms ease'
+                                        }}>
+                                        <SspartIconButton
+                                            icon='edit'
+                                            label="Rename agent"
+                                            size="small"
+                                            className="agent-title-edit-icon"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setEditingTitle(true);
+                                            }} />
+                                    </Box>
                                 )}
                             </Box>
                         )}
                     </Box>
 
-                    <Typography
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
                         sx={{
-                            fontSize: 13,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1,
-                            lineHeight: 1.3,
-                        }}
-                    >
+                            mb: 0.5
+                        }}>
                         {agentSubtitle(agent)}
-                    </Typography>
+                    </SspartText>
 
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {statusLabel === 'Running' ? (
                                 <LiveDot size={9} hex={statusColor} label={statusLabel} />
                             ) : (
@@ -266,29 +247,27 @@ export const AgentHero = memo(function AgentHero({
                                     }}
                                 />
                             )}
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={500}
                                 sx={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    color: agentStatusTextColor(statusLabel),
-                                }}
-                            >
+                                    color: agentStatusTextColor(statusLabel)
+                                }}>
                                 {statusLabel}
-                            </Typography>
+                            </SspartText>
                         </Box>
-                        <Typography
+                        <SspartText
+                            variant='body3'
+                            tone='brand'
                             sx={{
-                                fontSize: 13,
-                                color: ATLAS_PALETTE.brandBlue,
-                                cursor: 'pointer',
-                            }}
-                        >
+                                cursor: 'pointer'
+                            }}>
                             Queue: <strong>{queueDepth}</strong> item
                             {queueDepth === 1 ? '' : 's'}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Last run: {stats.lastRunAt ? relativeTime(stats.lastRunAt) : '—'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
             </Box>
@@ -297,69 +276,24 @@ export const AgentHero = memo(function AgentHero({
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                     width: { xs: '100%', md: 'auto' },
                     justifyContent: 'flex-end',
                     flexWrap: 'wrap',
                 }}
             >
-                <Button
-                    variant="contained"
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            play_arrow
-                        </Box>
-                    }
-                    onClick={onRunNow}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        fontSize: 13.5,
-                        px: 2.5,
-                        py: 1,
-                        bgcolor: ATLAS_PALETTE.green,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                    }}
-                >
+                <SspartButton icon='play' onClick={onRunNow}>
                     Run now
-                </Button>
+                </SspartButton>
                 {isAdmin && (
-                    <Button
-                        variant="outlined"
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                {isPaused ? 'play_arrow' : 'pause'}
-                            </Box>
-                        }
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon={isPaused ? 'play' : 'pause'}
                         onClick={onPauseToggle}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                            bgcolor: ATLAS_PALETTE.white,
-                            px: 2.5,
-                            py: 1,
-                            '&:hover': {
-                                borderColor: ATLAS_PALETTE.slate30,
-                                bgcolor: ATLAS_PALETTE.slate08,
-                            },
-                        }}
                     >
                         {isPaused ? 'Resume' : 'Pause'}
-                    </Button>
+                    </SspartButton>
                 )}
                 <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} />
             </Box>

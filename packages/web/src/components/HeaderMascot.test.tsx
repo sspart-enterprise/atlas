@@ -359,7 +359,7 @@ describe('HeaderMascot', () => {
     }, 30000);
 
     it('exercises mode=dark ring color branch (dark mode active ring = warning)', async () => {
-        // Dark mode + active runs → activeRingColor = ATLAS_PALETTE.warning
+        // Dark mode + active runs → activeRingColor = warning
         // This exercises the `mode === 'light' ? success : warning` branch.
         server.use(
             http.get('http://localhost:3000/api/run', () =>
@@ -367,8 +367,8 @@ describe('HeaderMascot', () => {
             ),
             http.get('http://localhost:3000/lottie/:file', () => HttpResponse.json(WARM_LOTTIE))
         );
-        // Render in dark mode via ThemeModeContext
-        const { ThemeModeContext } = await import('../hooks/useThemeModeContext.js');
+        // Render in dark mode via SspartThemeProvider
+        const { SspartThemeProvider } = await import('@sspart/ui/theme');
         const { render: rtlRender } = await import('@testing-library/react');
         const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
         const { MemoryRouter } = await import('react-router-dom');
@@ -378,8 +378,8 @@ describe('HeaderMascot', () => {
         });
         rtlRender(
             React.createElement(
-                ThemeModeContext.Provider,
-                { value: { mode: 'dark', setMode: () => {}, toggle: () => {} } },
+                SspartThemeProvider,
+                { mode: 'dark', persist: false, children: undefined },
                 React.createElement(
                     QueryClientProvider,
                     { client: qc },

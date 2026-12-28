@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useIsMobile } from '../hooks/useIsMobile.js';
 import type { CliSessionDiffScopeName, CliSessionDiffSummaryResponse } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { DiffFileList } from './diff/DiffFileList.js';
 import { DiffFilePane } from './diff/DiffFilePane.js';
 import { DiffToolbar } from './diff/DiffToolbar.js';
 import type { DiffViewMode } from './diff/diffViewPrefs.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, the two-pane body of the Stop modal.
 //
@@ -58,8 +56,7 @@ export function StopSessionReviewPanel({
     onWrapChange,
     runRepo,
 }: Props) {
-    const theme = useTheme();
-    const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+    const isNarrow = useIsMobile();
     const [activePath, setActivePath] = useState<string | null>(null);
 
     const current = scope === 'uncommitted' ? summary?.uncommitted : summary?.committed;
@@ -82,53 +79,47 @@ export function StopSessionReviewPanel({
 
     if (error) {
         return (
-            <Box sx={{ p: 2, width: '100%' }}>
-                <Alert severity="error">
-                    Could not load the diff. {error.message} — you can still stop the session.
-                </Alert>
+            <Box sx={{ p: 1, width: '100%' }}>
+                <SspartAlert tone="error">Could not load the diff.{' '}{error.message}{' '}— you can still stop the session.</SspartAlert>
             </Box>
         );
     }
 
     if (isLoading || !summary) {
         return (
-            <Stack spacing={1} sx={{ p: 2, width: '100%' }}>
-                <Skeleton variant="rectangular" height={24} />
-                <Skeleton variant="rectangular" height={200} />
-            </Stack>
+            <SspartStack spacing={0.5} sx={{ p: 1, width: '100%' }}>
+                <SspartSkeleton variant='rect' height={24} />
+                <SspartSkeleton variant='rect' height={200} />
+            </SspartStack>
         );
     }
 
     return (
-        <Stack sx={{ width: '100%', minHeight: 0, flex: 1 }}>
-            <Stack
+        <SspartStack sx={{ width: '100%', minHeight: 0, flex: 1 }}>
+            <SspartStack
                 direction="row"
                 sx={{
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    px: 1.5,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                    px: 0.75,
+                    borderBottom: `1px solid ${COLOR.border.base}`,
                     flexShrink: 0,
                 }}
             >
-                <Tabs
+                <SspartTabs
+                    label='Changes to show'
                     value={scope}
-                    onChange={(_e, v: CliSessionDiffScopeName) => onScopeChange(v)}
-                    sx={{
-                        minHeight: 40,
-                        '& .MuiTab-root': { minHeight: 40, textTransform: 'none' },
-                    }}
-                >
-                    <Tab
-                        value="uncommitted"
-                        label={`Uncommitted (${summary.uncommitted.total_files})`}
-                    />
-                    <Tab
-                        value="committed"
-                        label={`Committed on branch (${summary.committed.total_files})`}
-                    />
-                </Tabs>
+                    onChange={onScopeChange}
+                    tabs={[{
+                        value: 'uncommitted',
+                        label: 'Uncommitted',
+                        count: summary.uncommitted.total_files
+                    }, {
+                        value: 'committed',
+                        label: 'Committed on branch',
+                        count: summary.committed.total_files
+                    }]} />
                 <DiffToolbar
                     viewMode={viewMode}
                     onViewModeChange={onViewModeChange}
@@ -145,14 +136,14 @@ export function StopSessionReviewPanel({
                     }}
                     /* v8 ignore stop */
                 />
-            </Stack>
+            </SspartStack>
 
             <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
                 <Box
                     sx={{
                         width: { xs: '100%', md: 300 },
                         flexShrink: 0,
-                        borderRight: { md: `1px solid ${ATLAS_PALETTE.slate08}` },
+                        borderRight: { md: `1px solid ${COLOR.border.base}` },
                         // Narrow viewport is master/detail: the list fills the
                         // pane until a file is tapped, then the diff replaces it.
                         display: { xs: activePath ? 'none' : 'flex', md: 'flex' },
@@ -196,6 +187,6 @@ export function StopSessionReviewPanel({
                     />
                 </Box>
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }

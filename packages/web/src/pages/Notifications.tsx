@@ -1,19 +1,8 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import TuneRounded from '@mui/icons-material/TuneRounded';
-import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
-import SendRounded from '@mui/icons-material/SendRounded';
-import InboxOutlined from '@mui/icons-material/InboxOutlined';
 import {
     usePreferences,
     isExternalChannelConnected,
@@ -28,13 +17,23 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { NotificationLogTab } from './notifications/NotificationLogTab.js';
 import { InAppFeedTab } from './notifications/InAppFeedTab.js';
 import { relativeShort } from './notifications/timeFormat.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { RefreshButton } from '../components/index.js';
 import { PageHeader } from '../components/PageHeader.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import type { SspartIconSlot } from '@sspart/ui/icon';
+
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -46,27 +45,17 @@ function HeaderIconButton({
     disabled = false,
 }: {
     label: string;
-    icon: ReactNode;
+    icon: SspartIconSlot;
     onClick: () => void;
     disabled?: boolean;
 }) {
     return (
-        <Tooltip title={label}>
+        <SspartTooltip title={label}>
             {/* The span lets the tooltip work while the button is disabled. */}
             <span>
-                <IconButton
-                    aria-label={label}
-                    onClick={onClick}
-                    disabled={disabled}
-                    sx={{
-                        color: ATLAS_PALETTE.slate60,
-                        '&:hover': { color: ATLAS_PALETTE.slate, bgcolor: ATLAS_PALETTE.slate08 },
-                    }}
-                >
-                    {icon}
-                </IconButton>
+                <SspartIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} />
             </span>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 const TAB_KEYS = ['external', 'in-app'] as const;
@@ -128,7 +117,7 @@ export function Notifications() {
     const endpointLabel = prefs?.notify_endpoint_label ?? null;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             {/* Header */}
             <PageHeader
                 icon="notifications"
@@ -143,7 +132,7 @@ export function Notifications() {
                                         {' · connected to '}
                                         <Box
                                             component="span"
-                                            sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}
+                                            sx={{ fontFamily: MONO, color: COLOR.text.primary }}
                                         >
                                             {endpointLabel}
                                         </Box>
@@ -155,7 +144,7 @@ export function Notifications() {
                                 {' · last delivery '}
                                 <Box
                                     component="span"
-                                    sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600 }}
+                                    sx={{ color: COLOR.text.primary, fontWeight: 600 }}
                                 >
                                     {lastDeliveryLabel}
                                 </Box>
@@ -165,7 +154,7 @@ export function Notifications() {
                                 {' · '}
                                 <Box
                                     component="span"
-                                    sx={{ color: ATLAS_PALETTE.error, fontWeight: 700 }}
+                                    sx={{ color: COLOR.error.fg, fontWeight: 700 }}
                                 >
                                     not connected
                                 </Box>
@@ -174,7 +163,7 @@ export function Notifications() {
                                     component={RouterLink}
                                     to="/settings?tab=notifications"
                                     sx={{
-                                        color: ATLAS_PALETTE.brandBlue,
+                                        color: COLOR.brand.fg,
                                         cursor: 'pointer',
                                         fontWeight: 600,
                                         textDecoration: 'none',
@@ -194,7 +183,7 @@ export function Notifications() {
                             display: 'flex',
                             alignItems: 'center',
                             flexWrap: 'nowrap',
-                            gap: isMobile ? 1 : 2,
+                            gap: isMobile ? 0.5 : 1,
                         }}
                     >
                         <RefreshButton
@@ -207,43 +196,35 @@ export function Notifications() {
                             <>
                                 <HeaderIconButton
                                     label="Notification settings"
-                                    icon={<TuneRounded sx={{ fontSize: 20 }} />}
+                                    icon={<SspartIcon name='sliders' size={20} />}
                                     onClick={openSettings}
                                 />
                                 <HeaderIconButton
                                     label="Mark all read"
-                                    icon={<DoneAllRounded sx={{ fontSize: 20 }} />}
+                                    icon={<SspartIcon name='check' size={20} />}
                                     onClick={handleMarkAllRead}
                                     disabled={markAllRead.isPending}
                                 />
                             </>
                         ) : (
                             <>
-                                <Button
-                                    variant="outlined"
-                                    startIcon={<TuneRounded sx={{ fontSize: 16 }} />}
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    icon='sliders'
                                     onClick={openSettings}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 500,
-                                        whiteSpace: 'nowrap',
-                                    }}
                                 >
                                     Notification Settings
-                                </Button>
-                                <Button
-                                    variant="outlined"
-                                    startIcon={<DoneAllRounded sx={{ fontSize: 16 }} />}
+                                </SspartButton>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    icon='check'
                                     onClick={handleMarkAllRead}
                                     disabled={markAllRead.isPending}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 500,
-                                        whiteSpace: 'nowrap',
-                                    }}
                                 >
                                     Mark All Read
-                                </Button>
+                                </SspartButton>
                             </>
                         )}
                     </Box>
@@ -251,55 +232,32 @@ export function Notifications() {
             />
 
             {/* Tab bar */}
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
-                <Tabs
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
+                <SspartTabs
+                    label='Notification sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    sx={{
-                        minHeight: 44,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.slate,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 44,
-                            fontSize: 13,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate60,
-                            gap: 1.5,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
-                        },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
-                    }}
-                >
-                    <Tab
-                        value="external"
-                        iconPosition="start"
-                        icon={<SendRounded sx={{ fontSize: 16 }} />}
-                        label="Notification Log"
-                    />
-                    <Tab
-                        value="in-app"
-                        iconPosition="start"
-                        icon={<InboxOutlined sx={{ fontSize: 16 }} />}
-                        label="In-App Feed"
-                    />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'external',
+                        label: 'Notification Log',
+                        icon: 'send'
+                    }, {
+                        value: 'in-app',
+                        label: 'In-App Feed',
+                        icon: 'inbox'
+                    }]} />
             </Box>
 
             {feed.error ? (
-                <Alert severity="error">Could not load notifications: {feed.error.message}</Alert>
+                <SspartAlert tone="error">Could not load notifications:{' '}{feed.error.message}</SspartAlert>
             ) : feed.isLoading ? (
                 <Box
                     aria-busy="true"
                     aria-label="Loading notifications"
-                    sx={{ display: 'grid', gap: 2 }}
+                    sx={{ display: 'grid', gap: 1 }}
                 >
                     {[0, 1, 2].map((i) => (
-                        <Skeleton key={i} variant="rounded" height={72} />
+                        <SspartSkeleton key={i} variant='rect' height={72} />
                     ))}
                 </Box>
             ) : (
@@ -309,15 +267,15 @@ export function Notifications() {
                 </>
             )}
             {feed.hasNextPage && (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-                    <Button
-                        variant="outlined"
+                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         onClick={() => void feed.fetchNextPage()}
                         disabled={feed.isFetchingNextPage}
-                        sx={{ textTransform: 'none', fontWeight: 500 }}
                     >
                         {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
         </Box>

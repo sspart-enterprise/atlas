@@ -2,16 +2,9 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import MuiPagination from '@mui/material/Pagination';
+import { SspartPagination, SspartText } from '@sspart/ui/layout';
 import { BrandedFallback } from '../components/BrandedFallback.js';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import AddRounded from '@mui/icons-material/AddRounded';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -33,7 +26,9 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 
-const MONO_FONT = '"JetBrains Mono", monospace';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const ROW_OPTIONS = [10, 20, 50, 100] as const;
 
@@ -238,14 +233,18 @@ export function Projects() {
     // A failed load is not "No projects yet."
     if (paged.isError && !paged.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <ApiErrorAlert
                     error={paged.error}
                     contextLabel="Could not load projects"
                     actionSlot={
-                        <Button size="small" onClick={() => void paged.refetch()}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
+                            size="small"
+                            onClick={() => void paged.refetch()}>
                             Retry
-                        </Button>
+                        </SspartButton>
                     }
                 />
             </Box>
@@ -284,7 +283,7 @@ export function Projects() {
             {totalProjects === 0 && allProjectsForEmpty.length === 0 ? (
                 <ProjectsEmptyState onNewProject={() => setNewProjectOpen(true)} />
             ) : (
-                <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+                <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                     {/* Header */}
                     <PageHeader
                         icon="folder_open"
@@ -300,52 +299,50 @@ export function Projects() {
                         actions={
                             <>
                                 <ViewToggle value={view} onChange={setView} />
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    startIcon={<AddRounded />}
-                                    onClick={() => setNewProjectOpen(true)}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                <SspartButton icon='plus' onClick={() => setNewProjectOpen(true)}>
                                     New Project
-                                </Button>
+                                </SspartButton>
                             </>
                         }
                     />
 
                     {/* Filter chips */}
-                    <Box sx={{ mt: 5, display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+                    <Box sx={{ mt: 2.5, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                         <ProjectFilterChips value={filter} onChange={setFilter} counts={counts} />
                         {teamOptions.length > 0 && (
-                            <FormControl size="small" sx={{ minWidth: 160 }}>
-                                <InputLabel id="projects-team-filter">Team</InputLabel>
-                                <Select
-                                    labelId="projects-team-filter"
+                            <Box
+                                sx={{
+                                    minWidth: 160
+                                }}>
+                                <SspartSelect
                                     label="Team"
                                     value={teamFilter}
-                                    onChange={(e) => setTeamFilter(String(e.target.value))}
-                                >
-                                    <MenuItem value="">All teams</MenuItem>
-                                    {teamOptions.map(([id, name]) => (
-                                        <MenuItem key={id} value={id}>
-                                            {name}
-                                        </MenuItem>
-                                    ))}
-                                    <MenuItem value="-">No team</MenuItem>
-                                </Select>
-                            </FormControl>
+                                    onChange={(v) => setTeamFilter(String(v))}
+                                    options={[{
+                                        value: "",
+                                        label: 'All teams'
+                                    }, ...teamOptions.map(([id, name]) => (
+                                        ({
+                                            value: id,
+                                            label: name
+                                        })
+                                    )), {
+                                        value: "-",
+                                        label: 'No team'
+                                    }]} />
+                            </Box>
                         )}
                     </Box>
 
                     {/* Cards or Table */}
-                    <Box sx={{ mt: 6 }}>
+                    <Box sx={{ mt: 3 }}>
                         {view === 'cards' || isMobileLayout ? (
                             filteredProjects.length === 0 ? (
                                 <Box
                                     sx={{
-                                        py: 16,
+                                        py: 8,
                                         textAlign: 'center',
-                                        color: ATLAS_PALETTE.slate40,
+                                        color: COLOR.text.secondary,
                                     }}
                                 >
                                     No projects match this filter.
@@ -361,7 +358,7 @@ export function Projects() {
                                             sm: 'repeat(2, minmax(0, 1fr))',
                                             lg: 'repeat(3, minmax(0, 1fr))',
                                         },
-                                        gap: 6,
+                                        gap: 3,
                                     }}
                                 >
                                     {filteredProjects.map((p) => (
@@ -399,51 +396,37 @@ export function Projects() {
                     {totalProjects > limit && !categoryFilter && (
                         <Box
                             sx={{
-                                mt: 6,
+                                mt: 3,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                gap: 3,
+                                gap: 1.5,
                                 flexWrap: 'wrap',
                             }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO_FONT,
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.slate60,
-                                }}
-                            >
+                            <SspartText variant='caption' tone='secondary' mono as='p'>
                                 Showing {(page - 1) * limit + 1}–
                                 {Math.min(page * limit, totalProjects)} of {totalProjects}
-                            </Typography>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                                <FormControl size="small" sx={{ minWidth: 110 }}>
-                                    <InputLabel id="projects-rows-per-page">Rows</InputLabel>
-                                    <Select
-                                        labelId="projects-rows-per-page"
+                            </SspartText>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Box
+                                    sx={{
+                                        minWidth: 110
+                                    }}>
+                                    <SspartSelect
                                         label="Rows"
                                         value={limit}
-                                        onChange={(e) => {
-                                            setPaging(1, Number(e.target.value));
+                                        onChange={(v) => {
+                                            setPaging(1, Number(v));
                                         }}
-                                    >
-                                        {ROW_OPTIONS.map((n) => (
-                                            <MenuItem key={n} value={n}>
-                                                {n}
-                                            </MenuItem>
-                                        ))}
-                                    </Select>
-                                </FormControl>
-                                <MuiPagination
-                                    page={page}
-                                    count={pageCount}
-                                    onChange={(_e, v) => setPaging(v)}
-                                    color="primary"
-                                    shape="rounded"
-                                    showFirstButton
-                                    showLastButton
-                                />
+                                        options={ROW_OPTIONS.map((n) => (
+                                            ({
+                                                value: n,
+                                                label: String(n)
+                                            })
+                                        ))} />
+                                </Box>
+                                <SspartPagination page={page} pageCount={pageCount} onChange={(v) => setPaging(v)} />
                             </Box>
                         </Box>
                     )}

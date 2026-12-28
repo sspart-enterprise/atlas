@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Divider from '@mui/material/Divider';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import { AtlasApiError } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack, SspartDivider } from '@sspart/ui/layout';
 
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
@@ -41,45 +42,45 @@ export function Login() {
 
     return (
         <AuthCard title={config ? `Sign in to ${config.org_name}` : 'Sign in'}>
-            <Stack spacing={2}>
-                {urlError && <Alert severity="error">{urlError}</Alert>}
-                {loginError && <Alert severity="error">{loginError}</Alert>}
+            <SspartStack spacing={1}>
+                {urlError && <SspartAlert tone="error">{urlError}</SspartAlert>}
+                {loginError && <SspartAlert tone="error">{loginError}</SspartAlert>}
                 {sso && (
-                    <Button variant="contained" href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'} size="large">
+                    <SspartButton
+                        href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'}
+                        size="large">
                         Sign in with SSO
-                    </Button>
+                    </SspartButton>
                 )}
-                {sso && config?.local_login_enabled && <Divider>or</Divider>}
+                {sso && config?.local_login_enabled && <SspartDivider label='or' />}
                 {config?.local_login_enabled && (
-                    <Stack component="form" spacing={2} onSubmit={submit} noValidate>
-                        <TextField
+                    <SspartStack component="form" spacing={1} onSubmit={submit} noValidate>
+                        <SspartTextField
                             label="Email"
                             type="email"
                             autoComplete="username"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
                             required
                             autoFocus
-                        />
-                        <TextField
+                            onChange={setEmail} />
+                        <SspartTextField
                             label="Password"
                             type="password"
                             autoComplete="current-password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
                             required
-                        />
-                        <Button
+                            onChange={setPassword} />
+                        <SspartButton
+                            tone={sso ? 'neutral' : 'brand'}
+                            variant={sso ? 'outline' : 'solid'}
                             type="submit"
-                            variant={sso ? 'outlined' : 'contained'}
                             size="large"
-                            disabled={login.isPending || !email || !password}
-                        >
+                            disabled={login.isPending || !email || !password}>
                             Sign in
-                        </Button>
-                    </Stack>
+                        </SspartButton>
+                    </SspartStack>
                 )}
-            </Stack>
+            </SspartStack>
         </AuthCard>
     );
 }

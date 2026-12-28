@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartTextField } from '@sspart/ui/inputs';
 const PROBE_TIMEOUT_MS = 8000;
 
 interface Props {
@@ -180,107 +176,59 @@ export function NewProjectModal({ open, onClose }: Props) {
     const helper = prefixHelperText();
 
     return (
-        <Dialog
-            aria-labelledby="new-project-title"
+        <SspartDialog
             open={open}
-            onClose={submitting ? undefined : onClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{ paper: { sx: { borderRadius: '12px' } } }}
-        >
-            <Box sx={{ p: 6 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 4 }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            id="new-project-title"
-                            component="h2"
-                            sx={{ fontSize: 18, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                        >
-                            New project
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                            A project holds your Tasks and its repos. You&apos;ll add repos next.
-                        </Typography>
-                    </Box>
-                    <IconButton
-                        aria-label="Close"
-                        onClick={onClose}
-                        disabled={submitting}
-                        sx={{ color: ATLAS_PALETTE.slate60 }}
-                    >
-                        <CloseRounded />
-                    </IconButton>
-                </Box>
-
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <TextField
-                        fullWidth
-                        size="small"
-                        required
-                        autoFocus
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Atlas Web"
-                    />
-                    <TextField
-                        fullWidth
-                        size="small"
-                        required
-                        label="Issue key prefix"
-                        value={issueKeyPrefix}
-                        onChange={(e) => {
-                            setPrefixTouched(true);
-                            setIssueKeyPrefix(
-                                e.target.value
-                                    .toUpperCase()
-                                    .replace(/[^A-Z]/g, '')
-                                    .slice(0, 3)
-                            );
-                        }}
-                        placeholder="ATL"
-                        slotProps={{
-                            htmlInput: {
-                                maxLength: 3,
-                                style: { fontFamily: MONO, letterSpacing: '0.08em' },
-                            },
-                            ...(prefixStatus.kind === 'ok' && {
-                                formHelperText: { sx: { color: ATLAS_PALETTE.green } },
-                            }),
-                        }}
-                        error={helper.error}
-                        helperText={helper.text}
-                    />
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Description"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        multiline
-                        minRows={2}
-                    />
-                    {submitError && <Alert severity="error">{submitError}</Alert>}
-                </Box>
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 5 }}>
-                    <Button variant="outlined" onClick={onClose} disabled={submitting}>
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void handleCreate()}
-                        disabled={!canSubmit}
-                        sx={{
-                            bgcolor: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
-                        {submitting ? 'Creating…' : 'Create project'}
-                    </Button>
-                </Box>
+            onClose={onClose}
+            persistent={submitting}
+            title='New project'
+            description={'A project holds your Tasks and its repos. You\'ll add repos next.'}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={submitting}>
+                    Cancel
+                </SspartButton>
+                <SspartButton onClick={() => void handleCreate()} disabled={!canSubmit}>
+                    {submitting ? 'Creating…' : 'Create project'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <SspartTextField
+                    required
+                    autoFocus
+                    label="Name"
+                    value={name}
+                    placeholder="Atlas Web"
+                    onChange={setName} />
+                <SspartTextField
+                    required
+                    label="Issue key prefix"
+                    value={issueKeyPrefix}
+                    onChange={(v) => {
+                        setPrefixTouched(true);
+                        setIssueKeyPrefix(
+                            v
+                                .toUpperCase()
+                                .replace(/[^A-Z]/g, '')
+                                .slice(0, 3)
+                        );
+                    }}
+                    placeholder="ATL"
+                    maxLength={3}
+                    mono
+                    error={helper.error ? helper.text : null}
+                    hint={
+                        <Box component="span" sx={prefixStatus.kind === 'ok' ? { color: COLOR.brand.fg } : {}}>
+                            {helper.text}
+                        </Box>
+                    }
+                />
+                <SspartTextField
+                    label="Description"
+                    value={description}
+                    multiline
+                    minRows={2}
+                    onChange={setDescription} />
+                {submitError && <SspartAlert tone="error">{submitError}</SspartAlert>}
             </Box>
-        </Dialog>
+        </SspartDialog>
     );
 }

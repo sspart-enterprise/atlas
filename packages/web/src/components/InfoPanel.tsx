@@ -1,8 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface InfoPanelProps {
     label: string;
@@ -14,17 +13,15 @@ interface InfoPanelProps {
 const HEADER_LABEL_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
+    color: COLOR.text.secondary
 };
 
 export function InfoPanel({ label, children, mb, headerRight }: InfoPanelProps) {
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 p: '16px 18px',
                 mb,
@@ -36,15 +33,18 @@ export function InfoPanel({ label, children, mb, headerRight }: InfoPanelProps) 
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 1.5,
-                        mb: 2,
+                        gap: 0.75,
+                        mb: 1,
                     }}
                 >
-                    <Typography sx={HEADER_LABEL_SX}>{label}</Typography>
+                    <SspartText sx={HEADER_LABEL_SX}>{label}</SspartText>
                     {headerRight}
                 </Box>
             ) : (
-                <Typography sx={{ ...HEADER_LABEL_SX, mb: 2 }}>{label}</Typography>
+                <SspartText sx={{
+                    ...HEADER_LABEL_SX,
+                    mb: 1
+                }}>{label}</SspartText>
             )}
             {children}
         </Box>
@@ -60,19 +60,19 @@ interface InfoRowProps {
 
 export function InfoRow({ label, children, onClick, clickable = false }: InfoRowProps) {
     const hoverSx = {
-        background: ATLAS_PALETTE.cloud,
+        background: COLOR.neutral.bg,
         borderRadius: '6px',
-        mx: -1,
-        px: 1,
+        mx: -0.5,
+        px: 0.5,
     };
     const rowSx = {
         display: 'flex',
         flexDirection: { xs: 'column', md: 'row' },
         justifyContent: { xs: 'flex-start', md: 'space-between' },
         alignItems: { xs: 'flex-start', md: 'center' },
-        gap: { xs: 0.5, md: 0 },
-        py: 1.5,
-        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+        gap: { xs: 0.25, md: 0 },
+        py: 0.75,
+        borderTop: `1px solid ${COLOR.border.base}`,
         '&:first-of-type': { borderTop: 0, pt: 0 },
         cursor: clickable ? 'pointer' : 'default',
         transition: 'background 120ms ease',
@@ -80,21 +80,21 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
     } as const;
     const content = (
         <>
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
                     flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    whiteSpace: 'nowrap'
+                }}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                     textAlign: { xs: 'left', md: 'right' },
                     // Allow any single-line ellipsis pattern in the value
                     // (Role, Color hex, glyph name, etc.) to actually fire.
@@ -112,7 +112,7 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
     // ButtonBase gives a clickable row a role, a tab stop and Enter/Space.
     if (clickable) {
         return (
-            <ButtonBase
+            <SspartPressable
                 component="div"
                 disableRipple
                 onClick={onClick}
@@ -122,12 +122,12 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
                     textAlign: 'inherit',
                     '&.Mui-focusVisible': {
                         ...hoverSx,
-                        outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                        outline: `2px solid ${COLOR.brand.mark}`,
                     },
                 }}
             >
                 {content}
-            </ButtonBase>
+            </SspartPressable>
         );
     }
     return (

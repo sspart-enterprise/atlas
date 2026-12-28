@@ -10,9 +10,9 @@ export function WorkflowRunStatusChip({ status }: { status: WorkflowRunStatus })
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1.5,
+                gap: 0.75,
                 height: 22,
-                px: 2.25,
+                px: 1.125,
                 borderRadius: '9999px',
                 background: cfg.bg,
                 color: cfg.fg,

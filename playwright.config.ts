@@ -82,7 +82,7 @@ export default defineConfig({
             grepInvert: /@mobile|@ipad/,
         },
         // Mobile portrait — iPhone 14/15 sized. Layout-sensitive specs
-        // tagged `@mobile` exercise BottomNav, MoreSheet, and the mobile
+        // tagged `@mobile` exercise the bottom bar, the menu drawer, and the mobile
         // list variants (MobileEpicList, MobileWorkItemList).
         {
             name: 'mobile-chrome',
@@ -94,7 +94,7 @@ export default defineConfig({
         },
         // iPad portrait — between the desktop and mobile breakpoints.
         // Catches tablet-only regressions: sidenav stays expanded (no
-        // BottomNav fallback), tables fit without horizontal scroll,
+        // bottom bar), tables fit without horizontal scroll,
         // modals fit within the viewport. Chromium engine for
         // engine-parity with the other two projects — this catches
         // layout-matrix bugs, not browser-engine bugs. Specs tagged

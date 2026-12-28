@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { foreachChildState, type ForeachChildState, type IForeachProgress, type IWorkflowGraph, type IWorkflowRunSummary } from '@atlas/shared';
 import { useForeachCancelWaiting, useForeachRetryFailed } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 /** The API's own classification, so a badge and a count never disagree. */
 type ChildState = ForeachChildState;
@@ -32,12 +30,12 @@ const STATE_LABEL: Record<ChildState, string> = {
 };
 
 const STATE_COLOR: Record<ChildState, string> = {
-    pending: ATLAS_PALETTE.slate60,
-    running: ATLAS_PALETTE.brandBlue,
-    needs_attention: ATLAS_PALETTE.amber,
-    completed: ATLAS_PALETTE.greenDark,
-    skipped: ATLAS_PALETTE.slate60,
-    cancelled: ATLAS_PALETTE.slate60,
+    pending: COLOR.text.secondary,
+    running: COLOR.brand.fg,
+    needs_attention: COLOR.warning.fg,
+    completed: COLOR.brand.fg,
+    skipped: COLOR.text.secondary,
+    cancelled: COLOR.text.secondary,
 };
 
 type Filter = 'all' | ChildState;
@@ -120,10 +118,10 @@ export function ForeachPanel({
             component="section"
             aria-label={`For each: ${label}`}
             sx={{
-                mt: 3,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mt: 1.5,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
             }}
         >
             <Box
@@ -131,70 +129,66 @@ export function ForeachPanel({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 3,
+                    gap: 1.5,
                     flexWrap: 'wrap',
-                    px: 4,
-                    pt: 3,
+                    px: 2,
+                    pt: 1.5,
                 }}
             >
                 <Box>
-                    <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption' tone='secondary'>
                         {label} · {progress.total} {progress.total === 1 ? 'repo' : 'repos'}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    </SspartText>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {progress.completed} completed · {progress.skipped} skipped · {progress.running}{' '}
                         running · {progress.needs_attention}{' '}
                         {progress.needs_attention === 1 ? 'needs' : 'need'} attention · {progress.pending} {pendingWord}
                         {progress.cancelled > 0 ? ` · ${progress.cancelled} cancelled` : ''}
-                    </Typography>
+                    </SspartText>
                     {progress.waiting_reason && (
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.amber }}>
+                        <SspartText variant='caption' tone='warning' as='p'>
                             {`Waiting: ${progress.waiting_reason}`}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {mayAct && atStep && (
-                    <Box sx={{ display: 'flex', gap: 2 }}>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
                         {waiting > 0 && (
-                            <Button
-                                variant="outlined"
-                                color="error"
+                            <SspartButton
+                                tone='error'
+                                variant='outline'
                                 disabled={cancelWaiting.isPending}
-                                onClick={() => run(cancelWaiting, 'cancel waiting runs')}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                onClick={() => run(cancelWaiting, 'cancel waiting runs')}>
                                 {`Cancel all waiting (${waiting})`}
-                            </Button>
+                            </SspartButton>
                         )}
                         {failed > 0 && (
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 disabled={retryFailed.isPending}
                                 onClick={() => run(retryFailed, 'retry failed')}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
                             >
                                 {`Retry failed (${failed})`}
-                            </Button>
+                            </SspartButton>
                         )}
                     </Box>
                 )}
             </Box>
-            <Tabs
-                value={filter}
-                onChange={(_e, v: Filter) => setFilter(v)}
-                variant="scrollable"
-                scrollButtons={false}
-                sx={{ px: 2, minHeight: 36 }}
-            >
-                {filters.map((f) => (
-                    <Tab
-                        key={f.id}
-                        value={f.id}
-                        label={`${f.label} · ${count(f.id)}`}
-                        sx={{ textTransform: 'none', minHeight: 36, fontSize: 13 }}
-                    />
-                ))}
-            </Tabs>
+            <Box
+                sx={{
+                    px: 1
+                }}>
+                <SspartTabs
+                    label='Filter repo runs'
+                    value={filter}
+                    onChange={setFilter}
+                    tabs={filters.map(f => ({
+                        value: f.id,
+                        label: f.label,
+                        count: count(f.id)
+                    }))} />
+            </Box>
             {shown.map((r) => {
                 const pr = r.child?.pr_url;
                 return (
@@ -205,33 +199,37 @@ export function ForeachPanel({
                             display: 'grid',
                             gridTemplateColumns: 'minmax(0, 1fr) auto auto auto',
                             alignItems: 'center',
-                            gap: 3,
-                            px: 4,
-                            py: 2,
-                            borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                            gap: 1.5,
+                            px: 2,
+                            py: 1,
+                            borderTop: `1px solid ${COLOR.border.base}`,
                         }}
                     >
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                        <SspartText variant='body3' weight={600} mono>
                             {r.repoName}
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, fontWeight: 700, color: STATE_COLOR[r.state] }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            weight={700}
+                            as='p'
+                            sx={{
+                                color: STATE_COLOR[r.state]
+                            }}>
                             {stateLabel(r.state)}
-                        </Typography>
+                        </SspartText>
                         {pr && isSafeHref(pr) ? (
-                            <Link href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>
+                            <TextLink href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>
                                 PR
-                            </Link>
+                            </TextLink>
                         ) : (
                             <span />
                         )}
                         {r.child ? (
-                            <Link
-                                component={RouterLink}
+                            <TextLink
                                 to={`/workflows/${r.child.workflow_id}/runs/${r.child.id}`}
-                                sx={{ fontSize: 12 }}
-                            >
+                                sx={{ fontSize: 12 }}>
                                 Open run
-                            </Link>
+                            </TextLink>
                         ) : (
                             <span />
                         )}

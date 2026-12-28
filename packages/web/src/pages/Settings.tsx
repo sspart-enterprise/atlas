@@ -1,21 +1,18 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import CircularProgress from '@mui/material/CircularProgress';
-import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { ProfileTab } from './settings/ProfileTab.js';
 import { NotificationsTab } from './settings/NotificationsTab.js';
 import { JiraTab } from './settings/JiraTab.js';
 import { ConnectionsTab } from './settings/ConnectionsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
+import { PageHeader } from '../components/PageHeader.js';
+
+import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 const TAB_KEYS = ['profile', 'notifications', 'connections', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
@@ -58,14 +55,14 @@ export function Settings() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="settings"
                 title="Preferences"
@@ -73,39 +70,28 @@ export function Settings() {
             />
 
             {/* Tab bar */}
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 5 }}>
-                <Tabs
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2.5 }}>
+                <SspartTabs
+                    label='Settings sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    sx={PAGE_TABS_SX}
-                >
-                    <Tab
-                        value="profile"
-                        label="Profile"
-                        iconPosition="start"
-                        icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="notifications"
-                        label="Notifications"
-                        iconPosition="start"
-                        icon={<NotificationsRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="connections"
-                        label="Connections"
-                        iconPosition="start"
-                        icon={<LinkRounded sx={{ fontSize: 18 }} />}
-                    />
-                    <Tab
-                        value="jira"
-                        label="Jira"
-                        iconPosition="start"
-                        icon={<SyncRounded sx={{ fontSize: 18 }} />}
-                    />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'profile',
+                        label: 'Profile',
+                        icon: 'user'
+                    }, {
+                        value: 'notifications',
+                        label: 'Notifications',
+                        icon: 'bell'
+                    }, {
+                        value: 'connections',
+                        label: 'Connections',
+                        icon: 'link'
+                    }, {
+                        value: 'jira',
+                        label: 'Jira',
+                        icon: 'refresh'
+                    }]} />
             </Box>
 
             {/* Tab body */}

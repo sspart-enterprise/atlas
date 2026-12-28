@@ -6,7 +6,7 @@ import { LABEL_COLORS } from '../theme/tokens.js';
 
 describe('useLabelColor', () => {
     it('returns the correct light-mode pair for "emerald"', () => {
-        // makeWrapper wraps in ThemeModeProvider which starts in light mode
+        // makeWrapper wraps in AtlasTheme which starts in light mode
         // (localStorage is clean in tests)
         const { result } = renderHook(() => useLabelColor('emerald'), {
             wrapper: makeWrapper(),

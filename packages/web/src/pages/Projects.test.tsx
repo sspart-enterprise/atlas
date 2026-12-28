@@ -905,8 +905,7 @@ describe('Projects page', () => {
             server.use(...baseHandlers());
             renderWithProviders(<Projects />, { initialEntries: ['/projects'] });
             await screen.findByText('Atlas');
-            // The FAB is named by aria-label; the header's New Project button by its text.
-            fireEvent.click(screen.getByLabelText('New Project'));
+            fireEvent.click(within(screen.getByTestId('page-fab')).getByRole('button', { name: 'New Project' }));
             expect(await screen.findByLabelText(/Issue key prefix/)).toBeInTheDocument();
         } finally {
             isMobileValue = false;

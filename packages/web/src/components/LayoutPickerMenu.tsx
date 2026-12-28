@@ -8,12 +8,11 @@ import {
     type ReactElement,
 } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import IconButton from '@mui/material/IconButton';
-import Popover from '@mui/material/Popover';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartPopover } from '@sspart/ui/overlays';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -63,9 +62,9 @@ interface ShapeProps {
 }
 
 function ShapeIcon({ kind, size = 32, selected }: ShapeProps & { kind: LayoutKind }) {
-    const fg = selected ? ATLAS_PALETTE.onAccent : ATLAS_PALETTE.slate;
-    const bg = selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.surfaceRaised;
-    const stroke = selected ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate30;
+    const fg = selected ? COLOR.brand.onFill : COLOR.text.primary;
+    const bg = selected ? COLOR.text.primary : COLOR.bg.elevated;
+    const stroke = selected ? COLOR.text.primary : COLOR.border.control;
     const cell = (x: number, y: number, w: number, h: number): ReactElement => (
         <rect
             key={`${x}-${y}-${w}-${h}`}
@@ -295,52 +294,27 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
 
     return (
         <>
-            <Tooltip title="Choose layout">
-                <IconButton
-                    size="small"
-                    onClick={(e) => setAnchor(e.currentTarget)}
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                        borderRadius: '6px',
-                        p: 0.5,
-                    }}
-                >
-                    <ShapeIcon kind={value} size={28} />
-                </IconButton>
-            </Tooltip>
-            <Popover
-                open={open}
+            <SspartIconButton
+                icon={<ShapeIcon kind={value} size={28} />}
+                label="Choose layout"
+                variant='outline'
+                size="small"
+                onClick={(e) => setAnchor(e.currentTarget)}
+                aria-haspopup="menu"
+                aria-expanded={open} />
+            <SspartPopover
+                align="right"
+                width="auto"
+                flush
                 anchorEl={anchor}
                 onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                // `disableAutoFocus` prevents MUI's Modal from firing its
-                // own initial-focus flow (which lands on the Paper
-                // container and races with our own placement). We call
-                // focus() ourselves in the TransitionProps.onEntered
-                // hook below AFTER the Grow-in animation completes —
-                // guaranteed to land on the selected menuitem.
-                disableAutoFocus
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            p: 1,
-                            mt: 0.5,
-                        },
-                    },
-
-                    transition: { onEntered: focusSelectedOnOpen },
-                }}
+                onOpened={focusSelectedOnOpen}
             >
                 <Box
                     role="menu"
                     aria-label="Pane layout"
                     onKeyDown={onKeyDown}
-                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, outline: 'none' }}
+                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.375, p: 0.5, outline: 'none' }}
                 >
                     {groupedRows.map(({ paneCount, kinds, startIndex }) => (
                         <Box
@@ -348,29 +322,25 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                             role="group"
                             aria-label={`${paneCount} pane${paneCount === 1 ? '' : 's'}`}
                         >
-                            <Typography
-                                aria-hidden
-                                variant="caption"
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                weight={700}
                                 sx={{
                                     display: 'block',
-                                    fontSize: 9,
-                                    fontWeight: 700,
-                                    color: ATLAS_PALETTE.slate60,
-                                    letterSpacing: 0.8,
-                                    px: 0.5,
-                                    mb: 0.25,
-                                    textTransform: 'uppercase',
+                                    px: 0.25,
+                                    mb: 0.125
                                 }}
-                            >
+                                aria-hidden>
                                 {paneCount}
-                            </Typography>
-                            <Box sx={{ display: 'flex', gap: 0.5 }}>
+                            </SspartText>
+                            <Box sx={{ display: 'flex', gap: 0.25 }}>
                                 {kinds.map((kind, offset) => {
                                     const idx = startIndex + offset;
                                     const selected = kind === value;
                                     return (
-                                        <Tooltip key={kind} title={LAYOUT_LABELS[kind]}>
-                                            <ButtonBase
+                                        <SspartTooltip key={kind} title={LAYOUT_LABELS[kind]}>
+                                            <SspartPressable
                                                 ref={(el: HTMLButtonElement | null) => {
                                                     itemRefs.current[idx] = el;
                                                 }}
@@ -380,7 +350,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                 tabIndex={idx === focusIndex ? 0 : -1}
                                                 onClick={() => commit(kind)}
                                                 sx={{
-                                                    p: 0.75,
+                                                    p: 0.375,
                                                     borderRadius: 1,
                                                     // Selected-item ring — matches MUI's
                                                     // MenuItem 'selected' visual so users
@@ -393,7 +363,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                         bgcolor: 'rgba(0,0,0,0.06)',
                                                     },
                                                     '&:focus-visible': {
-                                                        outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                                        outline: `2px solid ${COLOR.brand.mark}`,
                                                         outlineOffset: 1,
                                                     },
                                                 }}
@@ -405,15 +375,15 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                         size={40}
                                                     />
                                                 </Box>
-                                            </ButtonBase>
-                                        </Tooltip>
+                                            </SspartPressable>
+                                        </SspartTooltip>
                                     );
                                 })}
                             </Box>
                         </Box>
                     ))}
                 </Box>
-            </Popover>
+            </SspartPopover>
         </>
     );
 }

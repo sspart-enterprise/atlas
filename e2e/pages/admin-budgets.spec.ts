@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { goto } from '../helpers/nav.js';
+import { goto, rowMenu } from '../helpers/nav.js';
 import { API, chainGraph, createTask, createWorkflow } from '../helpers/api.js';
 
 // Admin → Budgets against the real API: an org budget below this month's
@@ -54,10 +54,10 @@ test.describe('Admin → Budgets', () => {
         const card = page.getByRole('region', { name, exact: true });
         await card.getByRole('button', { name: 'Start now' }).click();
         // The toast carries the API's refusal; the queue card's wait reason is the same sentence without the advice.
-        await expect(page.getByText(/^Over budget: the organisation's monthly budget is used up\. New work starts next month/)).toBeVisible();
+        await expect(page.getByText(/Over budget: the organisation's monthly budget is used up\. New work starts next month/)).toBeVisible();
 
         await goto(page, '/admin/budgets');
-        await page.getByRole('table', { name: 'Budgets' }).getByRole('row', { name: /Organisation/ }).getByRole('button', { name: 'Remove' }).click();
+        await rowMenu(page.getByRole('table', { name: 'Budgets' }).getByRole('row', { name: /Organisation/ }), 'Remove');
         await expect(page.getByText('Budget removed')).toBeVisible();
         // Empty state from c0f2c579 (W11 Task 14).
         await expect(page.getByText('No budgets yet', { exact: true })).toBeVisible();

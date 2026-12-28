@@ -7,7 +7,7 @@ import { makeProject, makeProjectRepo, makeUser } from '../../test-utils/factori
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProjectAzdoCard } from './ProjectAzdoCard.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -123,7 +123,7 @@ function mock({
     );
     renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <ProjectAzdoCard project={PROJECT} />
         </>,
     );
@@ -260,7 +260,7 @@ describe('ProjectAzdoCard', () => {
         await waitFor(() => expect(dialog.getByLabelText('Area path')).toHaveTextContent('Fabrikam'));
         await waitFor(() => expect(dialog.getByLabelText('Done state')).toHaveTextContent('Closed'));
         expect(calls.statesAsked).toContain('proj-1:Task,Bug,User Story');
-        expect(dialog.getByLabelText('Repos')).toHaveTextContent('api, web');
+        expect(dialog.getByLabelText('Repos')).toHaveTextContent(/api.*web/);
 
         await userEvent.click(dialog.getByLabelText('Azure project'));
         await userEvent.click(await screen.findByRole('option', { name: 'Contoso' }));

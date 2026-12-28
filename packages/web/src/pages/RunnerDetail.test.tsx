@@ -139,8 +139,9 @@ describe('RunnerDetail (W11 Task 10)', () => {
         renderPage(detail());
         await screen.findByRole('table', { name: 'Toolchains' });
         const labels = table('Toolchains')
-            .getAllByRole('rowheader')
-            .map((c) => c.textContent);
+            .getAllByRole('row')
+            .slice(1)
+            .map((r) => within(r).getAllByRole('cell')[0]?.textContent);
         expect(labels).toEqual(['node', 'pnpm', 'npm', 'python3', 'java', 'go', 'dotnet', 'docker', 'make', 'ansible', 'terraform']);
         expect(rowOf('Toolchains', 'java')).toHaveTextContent('openjdk 21.0.2');
         expect(rowOf('Toolchains', 'go')).toHaveTextContent('Found');

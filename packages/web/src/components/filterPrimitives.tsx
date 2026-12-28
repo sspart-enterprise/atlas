@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import InputAdornment from '@mui/material/InputAdornment';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartMenu } from '@sspart/ui/overlays';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -27,10 +27,10 @@ export function FilterPill({
     icon,
     accentColor,
 }: FilterPillProps) {
-    const selectedBg = accentColor?.bg ?? ATLAS_PALETTE.slate;
+    const selectedBg = accentColor?.bg ?? COLOR.text.primary;
     // onAccent is white in light mode and dark-slate in dark mode so the
     // selected pill text stays legible against the (theme-flipping) accent bg.
-    const selectedFg = accentColor?.fg ?? ATLAS_PALETTE.onAccent;
+    const selectedFg = accentColor?.fg ?? COLOR.brand.onFill;
     return (
         <Box
             role="button"
@@ -45,7 +45,7 @@ export function FilterPill({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: icon ? 0.75 : 1.5,
+                gap: icon ? 0.375 : 0.75,
                 padding: '4px 12px',
                 borderRadius: '9999px',
                 cursor: 'pointer',
@@ -53,11 +53,11 @@ export function FilterPill({
                 transition: 'all 150ms ease',
                 fontSize: 13,
                 fontWeight: 500,
-                bgcolor: selected ? selectedBg : ATLAS_PALETTE.white,
-                color: selected ? selectedFg : ATLAS_PALETTE.slate,
-                border: selected ? '1px solid transparent' : `1px solid ${ATLAS_PALETTE.slate10}`,
+                bgcolor: selected ? selectedBg : COLOR.bg.elevated,
+                color: selected ? selectedFg : COLOR.text.primary,
+                border: selected ? '1px solid transparent' : `1px solid ${COLOR.border.base}`,
                 '&:hover': {
-                    bgcolor: selected ? selectedBg : ATLAS_PALETTE.cloud,
+                    bgcolor: selected ? selectedBg : COLOR.neutral.bg,
                 },
             }}
         >
@@ -77,9 +77,9 @@ export function FilterPill({
                         fontSize: 11,
                         fontWeight: 600,
                         bgcolor: selected
-                            ? `color-mix(in srgb, ${ATLAS_PALETTE.onAccent} 18%, transparent)`
-                            : ATLAS_PALETTE.slate08,
-                        color: selected ? selectedFg : ATLAS_PALETTE.slate60,
+                            ? `color-mix(in srgb, ${COLOR.brand.onFill} 18%, transparent)`
+                            : COLOR.neutral.bg,
+                        color: selected ? selectedFg : COLOR.text.secondary,
                     }}
                 >
                     {count}
@@ -114,16 +114,14 @@ export function DropdownChip<T extends string | null>({
     return (
         <>
             <Box
-                role="button"
-                tabIndex={0}
-                onClick={(e) => setAnchor(e.currentTarget)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter') setAnchor(e.currentTarget as HTMLElement);
-                }}
+                component="button"
+                type="button"
+                aria-haspopup="menu"
+                onClick={(e: MouseEvent<HTMLElement>) => setAnchor(e.currentTarget)}
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 1,
+                    gap: 0.5,
                     padding: '4px 10px 4px 12px',
                     borderRadius: '9999px',
                     cursor: 'pointer',
@@ -131,67 +129,35 @@ export function DropdownChip<T extends string | null>({
                     transition: 'all 150ms ease',
                     fontSize: 13,
                     fontWeight: 500,
-                    bgcolor: ATLAS_PALETTE.white,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                    bgcolor: COLOR.bg.elevated,
+                    color: COLOR.text.primary,
+                    border: `1px solid ${COLOR.border.base}`,
+                    '&:hover': { bgcolor: COLOR.neutral.bg },
                 }}
             >
-                <Typography component="span" sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary' as='span'>
                     {label}:
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}
-                >
+                </SspartText>
+                <SspartText variant='body3' weight={500} as='span'>
                     {current?.label ?? 'any'}
-                </Typography>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                >
-                    arrow_drop_down
-                </Box>
+                </SspartText>
+                <SspartIcon
+                    name='down'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             </Box>
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={anchor}
-                open={Boolean(anchor)}
                 onClose={() => setAnchor(null)}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            minWidth: 180,
-                        },
-                    },
-                }}
-            >
-                {options.map((o) => (
-                    <MenuItem
-                        key={String(o.value)}
-                        onClick={() => {
-                            onChange(o.value);
-                            setAnchor(null);
-                        }}
-                        sx={{ fontSize: 13, py: 1.25 }}
-                    >
-                        {o.label}
-                        {o.value === value && (
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16, color: ATLAS_PALETTE.brandBlue, ml: 'auto' }}
-                            >
-                                check
-                            </Box>
-                        )}
-                    </MenuItem>
-                ))}
-            </Menu>
+                items={options.map((o) => ({
+                    label: o.label,
+                    selected: o.value === value,
+                    onClick: () => onChange(o.value),
+                }))}
+            />
         </>
     );
 }
@@ -231,52 +197,34 @@ export function SearchPillTextField({
     }, []);
 
     return (
-        <TextField
-            label={label ?? 'Search'}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            inputRef={inputRef}
+        <Box
             sx={{
                 width: { xs: '100%', md: 'auto' },
                 minWidth: { xs: 0, md: minWidth },
-            }}
-            slotProps={{
-                input: {
-                    startAdornment: (
-                        <InputAdornment position="start">
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
-                            >
-                                search
-                            </Box>
-                        </InputAdornment>
-                    ),
-                    endAdornment: (
-                        <InputAdornment position="end">
-                            <Box
-                                component="span"
-                                sx={{
-                                    fontFamily: '"JetBrains Mono", monospace',
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate40,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                    borderRadius: '4px',
-                                    px: 0.75,
-                                    py: 0.25,
-                                    lineHeight: 1.2,
-                                    display: { xs: 'none', md: 'inline-flex' },
-                                }}
-                            >
-                                /
-                            </Box>
-                        </InputAdornment>
-                    ),
-                },
-            }}
-        />
+            }}>
+            <SspartTextField
+                label={label ?? 'Search'}
+                value={value}
+                onChange={onChange}
+                ref={inputRef}
+                startIcon='search'
+                suffix={<Box
+                    component="span"
+                    sx={{
+                        fontFamily: '"JetBrains Mono", monospace',
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        border: `1px solid ${COLOR.border.base}`,
+                        borderRadius: '4px',
+                        px: 0.375,
+                        py: 0.125,
+                        lineHeight: 1.2,
+                        display: { xs: 'none', md: 'inline-flex' },
+                    }}
+                >
+                    /
+                </Box>} />
+        </Box>
     );
 }
 
@@ -304,7 +252,7 @@ export function SortableHeader<K extends string>({
     const active = current === sortKey;
     // A button, so the sort is reachable by keyboard; its name says the order.
     return (
-        <ButtonBase
+        <SspartPressable
             disabled={!sortKey}
             onClick={() => sortKey && onChange(sortKey)}
             aria-label={
@@ -315,37 +263,24 @@ export function SortableHeader<K extends string>({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.5,
+                gap: 0.25,
                 cursor: sortKey ? 'pointer' : 'default',
                 userSelect: 'none',
                 justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
-                '&.Mui-focusVisible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}` },
+                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}` },
             }}
         >
-            <Typography
-                sx={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                }}
-            >
+            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                 {label}
-            </Typography>
+            </SspartText>
             {sortKey && (
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{
-                        fontSize: 14,
-                        color: active ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.slate30,
-                    }}
-                >
-                    {active && dir === 'asc' ? 'arrow_drop_up' : 'arrow_drop_down'}
-                </Box>
+                <SspartIcon
+                    name={active && dir === 'asc' ? 'chev-up' : 'down'}
+                    size={14}
+                    style={{
+                        color: active ? COLOR.text.secondary : COLOR.text.tertiary
+                    }} />
             )}
-        </ButtonBase>
+        </SspartPressable>
     );
 }

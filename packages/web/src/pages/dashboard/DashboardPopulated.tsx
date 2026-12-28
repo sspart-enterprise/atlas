@@ -33,7 +33,7 @@ export function DashboardPopulated({ data, getStarted }: IDashboardPopulatedProp
     const liveCount = Object.values(stats ?? {}).reduce((n, s) => n + (s?.running ?? 0), 0);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <GreetingBlock ownerFirstName={ownerFirstName} awaitingCount={awaitingCount} />
             {getStarted}
             <FleetStrip
@@ -48,7 +48,7 @@ export function DashboardPopulated({ data, getStarted }: IDashboardPopulatedProp
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
                         alignItems: 'start',
-                        gap: 6,
+                        gap: 3,
                     }}
                 >
                     <AwaitingYouPanel rows={awaiting} isLoading={false} total={awaitingCount} />

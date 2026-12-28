@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import Step from '@mui/material/Step';
-import StepLabel from '@mui/material/StepLabel';
-import Stepper from '@mui/material/Stepper';
-import TextField from '@mui/material/TextField';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -83,108 +80,99 @@ export function Setup() {
 
     return (
         <AuthCard title="Set up Atlas" width={560}>
-            <Stepper activeStep={step} alternativeLabel sx={{ mb: 3 }}>
-                {STEPS.map((label) => (
-                    <Step key={label}>
-                        <StepLabel>{label}</StepLabel>
-                    </Step>
-                ))}
-            </Stepper>
-            <Stack component="form" spacing={2} onSubmit={onSubmit} noValidate>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                align='center'
+                sx={{
+                    mb: 1.5
+                }}>
+                Step {step + 1} of {STEPS.length}: {STEPS[step]}
+            </SspartText>
+            <SspartStack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
-                    <TextField
+                    <SspartTextField
                         label="Setup token"
                         value={token}
-                        onChange={(e) => setToken(e.target.value)}
-                        helperText="Printed in the server log the first time Atlas starts."
                         autoFocus
                         required
-                    />
+                        hint="Printed in the server log the first time Atlas starts."
+                        onChange={setToken} />
                 )}
                 {step === 1 && (
                     <>
-                        <TextField
+                        <SspartTextField
                             label="Email"
                             type="email"
                             autoComplete="username"
                             autoFocus
                             value={admin.email}
-                            onChange={(e) => setAdmin({ ...admin, email: e.target.value })}
                             required
-                        />
-                        <TextField
+                            onChange={(v) => setAdmin({ ...admin, email: v })} />
+                        <SspartTextField
                             label="Your name"
                             value={admin.display_name}
-                            onChange={(e) => setAdmin({ ...admin, display_name: e.target.value })}
                             required
-                        />
-                        <TextField
+                            onChange={(v) => setAdmin({ ...admin, display_name: v })} />
+                        <SspartTextField
                             label="Password"
                             type="password"
                             autoComplete="new-password"
                             value={admin.password}
-                            onChange={(e) => setAdmin({ ...admin, password: e.target.value })}
-                            helperText={`At least ${MIN_PASSWORD} characters. This is the break-glass account if single sign-on is down.`}
                             required
-                        />
+                            hint={`At least ${MIN_PASSWORD} characters. This is the break-glass account if single sign-on is down.`}
+                            onChange={(v) => setAdmin({ ...admin, password: v })} />
                     </>
                 )}
                 {step === 2 && (
                     <>
-                        <TextField
+                        <SspartTextField
                             label="Organisation name"
                             value={orgName}
-                            onChange={(e) => setOrgName(e.target.value)}
                             autoFocus
                             required
-                        />
-                        <Autocomplete
+                            onChange={setOrgName} />
+                        <SspartAutocomplete
+                            label="Timezone"
+                            hint="Schedules run on this clock."
                             options={zones}
                             value={timezone}
-                            onChange={(_e, v) => setTimezone(v)}
-                            disableClearable
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Timezone"
-                                    helperText="Schedules run on this clock."
-                                />
-                            )}
+                            onChange={(v) => v && setTimezone(v)}
+                            getLabel={(z) => z}
+                            clearable={false}
                         />
-                        <Alert severity="info">
-                            Single sign-on is set up after you sign in, under Admin → SSO. It
-                            supports OpenID Connect and SAML 2.0.
-                        </Alert>
+                        <SspartAlert>Single sign-on is set up after you sign in, under Admin → SSO. It
+                                                        supports OpenID Connect and SAML 2.0.
+                                                    </SspartAlert>
                     </>
                 )}
 
                 {errorCopy && (
-                    <Alert
-                        severity="error"
+                    <SspartAlert
+                        tone="error"
                         action={
                             alreadyDone ? (
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
                                     component={RouterLink}
                                     to="/login"
-                                    color="inherit"
-                                    size="small"
-                                >
+                                    size="small">
                                     Sign in
-                                </Button>
+                                </SspartButton>
                             ) : undefined
-                        }
-                    >
+                        }>
                         {errorCopy}
-                    </Alert>
+                    </SspartAlert>
                 )}
 
-                <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-                    {step > 0 && <Button onClick={back}>Back</Button>}
-                    <Button type="submit" variant="contained" disabled={!canAdvance}>
+                <SspartStack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                    {step > 0 && <SspartButton tone='neutral' variant='ghost' onClick={back}>Back</SspartButton>}
+                    <SspartButton type="submit" disabled={!canAdvance}>
                         {step === 2 ? 'Finish setup' : 'Next'}
-                    </Button>
-                </Stack>
-            </Stack>
+                    </SspartButton>
+                </SspartStack>
+            </SspartStack>
         </AuthCard>
     );
 }

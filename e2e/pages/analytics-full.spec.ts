@@ -183,7 +183,7 @@ test.describe('/analytics — trends, flow, quality and cost efficiency', () => 
         await expect(checks.getByRole('row').nth(1)).toContainText('Unit tests');
         await expect(page.getByRole('heading', { name: 'Agents: cost vs first-attempt success' })).toBeVisible();
         // One dot per agent with steps.
-        await expect(page.locator('.recharts-scatter-symbol')).toHaveCount(5);
+        await expect(page.getByRole('table', { name: 'Agents: cost per step and share applied first time' }).getByRole('rowheader')).toHaveCount(5);
     });
 
     test('Spend: cost per PR and per shipped Task, and the cache-savings trend', async ({ page }) => {

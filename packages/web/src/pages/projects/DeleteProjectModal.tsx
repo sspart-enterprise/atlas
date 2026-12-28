@@ -1,21 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import LinearProgress from '@mui/material/LinearProgress';
-import Radio from '@mui/material/Radio';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -23,8 +7,19 @@ import { api } from '../../api/api.js';
 import { useDeleteJob } from '../../hooks/useDeleteJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { FormHeading } from '../../components/FormHeading.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -66,15 +61,15 @@ function deriveStepIndex(lines: string[], mode: Mode): number {
 }
 
 const ConfirmChips = ({ items }: { items: string[] }) => (
-    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
+    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.75 }}>
         {items.map((label) => (
             <Box
                 key={label}
                 sx={{
-                    px: 1.5,
-                    py: 0.5,
-                    bgcolor: ATLAS_PALETTE.slate08,
-                    color: ATLAS_PALETTE.slate70,
+                    px: 0.75,
+                    py: 0.25,
+                    bgcolor: COLOR.neutral.bg,
+                    color: COLOR.text.secondary,
                     fontSize: 11,
                     fontWeight: 500,
                     borderRadius: '4px',
@@ -100,28 +95,33 @@ function ProjectChip({
             sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 3,
-                p: 3,
+                gap: 1.5,
+                p: 1.5,
                 bgcolor: 'rgba(49,171,70,.06)',
                 border: `1px solid rgba(49,171,70,.18)`,
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: ATLAS_PALETTE.green, mt: '2px' }} />
+            <SspartIcon
+                name='folder'
+                size={16}
+                style={{
+                    color: COLOR.brand.fg
+                }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <SspartText variant='body3' weight={600}>
                         {project.name}
-                    </Typography>
+                    </SspartText>
                     <Box
                         sx={{
                             fontFamily: MONO,
                             fontSize: 10,
                             fontWeight: 600,
-                            px: 1,
-                            py: 0.25,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            color: ATLAS_PALETTE.slate70,
+                            px: 0.5,
+                            py: 0.125,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.secondary,
                             borderRadius: '4px',
                         }}
                     >
@@ -129,32 +129,30 @@ function ProjectChip({
                     </Box>
                 </Box>
                 {repos.length === 0 ? (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate70,
-                            mt: 0.5,
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         No repos
-                    </Typography>
+                    </SspartText>
                 ) : (
                     repos.map((repo) => (
-                        <Typography
+                        <SspartText
                             key={repo.id}
+                            variant='caption2'
+                            tone='secondary'
+                            mono
+                            truncate
+                            as='p'
                             sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate70,
-                                mt: 0.5,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                mt: 0.25
+                            }}>
                             {repo.git_path}
-                        </Typography>
+                        </SspartText>
                     ))
                 )}
             </Box>
@@ -271,497 +269,267 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
     if (!project) return null;
 
     return (
-        <Dialog
-            aria-labelledby="delete-project-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            maxWidth="md"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 2, sm: 4 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
-                <Box
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor:
-                            view === 'success'
-                                ? 'rgba(49,171,70,.12)'
-                                : view === 'error'
-                                  ? 'rgba(220,38,38,.10)'
-                                  : view === 'deleting'
-                                    ? 'rgba(220,38,38,.10)'
-                                    : 'rgba(220,38,38,.10)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
-                    ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 22 }} />
-                    ) : view === 'deleting' ? (
-                        <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
-                    ) : (
-                        <WarningAmberRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
-                    )}
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="delete-project-title">
-                        {view === 'confirm' && 'Delete project?'}
-                        {view === 'deleting' && 'Deleting project…'}
-                        {view === 'success' && 'Project deleted'}
-                        {view === 'error' && 'Delete failed'}
-                    </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        {view === 'confirm' && 'Choose what to remove. This cannot be undone.'}
-                        {view === 'deleting' && 'Deleting in the background.'}
-                        {view === 'success' &&
-                            (job.mode === 'purge'
-                                ? 'Workspace folder removed, registry cleaned.'
-                                : 'Unregistered from Atlas. Workspace folder kept on disk.')}
-                        {view === 'error' && 'A delete step failed.'}
-                    </Typography>
-                </Box>
-                {view !== 'deleting' && (
-                    <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: ATLAS_PALETTE.slate60 }} />
-                    </IconButton>
-                )}
-            </Box>
+            persistent={view === 'deleting'}
+            title={<>
+                {view === 'confirm' && 'Delete project?'}
+                {view === 'deleting' && 'Deleting project…'}
+                {view === 'success' && 'Project deleted'}
+                {view === 'error' && 'Delete failed'}
+            </>}
+            icon={view === 'success' ? 'check-circle' : view === 'error' ? 'alert' : view === 'deleting' ? 'trash' : 'warning'}
+            description={<>
+                {view === 'confirm' && 'Choose what to remove. This cannot be undone.'}
+                {view === 'deleting' && 'Deleting in the background.'}
+                {view === 'success' &&
+                    (job.mode === 'purge'
+                        ? 'Workspace folder removed, registry cleaned.'
+                        : 'Unregistered from Atlas. Workspace folder kept on disk.')}
+                {view === 'error' && 'A delete step failed.'}
+            </>}
+            size="md">
 
-            <Box sx={{ p: 5, pt: 4 }}>
-                <ProjectChip project={project} displayId={displayId} repos={repos} />
+            <ProjectChip project={project} displayId={displayId} repos={repos} />
 
-                {view === 'confirm' && (
-                    <>
-                        <Alert
-                            icon={<WarningAmberRounded sx={{ color: ATLAS_PALETTE.warning }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: 'rgba(199,83,47,.08)',
-                                border: `1px solid rgba(199,83,47,.22)`,
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 12, lineHeight: 1.55 },
-                            }}
-                        >
+            {view === 'confirm' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone="warning" icon='warning'>
                             <strong>
                                 Both options permanently wipe every task, sub-task, agent run,
                                 comment, and notification for this project.
-                            </strong>{' '}
-                            They differ only in whether the workspace folder on disk is kept.
-                            Re-adding the repo later starts a fresh empty project — the history does
-                            not come back.
-                        </Alert>
+                            </strong>{' '}They differ only in whether the workspace folder on disk is kept.
+                                                        Re-adding the repo later starts a fresh empty project — the history does
+                                                        not come back.
+                                                    </SspartAlert>
+                    </Box>
 
-                        <Typography
-                            sx={{
-                                mt: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
-                            }}
-                        >
-                            What should we delete?
-                        </Typography>
-
-                        <Box
-                            onClick={() => setMode('unregister')}
-                            sx={{
-                                p: 3,
-                                border: `2px solid ${mode === 'unregister' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                                bgcolor:
-                                    mode === 'unregister' ? 'rgba(0,122,201,.04)' : 'transparent',
-                                borderRadius: '10px',
-                                display: 'flex',
-                                gap: 2,
-                                cursor: 'pointer',
-                                mb: 2,
-                            }}
-                        >
-                            <Radio
-                                checked={mode === 'unregister'}
-                                onChange={() => setMode('unregister')}
-                                name="delete-mode"
-                                size="small"
-                                slotProps={{ input: { 'aria-label': 'Remove from Atlas only' } }}
-                                sx={{ p: 0, mt: 0.5 }}
-                            />
-                            <Box sx={{ flex: 1 }}>
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
-                                    }}
-                                >
-                                    Remove from Atlas only
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 0.5,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
-                                    Unregister the project from Atlas. The workspace folder on disk
-                                    is kept untouched, so you can still open it in your editor — but
-                                    the project's DB content (all issues, runs, comments,
-                                    notifications) is wiped and cannot be recovered.
-                                </Typography>
-                                <ConfirmChips
-                                    items={[
-                                        'folder kept',
-                                        'all issues wiped',
-                                        'runs + history wiped',
-                                    ]}
-                                />
-                            </Box>
-                        </Box>
-
-                        <Box
-                            onClick={() => setMode('purge')}
-                            sx={{
-                                p: 3,
-                                border: `2px solid ${mode === 'purge' ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate10}`,
-                                bgcolor: mode === 'purge' ? 'rgba(220,38,38,.04)' : 'transparent',
-                                borderRadius: '10px',
-                                display: 'flex',
-                                gap: 2,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            <Radio
-                                checked={mode === 'purge'}
-                                onChange={() => setMode('purge')}
-                                name="delete-mode"
-                                size="small"
-                                slotProps={{
-                                    input: { 'aria-label': 'Delete project and content' },
-                                }}
-                                sx={{ p: 0, mt: 0.5 }}
-                            />
-                            <Box sx={{ flex: 1 }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
-                                        }}
-                                    >
-                                        Delete project and content
-                                    </Typography>
+                    <Box sx={{ mt: 2 }}>
+                        <SspartRadioGroup
+                            label="What should we delete?"
+                            variant="card"
+                            value={mode}
+                            onChange={setMode}
+                            options={[
+                                {
+                                    value: 'unregister',
+                                    label: 'Remove from Atlas only',
+                                    description: (
+                                        <>
+                                            Unregister the project from Atlas. The workspace folder on disk is kept
+                                            untouched, so you can still open it in your editor — but the project's DB
+                                            content (all issues, runs, comments, notifications) is wiped and cannot be
+                                            recovered.
+                                            <ConfirmChips
+                                                items={['folder kept', 'all issues wiped', 'runs + history wiped']}
+                                            />
+                                        </>
+                                    ),
+                                },
+                                {
+                                    value: 'purge',
+                                    label: 'Delete project and content',
+                                    description: (
+                                        <>
+                                            <SspartBadge tone="error">Destructive</SspartBadge> Everything above, plus
+                                            recursively remove the workspace folder from disk. Uncommitted local changes
+                                            will be lost. The remote git repo is untouched.
+                                            <ConfirmChips
+                                                items={['folder wiped', 'all issues wiped', 'runs + history wiped']}
+                                            />
+                                        </>
+                                    ),
+                                },
+                            ]}
+                        />
+                    </Box>
+                            {mode === 'purge' && (
+                                <Box sx={{ mt: 1 }}>
                                     <Box
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 9,
-                                            fontWeight: 700,
-                                            px: 1,
-                                            py: 0.25,
-                                            bgcolor: 'rgba(220,38,38,.12)',
-                                            color: ATLAS_PALETTE.error,
-                                            borderRadius: '4px',
-                                            letterSpacing: '0.05em',
-                                        }}
-                                    >
-                                        DESTRUCTIVE
-                                    </Box>
-                                </Box>
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                        mt: 0.5,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
-                                    Everything above, plus recursively remove the workspace folder
-                                    from disk. Uncommitted local changes will be lost. The remote
-                                    git repo is untouched.
-                                </Typography>
-                                <ConfirmChips
-                                    items={[
-                                        'folder wiped',
-                                        'all issues wiped',
-                                        'runs + history wiped',
-                                    ]}
-                                />
-                                {mode === 'purge' && (
-                                    <Box sx={{ mt: 2 }}>
-                                        <Alert
-                                            icon={
-                                                <WarningAmberRounded
-                                                    sx={{ color: ATLAS_PALETTE.error }}
-                                                />
-                                            }
-                                            sx={{
-                                                bgcolor: 'rgba(220,38,38,.06)',
-                                                border: `1px solid rgba(220,38,38,.18)`,
-                                                color: ATLAS_PALETTE.slate,
-                                                mb: 2,
-                                                '& .MuiAlert-message': { fontSize: 12 },
-                                            }}
-                                        >
-                                            Type{' '}
+                                            mb: 1
+                                        }}>
+                                        <SspartAlert tone="error" icon='warning'>Type{' '}
                                             <Box
                                                 component="span"
                                                 sx={{ fontFamily: MONO, fontWeight: 600 }}
                                             >
                                                 {project.name}
-                                            </Box>{' '}
-                                            to confirm.
-                                        </Alert>
-                                        <TextField
-                                            slotProps={{
-                                                htmlInput: {
-                                                    'aria-label': 'Project name to confirm',
-                                                },
-                                            }}
-                                            fullWidth
-                                            size="small"
-                                            value={confirmInput}
-                                            onChange={(e) => setConfirmInput(e.target.value)}
-                                            placeholder={project.name}
-                                            sx={{
-                                                '& .MuiOutlinedInput-root': {
-                                                    fontFamily: MONO,
-                                                    fontSize: 13,
-                                                },
-                                            }}
-                                        />
+                                            </Box>{' '}to confirm.
+                                                                                    </SspartAlert>
                                     </Box>
-                                )}
-                            </Box>
-                        </Box>
-
-                        {submitError && (
-                            <Alert
-                                severity="error"
-                                sx={{
-                                    mt: 3,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
-                                {submitError}
-                            </Alert>
-                        )}
-
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Cancel
-                            </Button>
-                            {mode === 'unregister' ? (
-                                <Button
-                                    variant="contained"
-                                    onClick={() => void startDeleteJob()}
-                                    disabled={!canSubmit}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 600,
-                                        bgcolor: ATLAS_PALETTE.brandBlue,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.brandBlue },
-                                    }}
-                                >
-                                    Remove from Atlas
-                                </Button>
-                            ) : (
-                                <Button
-                                    variant="contained"
-                                    color="error"
-                                    onClick={() => void startDeleteJob()}
-                                    disabled={!canSubmit}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
-                                    Delete project and content
-                                </Button>
+                                    <SspartTextField
+                                        value={confirmInput}
+                                        placeholder={project.name}
+                                        onChange={setConfirmInput}
+                                        aria-label='Project name to confirm'
+                                        mono />
+                                </Box>
                             )}
-                        </Box>
-                    </>
-                )}
 
-                {view === 'deleting' && (
-                    <>
-                        <Box sx={{ mt: 4, mb: 4 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                                <Typography
-                                    sx={{
-                                        fontSize: 10,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.06em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
-                                    Step {Math.min(stepIndex + 1, steps.length)} of {steps.length} ·{' '}
-                                    {steps[Math.min(stepIndex, steps.length - 1)]?.label}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
-                                    {Math.floor(elapsedMs / 1000)}s
-                                </Typography>
-                            </Box>
-                            <LinearProgress
-                                variant="determinate"
-                                value={(stepIndex / steps.length) * 100}
-                                sx={{
-                                    height: 6,
-                                    borderRadius: 3,
-                                    bgcolor: ATLAS_PALETTE.slate08,
-                                    '& .MuiLinearProgress-bar': { bgcolor: ATLAS_PALETTE.error },
-                                }}
-                            />
-                        </Box>
-
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
-                            {steps.map((s, i) => {
-                                const done = i < stepIndex;
-                                const active = i === stepIndex;
-                                return (
-                                    <Box
-                                        key={s.key}
-                                        sx={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 2,
-                                            p: 2,
-                                            border: `1px solid ${active ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate10}`,
-                                            bgcolor: active ? 'rgba(220,38,38,.04)' : 'transparent',
-                                            borderRadius: '8px',
-                                        }}
-                                    >
-                                        {done ? (
-                                            <CheckCircleOutline
-                                                sx={{ color: ATLAS_PALETTE.green, fontSize: 18 }}
-                                            />
-                                        ) : active ? (
-                                            <CircularProgress
-                                                size={16}
-                                                sx={{ color: ATLAS_PALETTE.error }}
-                                            />
-                                        ) : (
-                                            <RadioButtonUnchecked
-                                                sx={{ color: ATLAS_PALETTE.slate30, fontSize: 18 }}
-                                            />
-                                        )}
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                color:
-                                                    done || active
-                                                        ? ATLAS_PALETTE.slate
-                                                        : ATLAS_PALETTE.slate60,
-                                                fontWeight: active ? 600 : 400,
-                                            }}
-                                        >
-                                            {s.label}
-                                        </Typography>
-                                    </Box>
-                                );
-                            })}
-                        </Box>
-
-                        <Typography
-                            sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            Live output
-                        </Typography>
-                        <Box
-                            ref={terminalRef}
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                height: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
-                        </Box>
-
+                    {submitError && (
                         <Box
                             sx={{
-                                mt: 4,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                            }}
-                        >
-                            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
-                                Closing disabled — deletion in progress
-                            </Typography>
-                            <Button
-                                variant="contained"
-                                color="error"
-                                disabled
-                                startIcon={<CircularProgress size={14} color="inherit" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Deleting…
-                            </Button>
+                                mt: 1.5
+                            }}>
+                            <SspartAlert tone="error">
+                                {submitError}
+                            </SspartAlert>
                         </Box>
-                    </>
-                )}
+                    )}
 
-                {view === 'success' && (
-                    <>
-                        <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
+                            Cancel
+                        </SspartButton>
+                        {mode === 'unregister' ? (
+                            <SspartButton onClick={() => void startDeleteJob()} disabled={!canSubmit}>
+                                Remove from Atlas
+                            </SspartButton>
+                        ) : (
+                            <SspartButton tone='error' onClick={() => void startDeleteJob()} disabled={!canSubmit}>
+                                Delete project and content
+                            </SspartButton>
+                        )}
+                    </Box>
+                </>
+            )}
+
+            {view === 'deleting' && (
+                <>
+                    <Box sx={{ mt: 2, mb: 2 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>Step{' '}{Math.min(stepIndex + 1, steps.length)}{' '}of{' '}{steps.length}{' '}·{' '}
+                                {steps[Math.min(stepIndex, steps.length - 1)]?.label}
+                            </SspartText>
+                            <SspartText variant='caption2' tone='secondary' mono as='p'>
+                                {Math.floor(elapsedMs / 1000)}s
+                            </SspartText>
+                        </Box>
+                        <SspartProgress
+                            label="Delete progress"
+                            hideLabel
+                            tone="error"
+                            value={(stepIndex / steps.length) * 100}
+                        />
+                    </Box>
+
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
+                        {steps.map((s, i) => {
+                            const done = i < stepIndex;
+                            const active = i === stepIndex;
+                            return (
+                                <Box
+                                    key={s.key}
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        p: 1,
+                                        border: `1px solid ${active ? COLOR.error.mark : COLOR.border.base}`,
+                                        bgcolor: active ? 'rgba(220,38,38,.04)' : 'transparent',
+                                        borderRadius: '8px',
+                                    }}
+                                >
+                                    {done ? (
+                                        <SspartIcon
+                                            name='check-circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.brand.fg
+                                            }} />
+                                    ) : active ? (
+                                        <SspartSpinner size='small' inline />
+                                    ) : (
+                                        <SspartIcon
+                                            name='circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.text.tertiary
+                                            }} />
+                                    )}
+                                    <SspartText
+                                        variant='body3'
+                                        tone={done || active ? 'primary' : 'secondary'}
+                                        weight={active ? 600 : 400}>
+                                        {s.label}
+                                    </SspartText>
+                                </Box>
+                            );
+                        })}
+                    </Box>
+
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mb: 0.5
+                        }}>
+                        Live output
+                    </SspartText>
+                    <Box
+                        ref={terminalRef}
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            height: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
+                    </Box>
+
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                        }}
+                    >
+                        <SspartText variant='caption2' tone='secondary' as='p'>
+                            Closing disabled — deletion in progress
+                        </SspartText>
+                        <SspartButton
+                            tone='error'
+                            disabled
+                            icon={<SspartSpinner size='small' inline />}>
+                            Deleting…
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+            {view === 'success' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone='success' icon='check-circle'>
                             {job.mode === 'purge' ? (
                                 <>
-                                    <strong>
-                                        Removed in {Math.max(1, Math.round(elapsedMs / 1000))}s
-                                    </strong>
+                                    <strong>Removed in{' '}{Math.max(1, Math.round(elapsedMs / 1000))}s
+                                                                            </strong>
                                     <Box
                                         sx={{
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate70,
-                                            mt: 0.5,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.25,
                                         }}
                                     >
                                         Repo folders inside the workspace deleted, project
@@ -771,15 +539,14 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 </>
                             ) : (
                                 <>
-                                    <strong>
-                                        Unregistered in {Math.max(1, Math.round(elapsedMs / 1000))}s
-                                        · workspace folder kept on disk
-                                    </strong>
+                                    <strong>Unregistered in{' '}{Math.max(1, Math.round(elapsedMs / 1000))}s
+                                                                                · workspace folder kept on disk
+                                                                            </strong>
                                     <Box
                                         sx={{
                                             fontSize: 12,
-                                            color: ATLAS_PALETTE.slate70,
-                                            mt: 0.5,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.25,
                                         }}
                                     >
                                         All issues, runs, comments, and notifications for this
@@ -788,176 +555,154 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     </Box>
                                 </>
                             )}
-                        </Alert>
+                        </SspartAlert>
+                    </Box>
 
-                        <Typography
-                            sx={{
-                                mt: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            Transcript
-                        </Typography>
-                        <Box
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                maxHeight: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-30).join('\n')}
-                            {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
-                        </Box>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mt: 2,
+                            mb: 0.5
+                        }}>
+                        Transcript
+                    </SspartText>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-30).join('\n')}
+                        {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
+                    </Box>
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                onClick={backToProjects}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Back to projects →
-                            </Button>
-                        </Box>
-                    </>
-                )}
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
+                            Close
+                        </SspartButton>
+                        <SspartButton onClick={backToProjects}>
+                            Back to projects →
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
 
-                {view === 'error' && (
-                    <>
-                        <Alert
-                            severity="error"
-                            icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: 'rgba(220,38,38,.06)',
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
+            {view === 'error' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone="error" icon='alert'>
                             <strong>Delete failed</strong>
-                            <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 See the output below.
                             </Box>
-                        </Alert>
+                        </SspartAlert>
+                    </Box>
 
-                        <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
+                        sx={{
+                            mt: 2,
+                            mb: 0.5
+                        }}>
+                        Error output
+                    </SspartText>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgErr,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 200,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.errorDetail ||
+                            job.lines.slice(-30).join('\n') ||
+                            'No stderr captured.'}
+                    </Box>
+
+                    <Box
+                        sx={{ mt: 1.5, p: 1.5, bgcolor: COLOR.neutral.bg, borderRadius: '8px' }}
+                    >
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                mt: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
-                            Error output
-                        </Typography>
-                        <Box
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.terminalBg,
-                                color: ATLAS_PALETTE.terminalFgErr,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 3,
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.errorDetail ||
-                                job.lines.slice(-30).join('\n') ||
-                                'No stderr captured.'}
+                                mb: 0.75
+                            }}>
+                            Try
+                        </SspartText>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                            {(mode === 'purge'
+                                ? [
+                                      'Close any editor or terminal that has the workspace folder open',
+                                      'Check the workspace path still exists on disk',
+                                      'Inspect the server log for the exact error',
+                                  ]
+                                : [
+                                      'Check the server logs',
+                                      'Make sure the API can reach its Postgres database',
+                                  ]
+                            ).map((t) => (
+                                <Box
+                                    key={t}
+                                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
+                                >
+                                    <SspartIcon
+                                        name='circle'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />
+                                    <SspartText variant='caption' tone='secondary' as='p'>
+                                        {t}
+                                    </SspartText>
+                                </Box>
+                            ))}
                         </Box>
+                    </Box>
 
-                        <Box
-                            sx={{ mt: 3, p: 3, bgcolor: ATLAS_PALETTE.cloud, borderRadius: '8px' }}
-                        >
-                            <Typography
-                                sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    letterSpacing: '0.06em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    mb: 1.5,
-                                }}
-                            >
-                                Try
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                                {(mode === 'purge'
-                                    ? [
-                                          'Close any editor or terminal that has the workspace folder open',
-                                          'Check the workspace path still exists on disk',
-                                          'Inspect the server log for the exact error',
-                                      ]
-                                    : [
-                                          'Check the server logs',
-                                          'Make sure the API can reach its Postgres database',
-                                      ]
-                                ).map((t) => (
-                                    <Box
-                                        key={t}
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
-                                    >
-                                        <RadioButtonUnchecked
-                                            sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
-                                        />
-                                        <Typography
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}
-                                        >
-                                            {t}
-                                        </Typography>
-                                    </Box>
-                                ))}
-                            </Box>
-                        </Box>
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Close
+                        </SspartButton>
+                        <SspartButton
+                            tone='error'
+                            onClick={() => {
+                                setDeleteId(null);
+                                setView('confirm');
+                            }}>
+                            Try again
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
 
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="error"
-                                onClick={() => {
-                                    setDeleteId(null);
-                                    setView('confirm');
-                                }}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Try again
-                            </Button>
-                        </Box>
-                    </>
-                )}
-            </Box>
-        </Dialog>
+        </SspartDialog>
     );
 }

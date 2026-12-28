@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { API } from '../helpers/api.js';
 import { RUNNER_PROTOCOL_VERSION } from '../../packages/shared/src/runner-protocol/index.js';
+import { rowMenu } from '../helpers/nav.js';
 
 // Atlas Enterprise P3 (My runners): register a runner by device
 // code the way `atlas-runner configure` does, approve it in the browser, see
@@ -21,7 +22,7 @@ test.describe('My runners', () => {
         await expect(page.getByText(`“${name}”`)).toBeVisible();
         await page.getByRole('button', { name: 'Connect' }).click();
         await expect(page).toHaveURL(/\/runners$/);
-        const row = page.getByTestId(`runner-row-${name}`);
+        const row = page.getByRole('row', { name: new RegExp(name) });
         await expect(row.getByText('Offline')).toBeVisible();
 
         const answer = await (await request.post(`${API}/api/runners/device-code/token`, { data: { device_code: code.device_code }, headers: { cookie: '' } })).json();
@@ -52,7 +53,7 @@ test.describe('My runners', () => {
         await expect(row.getByText('Online')).toBeVisible();
         await expect(row.getByText('claude')).toBeVisible();
 
-        await row.getByRole('button', { name: 'Revoke' }).click();
+        await rowMenu(row, 'Revoke');
         await page.getByRole('dialog').getByRole('button', { name: 'Revoke runner' }).click();
         await expect(row.getByText('Revoked')).toBeVisible();
         ws.close();
@@ -68,7 +69,7 @@ test.describe('My runners', () => {
         await page.getByRole('textbox', { name: 'Labels' }).fill('linux');
         await page.getByRole('button', { name: 'Connect' }).click();
         await expect(page).toHaveURL(/\/admin\/runners$/);
-        const row = page.getByTestId('runner-row-build-01');
+        const row = page.getByRole('row', { name: /build-01/ });
         await expect(row.getByText('Shared')).toBeVisible();
         await expect(row.getByText('linux')).toBeVisible();
     });

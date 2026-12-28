@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import { Terminal as XTerm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { TERMINAL_COLS, TERMINAL_ROWS } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
 
 // 2026-06-22 - Terminal v1. xterm.js pane + bidirectional WebSocket.
 // 2026-07-31 - Rebuilt the receive path as a raw byte pipe (writeWsFrame).
@@ -542,7 +542,7 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                     borderRadius: 1,
                     overflow: 'hidden',
                     background: '#0a0a0a',
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                 }}
             >
                 <Box
@@ -564,13 +564,18 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: 2,
+                            gap: 1,
                             background: 'rgba(10,10,10,0.7)',
                             color: '#d4d4d4',
                         }}
                     >
-                        <CircularProgress size={18} />
-                        <Typography variant="body2">Connecting to PTY…</Typography>
+                        <SspartSpinner size='small' inline />
+                        <SspartText
+                            variant='caption'
+                            as='p'
+                            sx={{
+                                color: 'inherit'
+                            }}>Connecting to PTY…</SspartText>
                     </Box>
                 )}
                 {!sessionLive && (
@@ -584,14 +589,19 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                             background: 'rgba(10,10,10,0.7)',
                             color: '#d4d4d4',
                             textAlign: 'center',
-                            px: 4,
+                            px: 2,
                         }}
                     >
-                        <Typography variant="body2">
+                        <SspartText
+                            variant='caption'
+                            as='p'
+                            sx={{
+                                color: 'inherit'
+                            }}>
                             Session is not active. Click Resume to re-attach, or Stop to finalize.
                             {bytesReceived > 0 &&
                                 ` (${bytesReceived.toLocaleString()} bytes received this session)`}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 )}
             </Box>

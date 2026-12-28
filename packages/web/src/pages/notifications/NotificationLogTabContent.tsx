@@ -1,13 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import SendRounded from '@mui/icons-material/SendRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import type { INotification, NotificationDeliveryStatus, IUserPreferences } from '@atlas/shared';
 import { useResendNotification, useCancelNotification } from '../../hooks/useNotifications.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -15,12 +8,19 @@ import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { api } from '../../api/api.js';
 import { isExternalChannelConnected } from '../../hooks/usePreferences.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
-import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { KindIcon } from '../../components/KindIcon.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { timeOfDay, relativeDay } from './timeFormat.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText } from '@sspart/ui/layout';
+
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
+
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -80,8 +80,8 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                     minWidth: 0,
                     '& > :first-of-type': { maxWidth: '100%' },
                 }}
@@ -124,21 +124,21 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 1.5,
+                            gap: 0.75,
                             fontSize: 12,
-                            color: ATLAS_PALETTE.slate60,
+                            color: COLOR.text.secondary,
                         }}
                     >
                         <Box component="span" sx={{ fontWeight: 600 }}>
                             channel
                         </Box>
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                        <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                             ·
                         </Box>
-                        <Box component="span" sx={{ fontFamily: MONO, color: ATLAS_PALETTE.slate }}>
+                        <Box component="span" sx={{ fontFamily: MONO, color: COLOR.text.primary }}>
                             {prefs.notify_endpoint_label}
                         </Box>
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                        <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                             ·
                         </Box>
                         <Box
@@ -146,10 +146,10 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                                 width: 6,
                                 height: 6,
                                 borderRadius: '50%',
-                                bgcolor: ATLAS_PALETTE.success,
+                                bgcolor: COLOR.success.fill,
                             }}
                         />
-                        <Box component="span" sx={{ fontSize: 11, color: ATLAS_PALETTE.success }}>
+                        <Box component="span" sx={{ fontSize: 11, color: COLOR.success.fg }}>
                             online
                         </Box>
                     </Box>
@@ -158,33 +158,31 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
 
             {isMobile ? (
                 <Box>
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 2,
-                        }}
-                    >
+                            mb: 1
+                        }}>
                         Notification Outbox
-                    </Typography>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    </SspartText>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {visible.length === 0 ? (
                             <Box
                                 sx={{
-                                    p: 6,
+                                    p: 3,
                                     textAlign: 'center',
-                                    bgcolor: ATLAS_PALETTE.white,
-                                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                    bgcolor: COLOR.bg.elevated,
+                                    border: `1px solid ${COLOR.border.base}`,
                                     borderRadius: '12px',
-                                    color: ATLAS_PALETTE.slate40,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
-                                <Typography sx={{ fontSize: 13 }}>
+                                <SspartText variant='body3' tone='secondary'>
                                     No deliveries match this filter.
-                                </Typography>
+                                </SspartText>
                             </Box>
                         ) : (
                             visible.map((row) => (
@@ -196,8 +194,8 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
             ) : (
                 <Box
                     sx={{
-                        bgcolor: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        bgcolor: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
                         overflow: 'hidden',
                         // Single outer grid + subgrid rows so the auto columns
@@ -215,27 +213,25 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                             display: 'grid',
                             gridTemplateColumns: 'subgrid',
                             alignItems: 'center',
-                            gap: 3,
-                            px: 4,
-                            py: 2.5,
-                            bgcolor: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            bgcolor: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {['Timestamp', 'Event Type', 'Item', 'Status', 'Action'].map((h) => (
-                            <Typography
+                            <SspartText
                                 key={h}
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                as='p'
                                 sx={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    textAlign: h === 'Status' || h === 'Action' ? 'center' : 'left',
-                                }}
-                            >
+                                    textAlign: h === 'Status' || h === 'Action' ? 'center' : 'left'
+                                }}>
                                 {h}
-                            </Typography>
+                            </SspartText>
                         ))}
                     </Box>
                     {visible.map((row, i) => (
@@ -250,14 +246,14 @@ export function NotificationLogTabContent({ prefs, allRows }: Props) {
                         <Box
                             sx={{
                                 gridColumn: '1 / -1',
-                                p: 6,
+                                p: 3,
                                 textAlign: 'center',
-                                color: ATLAS_PALETTE.slate40,
+                                color: COLOR.text.secondary,
                             }}
                         >
-                            <Typography sx={{ fontSize: 13 }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 No deliveries match this filter.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                 </Box>
@@ -297,51 +293,44 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
         row.external_status === 'sent'
             ? {
                   label: 'Resend',
-                  icon: <RefreshRounded />,
+                  icon: <SspartIcon name='refresh' size={24} />,
                   onClick: a.resend,
                   busy: a.resendPending,
-                  color: ATLAS_PALETTE.slate60,
+                  color: COLOR.text.secondary,
               }
             : row.external_status === 'failed'
               ? {
                     label: 'Retry',
-                    icon: <RefreshRounded />,
+                    icon: <SspartIcon name='refresh' size={24} />,
                     onClick: a.resend,
                     busy: a.resendPending,
-                    color: ATLAS_PALETTE.brandBlue,
+                    color: COLOR.brand.fg,
                 }
               : row.external_status === 'pending'
                 ? {
                       label: 'Cancel',
-                      icon: <CloseRounded />,
+                      icon: <SspartIcon name='x' size={24} />,
                       onClick: a.cancel,
                       busy: a.cancelPending,
-                      color: ATLAS_PALETTE.slate60,
+                      color: COLOR.text.secondary,
                   }
                 : isSkipped(row)
                   ? {
                         label: 'Send now',
-                        icon: <SendRounded />,
+                        icon: <SspartIcon name='send' size={24} />,
                         onClick: a.resend,
                         busy: a.resendPending,
-                        color: ATLAS_PALETTE.slate60,
+                        color: COLOR.text.secondary,
                     }
                   : null;
     if (!spec) return null;
     return (
-        <Tooltip title={spec.label}>
-            <span>
-                <IconButton
+        <SspartIconButton
+                    icon={spec.icon}
+                    label={spec.label}
                     size={size}
                     onClick={spec.onClick}
-                    disabled={spec.busy}
-                    aria-label={spec.label}
-                    sx={{ color: spec.color, '& svg': { fontSize: size === 'small' ? 18 : 20 } }}
-                >
-                    {spec.icon}
-                </IconButton>
-            </span>
-        </Tooltip>
+                    disabled={spec.busy} />
     );
 }
 
@@ -367,7 +356,7 @@ function NotificationLogCard({ row, heldUntil }: { row: INotification; heldUntil
             meta={
                 <>
                     {row.issue_id && (
-                        <Box component="span" sx={{ color: ATLAS_PALETTE.brandBlue }}>
+                        <Box component="span" sx={{ color: COLOR.brand.fg }}>
                             {row.issue_id.slice(0, 12)}
                             {' · '}
                         </Box>
@@ -403,43 +392,33 @@ function NotificationLogRow({
                 display: 'grid',
                 gridTemplateColumns: 'subgrid',
                 alignItems: 'center',
-                gap: 3,
-                px: 4,
-                py: 3,
-                borderBottom: isLast ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
-                '&:hover': { bgcolor: ATLAS_PALETTE.cloud },
+                gap: 1.5,
+                px: 2,
+                py: 1.5,
+                borderBottom: isLast ? 'none' : `1px solid ${COLOR.border.base}`,
+                '&:hover': { bgcolor: COLOR.neutral.bg },
                 transition: 'background 120ms ease',
             }}
         >
             <Box>
-                <Typography
-                    sx={{
-                        fontFamily: MONO,
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate,
-                        lineHeight: 1.2,
-                    }}
-                >
+                <SspartText variant='caption' mono as='p'>
                     {timeOfDay(row.created_at)}
-                </Typography>
-                <Typography sx={{ fontSize: 10, color: ATLAS_PALETTE.slate60, mt: 0.25 }}>
-                    {relativeDay(row.created_at)}
-                </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-                <EventTypeIcon eventType={row.event_type} size={28} />
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        color: ATLAS_PALETTE.slate,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        mt: 0.125
+                    }}>
+                    {relativeDay(row.created_at)}
+                </SspartText>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                <EventTypeIcon eventType={row.event_type} size={28} />
+                <SspartText variant='body3' weight={500} truncate>
                     {meta.label}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                 {/* Row 1: issue-type icon + short id */}
@@ -448,68 +427,53 @@ function NotificationLogRow({
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1,
-                            mb: 0.5,
+                            gap: 0.5,
+                            mb: 0.25,
                             minWidth: 0,
                         }}
                     >
                         {row.issue_type && <KindIcon kind={row.issue_type} size={14} />}
                         {row.issue_id && (
-                            <Typography
+                            <SspartText
+                                variant='caption2'
+                                tone='brand'
+                                weight={600}
+                                mono
+                                truncate
+                                as='p'
                                 sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.brandBlue,
-                                    fontWeight: 600,
-                                    minWidth: 0,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    minWidth: 0
+                                }}>
                                 {row.issue_id.slice(0, 12)}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 )}
                 {/* Row 2: message preview */}
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate70,
-                        lineHeight: 1.4,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' truncate as='p'>
                     {row.message}
-                </Typography>
+                </SspartText>
                 {reasonOf(row) && (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone={isSkipped(row) ? 'secondary' : 'error'}
+                        mono
+                        truncate
+                        as='p'
                         sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: isSkipped(row) ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.error,
-                            mt: 0.5,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         {isSkipped(row) ? '' : '⚠ '}
                         {row.failure_reason}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.25 }}>
                 <StatusChip status={row.external_status} held={held} skipped={isSkipped(row)} cancelled={isCancelled(row)} />
                 {held && heldUntil && (
-                    <Typography
-                        sx={{ fontFamily: MONO, fontSize: 10, color: ATLAS_PALETTE.slate60 }}
-                    >
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         sends {heldUntil}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'center' }}>
@@ -531,41 +495,34 @@ function StatusChip({
     cancelled?: boolean;
 }) {
     const style = held
-        ? { label: 'Held · quiet hours', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
+        ? { label: 'Held · quiet hours', bg: COLOR.warning.bg, fg: COLOR.warning.text }
         : skipped
-          ? { label: cancelled ? 'Cancelled' : 'Skipped', bg: ATLAS_PALETTE.slate08, fg: ATLAS_PALETTE.slate60 }
+          ? { label: cancelled ? 'Cancelled' : 'Skipped', bg: COLOR.neutral.bg, fg: COLOR.text.secondary }
           : status === 'sent'
-          ? { label: 'Sent', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg }
+          ? { label: 'Sent', bg: COLOR.success.bg, fg: COLOR.success.text }
           : status === 'failed'
-            ? { label: 'Failed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg }
+            ? { label: 'Failed', bg: COLOR.error.bg, fg: COLOR.error.text }
             : status === 'pending'
-              ? { label: 'Pending', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
-              : { label: '—', bg: ATLAS_PALETTE.slate08, fg: ATLAS_PALETTE.slate60 };
+              ? { label: 'Pending', bg: COLOR.warning.bg, fg: COLOR.warning.text }
+              : { label: '—', bg: COLOR.neutral.bg, fg: COLOR.text.secondary };
     return (
         <Box
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1,
+                gap: 0.5,
                 bgcolor: style.bg,
                 color: style.fg,
                 fontSize: 11,
                 fontWeight: 600,
                 lineHeight: 1.6,
-                px: 1.5,
+                px: 0.75,
                 borderRadius: '9999px',
                 whiteSpace: 'nowrap',
             }}
         >
             {held ? (
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 13 }}
-                >
-                    schedule
-                </Box>
+                <SspartIcon name='clock' size={13} />
             ) : (
                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: style.fg }} />
             )}
@@ -603,8 +560,9 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
     }
 
     return (
-        <HeroEmptyState
-            icon={<SendRounded sx={{ fontSize: 28, color: ATLAS_PALETTE.brandBlue }} />}
+        <SspartEmptyState
+            size='page'
+            icon='send'
             title={
                 connected ? 'External Channel Is Configured but Quiet' : 'No External Channel Yet'
             }
@@ -613,51 +571,34 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                     ? 'No messages have been sent yet. Agents will ping you here when something needs attention.'
                     : 'Connect a channel (link above) and agents will ping you there when something needs attention.'
             }
-            primaryAction={
+            action={
                 <Box
-                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}
+                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}
                 >
-                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                         {endpointLabel && (
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.success,
-                                }}
-                            >
+                            <SspartText variant='caption' tone='success' mono as='p'>
                                 {endpointLabel}
-                            </Typography>
+                            </SspartText>
                         )}
                         {chatId && (
                             <>
-                                <Box component="span" sx={{ color: ATLAS_PALETTE.slate30 }}>
+                                <Box component="span" sx={{ color: COLOR.text.tertiary }}>
                                     ·
                                 </Box>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
+                                <SspartText variant='caption' tone='secondary' mono as='p'>
                                     chat_id {chatId}
-                                </Typography>
+                                </SspartText>
                             </>
                         )}
                     </Box>
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<SendRounded sx={{ fontSize: 16 }} />}
+                    <SspartButton
+                        icon='send'
                         onClick={() => void handleSendTest()}
-                        disabled={testing || !connected}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={testing || !connected}>
                         {testing ? 'Sending…' : 'Send a Test Message'}
-                    </Button>
+                    </SspartButton>
                 </Box>
-            }
-        />
+            } />
     );
 }

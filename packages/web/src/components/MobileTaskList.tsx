@@ -1,18 +1,20 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
 import { ProjectTag } from './ProjectTag.js';
 import { LiveDot } from './LiveDot.js';
 import { TestItemTag } from './TestItemTag.js';
-import { ATLAS_PALETTE, TOUCH } from '../theme/tokens.js';
+import { TOUCH } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { ShowMoreButton, usePaged } from './ShowMore.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     rows: ITaskListItem[];
@@ -21,8 +23,6 @@ interface Props {
     ownerName: string;
     ownerAccent: string;
 }
-
-const MONO = '"JetBrains Mono", monospace';
 
 export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent }: Props) {
     const navigate = useNavigate();
@@ -35,16 +35,16 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
         return (
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    py: 12,
+                    py: 6,
                     textAlign: 'center',
                 }}
             >
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>
+                <SspartText variant='body3' tone='secondary'>
                     No tasks match this view.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -53,8 +53,8 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
         <>
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
                     overflow: 'hidden',
                 }}
@@ -66,7 +66,7 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                         : null;
                     const isLive = row.status === 'in_progress';
                     return (
-                        <ButtonBase
+                        <SspartPressable
                             key={row.id}
                             component="div"
                             onClick={() => navigate(`/tasks/${row.id}`)}
@@ -76,16 +76,16 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                 justifyContent: 'flex-start',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 3,
-                                px: 4,
-                                py: 3,
+                                gap: 1.5,
+                                px: 2,
+                                py: 1.5,
                                 minHeight: TOUCH.rowMin,
                                 borderBottom:
                                     i === paged.visible.length - 1
                                         ? 'none'
-                                        : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        : `1px solid ${COLOR.border.base}`,
                                 cursor: 'pointer',
-                                '&:active': { background: ATLAS_PALETTE.cloud },
+                                '&:active': { background: COLOR.neutral.bg },
                             }}
                         >
                             <Box
@@ -100,14 +100,12 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     flexShrink: 0,
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 20, color: ATLAS_PALETTE.cerulean }}
-                                >
-                                    flag
-                                </Box>
+                                <SspartIcon
+                                    name='flag'
+                                    size={20}
+                                    style={{
+                                        color: COLOR.brand.fg
+                                    }} />
                             </Box>
                             <Box
                                 sx={{
@@ -115,27 +113,23 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     minWidth: 0,
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    gap: 1.5,
+                                    gap: 0.75,
                                 }}
                             >
                                 {/* Row 1: title (≤2 lines) + live-dot anchored top-right */}
-                                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                                    <Typography
+                                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+                                    <SspartText
+                                        weight={600}
                                         sx={{
                                             flex: 1,
                                             minWidth: 0,
-                                            fontSize: 14,
-                                            fontWeight: 600,
-                                            color: ATLAS_PALETTE.slate,
-                                            lineHeight: 1.35,
                                             display: '-webkit-box',
                                             WebkitLineClamp: 2,
                                             WebkitBoxOrient: 'vertical',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
+                                            overflow: 'hidden'
+                                        }}>
                                         {row.title}
-                                    </Typography>
+                                    </SspartText>
                                     {row.is_test && (
                                         <Box sx={{ pt: '3px' }}>
                                             <TestItemTag />
@@ -152,40 +146,40 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     sx={{
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: 1.25,
+                                        gap: 0.625,
                                         flexWrap: 'nowrap',
                                         minWidth: 0,
                                         overflow: 'hidden',
                                     }}
                                 >
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='brand'
+                                        weight={500}
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.brandBlue,
-                                            fontWeight: 500,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         {row.id}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.slate40,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     {assignee ? (
                                         <AgentChip agent={assignee} size="xs" showName={false} />
                                     ) : (
@@ -198,19 +192,19 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                             showName={false}
                                         />
                                     )}
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             lineHeight: 1,
-                                            color: ATLAS_PALETTE.slate40,
                                             flexShrink: 0,
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            height: 16,
-                                        }}
-                                    >
+                                            height: 16
+                                        }}>
                                         ·
-                                    </Typography>
+                                    </SspartText>
                                     <Box sx={{ minWidth: 0, overflow: 'hidden' }}>
                                         <StatusChip status={row.status} size="xs" />
                                     </Box>
@@ -226,7 +220,7 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     </Box>
                                 )}
                             </Box>
-                        </ButtonBase>
+                        </SspartPressable>
                     );
                 })}
             </Box>

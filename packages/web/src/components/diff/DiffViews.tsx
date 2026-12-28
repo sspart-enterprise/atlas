@@ -1,12 +1,13 @@
 import { useRef, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { CODE_COLOR } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { DiffLineText } from './DiffLineText.js';
 import { rowKey, type SplitViewRow, type UnifiedViewRow } from './diffRows.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, the two row renderers.
 //
@@ -41,7 +42,7 @@ const VIRTUALIZE_ABOVE_ROWS = 500;
 export const MAX_ROWS_PER_FILE = 20_000;
 
 const monoSx = {
-    fontFamily: TYPOGRAPHY.fontFamilyMono,
+    fontFamily: font.mono,
     fontSize: 12,
     lineHeight: `${LINE_H}px`,
 } as const;
@@ -50,17 +51,17 @@ const gutterSx = {
     width: GUTTER_W,
     flexShrink: 0,
     textAlign: 'right' as const,
-    pr: 1,
+    pr: 0.5,
     userSelect: 'none' as const,
-    bgcolor: ATLAS_PALETTE.diffGutterBg,
-    color: ATLAS_PALETTE.diffGutterFg,
+    bgcolor: CODE_COLOR.diffGutterBg,
+    color: CODE_COLOR.diffGutterFg,
 };
 
 function contentSx(wrap: boolean) {
     return {
         flex: 1,
         minWidth: 0,
-        px: 1,
+        px: 0.5,
         whiteSpace: wrap ? ('pre-wrap' as const) : ('pre' as const),
         wordBreak: wrap ? ('break-word' as const) : ('normal' as const),
         overflowWrap: wrap ? ('anywhere' as const) : ('normal' as const),
@@ -76,30 +77,30 @@ interface HunkRowProps {
 
 function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
     return (
-        <Stack
+        <SspartStack
             direction="row"
-            spacing={1}
+            spacing={0.5}
             onClick={canExpand ? onExpand : undefined}
             {...keyActivate(canExpand ? onExpand : undefined)}
             sx={{
                 alignItems: 'center',
                 ...monoSx,
                 minHeight: LINE_H,
-                px: 1,
-                bgcolor: ATLAS_PALETTE.diffHunkBg,
-                color: ATLAS_PALETTE.diffHunkFg,
+                px: 0.5,
+                bgcolor: CODE_COLOR.diffHunkBg,
+                color: CODE_COLOR.diffHunkFg,
                 cursor: canExpand ? 'pointer' : 'default',
             }}
         >
-            {/* Text glyph rather than a MUI icon — @mui/icons-material lands in
-                the shared mui-icons chunk, which the bundle gate counts as
-                INITIAL, and that budget has ~0.1 KB of slack. */}
-            <Typography component="span" sx={{ ...monoSx, color: 'inherit' }}>
+            <SspartText as='span' sx={{
+                ...monoSx,
+                color: 'inherit'
+            }}>
                 {skipped > 0
                     ? `${canExpand ? '⌄ ' : '⋯ '}${skipped} unchanged line${skipped === 1 ? '' : 's'}`
                     : label}
-            </Typography>
-        </Stack>
+            </SspartText>
+        </SspartStack>
     );
 }
 
@@ -219,9 +220,9 @@ export function UnifiedDiffView({
                             minHeight: LINE_H,
                             bgcolor:
                                 row.kind === 'add'
-                                    ? ATLAS_PALETTE.diffAddBg
+                                    ? CODE_COLOR.diffAddBg
                                     : row.kind === 'del'
-                                      ? ATLAS_PALETTE.diffDelBg
+                                      ? CODE_COLOR.diffDelBg
                                       : 'transparent',
                         }}
                     >
@@ -233,7 +234,7 @@ export function UnifiedDiffView({
                                 flexShrink: 0,
                                 textAlign: 'center',
                                 userSelect: 'none',
-                                color: ATLAS_PALETTE.diffGutterFg,
+                                color: CODE_COLOR.diffGutterFg,
                             }}
                         >
                             {row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '}
@@ -290,11 +291,11 @@ export function SplitDiffView({
                                 // flex basis and the columns stop lining up.
                                 flex: '1 1 0',
                                 minWidth: 0,
-                                borderRight: `1px solid ${ATLAS_PALETTE.slate08}`,
+                                borderRight: `1px solid ${COLOR.border.base}`,
                                 bgcolor: !row.left
-                                    ? ATLAS_PALETTE.diffFillerBg
+                                    ? CODE_COLOR.diffFillerBg
                                     : row.left.kind === 'del'
-                                      ? ATLAS_PALETTE.diffDelBg
+                                      ? CODE_COLOR.diffDelBg
                                       : 'transparent',
                             }}
                         >
@@ -319,9 +320,9 @@ export function SplitDiffView({
                                 flex: '1 1 0',
                                 minWidth: 0,
                                 bgcolor: !row.right
-                                    ? ATLAS_PALETTE.diffFillerBg
+                                    ? CODE_COLOR.diffFillerBg
                                     : row.right.kind === 'add'
-                                      ? ATLAS_PALETTE.diffAddBg
+                                      ? CODE_COLOR.diffAddBg
                                       : 'transparent',
                             }}
                         >

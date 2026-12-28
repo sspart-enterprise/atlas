@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { randomGreeting } from './greetingMessages.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface IGreetingBlockProps {
     ownerFirstName: string;
@@ -27,33 +27,25 @@ export function GreetingBlock({ ownerFirstName, awaitingCount }: IGreetingBlockP
 
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Typography
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                weight={600}
+                as='p'
                 sx={{
-                    fontSize: '0.6875rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: ATLAS_PALETTE.slate60,
-                    mb: 1,
-                }}
-            >
+                    mb: 0.5
+                }}>
                 {kicker}
-            </Typography>
-            <Typography
-                variant="h1"
-                sx={{
-                    fontSize: '2.25rem',
-                    fontWeight: 700,
-                    lineHeight: 1.2,
-                    letterSpacing: '-0.01em',
-                    color: ATLAS_PALETTE.slate,
-                }}
-            >
+            </SspartText>
+            <SspartText
+                variant='h3'
+                weight={700}
+                as='h1'>
                 {sentenceOne}{' '}
-                <Box component="span" sx={{ color: ATLAS_PALETTE.orange }}>
+                <Box component="span" sx={{ color: COLOR.warning.fg }}>
                     {sentenceTwo}
                 </Box>
-            </Typography>
+            </SspartText>
         </Box>
     );
 }

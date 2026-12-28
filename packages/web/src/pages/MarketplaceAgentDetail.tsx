@@ -2,45 +2,43 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Skeleton from '@mui/material/Skeleton';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { AddFromMarketplaceModal } from './marketplace/AddFromMarketplaceModal.js';
 import { CliUnavailableAlert } from '../components/CliUnavailableAlert.js';
 import { useMarketplaceAgentFull, useMarketplaceCatalog } from '../hooks/useMarketplace.js';
-import { iconOr } from '../theme/icons.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 const SECTION_LABEL_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: ATLAS_PALETTE.slate60,
-    mb: 2,
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 const KV_ROW_SX = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    py: 1,
+    py: 0.5,
     fontSize: 13,
 } as const;
 
 function KvRow({ k, v }: { k: string; v: string | number }) {
     return (
         <Box sx={KV_ROW_SX}>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>{k}</Typography>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate }}>{String(v)}</Typography>
+            <SspartText variant='caption' tone='secondary' as='p'>{k}</SspartText>
+            <SspartText variant='caption' as='p'>{String(v)}</SspartText>
         </Box>
     );
 }
@@ -112,21 +110,34 @@ export function MarketplaceAgentDetail() {
 
     if (full.isLoading || !id) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 4 }} />
-                <Skeleton variant="rectangular" height={300} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={48} />
+                </Box>
+                <SspartSkeleton variant='rect' height={300} />
             </Box>
         );
     }
     if (full.isError || !full.data) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ color: ATLAS_PALETTE.error }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <SspartText tone='error'>
                     Marketplace agent not found.
-                </Typography>
-                <Button onClick={() => navigate('/agents/marketplace')} sx={{ mt: 2 }}>
-                    Back to marketplace
-                </Button>
+                </SspartText>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        onClick={() => navigate('/agents/marketplace')}>
+                        Back to marketplace
+                    </SspartButton>
+                </Box>
             </Box>
         );
     }
@@ -136,9 +147,9 @@ export function MarketplaceAgentDetail() {
     const hasUpgrade = summaryRow?.upgrade_available ?? false;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
-                items={[{ label: 'Marketplace', to: '/agents/marketplace' }, { label: agent.name }]}
+                items={[{ label: 'Marketplace', href: '/agents/marketplace' }, { label: agent.name }]}
             />
 
             <Box
@@ -152,10 +163,10 @@ export function MarketplaceAgentDetail() {
                         xs: `"icon name" "buttons buttons"`,
                         sm: 'unset',
                     },
-                    columnGap: { xs: 2, sm: 4 },
-                    rowGap: { xs: 2.5, sm: 0 },
+                    columnGap: { xs: 1, sm: 2 },
+                    rowGap: { xs: 1.25, sm: 0 },
                     alignItems: 'flex-start',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
                 <Box
@@ -172,148 +183,121 @@ export function MarketplaceAgentDetail() {
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 32, fontVariationSettings: "'FILL' 1" }}
-                    >
-                        {iconOr(agent.glyph, 'smart_toy')}
-                    </Box>
+                    <SspartIcon name={iconFor(agent.glyph, 'bot')} size={32} />
                 </Box>
                 <Box sx={{ gridArea: { xs: 'name', sm: 'auto' }, minWidth: 0 }}>
-                    <Typography
-                        variant="h1"
-                        sx={{ ...PAGE_TITLE_SX, mb: 1, wordBreak: 'break-word' }}
-                    >
+                    <SspartText
+                        variant='h3'
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            mb: 0.5,
+                            wordBreak: 'break-word'
+                        }}>
                         {agent.name}
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Chip
-                            size="small"
-                            label={`v${agent.version}`}
-                            sx={{ fontFamily: '"JetBrains Mono", monospace' }}
-                        />
-                        <Chip size="small" label={agent.category} />
-                        <Chip size="small" label={agent.kind_slug} variant="outlined" />
-                        <Chip size="small" label={agent.cli} variant="outlined" />
-                        <Chip size="small" label={agent.model} variant="outlined" />
-                        <Chip size="small" label={`effort · ${agent.effort}`} variant="outlined" />
+                    </SspartText>
+                    <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <SspartBadge>{`v${agent.version}`}</SspartBadge>
+                        <SspartBadge>{agent.category}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.kind_slug}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.cli}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.model}</SspartBadge>
+                        <SspartBadge variant='outline'>{`effort · ${agent.effort}`}</SspartBadge>
                     </Box>
                 </Box>
                 <Box
                     sx={{
                         gridArea: { xs: 'buttons', sm: 'auto' },
                         display: 'flex',
-                        gap: 1.5,
+                        gap: 0.75,
                         flexWrap: 'wrap',
                         justifyContent: { xs: 'flex-end', sm: 'flex-start' },
                     }}
                 >
-                    <Button
-                        startIcon={<DownloadRounded sx={{ fontSize: 18 }} />}
-                        href={api.marketplace.exportZipUrl(agent.id)}
-                        sx={{ textTransform: 'none' }}
-                    >
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        icon='download'
+                        href={api.marketplace.exportZipUrl(agent.id)}>
                         Export
-                    </Button>
+                    </SspartButton>
                     {!isInstalled ? (
                         isAdmin && (
-                            <Button
-                                variant="contained"
-                                onClick={openAdd}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.green,
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.greenDark,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
+                            <SspartButton onClick={openAdd}>
                                 Add to my agents
-                            </Button>
+                            </SspartButton>
                         )
                     ) : hasUpgrade && isAdmin ? (
-                        <Button
-                            variant="contained"
-                            color="warning"
+                        <SspartButton
+                            tone='warning'
                             onClick={() =>
                                 navigate(`/agents/${summaryRow?.installed_agent_id ?? agent.id}`)
-                            }
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                            }>
                             Review upgrade
-                        </Button>
+                        </SspartButton>
                     ) : (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() =>
                                 navigate(`/agents/${summaryRow?.installed_agent_id ?? agent.id}`)
                             }
-                            sx={{ textTransform: 'none' }}
                         >
                             Open installed agent
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </Box>
 
-            <CliUnavailableAlert cli={agent.cli} beforeInstall={!isInstalled} sx={{ mb: 3 }} />
+            <CliUnavailableAlert cli={agent.cli} beforeInstall={!isInstalled} sx={{ mb: 1.5 }} />
 
             <Box
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' },
-                    gap: 4,
-                    mt: 5,
+                    gap: 2,
+                    mt: 2.5,
                 }}
             >
                 <Box>
                     {agent.summary && (
-                        <Box sx={{ mb: 4 }}>
-                            <Typography
+                        <Box sx={{ mb: 2 }}>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                weight={600}
+                                as='p'
                                 sx={{
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    letterSpacing: '0.08em',
-                                    textTransform: 'uppercase',
-                                    color: ATLAS_PALETTE.slate60,
-                                    mb: 1,
-                                }}
-                            >
+                                    mb: 0.5
+                                }}>
                                 Summary
-                            </Typography>
-                            <Typography sx={{ fontSize: 14, color: ATLAS_PALETTE.slate70 }}>
+                            </SspartText>
+                            <SspartText tone='secondary'>
                                 {agent.summary}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     )}
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1,
-                            }}
-                        >
+                                mb: 0.5
+                            }}>
                             Prompt
-                        </Typography>
+                        </SspartText>
                         {/* A scrolling region keyboard users can reach and scroll (WCAG 2.1.1). */}
                         <Box
                             tabIndex={0}
                             role="region"
                             aria-label="Prompt"
                             sx={{
-                                p: 3,
+                                p: 1.5,
                                 borderRadius: 1.5,
-                                border: `1px solid ${ATLAS_PALETTE.slate06}`,
-                                bgcolor: ATLAS_PALETTE.cloud,
+                                border: `1px solid ${COLOR.border.base}`,
+                                bgcolor: COLOR.neutral.bg,
                                 fontFamily: '"JetBrains Mono", monospace',
                                 fontSize: 12,
                                 lineHeight: 1.6,
@@ -333,14 +317,14 @@ export function MarketplaceAgentDetail() {
                         column on mobile. */}
                     <Box
                         sx={{
-                            mt: 5,
+                            mt: 2.5,
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                            gap: 4,
+                            gap: 2,
                         }}
                     >
                         <Box>
-                            <Typography sx={SECTION_LABEL_SX}>Runtime</Typography>
+                            <SspartText sx={SECTION_LABEL_SX}>Runtime</SspartText>
                             <KvRow k="status" v={agent.status} />
                             {agent.framework && <KvRow k="framework" v={agent.framework} />}
                             <KvRow k="role_id" v={agent.role_id ?? '—'} />
@@ -349,16 +333,16 @@ export function MarketplaceAgentDetail() {
                         </Box>
                         {Object.keys(agent.settings_json ?? {}).length > 0 && (
                             <Box>
-                                <Typography sx={SECTION_LABEL_SX}>Custom settings</Typography>
+                                <SspartText sx={SECTION_LABEL_SX}>Custom settings</SspartText>
                                 <Box
                                     tabIndex={0}
                                     role="region"
                                     aria-label="Custom settings"
                                     sx={{
-                                        p: 2.5,
+                                        p: 1.25,
                                         borderRadius: 1.5,
-                                        border: `1px solid ${ATLAS_PALETTE.slate06}`,
-                                        bgcolor: ATLAS_PALETTE.cloud,
+                                        border: `1px solid ${COLOR.border.base}`,
+                                        bgcolor: COLOR.neutral.bg,
                                         fontFamily: '"JetBrains Mono", monospace',
                                         fontSize: 12,
                                         lineHeight: 1.55,
@@ -375,29 +359,27 @@ export function MarketplaceAgentDetail() {
                 </Box>
                 <Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 2,
-                            }}
-                        >
+                                mb: 1
+                            }}>
                             Quality checklist
-                        </Typography>
+                        </SspartText>
                         {checklists.length === 0 ? (
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                            <SspartText variant='body3' tone='secondary'>
                                 None.
-                            </Typography>
+                            </SspartText>
                         ) : (
-                            <Box component="ol" sx={{ pl: 4, m: 0 }}>
+                            <Box component="ol" sx={{ pl: 2, m: 0 }}>
                                 {checklists.map((c, i) => (
                                     <Box
                                         component="li"
                                         key={i}
-                                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, mb: 1 }}
+                                        sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}
                                     >
                                         {c.label}
                                     </Box>

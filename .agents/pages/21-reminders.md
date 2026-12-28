@@ -1,6 +1,6 @@
 ﻿# Reminders
 
-**Route:** `/reminders` • **Component:** `packages/web/src/pages/Reminders.tsx` • **Sidenav:** under ALERTS & ADMIN.
+**Route:** `/reminders` • **Component:** `packages/web/src/pages/Reminders.tsx` • **Sidebar:** under ALERTS & ADMIN.
 
 ## Purpose
 One-page reminder list with create, edit, pause / resume, snooze, cancel and delete. Reminders fire as in-app notifications and (optionally) external notifications, on the same per-minute scheduler as agents. Daily, weekly and cron schedules run in your time zone (`preferences.timezone`, the browser zone Settings auto-saves; the subtitle names it, or "server time" when unset). Active list always; History behind a toggle.
@@ -8,7 +8,7 @@ One-page reminder list with create, edit, pause / resume, snooze, cancel and del
 ## States
 - Loading: skeleton rows (`aria-busy`) before the first list; a skeleton while history loads.
 - Error: `Alert` "Could not load reminders: <message>" (history: "Could not load history: …") — before 2026-10-16 a failed load showed the "No active reminders" hero.
-- Empty — Hero empty state (`HeroEmptyState`) "No active reminders" with "Use New reminder to add one yourself, or ask Claude to set one for you."
+- Empty — Hero empty state (`SspartEmptyState`) "No active reminders" with "Use New reminder to add one yourself, or ask Claude to set one for you."
 - Populated — active + paused reminders (`GET /api/reminders?status=active,paused`).
 - History toggle off by default. On: a "History" region (always, once on — "No finished reminders yet." under the section's description when empty) with cancelled + completed rows, most recently finished first, fetched only then (`?status=cancelled,completed&limit=50&offset=N`), with **Show more history** while a full page came back.
 
@@ -22,7 +22,7 @@ One-page reminder list with create, edit, pause / resume, snooze, cancel and del
 - Status chip: neutral fill + a coloured dot from `STATUS_PALETTE` (active = done green, paused = waiting amber, completed = ready blue, cancelled = draft grey) — works in both themes and meets AA.
 - Every absolute time on the page — the Time line tooltip, "Once on …", the fire log — is in **your zone** (`preferences.timezone`, `GET /api/me/preferences`), not the browser's (`formatAt`). Relative times tick every minute (`useNow`), and an open page refreshes when a reminder fires (`notification_created` invalidates `['reminders']`).
 - Time line (mono): active "Next in 3h"; paused "Paused · last fired 2h ago" / "Paused · never fired"; history "Completed 3d ago · fired 4×" / "Cancelled 2h ago · last fired 1d ago" (never a stale next-fire). Tooltip = absolute time.
-- **History section**: set off from the live list by a divider, with a "History" heading and the line "Cancelled and completed reminders. Open one to see when it fired." History rows sit on the page surface (`ATLAS_PALETTE.pageBg`) at full opacity. Tapping one (a button with `aria-expanded`) expands an inline **fire log**, lazy-loaded from `GET /api/reminders/:id/fires`: one entry per fire, separated by hairlines — the time on line 1, then **Push …** and **External …** status chips (sent green, failed red, held / sending amber, off grey) on line 2; a failed external send adds its reason in red, clamped to two lines — tap it (a button with `aria-expanded`) for the rest. Fires from before the log existed aren't listed.
+- **History section**: set off from the live list by a divider, with a "History" heading and the line "Cancelled and completed reminders. Open one to see when it fired." History rows sit on the page surface at full opacity. Tapping one (a button with `aria-expanded`) expands an inline **fire log**, lazy-loaded from `GET /api/reminders/:id/fires`: one entry per fire, separated by hairlines — the time on line 1, then **Push …** and **External …** status chips (sent green, failed red, held / sending amber, off grey) on line 2; a failed external send adds its reason in red, clamped to two lines — tap it (a button with `aria-expanded`) for the rest. Fires from before the log existed aren't listed.
 - **⋮ menu** (`Actions for <label>`), only the valid items: Edit (active/paused) · Pause (active) / Resume (paused) · Snooze 10 minutes / 1 hour / until tomorrow 9:00 (active, paused, completed — snoozing a completed one-shot revives it) · Cancel reminder (active/paused) · Delete (cancelled/completed).
 - "Tomorrow 9:00" is 9:00 in the Owner's zone (`pages/reminders/snooze.ts`).
 

@@ -14,7 +14,7 @@ import {
     useTransitionTask,
     useUpdateTask,
 } from './useTasks.js';
-import { useToast } from './useToast.js';
+import { getToasts } from '@sspart/ui/feedback-store';
 
 const ok = (body: JsonBodyType) => HttpResponse.json(body);
 
@@ -107,11 +107,11 @@ describe('useTransitionTask + useAssignTask', () => {
                       );
             }),
         );
-        const { result } = renderHook(() => ({ transition: useTransitionTask(), toast: useToast() }), { wrapper: makeWrapper() });
+        const { result } = renderHook(() => ({ transition: useTransitionTask() }), { wrapper: makeWrapper() });
         result.current.transition.mutate({ id: 'E1', status: 'done' });
-        await waitFor(() => expect(result.current.toast.toasts[0]?.action?.label).toBe('Close them too'));
-        expect(result.current.toast.toasts[0]?.message).toBe('1 sub-task is in review');
-        act(() => result.current.toast.toasts[0]?.action?.onClick());
+        await waitFor(() => expect(getToasts()[0]?.action?.label).toBe('Close them too'));
+        expect(getToasts()[0]?.title).toBe('1 sub-task is in review');
+        act(() => getToasts()[0]?.action?.onClick());
         await waitFor(() => expect(bodies).toEqual([{ status: 'done' }, { status: 'done', close_sub_tasks: true }]));
     });
 
@@ -145,14 +145,14 @@ describe('useTransitionTask + useAssignTask', () => {
             http.patch('http://localhost:3000/api/tasks/E1', () => HttpResponse.json({ error: 'Title too long' }, { status: 400 })),
         );
         const { result } = renderHook(
-            () => ({ transition: useTransitionTask(), assign: useAssignTask(), update: useUpdateTask(), toast: useToast() }),
+            () => ({ transition: useTransitionTask(), assign: useAssignTask(), update: useUpdateTask() }),
             { wrapper: makeWrapper() },
         );
         result.current.transition.mutate({ id: 'E1', status: 'ready' });
         result.current.assign.mutate({ id: 'E1', agentId: null });
         result.current.update.mutate({ id: 'E1', data: { title: 'x' } });
-        await waitFor(() => expect(result.current.toast.toasts).toHaveLength(3));
-        expect(result.current.toast.toasts.map((t) => [t.message, t.detail])).toEqual(
+        await waitFor(() => expect(getToasts()).toHaveLength(3));
+        expect(getToasts().map((t) => [t.title, t.message])).toEqual(
             expect.arrayContaining([
                 ["Couldn't move E1", lock.error],
                 ["Couldn't reassign E1", lock.error],
@@ -170,10 +170,10 @@ describe('useTransitionTask + useAssignTask', () => {
                 ),
             ),
         );
-        const { result } = renderHook(() => ({ transition: useTransitionTask(), toast: useToast() }), { wrapper: makeWrapper() });
+        const { result } = renderHook(() => ({ transition: useTransitionTask() }), { wrapper: makeWrapper() });
         result.current.transition.mutate({ id: 'E1', status: 'done' });
-        await waitFor(() => expect(result.current.toast.toasts).toHaveLength(1));
-        expect(result.current.toast.toasts[0]?.message).toBe('Cannot close — open children');
+        await waitFor(() => expect(getToasts()).toHaveLength(1));
+        expect(getToasts()[0]?.title).toBe('Cannot close — open children');
     });
 });
 

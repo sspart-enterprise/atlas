@@ -101,7 +101,7 @@ describe('TerminalFilters', () => {
     });
 
     it('renders with active status selected (exercises accent.fg icon color branch)', () => {
-        // When status === 'active', the icon uses accent.fg (ATLAS_PALETTE.white)
+        // When status === 'active', the icon uses accent.fg (white)
         renderFilters({ status: 'active' });
         expect(screen.getByText('Active')).toBeInTheDocument();
     });

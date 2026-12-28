@@ -157,7 +157,8 @@ describe('WorkflowRunsTab', () => {
 
     it('opens the run detail when the row is clicked', async () => {
         mount([makeRun({ id: 'run-a', item_id: 'ATL-9', item_title: 'Clickable row' })]);
-        await userEvent.click(await screen.findByText('Clickable row'));
+        expect(await screen.findByRole('link', { name: 'Clickable row' })).toHaveAttribute('href', `/workflows/${WF}/runs/run-a`);
+        await userEvent.click(screen.getByText('ATL-9'));
         expect(navigate).toHaveBeenCalledWith(`/workflows/${WF}/runs/run-a`);
     });
 

@@ -1,11 +1,9 @@
 import { Suspense, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
-import { RowActionMenu } from './RowActionMenu.js';
+import { SspartRowMenu } from '@sspart/ui/overlays';
+
 
 // The Task / Sub-task kebab. Its confirm modal loads when Delete is chosen,
 // keeping it off the detail pages' first visit.
@@ -45,32 +43,26 @@ export function IssueDeleteAction({
 
     return (
         <>
-            <RowActionMenu
-                ariaLabel={`${labels.singular} actions`}
+            <SspartRowMenu
+                label={`${labels.singular} actions`}
                 items={[
-                    onExport
-                        ? {
+                    ...(onExport ? [{
                               label: 'Export transcripts',
-                              icon: <DownloadRounded fontSize="small" />,
+                              icon: 'download' as const,
                               onClick: onExport,
-                          }
-                        : false,
-                    onClone
-                        ? {
+                    }] : []),
+                    ...(onClone ? [{
                               label: 'Clone item…',
-                              icon: <ContentCopyRounded fontSize="small" />,
+                              icon: 'copy' as const,
                               onClick: onClone,
-                          }
-                        : false,
-                    onDelete
-                        ? {
+                    }] : []),
+                    ...(onDelete ? [{
                               label: `Delete this ${labels.lower}…`,
-                              icon: <DeleteOutlineRounded fontSize="small" />,
+                              icon: 'trash' as const,
                               onClick: () => setOpen(true),
-                              danger: true,
-                              dividerAbove: Boolean(onClone || onExport),
-                          }
-                        : false,
+                              tone: 'error' as const,
+                              divider: Boolean(onClone || onExport),
+                    }] : []),
                 ]}
             />
             {open && (

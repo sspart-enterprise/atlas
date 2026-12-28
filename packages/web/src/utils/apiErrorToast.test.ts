@@ -36,15 +36,15 @@ describe('toastFromError', () => {
 
     it('a hint without command or link: the fix alone and no action', () => {
         const t = toastFromError(err({ hint: { ...HINT, command: null, link: null } }), vi.fn());
-        expect(t).toEqual({ message: HINT.message, detail: 'Start it.' });
+        expect(t).toEqual({ tone: 'error', message: HINT.message, detail: 'Start it.' });
     });
 
     it('an unhinted error gives the title and the error message', () => {
-        expect(toastFromError(new Error('boom'), vi.fn(), 'Could not start')).toEqual({ message: 'Could not start', detail: 'boom' });
-        expect(toastFromError(err(undefined), vi.fn())).toEqual({ message: 'Something went wrong', detail: 'No runner' });
+        expect(toastFromError(new Error('boom'), vi.fn(), 'Could not start')).toEqual({ tone: 'error', message: 'Could not start', detail: 'boom' });
+        expect(toastFromError(err(undefined), vi.fn())).toEqual({ tone: 'error', message: 'Something went wrong', detail: 'No runner' });
     });
 
     it('a non-Error value is stringified', () => {
-        expect(toastFromError('nope', vi.fn())).toEqual({ message: 'Something went wrong', detail: 'nope' });
+        expect(toastFromError('nope', vi.fn())).toEqual({ tone: 'error', message: 'Something went wrong', detail: 'nope' });
     });
 });

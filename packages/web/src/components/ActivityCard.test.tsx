@@ -331,12 +331,12 @@ describe('ConversationCard', () => {
     describe('owner-reply resume hint', () => {
         const coder = makeAgent({ id: 'agent-coder', name: 'Coder', status: 'active' });
         const run = (created_at: string, workflow_run_id: string | null) =>
-            ({
+            (({
                 id: `r-${created_at}`,
                 agent_id: 'agent-coder',
                 created_at,
-                workflow_run_id,
-            }) as IAgentRun;
+                workflow_run_id
+            }) as IAgentRun);
         const hint = /Replying continues the waiting workflow run/;
 
         function renderCard(overrides: Partial<Parameters<typeof ConversationCard>[0]> = {}) {

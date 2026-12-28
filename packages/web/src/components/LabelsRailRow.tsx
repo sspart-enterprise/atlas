@@ -1,17 +1,12 @@
 import { useMemo, useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import {
-    ATLAS_PALETTE,
-    LABEL_COLORS,
-    type LabelColorKey,
-    type LabelColorPair,
-} from '../theme/tokens.js';
-import { useThemeModeContext } from '../hooks/useThemeModeContext.js';
+import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { useSspartMode } from '@sspart/ui/theme';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { TagsInput } from './TagsInput.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     labels: string[];
@@ -61,7 +56,7 @@ function arraysEq(a: readonly string[], b: readonly string[]): boolean {
 }
 
 export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const labelColor = (l: string): LabelColorPair =>
         LABEL_COLORS[LABEL_KEYS[labelColorIndex(l)]!]![mode];
     const [editing, setEditing] = useState(false);
@@ -105,7 +100,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                     display: 'inline-flex',
                     alignItems: 'center',
                     height: 22,
-                    px: 1,
+                    px: 0.5,
                     borderRadius: '4px',
                     background: c.bg,
                     color: c.fg,
@@ -134,154 +129,48 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
     return (
         <Box
             sx={{
-                py: 1.5,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                py: 0.75,
+                borderTop: `1px solid ${COLOR.border.base}`,
                 '&:first-of-type': { borderTop: 0, pt: 0 },
                 // Always-column layout — the chip flow needs its own row
                 // so it can wrap cleanly at narrow rail widths instead of
                 // sharing a flex row with the "Labels" caption.
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 1,
+                gap: 0.5,
             }}
         >
-            <Typography
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    color: ATLAS_PALETTE.slate60,
                     flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    whiteSpace: 'nowrap'
+                }}>
                 Labels
-            </Typography>
+            </SspartText>
 
             {!onChange ? (
                 labels.length === 0 ? (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                    <SspartText variant='caption' tone='secondary' as='p'>—</SspartText>
                 ) : (
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25 }}>
                         {labels.map(chip)}
                     </Box>
                 )
             ) : editing ? (
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    size="small"
-                    open
+                <TagsInput
+                    aria-label="Labels"
                     autoFocus
+                    mono
                     value={displayValue}
-                    options={optionPool}
-                    onChange={(_e, next) => {
-                        // Staging only — never fires the parent mutation
-                        // until `flush()` runs on blur. This is what makes
-                        // chip add/remove feel instant.
-                        setStaged(clean(next as string[]));
-                    }}
-                    onBlur={() => {
-                        void flush();
-                    }}
-                    renderValue={(value, getItemProps) =>
-                        value.map((option, index) => {
-                            const c = labelColor(option);
-                            const { key, onDelete, ...tagProps } = getItemProps({ index });
-                            return (
-                                <Box
-                                    key={key}
-                                    {...tagProps}
-                                    sx={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 0.5,
-                                        height: 22,
-                                        px: 1,
-                                        m: 0.25,
-                                        background: c.bg,
-                                        color: c.fg,
-                                        border: `1px solid ${c.border}`,
-                                        borderRadius: '4px',
-                                        fontFamily: CHIP_FONT,
-                                        fontSize: 11,
-                                        lineHeight: 1,
-                                        cursor: 'default',
-                                    }}
-                                >
-                                    <span>{option}</span>
-                                    <Box
-                                        component="span"
-                                        onMouseDown={(e: React.MouseEvent) => {
-                                            // Prevent the input from losing
-                                            // focus before delete fires.
-                                            e.preventDefault();
-                                        }}
-                                        onClick={(e: React.MouseEvent<HTMLSpanElement>) => {
-                                            onDelete(e);
-                                        }}
-                                        sx={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            width: 14,
-                                            height: 14,
-                                            borderRadius: '50%',
-                                            cursor: 'pointer',
-                                            opacity: 0.6,
-                                            transition: 'opacity 120ms ease',
-                                            '&:hover': {
-                                                opacity: 1,
-                                                background: `${c.border}80`,
-                                            },
-                                        }}
-                                    >
-                                        <CloseRoundedIcon sx={{ fontSize: 10 }} />
-                                    </Box>
-                                </Box>
-                            );
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            autoFocus
-                            placeholder={labels.length === 0 ? 'Type a label…' : ''}
-                            variant="outlined"
-                            slotProps={{
-                                ...params.slotProps,
-
-                                input: {
-                                    ...params.slotProps.input,
-                                    sx: {
-                                        fontSize: 12,
-                                        fontFamily: CHIP_FONT,
-                                        py: '4px !important',
-                                        '& fieldset': {
-                                            borderColor: ATLAS_PALETTE.brandBlue,
-                                        },
-                                    },
-                                },
-
-                                htmlInput: {
-                                    ...params.slotProps.htmlInput,
-                                    'aria-label': 'Labels',
-                                },
-                            }}
-                        />
-                    )}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                mt: 0.5,
-                                boxShadow: '0 8px 24px rgba(15,23,42,.12)',
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                '& .MuiAutocomplete-option': {
-                                    fontSize: 12,
-                                    fontFamily: CHIP_FONT,
-                                    py: 0.75,
-                                },
-                            },
-                        },
-                    }}
+                    suggestions={optionPool}
+                    // Staged only: `flush` saves once, on blur.
+                    onChange={(next) => setStaged(clean(next))}
+                    onBlur={() => void flush()}
+                    placeholder={labels.length === 0 ? 'Type a label…' : ''}
+                    hint=""
                 />
             ) : labels.length === 0 ? (
                 <Box
@@ -301,25 +190,25 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         alignSelf: 'flex-start',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 0.5,
-                        px: 1.25,
-                        py: 0.5,
+                        gap: 0.25,
+                        px: 0.625,
+                        py: 0.25,
                         borderRadius: '999px',
-                        border: `1px dashed ${ATLAS_PALETTE.slate12}`,
-                        color: ATLAS_PALETTE.slate60,
+                        border: `1px dashed ${COLOR.border.base}`,
+                        color: COLOR.text.secondary,
                         fontFamily: CHIP_FONT,
                         fontSize: 11,
                         cursor: 'pointer',
                         transition:
                             'border-color 120ms ease, color 120ms ease, background 120ms ease',
                         '&:hover, &:focus-visible': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            color: ATLAS_PALETTE.brandBlue,
-                            background: ATLAS_PALETTE.cloud,
+                            borderColor: COLOR.brand.mark,
+                            color: COLOR.brand.fg,
+                            background: COLOR.neutral.bg,
                         },
                     }}
                 >
-                    <AddRoundedIcon sx={{ fontSize: 13 }} />
+                    <SspartIcon name='plus' size={13} />
                     Add labels
                 </Box>
             ) : (
@@ -339,15 +228,15 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         // without shifting layout.
                         display: 'flex',
                         flexWrap: 'wrap',
-                        gap: 0.5,
-                        mx: -0.5,
-                        px: 0.5,
-                        py: 0.25,
+                        gap: 0.25,
+                        mx: -0.25,
+                        px: 0.25,
+                        py: 0.125,
                         borderRadius: '6px',
                         cursor: 'pointer',
                         transition: 'background 120ms ease',
                         '&:hover, &:focus-visible': {
-                            background: ATLAS_PALETTE.cloud,
+                            background: COLOR.neutral.bg,
                         },
                     }}
                 >
@@ -360,16 +249,16 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                             width: 22,
                             height: 22,
                             borderRadius: '4px',
-                            border: `1px dashed ${ATLAS_PALETTE.slate12}`,
-                            color: ATLAS_PALETTE.slate40,
+                            border: `1px dashed ${COLOR.border.base}`,
+                            color: COLOR.text.secondary,
                             transition: 'border-color 120ms ease, color 120ms ease',
                             '.MuiBox-root:hover > &': {
-                                borderColor: ATLAS_PALETTE.brandBlue,
-                                color: ATLAS_PALETTE.brandBlue,
+                                borderColor: COLOR.brand.mark,
+                                color: COLOR.brand.fg,
                             },
                         }}
                     >
-                        <AddRoundedIcon sx={{ fontSize: 12 }} />
+                        <SspartIcon name='plus' size={12} />
                     </Box>
                 </Box>
             )}

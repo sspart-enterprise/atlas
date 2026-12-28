@@ -1823,7 +1823,7 @@ describe('AgentRunDetail page', () => {
     // ── agent?.accent_color ?? cerulean — when accent_color is null ───────────
 
     it('live dot accent falls back to cerulean when agent has no accent_color', async () => {
-        // accent_color = null → agent?.accent_color ?? ATLAS_PALETTE.cerulean uses fallback
+        // accent_color = null → agent?.accent_color ?? cerulean uses fallback
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/agents/agent-coder`, () =>

@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { ICliModel, AgentCli } from '@atlas/shared';
 import { useCreateCliModel, useUpdateCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartTextField } from '@sspart/ui/inputs';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartText } from '@sspart/ui/layout';
 
 // Example of each CLI's naming convention — Claude uses hyphens, Copilot dots,
 // Ollama `name:tag`. The placeholder is the only hint the Owner gets about the
@@ -89,108 +87,61 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
     }
 
     return (
-        <Dialog
-            aria-labelledby="model-edit-title"
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{
-                paper: { sx: { borderRadius: '14px', m: 2 } },
-            }}
-        >
-            <Box sx={{ p: 5 }}>
-                <Typography
-                    id="model-edit-title"
-                    sx={{
-                        fontSize: 18,
-                        fontWeight: 700,
-                        color: ATLAS_PALETTE.slate,
-                        mb: 1,
-                    }}
-                >
-                    {isEdit ? 'Edit model' : 'Add model'}
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 4 }}>
-                    {cliLabel}
-                </Typography>
-
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    <Box>
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                mb: 1,
-                            }}
-                        >
-                            Model name
-                        </Typography>
-                        <TextField
-                            fullWidth
-                            size="small"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            disabled={isEdit}
-                            placeholder={MODEL_NAME_PLACEHOLDER[cli]}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Model name',
-                                    style: { fontFamily: MONO },
-                                },
-                            }}
-                            helperText={
-                                isEdit
-                                    ? 'Model name is locked. Remove and add again to rename.'
-                                    : undefined
-                            }
-                        />
-                    </Box>
-                    <Box>
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                mb: 1,
-                            }}
-                        >
-                            Note
-                        </Typography>
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Note' } }}
-                            fullWidth
-                            size="small"
-                            value={note}
-                            onChange={(e) => setNote(e.target.value)}
-                            placeholder="Optional — e.g. 'Best for plans'"
-                            multiline
-                            minRows={2}
-                            maxRows={4}
-                        />
-                    </Box>
+            title={isEdit ? 'Edit model' : 'Add model'}
+            description={cliLabel}
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={submit}
+                    disabled={pending || (!isEdit && !name.trim())}>
+                    {pending ? 'Saving…' : isEdit ? 'Save' : 'Add model'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <Box>
+                    <SspartText
+                        variant='body3'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
+                        Model name
+                    </SspartText>
+                    <SspartTextField
+                        value={name}
+                        disabled={isEdit}
+                        placeholder={MODEL_NAME_PLACEHOLDER[cli]}
+                        hint={isEdit
+                            ? 'Model name is locked. Remove and add again to rename.'
+                            : undefined}
+                        onChange={setName}
+                        aria-label='Model name'
+                        mono />
                 </Box>
-
-                <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', mt: 5 }}>
-                    <Button
-                        onClick={onClose}
-                        disabled={pending}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="success"
-                        onClick={submit}
-                        disabled={pending || (!isEdit && !name.trim())}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
-                        {pending ? 'Saving…' : isEdit ? 'Save' : 'Add model'}
-                    </Button>
+                <Box>
+                    <SspartText
+                        variant='body3'
+                        weight={600}
+                        sx={{
+                            mb: 0.5
+                        }}>
+                        Note
+                    </SspartText>
+                    <SspartTextField
+                        value={note}
+                        placeholder="Optional — e.g. 'Best for plans'"
+                        multiline
+                        minRows={2}
+                        maxRows={4}
+                        onChange={setNote}
+                        aria-label='Note' />
                 </Box>
             </Box>
-        </Dialog>
+        </SspartDialog>
     );
 }

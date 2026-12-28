@@ -1,20 +1,19 @@
 import { useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import type { IOrgSettings } from '@atlas/shared';
 import type { UpdateOrgSettingsInput } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateOrgSettings } from '../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
@@ -34,46 +33,41 @@ function OrgForm({ org }: { org: IOrgSettings }) {
     const dirty = Object.keys(patch).length > 0;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(patch);
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Organisation name"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                slotProps={{ htmlInput: { maxLength: 200 } }}
-                helperText="Shown on the sign-in page and in Preferences."
-            />
-            <Autocomplete
+                hint="Shown on the sign-in page and in Preferences."
+                onChange={setName}
+                maxLength={200} />
+            <SspartAutocomplete
+                label="Scheduling timezone"
+                hint="Scheduled workflows fire on this clock. Changing it re-times every schedule."
                 options={zones}
                 value={timezone}
-                onChange={(_e, v) => setTimezone(v)}
-                disableClearable
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Scheduling timezone"
-                        helperText="Scheduled workflows fire on this clock. Changing it re-times every schedule."
-                    />
-                )}
+                onChange={(v) => v && setTimezone(v)}
+                getLabel={(z) => z}
+                clearable={false}
             />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            {save.isSuccess && !dirty && <Alert severity="success">Org settings saved.</Alert>}
-            <Button
-                type="submit"
-                variant="contained"
-                sx={{ alignSelf: 'flex-start' }}
-                disabled={!dirty || !name.trim() || save.isPending}
-            >
-                Save
-            </Button>
-        </Stack>
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+            {save.isSuccess && !dirty && <SspartAlert tone="success">Org settings saved.</SspartAlert>}
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!dirty || !name.trim() || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
+        </SspartStack>
     );
 }
 
@@ -85,15 +79,15 @@ export function AdminOrg() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="enterprise"
                 title="Org settings"
                 subtitle="Organisation-wide values. Changes are audited."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

@@ -1,62 +1,25 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
 import type { AnalyticsWindow, IAnalyticsDelivery, IssuePriority } from '@atlas/shared';
 import { getStatusLabel } from '@atlas/shared';
 import { useAnalyticsDelivery } from '../../hooks/useAnalytics.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatSpan } from '../../utils/time.js';
-import {
-    AXIS_TICK,
-    BarList,
-    bucketLabel,
-    Card,
-    CardGrid,
-    CHART_COLORS,
-    ChartEmpty,
-    ChartTitle,
-    FORMAT,
-    formatRate,
-    trendFor,
-    StatTile,
-    TableScroll,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    hourTick,
-    hoursTooltip,
-    stopRowClick,
-} from './_chrome.js';
+import { BarList, bucketLabel, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { BucketBars, useSeriesColors, wholeTick } from './_charts.js';
+import { RowLink } from '../../components/RouterLink.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
 
-const HEAD_SX = {
-    fontSize: 11.5,
-    fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    whiteSpace: 'nowrap' as const,
-};
-const NUM_SX = { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
+const hours = (v: number) => `${v}h`;
+
+const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
 function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }) {
     const u = d.period.bucket;
@@ -124,10 +87,10 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
                 />
             </TileGrid>
 
-            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gap: { xs: 1.5, md: 2 } }}>
-                <Typography id="delivery-flow-quality" component="h3" sx={{ fontSize: 14, fontWeight: 700, color: ATLAS_PALETTE.slate }}>
+            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 0.75, md: 1 } }}>
+                <SspartText weight={700} as='h3' id="delivery-flow-quality">
                     Flow and quality
-                </Typography>
+                </SspartText>
                 <TileGrid cols={5}>
                     <StatTile
                         label="Flow efficiency"
@@ -172,8 +135,9 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
 
 export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const { data: d, error } = useAnalyticsDelivery(window);
+    const colors = useSeriesColors();
     const navigate = useNavigate();
-    if (error) return <Alert severity="error">Could not load delivery analytics: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load delivery analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!d) return <TabSkeleton />;
 
     const unit = d.period.bucket;
@@ -188,73 +152,68 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const sourceTotal = d.source_mix.jira + d.source_mix.native;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <Tiles d={d} window={window} />
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title={`Throughput per ${unit}`}
                         sub="Items whose first move into Done falls in each bucket, stacked by kind."
                     />
                     {anyShipped ? (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <BarChart data={tp} margin={{ top: 4, right: 16, left: -18, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
-                                <Tooltip {...TOOLTIP_STYLE} />
-                                <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="tasks" name="Tasks" stackId="k" fill={CHART_COLORS.task} stroke={ATLAS_PALETTE.white} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="sub_tasks" name="Sub-tasks" stackId="k" fill={CHART_COLORS.subTask} stroke={ATLAS_PALETTE.white} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label={`Throughput per ${unit}`}
+                            rows={tp}
+                            series={[
+                                { key: 'tasks', name: 'Tasks', color: 'task' },
+                                { key: 'sub_tasks', name: 'Sub-tasks', color: 'subTask' },
+                            ]}
+                            format={wholeTick}
+                        />
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="A Task counts here the first time it moves into Done." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time trend"
                         sub={`Median hours from first In progress to Done for the Tasks shipped in each ${unit}. Gaps are ${unit}s with nothing shipped.`}
                     />
                     {d.cycle_time.count > 0 ? (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <LineChart data={tp} margin={{ top: 8, right: 20, left: -10, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={hourTick} />
-                                <Tooltip {...TOOLTIP_STYLE} cursor={{ stroke: CHART_COLORS.rail }} formatter={hoursTooltip} />
-                                <Line type="linear" dataKey="cycle_h" name="Median cycle time" stroke={CHART_COLORS.task} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: ATLAS_PALETTE.white, fill: CHART_COLORS.task }} activeDot={{ r: 6, strokeWidth: 2, stroke: ATLAS_PALETTE.white, fill: CHART_COLORS.task }} connectNulls={false} />
-                            </LineChart>
-                        </ResponsiveContainer>
+                        <SspartChart
+                            kind="line"
+                            label={`Median cycle time per ${unit}`}
+                            labels={tp.map((b) => b.label)}
+                            series={[{ label: 'Median cycle time', data: tp.map((b) => b.cycle_h), color: colors.task }]}
+                            format={hours}
+                            tooltipLines={(i) => `Median cycle time: ${formatSpan((tp[i]?.cycle_h ?? 0) * 3600)}`}
+                            height={240}
+                        />
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="A cycle time needs a Task that moved into In progress and then into Done in this window." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time distribution"
                         sub="How many shipped Tasks took each span from first In progress to Done. A long right tail is where the slow work hides."
                     />
                     {d.cycle_time.count > 0 ? (
-                        <ResponsiveContainer width="100%" height={220}>
-                            <BarChart data={d.cycle_histogram} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} interval={0} />
-                                <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
-                                <Tooltip {...TOOLTIP_STYLE} />
-                                <Bar dataKey="count" name="Tasks" fill={CHART_COLORS.task} radius={[4, 4, 0, 0]} maxBarSize={36} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label="Tasks by cycle time"
+                            rows={d.cycle_histogram}
+                            series={[{ key: 'count', name: 'Tasks', color: 'task' }]}
+                            format={wholeTick}
+                        />
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="Ship a Task through In progress and its cycle time lands here." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Where shipped work waited"
                         sub="Average time a shipped Task spent in each status before Done, averaged over every shipped Task, so the rows add up to the mean lead time."
@@ -276,9 +235,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="Time in status is measured over the Tasks shipped in the window." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time by priority"
                         sub="Median cycle time of the Tasks shipped at each priority. If urgent work is not faster, priority is not steering the queue."
@@ -298,9 +257,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="Cycle time by priority appears once Tasks ship through In progress." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Where shipped Tasks came from" sub="Shipped Tasks with a linked Jira issue vs Tasks created in Atlas." />
                     {sourceTotal > 0 ? (
                         <BarList
@@ -314,16 +273,16 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="The source split counts shipped Tasks." />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Oldest work in progress"
                     sub={`Tasks open now, oldest first, aged from their first In progress. Past ${formatSpan(d.wip.aging_after_s)} counts as aging.`}
                 />
                 {d.wip.oldest.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No Tasks are in progress, waiting or in review right now.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No Tasks are in progress, waiting or in review right now.</SspartText>
                 ) : (
                     <Box component="ul" aria-label="Oldest work in progress" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {d.wip.oldest.map((w) => {
@@ -335,66 +294,76 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                                     sx={{
                                         display: 'grid',
                                         gridTemplateColumns: { xs: '1fr auto', sm: '88px 1fr auto auto' },
-                                        gap: { xs: 0.5, sm: 2 },
+                                        gap: { xs: 0.25, sm: 1 },
                                         alignItems: 'baseline',
-                                        py: 1.25,
-                                        borderTop: `1px solid ${ATLAS_PALETTE.slate08}`,
+                                        py: 0.625,
+                                        borderTop: `1px solid ${COLOR.border.base}`,
                                         '&:first-of-type': { borderTop: 'none' },
                                     }}
                                 >
-                                    <Box component={RouterLink} to={itemPath('task', w.id)} sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12.5, color: ATLAS_PALETTE.brandBlue, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                                    <Box component={RouterLink} to={itemPath('task', w.id)} sx={{ fontFamily: font.mono, fontSize: 12.5, color: COLOR.brand.fg, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                                         {w.id}
                                     </Box>
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, gridColumn: { xs: '1 / -1', sm: 'auto' }, gridRow: { xs: 2, sm: 'auto' }, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <SspartText
+                                        variant='body3'
+                                        truncate
+                                        sx={{
+                                            gridColumn: { xs: '1 / -1', sm: 'auto' },
+                                            gridRow: { xs: 2, sm: 'auto' },
+                                            minWidth: 0
+                                        }}>
                                         {w.title}
-                                    </Typography>
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, display: { xs: 'none', sm: 'block' } }}>
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption'
+                                        tone='secondary'
+                                        as='p'
+                                        sx={{
+                                            display: { xs: 'none', sm: 'block' }
+                                        }}>
                                         {getStatusLabel(w.status)}
-                                    </Typography>
-                                    <Typography sx={{ ...NUM_SX, color: aging ? ATLAS_PALETTE.warnFg : ATLAS_PALETTE.slate80, fontWeight: aging ? 600 : 400 }}>
+                                    </SspartText>
+                                    <SspartText
+                                        tone={aging ? 'warning' : 'secondary'}
+                                        weight={aging ? 600 : 400}
+                                        sx={{
+                                            ...NUM_SX
+                                        }}>
                                         {formatSpan(w.age_s)}
                                         {aging ? ' · aging' : ''}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
                             );
                         })}
                     </Box>
                 )}
-            </Card>
+            </SspartCard>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle title="By project" sub="Tasks shipped in this window per project, with their median cycle and lead time. Open a project for its cost breakdown." />
                 {d.by_project.length === 0 ? (
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>No project shipped a Task in this window.</Typography>
+                    <SspartText variant='body3' tone='secondary'>No project shipped a Task in this window.</SspartText>
                 ) : (
-                    <TableScroll label="Delivery by project">
-                        <Table size="small" aria-label="Delivery by project" sx={{ minWidth: 420 }}>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell sx={HEAD_SX}>Project</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Shipped</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Cycle p50</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Lead p50</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {d.by_project.map((p) => (
-                                    <TableRow key={p.project_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/analytics/project/${p.project_id}`)}>
-                                        <TableCell>
-                                            <Box component={RouterLink} to={`/analytics/project/${p.project_id}`} onClick={stopRowClick} sx={{ color: ATLAS_PALETTE.slate, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                                                {p.project_name}
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{p.shipped}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(p.cycle_p50_s)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(p.lead_p50_s)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableScroll>
+                    <SspartSimpleTable
+                        label="Delivery by project"
+                        minWidth={420}
+                        rows={d.by_project}
+                        getRowId={(p) => p.project_id}
+                        onRowClick={(p) => navigate(`/analytics/project/${p.project_id}`)}
+                        columns={[
+                            {
+                                field: 'project_name',
+                                header: 'Project',
+                                nowrap: true,
+                                render: (p) => <RowLink href={`/analytics/project/${p.project_id}`}>{p.project_name}</RowLink>,
+                            },
+                            { field: 'shipped', header: 'Shipped', type: 'number' },
+                            { field: 'cycle_p50_s', header: 'Cycle p50', align: 'right', render: (p) => formatSpan(p.cycle_p50_s) },
+                            { field: 'lead_p50_s', header: 'Lead p50', align: 'right', render: (p) => formatSpan(p.lead_p50_s) },
+                        ]}
+                    />
                 )}
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

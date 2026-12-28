@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ITeamDetail } from '@atlas/shared';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
 import { AdminTeams } from './AdminTeams.js';
 
@@ -158,7 +158,7 @@ describe('AdminTeams', () => {
         await userEvent.click(await screen.findByRole('option', { name: 'Admin' }));
         await waitFor(() => expect(puts[1]).toEqual({ url: '/api/admin/teams/t1/members/u-bob', body: { role: 'admin' } }));
 
-        await userEvent.click(within(card).getByRole('button', { name: 'Remove' }));
+        await rowAction(within(card).getAllByRole('row')[1]!, 'Remove');
         await waitFor(() => expect(removed).toBe('u-bob'));
     });
 

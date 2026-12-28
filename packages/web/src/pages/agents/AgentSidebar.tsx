@@ -1,12 +1,13 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { InfoPanel, InfoRow } from '../../components/InfoPanel.js';
 import type { AgentRuntimeStats } from './agentViewModel.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -31,89 +32,74 @@ export const AgentSidebar = memo(function AgentSidebar({
                     height: 12,
                     borderRadius: '3px',
                     background: agent.accent_color,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                 }}
             />
-            <Typography
-                className="accent-edit-affordance"
+            <SspartText
+                variant='caption'
+                weight={500}
+                mono
+                as='p'
                 sx={{
-                    fontSize: 12,
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                    fontWeight: 500,
-                    color: ATLAS_PALETTE.slate,
-                    transition: 'color 120ms ease',
+                    transition: 'color 120ms ease'
                 }}
-            >
+                className="accent-edit-affordance">
                 {agent.accent_color.toUpperCase()}
-            </Typography>
+            </SspartText>
         </>
     );
     return (
         <Box>
-            <InfoPanel label="Identity" mb={2.5}>
+            <InfoPanel label="Identity" mb={1.25}>
                 <InfoRow label="Role">
                     <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
-                        <Typography
-                            title={agent.name}
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
+                        <SspartText variant='caption' weight={600} truncate as='p' title={agent.name}>
                             {agent.name}
-                        </Typography>
+                        </SspartText>
                         {agent.designation && (
-                            <Typography
-                                title={agent.designation}
-                                sx={{
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}
-                            >
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                truncate
+                                as='p'
+                                title={agent.designation}>
                                 {agent.designation}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                 </InfoRow>
                 <InfoRow label="Color">
                     {onEditColor ? (
-                        <ButtonBase
+                        <SspartPressable
                             onClick={onEditColor}
                             aria-label="Edit accent color"
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 0.75,
+                                gap: 0.375,
                                 '&:hover .accent-edit-affordance': {
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                 },
                             }}
                         >
                             {swatch}
-                        </ButtonBase>
+                        </SspartPressable>
                     ) : (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {swatch}
                         </Box>
                     )}
                 </InfoRow>
                 {onReplaceGlyph && (
                     <InfoRow label="Glyph">
-                        <ButtonBase
+                        <SspartPressable
                             onClick={onReplaceGlyph}
                             aria-label="Replace glyph"
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 0.5,
-                                color: ATLAS_PALETTE.brandBlue,
+                                gap: 0.25,
+                                color: COLOR.brand.fg,
                                 cursor: 'pointer',
                                 fontFamily: 'inherit',
                                 fontSize: 12,
@@ -123,18 +109,11 @@ export const AgentSidebar = memo(function AgentSidebar({
                                 },
                             }}
                         >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 14 }}
-                            >
-                                change_circle
-                            </Box>
+                            <SspartIcon name='refresh' size={14} />
                             <Box component="span" className="icon-link-text">
                                 Replace…
                             </Box>
-                        </ButtonBase>
+                        </SspartPressable>
                     </InfoRow>
                 )}
             </InfoPanel>
@@ -143,68 +122,36 @@ export const AgentSidebar = memo(function AgentSidebar({
                 label={`Telemetry · ${new Date().toLocaleString('default', { month: 'short' })}`}
             >
                 <InfoRow label="Total runs">
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
-                        }}
-                    >
+                    <SspartText variant='caption' weight={500} mono as='p'>
                         {stats.totalRunsThisMonth}
-                    </Typography>
+                    </SspartText>
                 </InfoRow>
                 {stats.totalCostThisMonthUsd != null && (
                     <InfoRow label="AI Cost">
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                            }}
-                        >
+                        <SspartText variant='caption' weight={500} mono as='p'>
                             {formatCostUsd(stats.totalCostThisMonthUsd)}
-                        </Typography>
+                        </SspartText>
                     </InfoRow>
                 )}
                 {stats.totalInputTokens != null && (
                     <InfoRow label="Input tok.">
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
-                            }}
-                        >
+                        <SspartText variant='caption' mono as='p'>
                             {formatTokenCount(stats.totalInputTokens)}
-                        </Typography>
+                        </SspartText>
                     </InfoRow>
                 )}
                 {stats.totalOutputTokens != null && (
                     <InfoRow label="Output tok.">
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
-                            }}
-                        >
+                        <SspartText variant='caption' mono as='p'>
                             {formatTokenCount(stats.totalOutputTokens)}
-                        </Typography>
+                        </SspartText>
                     </InfoRow>
                 )}
                 {stats.totalCacheReadTokens != null && (
                     <InfoRow label="Cached tok.">
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate,
-                            }}
-                        >
+                        <SspartText variant='caption' mono as='p'>
                             {formatTokenCount(stats.totalCacheReadTokens)}
-                        </Typography>
+                        </SspartText>
                     </InfoRow>
                 )}
             </InfoPanel>

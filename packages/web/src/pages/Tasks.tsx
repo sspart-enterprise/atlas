@@ -1,11 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import Skeleton from '@mui/material/Skeleton';
 import { useToast } from '../hooks/useToast.js';
 import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
 import {
@@ -24,14 +20,20 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useProjectRoles } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import type { IssueStatus, ITaskListItem, IWorkflow } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -39,12 +41,18 @@ const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'),
 // recently done (`DONE_LIST_CAP` in the API), never load here.
 function OlderDoneHint() {
     return (
-        <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, textAlign: 'center', mt: 2 }}>
-            Older done Tasks are in{' '}
-            <Link component={RouterLink} to="/search" underline="always">
+        <SspartText
+            variant='caption2'
+            tone='secondary'
+            align='center'
+            as='p'
+            sx={{
+                mt: 1
+            }}>Older done Tasks are in{' '}
+            <TextLink to="/search" underline="always">
                 Search
-            </Link>
-        </Typography>
+            </TextLink>
+        </SspartText>
     );
 }
 
@@ -80,25 +88,23 @@ function BulkBar({
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
+                gap: 1.5,
                 flexWrap: 'wrap',
-                mb: 3,
-                px: 4,
-                py: 2,
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mb: 1.5,
+                px: 2,
+                py: 1,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
             }}
         >
-            <Typography
-                sx={{ fontSize: 13, fontFamily: '"JetBrains Mono", monospace', fontWeight: 600 }}
-            >
+            <SspartText variant='body3' weight={600} mono>
                 {selected} selected
-            </Typography>
+            </SspartText>
             {projectId === null ? (
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='body3' tone='secondary'>
                     Select Tasks from one project to queue them together.
-                </Typography>
+                </SspartText>
             ) : (
                 <>
                     <Box
@@ -110,11 +116,11 @@ function BulkBar({
                         }
                         sx={{
                             height: 32,
-                            px: 1.5,
+                            px: 0.75,
                             borderRadius: '8px',
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                            background: ATLAS_PALETTE.white,
-                            color: ATLAS_PALETTE.slate,
+                            border: `1px solid ${COLOR.border.base}`,
+                            background: COLOR.bg.elevated,
+                            color: COLOR.text.primary,
                             fontSize: 13,
                             fontFamily: 'inherit',
                         }}
@@ -126,19 +132,17 @@ function BulkBar({
                             </option>
                         ))}
                     </Box>
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         size="small"
                         disabled={!workflowId || pending}
-                        onClick={() => onQueue(workflowId)}
-                    >
+                        onClick={() => onQueue(workflowId)}>
                         Queue
-                    </Button>
+                    </SspartButton>
                 </>
             )}
-            <Button size="small" onClick={onClear}>
+            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onClear}>
                 Clear
-            </Button>
+            </SspartButton>
         </Box>
     );
 }
@@ -215,12 +219,12 @@ export function Tasks() {
                 setSelectedIds(new Set(res.failed.map((f) => f.id)));
             }
         } catch (err) {
-            toast.show({ message: err instanceof Error ? err.message : 'Could not queue Tasks' });
+            toast.show({ tone: 'error', message: err instanceof Error ? err.message : 'Could not queue Tasks' });
         }
     }
 
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
     const filtered = useMemo(() => {
         return scopedTasks.filter((e) => {
@@ -276,7 +280,7 @@ export function Tasks() {
     const readyCount = filtered.filter((t) => t.status === 'ready').length;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="flag"
                 title="Tasks"
@@ -292,23 +296,12 @@ export function Tasks() {
                         {/* Phones: no Kanban, and the FAB creates. */}
                         {!isMobile && <ViewModeToggle value={viewMode} onChange={setViewMode} />}
                         {!isMobile && canCreate && (
-                            <Button
-                                variant="contained"
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        add
-                                    </Box>
-                                }
+                            <SspartButton
+                                icon='plus'
                                 onClick={() => navigate('/tasks/new')}
-                                disabled={projects.length === 0}
-                            >
+                                disabled={projects.length === 0}>
                                 New task
-                            </Button>
+                            </SspartButton>
                         )}
                     </>
                 }
@@ -332,14 +325,9 @@ export function Tasks() {
             />
 
             {isLoading ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {[1, 2, 3, 4, 5].map((i) => (
-                        <Skeleton
-                            key={i}
-                            variant="rectangular"
-                            height={60}
-                            sx={{ borderRadius: '8px' }}
-                        />
+                        <SspartSkeleton key={i} variant='rect' height={60} />
                     ))}
                 </Box>
             ) : projectsError || (tasksError && scopedTasks.length === 0) ? (
@@ -350,22 +338,24 @@ export function Tasks() {
                     onRetry={() => void (projectsError ? refetchProjects() : refetchTasks())}
                 />
             ) : projects.length === 0 ? (
-                <EmptyState
-                    icon="flag"
-                    title="No projects yet"
-                    description="Tasks belong to a project. Admins add projects; members join one."
-                    actions={
-                        currentUser?.org_role === 'admin' ? (
-                            <Button variant="contained" onClick={() => setNewProjectOpen(true)}>
-                                New project
-                            </Button>
-                        ) : (
-                            <Button variant="outlined" onClick={() => navigate('/projects')}>
-                                Projects
-                            </Button>
-                        )
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flag'
+                        title="No projects yet"
+                        description="Tasks belong to a project. Admins add projects; members join one."
+                        action={
+                            currentUser?.org_role === 'admin' ? (
+                                <SspartButton onClick={() => setNewProjectOpen(true)}>
+                                    New project
+                                </SspartButton>
+                            ) : (
+                                <SspartButton tone='neutral' variant='outline' onClick={() => navigate('/projects')}>
+                                    Projects
+                                </SspartButton>
+                            )
+                        } />
+                </SspartCard>
             ) : viewMode === 'kanban' && !isMobile ? (
                 <WorkItemKanban
                     items={

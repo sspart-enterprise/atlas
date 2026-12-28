@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 type SemanticColor = 'success' | 'warning' | 'error' | 'info';
 
 interface Props {
     size?: number | undefined;
     label?: string | undefined;
-    /** Semantic color slot; resolved against `ATLAS_PALETTE`. Default success. */
+    /** Semantic color slot. Default success. */
     color?: SemanticColor | undefined;
     /** Override with a literal hex when the semantic slots don't fit. */
     hex?: string | undefined;
@@ -16,10 +16,10 @@ interface Props {
 }
 
 const SEMANTIC_COLORS: Record<SemanticColor, string> = {
-    success: ATLAS_PALETTE.success,
-    warning: ATLAS_PALETTE.warning,
-    error: ATLAS_PALETTE.error,
-    info: ATLAS_PALETTE.slate,
+    success: COLOR.success.fg,
+    warning: COLOR.warning.fg,
+    error: COLOR.error.fg,
+    info: COLOR.text.primary,
 };
 
 // 2026-06-10 — Live indicator with an expanding ring ripple.
@@ -41,7 +41,7 @@ export function LiveDot({
 }: Props) {
     const fill = hex ?? SEMANTIC_COLORS[color];
     return (
-        <Tooltip title={label} placement="top" arrow>
+        <SspartTooltip title={label} placement="top">
             <Box
                 role="img"
                 aria-label={label}
@@ -95,6 +95,6 @@ export function LiveDot({
                     </>
                 )}
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

@@ -1,20 +1,19 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
-import UpgradeRounded from '@mui/icons-material/UpgradeRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
-import { iconOr } from '../../theme/icons.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IMarketplaceAgentSummary;
@@ -123,19 +122,19 @@ export function MarketplaceAgentCard({
             {...keyActivate(onOpen, 'link')}
             sx={{
                 position: 'relative',
-                p: 4,
+                p: 2,
                 borderRadius: 2,
                 // Selected = whole-card treatment: accent border, a soft
                 // accent ring, and a faint accent wash. Reads as "picked"
                 // far more clearly than a lone corner checkbox did.
-                bgcolor: selected ? `${agent.accent_color}0A` : ATLAS_PALETTE.white,
-                border: `1px solid ${selected ? agent.accent_color : ATLAS_PALETTE.slate06}`,
+                bgcolor: selected ? `${agent.accent_color}0A` : COLOR.bg.elevated,
+                border: `1px solid ${selected ? agent.accent_color : COLOR.border.base}`,
                 boxShadow: selected ? `0 0 0 3px ${agent.accent_color}1F` : 'none',
                 cursor: 'pointer',
                 transition: 'all 150ms ease',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 1,
                 minHeight: 180,
                 '&:hover': {
                     borderColor: agent.accent_color,
@@ -174,7 +173,7 @@ export function MarketplaceAgentCard({
                         justifyContent: 'center',
                         cursor: 'pointer',
                         transition: 'all 140ms ease',
-                        border: `1.5px solid ${selected ? agent.accent_color : ATLAS_PALETTE.slate30}`,
+                        border: `1.5px solid ${selected ? agent.accent_color : COLOR.border.control}`,
                         bgcolor: selected ? agent.accent_color : 'transparent',
                         // Fixed white tick: the fill is the per-agent catalog
                         // hue (does not flip with theme), so white reads
@@ -186,11 +185,11 @@ export function MarketplaceAgentCard({
                         },
                     }}
                 >
-                    {selected && <CheckRounded sx={{ fontSize: 15 }} />}
+                    {selected && <SspartIcon name='check' size={15} />}
                 </Box>
             )}
             <Box
-                sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, pr: selectable ? 3.5 : 0 }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, pr: selectable ? 1.75 : 0 }}
             >
                 <Box
                     sx={{
@@ -205,84 +204,53 @@ export function MarketplaceAgentCard({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 22, fontVariationSettings: "'FILL' 1" }}
-                    >
-                        {iconOr(agent.glyph, 'smart_toy')}
-                    </Box>
+                    <SspartIcon name={iconFor(agent.glyph, 'bot')} size={22} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 15, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='h6' as='p'>
                         {agent.name}
-                    </Typography>
-                    <Typography
+                    </SspartText>
+                    <SspartText
+                        variant='caption2'
+                        tone='secondary'
+                        mono
+                        as='p'
                         sx={{
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                            fontFamily: '"JetBrains Mono", monospace',
-                            mt: 0.5,
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         v{agent.version} · {agent.kind_slug}
-                    </Typography>
+                    </SspartText>
                 </Box>
             </Box>
 
-            <Typography
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
-                    lineHeight: 1.5,
                     overflow: 'hidden',
                     display: '-webkit-box',
                     WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                }}
-            >
+                    WebkitBoxOrient: 'vertical'
+                }}>
                 {agent.summary || 'No summary available.'}
-            </Typography>
+            </SspartText>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 'auto', pt: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 1 }}>
                 {hasUpgrade ? (
-                    <Chip
-                        icon={<UpgradeRounded sx={{ fontSize: 14 }} />}
-                        label={`Upgrade v${agent.installed_version} → v${agent.version}`}
-                        size="small"
-                        color="warning"
-                        variant="filled"
-                        sx={{ fontWeight: 500 }}
-                    />
+                    <SspartBadge tone='warning' icon='arrow-up'>{`Upgrade v${agent.installed_version} → v${agent.version}`}</SspartBadge>
                 ) : isInstalled ? (
-                    <Chip
-                        icon={<CheckCircleRounded sx={{ fontSize: 14 }} />}
-                        label="Installed"
-                        size="small"
-                        variant="outlined"
-                        sx={{ fontWeight: 500, color: ATLAS_PALETTE.slate60 }}
-                    />
+                    <SspartBadge variant='outline' icon='check-circle'>Installed</SspartBadge>
                 ) : isAdmin ? (
-                    <Button
+                    <SspartButton
                         size="small"
-                        variant="contained"
                         disabled={installing}
                         aria-label={`Add ${agent.name}`}
                         onClick={(e) => {
                             e.stopPropagation();
                             openAdd();
-                        }}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
+                        }}>
                         Add
-                    </Button>
+                    </SspartButton>
                 ) : null}
             </Box>
 

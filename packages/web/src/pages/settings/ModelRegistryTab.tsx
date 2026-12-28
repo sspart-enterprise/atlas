@@ -1,24 +1,20 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import IconButton from '@mui/material/IconButton';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
-import { FormHeading } from '../../components/FormHeading.js';
+import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { ModelEditModal } from './ModelEditModal.js';
 import { useCliAvailability } from '../../hooks/useCliAvailability.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -67,28 +63,20 @@ export function ModelRegistryTab() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     return (
         <Box>
-            <Alert
-                icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+            <Box
                 sx={{
-                    mb: 4,
-                    bgcolor: ATLAS_PALETTE.cloud,
-                    color: ATLAS_PALETTE.slate,
-                    border: `1px solid rgba(0,122,201,.12)`,
-                    '& .MuiAlert-message': { fontSize: 12 },
-                }}
-            >
-                List every model you want available to your agents, scoped to the CLI that exposes
-                it. The <strong>Add Agent</strong> dialog and per-agent model pickers only show what
-                you&apos;ve added here.
-            </Alert>
+                    mb: 2
+                }}>
+                <SspartAlert icon='info'>List every model you want available to your agents, scoped to the CLI that exposes it. The{' '}<strong>Add Agent</strong>{' '}dialog and per-agent model pickers only show what you've added here.</SspartAlert>
+            </Box>
 
             {AGENT_CLIS.map((cli) => (
                 <CliCard key={cli} cli={cli} models={modelsByCli[cli]} />
@@ -105,10 +93,10 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
     const installed = availability?.find((a) => a.cli === cli)?.available;
     const dot =
         installed === undefined
-            ? { color: ATLAS_PALETTE.slate40, label: 'Checking install' }
+            ? { color: COLOR.text.secondary, label: 'Checking install' }
             : installed
-              ? { color: ATLAS_PALETTE.success, label: 'Installed' }
-              : { color: ATLAS_PALETTE.error, label: 'Not installed' };
+              ? { color: COLOR.success.fg, label: 'Installed' }
+              : { color: COLOR.error.fg, label: 'Not installed' };
     const toast = useToast();
     const remove = useRemoveCliModel();
     const [modalOpen, setModalOpen] = useState(false);
@@ -147,14 +135,14 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
     }
 
     return (
-        <SettingsSection sx={{ pt: 4 }}>
+        <SettingsSection sx={{ pt: 2 }}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                 }}
             >
                 <Box
@@ -163,61 +151,67 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                     title={dot.label}
                     sx={{ width: 8, height: 8, borderRadius: '50%', background: dot.color }}
                 />
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <SspartText weight={600}>
                     {meta.title}
-                </Typography>
+                </SspartText>
                 <Box
                     sx={{
                         fontFamily: MONO,
                         fontSize: 10,
                         fontWeight: 600,
-                        px: 1,
-                        py: 0.25,
-                        bgcolor: ATLAS_PALETTE.slate08,
-                        color: ATLAS_PALETTE.slate70,
+                        px: 0.5,
+                        py: 0.125,
+                        bgcolor: COLOR.neutral.bg,
+                        color: COLOR.text.secondary,
                         borderRadius: '4px',
                     }}
                 >
                     {meta.chip}
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        color: ATLAS_PALETTE.slate60,
-                        ml: 'auto',
-                    }}
-                >
+                        ml: 'auto'
+                    }}>
                     {models.length} model{models.length === 1 ? '' : 's'}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mb: 3 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mb: 1.5
+                }}>
                 {meta.sub}
-            </Typography>
+            </SspartText>
 
             {models.length > 0 && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
                     {models.map((m) => (
                         <Box
                             key={m.id}
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 2,
-                                px: 3,
-                                py: 2,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                                gap: 1,
+                                px: 1.5,
+                                py: 1,
+                                border: `1px solid ${COLOR.border.base}`,
                                 borderRadius: '8px',
-                                bgcolor: ATLAS_PALETTE.white,
+                                bgcolor: COLOR.bg.elevated,
                                 cursor: 'pointer',
                                 transition: 'background 120ms ease',
-                                '&:hover': { background: ATLAS_PALETTE.cloud },
+                                '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
                             {/* The name + note is the edit button; the row itself is a
                                 plain container so Remove isn't a button inside a button
                                 (axe nested-interactive) and Edit is reachable by Tab. */}
-                            <ButtonBase
+                            <SspartPressable
                                 onClick={() => openEdit(m)}
                                 aria-label={`Edit ${m.model_name}`}
                                 sx={{
@@ -228,62 +222,57 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                     borderRadius: '4px',
                                 }}
                             >
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
+                                <SspartText variant='body3' weight={600} mono truncate>
                                     {m.model_name}
-                                </Typography>
+                                </SspartText>
                                 {m.note && (
-                                    <Typography
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        truncate
+                                        as='p'
                                         sx={{
-                                            fontSize: 11,
                                             fontStyle: 'italic',
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
-                                            lineHeight: 1.4,
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {m.note}
-                                    </Typography>
+                                    </SspartText>
                                 )}
-                            </ButtonBase>
-                            <IconButton
-                                size="small"
-                                onClick={() => setPendingDelete(m)}
-                                aria-label={`Remove ${m.model_name}`}
-                                sx={{ flexShrink: 0 }}
-                            >
-                                <CloseRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate60 }} />
-                            </IconButton>
+                            </SspartPressable>
+                            <Box
+                                sx={{
+                                    flexShrink: 0
+                                }}>
+                                <SspartIconButton
+                                    icon={<SspartIcon
+                                        name='x'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />}
+                                    label={`Remove ${m.model_name}`}
+                                    size="small"
+                                    onClick={() => setPendingDelete(m)} />
+                            </Box>
                         </Box>
                     ))}
                 </Box>
             )}
 
-            <Button
-                variant="outlined"
-                startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                onClick={openAdd}
-                aria-label={`Add ${meta.title} model`}
+            <Box
                 sx={{
-                    textTransform: 'none',
-                    fontWeight: 500,
-                    alignSelf: 'flex-start',
-                }}
-            >
-                Add model
-            </Button>
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    icon='plus'
+                    onClick={openAdd}
+                    aria-label={`Add ${meta.title} model`}
+                >
+                    Add model
+                </SspartButton>
+            </Box>
 
             <ModelEditModal
                 open={modalOpen}
@@ -317,68 +306,31 @@ function ConfirmRemoveModelDialog({
     const cliLabel = model ? CLI_META[model.cli].title : '';
 
     return (
-        <Dialog
-            aria-labelledby="remove-model-title"
+        <SspartDialog
             open={model !== null}
-            onClose={busy ? undefined : onCancel}
-            maxWidth="xs"
-            fullWidth
-            slotProps={{
-                paper: { sx: { borderRadius: '12px', m: 2 } },
-            }}
-        >
-            <Box sx={{ p: 5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>
-                    <Box
-                        sx={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: '8px',
-                            bgcolor: 'rgba(220,38,38,0.12)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                        }}
-                    >
-                        <DeleteOutlineRounded sx={{ color: ATLAS_PALETTE.error, fontSize: 20 }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <FormHeading id="remove-model-title">Remove this model?</FormHeading>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                            <strong>{model?.model_name ?? ''}</strong> will be removed from{' '}
-                            {cliLabel}. Only models nothing depends on can be removed — if any agent
-                            or marketplace entry still names this model, the removal is refused and
-                            the reason names what to fix first.
-                        </Typography>
-                    </Box>
-                    <IconButton size="small" onClick={onCancel} disabled={busy} aria-label="Close">
-                        <CloseRounded fontSize="small" />
-                    </IconButton>
-                </Box>
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                    <Button onClick={onCancel} disabled={busy} sx={{ textTransform: 'none' }}>
-                        Cancel
-                    </Button>
-                    <Button
-                        onClick={onConfirm}
-                        disabled={busy}
-                        variant="contained"
-                        color="error"
-                        startIcon={
-                            busy ? (
-                                <CircularProgress size={14} color="inherit" />
-                            ) : (
-                                <DeleteOutlineRounded />
-                            )
-                        }
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
-                        {busy ? 'Removing…' : 'Delete model'}
-                    </Button>
-                </Box>
-            </Box>
-        </Dialog>
+            onClose={onCancel}
+            persistent={busy}
+            title='Remove this model?'
+            icon='trash'
+            description={<>
+                <strong>{model?.model_name ?? ''}</strong>{' '}will be removed from{' '}
+                {cliLabel}. Only models nothing depends on can be removed — if any agent
+                                            or marketplace entry still names this model, the removal is refused and
+                                            the reason names what to fix first.
+                                        </>}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onCancel} disabled={busy}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    onClick={onConfirm}
+                    disabled={busy}
+                    loading={busy}
+                    icon={'trash'}>
+                    {busy ? 'Removing…' : 'Delete model'}
+                </SspartButton>
+            </>} />
     );
 }

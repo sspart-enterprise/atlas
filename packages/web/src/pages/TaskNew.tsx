@@ -1,14 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
 import type { IssuePriority } from '@atlas/shared';
 import { AgentSelect } from '../components/AgentSelect.js';
 import { RepoSelect } from '../components/RepoSelect.js';
@@ -21,10 +13,18 @@ import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
-import { MOBILE_SHELL, ATLAS_PALETTE } from '../theme/tokens.js';
+import { MOBILE_SHELL } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -182,25 +182,25 @@ export function TaskNew() {
             }
             navigate(`/tasks/${created.id}`);
         } catch (err) {
-            toast.show({ message: (err as Error).message });
+            toast.show({ tone: 'error', message: (err as Error).message });
         }
     }
 
     return (
         <Box
             sx={{
-                px: { xs: 3, md: 8 },
-                py: 4,
+                px: { xs: 1.5, md: 4 },
+                py: 2,
                 pb: {
                     xs: `calc(${MOBILE_SHELL.bottomNavHeight + 72}px + env(safe-area-inset-bottom))`,
-                    md: 4,
+                    md: 2,
                 },
             }}
         >
             <PageHeader
                 icon="flag"
                 title="New task"
-                breadcrumbs={[{ label: 'Tasks', to: '/tasks' }, { label: 'New task' }]}
+                breadcrumbs={[{ label: 'Tasks', href: '/tasks' }, { label: 'New task' }]}
                 subtitle={
                     workflow
                         ? `${workflow.name} will start once you submit`
@@ -210,338 +210,283 @@ export function TaskNew() {
 
             <Box
                 sx={{
-                    background: ATLAS_PALETTE.white,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    background: COLOR.bg.elevated,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '12px',
-                    p: 5,
+                    p: 2.5,
                 }}
             >
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        p: 2.5,
-                        mb: 4,
+                        gap: 1,
+                        p: 1.25,
+                        mb: 2,
                         background: 'rgba(0,185,255,.08)',
                         border: `1px solid rgba(0,185,255,.18)`,
                         borderRadius: '10px',
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, mt: 0.25 }}
-                    >
-                        tips_and_updates
-                    </Box>
-                    <Typography
-                        sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate80, lineHeight: 1.6 }}
-                    >
+                    <SspartIcon
+                        name='bulb'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg,
+                            marginTop: 1
+                        }} />
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {taskNewBannerCopy(workflow?.name ?? null)}
-                    </Typography>
+                    </SspartText>
                 </Box>
 
-                <Box sx={{ mb: 4 }}>
-                    <Typography
+                <Box sx={{ mb: 2 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Title
-                    </Typography>
-                    <TextField
-                        fullWidth
+                    </SspartText>
+                    <SspartTextField
                         required
-                        // The visual label is a standalone <Typography>, so it
-                        // is not associated with the input — every control on
-                        // this form had NO accessible name. Screen readers
-                        // announced ten unlabelled fields, and
-                        // `getByLabel(/^Title/)` found nothing.
-                        slotProps={{ htmlInput: { 'aria-label': 'Title' } }}
                         value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        onBlur={() => touch('title')}
-                        error={Boolean(showError('title'))}
-                        helperText={showError('title')}
                         placeholder="e.g. Refund automation"
                         autoFocus
-                        sx={{
-                            '& .MuiOutlinedInput-root': {
-                                fontSize: 14,
-                                background: ATLAS_PALETTE.white,
-                            },
-                        }}
-                    />
+                        error={showError('title')}
+                        onChange={setTitle}
+                        onBlur={() => touch('title')}
+                        aria-label='Title' />
                 </Box>
 
-                <Box sx={{ mb: 4 }}>
-                    <Typography
+                <Box sx={{ mb: 2 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Description{' '}
                         <Box
                             component="span"
-                            sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                            sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                         >
                             — what you're trying to do, why it matters, anything the work needs to
                             know
                         </Box>
-                    </Typography>
-                    <TextField
-                        fullWidth
+                    </SspartText>
+                    <SspartTextField
                         required
                         multiline
                         minRows={4}
                         maxRows={10}
-                        slotProps={{ htmlInput: { 'aria-label': 'Description' } }}
                         value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        onBlur={() => touch('description')}
-                        error={Boolean(showError('description'))}
-                        helperText={showError('description')}
                         placeholder="Refunds today are manual: support reviews each request, posts a Stripe refund, and emails the customer…"
-                        sx={{
-                            '& .MuiOutlinedInput-root': {
-                                fontSize: 13,
-                                background: ATLAS_PALETTE.white,
-                            },
-                        }}
-                    />
+                        error={showError('description')}
+                        onChange={setDescription}
+                        onBlur={() => touch('description')}
+                        aria-label='Description' />
                 </Box>
 
                 <Box
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        gap: 4,
-                        mb: 4,
+                        gap: 2,
+                        mb: 2,
                     }}
                 >
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Project
-                        </Typography>
-                        <FormControl
-                            fullWidth
+                        </SspartText>
+                        <SspartSelect
+                            aria-label="Project"
+                            value={projectId}
                             disabled={projectMissing}
-                            error={Boolean(showError('project'))}
-                        >
-                            <InputLabel shrink={false} sx={{ display: 'none' }}>
-                                Project
-                            </InputLabel>
-                            <Select
-                                inputProps={{ 'aria-label': 'Project' }}
-                                value={projectId}
-                                onChange={(e) => {
-                                    setProjectId(e.target.value);
-                                    setRepoChoice(null);
-                                    setWorkflowChoice(null);
-                                    touch('project');
-                                }}
-                                onBlur={() => touch('project')}
-                                displayEmpty
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
-                            >
-                                <MenuItem value="" disabled>
-                                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}>
-                                        Choose a project…
-                                    </Typography>
-                                </MenuItem>
-                                {projects.map((p) => (
-                                    <MenuItem key={p.id} value={p.id} sx={{ fontSize: 13 }}>
-                                        {p.name}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                            {showError('project') && (
-                                <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.error, mt: 0.5 }}
-                                >
-                                    {showError('project')}
-                                </Typography>
-                            )}
-                            {readOnlyEverywhere && (
-                                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                            error={showError('project')}
+                            onChange={(v) => {
+                                setProjectId(v);
+                                setRepoChoice(null);
+                                setWorkflowChoice(null);
+                                touch('project');
+                            }}
+                            onBlur={() => touch('project')}
+                            options={[
+                                { value: '', label: 'Choose a project…', disabled: true },
+                                ...projects.map((p) => ({ value: p.id, label: p.name })),
+                            ]}
+                        />
+                        {readOnlyEverywhere && (
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        mt: 0.25
+                                    }}>
                                     You can read your projects but not add Tasks to them. Ask a project
                                     admin for the member role.
-                                </Typography>
+                                </SspartText>
                             )}
-                        </FormControl>
                     </Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Priority
-                        </Typography>
-                        <FormControl fullWidth>
-                            <InputLabel shrink={false} sx={{ display: 'none' }}>
-                                Priority
-                            </InputLabel>
-                            <Select
-                                inputProps={{ 'aria-label': 'Priority' }}
-                                value={priority}
-                                onChange={(e) => setPriority(e.target.value as IssuePriority)}
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
-                            >
-                                {PRIORITY_OPTIONS.map((p) => (
-                                    <MenuItem key={p.value} value={p.value} sx={{ fontSize: 13 }}>
-                                        {p.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
+                        </SspartText>
+                        <SspartSelect
+                            aria-label='Priority'
+                            value={priority}
+                            onChange={(v) => setPriority(v as IssuePriority)}
+                            options={PRIORITY_OPTIONS.map((p) => (
+                                ({
+                                    value: p.value,
+                                    label: p.label
+                                })
+                            ))} />
                     </Box>
                 </Box>
 
                 {repos.length > 0 && (
-                    <Box sx={{ mb: 4 }}>
-                        <Typography
+                    <Box sx={{ mb: 2 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Repos{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — what this Task changes
                             </Box>
-                        </Typography>
+                        </SspartText>
                         <RepoSelect repos={repos} value={repoIds} onChange={setRepoChoice} />
                     </Box>
                 )}
 
                 {projectId && repos.length === 0 && (
-                    <Alert severity="info" sx={{ mb: 4 }}>
-                        This project has no repos yet. Add one on the project&apos;s Repos tab
-                        before creating a Task for it.
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 2
+                        }}>
+                        <SspartAlert>This project has no repos yet. Add one on the project's Repos tab
+                                                    before creating a Task for it.
+                                                </SspartAlert>
+                    </Box>
                 )}
 
-                <Box sx={{ mb: 4 }}>
-                    <Typography
+                <Box sx={{ mb: 2 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            mb: 1.5,
-                        }}
-                    >
+                            mb: 0.75
+                        }}>
                         Workflow{' '}
                         <Box
                             component="span"
-                            sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                            sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                         >
                             — starts on Submit; Save as draft never starts it
                         </Box>
-                    </Typography>
-                    <FormControl fullWidth>
-                        <Select
-                            inputProps={{ 'aria-label': 'Workflow' }}
-                            value={workflowId}
-                            onChange={(e) => setWorkflowChoice(e.target.value)}
-                            displayEmpty
-                            sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
-                        >
-                            <MenuItem value="" sx={{ fontSize: 13 }}>
-                                None — save for later
-                            </MenuItem>
-                            {taskWorkflows.map((w) => (
-                                <MenuItem key={w.id} value={w.id} sx={{ fontSize: 13 }}>
-                                    {w.name}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
+                    </SspartText>
+                    <SspartSelect
+                        aria-label='Workflow'
+                        value={workflowId}
+                        onChange={setWorkflowChoice}
+                        options={[{
+                            value: "",
+                            label: 'None — save for later'
+                        }, ...taskWorkflows.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
                 </Box>
 
                 <Box
                     sx={{
                         display: 'grid',
                         gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        gap: 4,
-                        mb: 4,
+                        gap: 2,
+                        mb: 2,
                     }}
                 >
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Reporter{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — defaults to you
                             </Box>
-                        </Typography>
-                        <FormControl fullWidth>
-                            <Select
-                                inputProps={{ 'aria-label': 'Reporter' }}
-                                value={reporterId}
-                                onChange={(e) => setReporterId(e.target.value)}
-                                sx={{ background: ATLAS_PALETTE.white, fontSize: 13 }}
-                            >
-                                <MenuItem value="OWNER" sx={{ fontSize: 13 }}>
-                                    {ownerName} (Owner)
-                                </MenuItem>
-                                {activeAgents.map((w) => (
-                                    <MenuItem key={w.id} value={w.id} sx={{ fontSize: 13 }}>
-                                        {w.name}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
+                        </SspartText>
+                        <SspartSelect
+                            aria-label='Reporter'
+                            value={reporterId}
+                            onChange={setReporterId}
+                            options={[{
+                                value: "OWNER",
+                                label: `${ownerName} (Owner)`
+                            }, ...activeAgents.map((w) => (
+                                ({
+                                    value: w.id,
+                                    label: w.name
+                                })
+                            ))]} />
                     </Box>
                     <Box>
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            weight={600}
+                            as='p'
                             sx={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                mb: 1.5,
-                            }}
-                        >
+                                mb: 0.75
+                            }}>
                             Assignee{' '}
                             <Box
                                 component="span"
-                                sx={{ color: ATLAS_PALETTE.slate40, fontWeight: 400 }}
+                                sx={{ color: COLOR.text.secondary, fontWeight: 400 }}
                             >
                                 — who works it first
                             </Box>
-                        </Typography>
+                        </SspartText>
                         <AgentSelect
                             agents={activeAgents}
                             value={assigneeId}
@@ -555,50 +500,28 @@ export function TaskNew() {
                 </Box>
 
                 {!isMobile && (
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                        <Button
-                            variant="outlined"
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => void submit('draft')}
                             disabled={createTask.isPending || reposMissing}
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                            }}
                         >
                             Save as draft
-                        </Button>
-                        <Button
-                            variant="text"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
                             onClick={() => navigate('/tasks')}
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                color: ATLAS_PALETTE.slate60,
-                            }}
                         >
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
+                        </SspartButton>
+                        <SspartButton
                             onClick={() => void submit('submit')}
                             disabled={createTask.isPending || reposMissing}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    send
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                            }}
-                        >
+                            icon='send'>
                             Submit
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
@@ -609,63 +532,47 @@ export function TaskNew() {
                         left: 0,
                         right: 0,
                         bottom: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
-                        bgcolor: ATLAS_PALETTE.white,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        px: 3,
-                        py: 2,
+                        bgcolor: COLOR.bg.elevated,
+                        borderTop: `1px solid ${COLOR.border.base}`,
+                        px: 1.5,
+                        py: 1,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
+                        gap: 1,
                         zIndex: 10,
                     }}
                 >
-                    <Button
-                        variant="outlined"
-                        onClick={() => void submit('draft')}
-                        disabled={createTask.isPending || reposMissing}
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            flex: 1,
-                        }}
-                    >
-                        Draft
-                    </Button>
-                    <Button
-                        variant="text"
+                            flex: 1
+                        }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            onClick={() => void submit('draft')}
+                            disabled={createTask.isPending || reposMissing}
+                        >
+                            Draft
+                        </SspartButton>
+                    </Box>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={() => navigate('/tasks')}
-                        sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            color: ATLAS_PALETTE.slate60,
-                        }}
                     >
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void submit('submit')}
-                        disabled={createTask.isPending || reposMissing}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                send
-                            </Box>
-                        }
+                    </SspartButton>
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            flex: 1,
-                            bgcolor: ATLAS_PALETTE.green,
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
-                        }}
-                    >
-                        Submit
-                    </Button>
+                            flex: 1
+                        }}>
+                        <SspartButton
+                            onClick={() => void submit('submit')}
+                            disabled={createTask.isPending || reposMissing}
+                            icon='send'>
+                            Submit
+                        </SspartButton>
+                    </Box>
                 </Box>
             )}
         </Box>

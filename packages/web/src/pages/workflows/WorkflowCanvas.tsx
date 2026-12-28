@@ -14,7 +14,8 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import Box from '@mui/material/Box';
-import { ATLAS_PALETTE, ELEVATION, MOTION, MOTION_EASING } from '../../theme/tokens.js';
+import { MOTION, MOTION_EASING } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { CanvasContext, NODE_TYPES, type ICanvasContext } from './WorkflowNodes.js';
 import { routeEdges, type WfEdge, type WfNode } from './graph.js';
 
@@ -81,18 +82,18 @@ export function WorkflowCanvas({
                     height,
                     minHeight: 320,
                     borderRadius: '12px',
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    background: ATLAS_PALETTE.pageBg,
+                    border: `1px solid ${COLOR.border.base}`,
+                    background: COLOR.bg.surface,
                     overflow: 'hidden',
                     '& .react-flow__edge-path': { strokeWidth: 2 },
                     // Qualified with `.react-flow__edge` to outrank base.css's
                     // `.selected` rule, which otherwise greys out whichever
                     // edge you click — the one you are trying to follow.
                     '& .react-flow__edge.wf-edge-pass .react-flow__edge-path': {
-                        stroke: ATLAS_PALETTE.success,
+                        stroke: COLOR.success.mark,
                     },
                     '& .react-flow__edge.wf-edge-fail .react-flow__edge-path': {
-                        stroke: ATLAS_PALETTE.error,
+                        stroke: COLOR.error.mark,
                         strokeDasharray: '6 4',
                     },
                     '& .react-flow__edge.selected .react-flow__edge-path': { strokeWidth: 3.5 },
@@ -111,35 +112,35 @@ export function WorkflowCanvas({
                         opacity: 0.12,
                     },
                     '& .react-flow__controls': {
-                        boxShadow: ELEVATION.low,
+                        boxShadow: COLOR.shadow.xs,
                         borderRadius: '8px',
                         overflow: 'hidden',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                     },
                     '& .react-flow__controls-button': {
-                        background: ATLAS_PALETTE.white,
-                        borderBottom: `1px solid ${ATLAS_PALETTE.slate06}`,
-                        color: ATLAS_PALETTE.slate,
+                        background: COLOR.bg.elevated,
+                        borderBottom: `1px solid ${COLOR.border.base}`,
+                        color: COLOR.text.primary,
                         width: 28,
                         height: 28,
-                        '&:hover': { background: ATLAS_PALETTE.cloud },
+                        '&:hover': { background: COLOR.neutral.bg },
                         '& svg': { fill: 'currentColor', maxWidth: 12, maxHeight: 12 },
                     },
                     '& .react-flow__minimap': {
                         '& svg': { width: 144, height: 96, display: 'block' },
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                         borderRadius: '8px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         overflow: 'hidden',
                     },
                     '& .react-flow__attribution': {
                         background: 'transparent',
-                        color: ATLAS_PALETTE.slate40,
+                        color: COLOR.text.secondary,
                         fontSize: 9,
                         '& a': { color: 'inherit' },
                     },
                     '& .react-flow__connectionline path': {
-                        stroke: ATLAS_PALETTE.slate40,
+                        stroke: COLOR.border.strong,
                         strokeWidth: 2,
                     },
                 }}
@@ -170,13 +171,13 @@ export function WorkflowCanvas({
                         variant={BackgroundVariant.Dots}
                         gap={18}
                         size={1.2}
-                        color={ATLAS_PALETTE.slate30}
+                        color={COLOR.text.tertiary}
                     />
                     <MiniMap
                         pannable
                         zoomable
-                        nodeColor={ATLAS_PALETTE.slate12}
-                        maskColor={ATLAS_PALETTE.slate06}
+                        nodeColor={COLOR.text.tertiary}
+                        maskColor={`color-mix(in srgb, ${COLOR.text.tertiary} 15%, transparent)`}
                     />
                     <Controls showInteractive={false} />
                     {children}

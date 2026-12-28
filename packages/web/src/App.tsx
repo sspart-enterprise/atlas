@@ -1,21 +1,15 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
-import Box from '@mui/material/Box';
-import { Sidenav, Topbar, ErrorBoundary } from './components/index.js';
+import { ErrorBoundary } from './components/index.js';
 import { BrandedFallback } from './components/BrandedFallback.js';
 import {
     PageTitleProvider,
-    MobileAppBar,
-    BottomNav,
+    AppShell,
     NavigationCurtain,
 } from './components/shell/index.js';
-import { useIsMobile } from './hooks/useIsMobile.js';
-import { Toast } from './components/Toast.js';
-import { ToastProvider } from './hooks/useToast.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { DraftGuardProvider } from './hooks/useDraftGuard.js';
-import { MOBILE_SHELL, ATLAS_PALETTE } from './theme/tokens.js';
 import { AuthGate } from './components/AuthGate.js';
 import { useCurrentUser } from './hooks/useAuth.js';
 import { useSSE } from './hooks/useSSE.js';
@@ -26,10 +20,10 @@ import { ShellScrollContext } from './hooks/shellScrollContext.js';
 // exists (named-export modules vs React.lazy's default-export contract).
 import { lazyNamed } from './utils/lazyNamed.js';
 
-// Opens only on `?` or the Topbar button, so it stays out of the startup bundle.
+// Toasts wait in a store until this mounts, just after the shell paints.
+const SspartToaster = lazy(async () => ({ default: (await import('@sspart/ui/feedback')).SspartToaster }));
+// Opens only on `?` or the top bar button, so it stays out of the startup bundle.
 const ShortcutsDialog = lazyNamed(() => import('./components/ShortcutsDialog.js'), 'ShortcutsDialog');
-// Opens only from the mobile bottom bar's More: kept out of the startup bundle.
-const MoreSheet = lazyNamed(() => import('./components/shell/MoreSheet.js'), 'MoreSheet');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard.js'), 'Dashboard');
 const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad');
 const Chat = lazyNamed(() => import('./pages/Chat.js'), 'Chat');
@@ -127,16 +121,13 @@ export const queryClient = new QueryClient({
     },
 });
 
-function AppShell() {
+function Shell() {
     useSSE();
     // null = never opened: the dialog isn't loaded until the first open.
     const [shortcutsOpen, setShortcutsOpen] = useState<boolean | null>(null);
-    // null = never opened: the sheet isn't loaded until the first open.
-    const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
-    const isMobile = useIsMobile();
     const location = useLocation();
     // The one element that scrolls. Long lists virtualise against it.
-    const scrollRef = useRef<HTMLDivElement | null>(null);
+    const scrollRef = useRef<HTMLElement | null>(null);
     useGlobalShortcuts({ onOpenShortcuts: () => setShortcutsOpen(true) });
 
     // Register the service worker once per mount. Silent failure is
@@ -151,70 +142,24 @@ function AppShell() {
     }, []);
 
     return (
-        <ToastProvider>
-            <PageTitleProvider>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        height: '100vh',
-                        overflow: 'hidden',
-                        background: ATLAS_PALETTE.pageBg,
-                    }}
-                >
-                    {!isMobile && <Sidenav />}
-                    <Box
-                        sx={{
-                            flex: 1,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        {isMobile ? (
-                            <MobileAppBar />
-                        ) : (
-                            <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
-                        )}
-                        <Box
-                            ref={scrollRef}
-                            // The page's landmark: screen readers jump here past the nav.
-                            component="main"
-                            sx={{
-                                flex: 1,
-                                overflow: 'auto',
-                                position: 'relative',
-                                pb: isMobile
-                                    ? `calc(${MOBILE_SHELL.bottomNavHeight}px + 48px + env(safe-area-inset-bottom))`
-                                    : 0,
-                            }}
-                        >
-                            <ShellScrollContext.Provider value={scrollRef}>
-                                <Suspense key={location.pathname} fallback={<BrandedFallback />}>
-                                    <Outlet />
-                                </Suspense>
-                            </ShellScrollContext.Provider>
-                            <NavigationCurtain />
-                        </Box>
-                    </Box>
-                    {isMobile && (
-                        <>
-                            <BottomNav onOpenMore={() => setMoreOpen(true)} />
-                            {moreOpen !== null && (
-                                <Suspense fallback={null}>
-                                    <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
-                                </Suspense>
-                            )}
-                        </>
-                    )}
-                    {shortcutsOpen !== null && (
-                        <Suspense fallback={null}>
-                            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-                        </Suspense>
-                    )}
-                    <Toast />
-                </Box>
-            </PageTitleProvider>
-        </ToastProvider>
+        <PageTitleProvider>
+            <AppShell mainRef={scrollRef} onShortcutsOpen={() => setShortcutsOpen(true)}>
+                <ShellScrollContext.Provider value={scrollRef}>
+                    <Suspense key={location.pathname} fallback={<BrandedFallback />}>
+                        <Outlet />
+                    </Suspense>
+                </ShellScrollContext.Provider>
+                <NavigationCurtain />
+            </AppShell>
+            {shortcutsOpen !== null && (
+                <Suspense fallback={null}>
+                    <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+                </Suspense>
+            )}
+            <Suspense fallback={null}>
+                <SspartToaster />
+            </Suspense>
+        </PageTitleProvider>
     );
 }
 
@@ -263,7 +208,7 @@ export function App() {
                         element={
                             <AuthGate>
                                 <DraftGuardProvider>
-                                    <AppShell />
+                                    <Shell />
                                 </DraftGuardProvider>
                             </AuthGate>
                         }

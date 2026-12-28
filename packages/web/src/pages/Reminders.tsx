@@ -1,37 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Chip from '@mui/material/Chip';
-import Tooltip from '@mui/material/Tooltip';
-import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogContentText from '@mui/material/DialogContentText';
-import DialogActions from '@mui/material/DialogActions';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import Divider from '@mui/material/Divider';
-import Skeleton from '@mui/material/Skeleton';
-import Alert from '@mui/material/Alert';
-import AddRounded from '@mui/icons-material/AddRounded';
-import CancelRounded from '@mui/icons-material/CancelRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import AlarmRounded from '@mui/icons-material/AlarmRounded';
-import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
-import SendRounded from '@mui/icons-material/SendRounded';
-import AssistantRounded from '@mui/icons-material/AssistantRounded';
-import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
-import PauseRounded from '@mui/icons-material/PauseRounded';
-import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
-import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -47,13 +15,24 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
-import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { RefreshButton } from '../components/index.js';
-import { ATLAS_PALETTE, STATUS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartTooltip, SspartEmptyState } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog, SspartRowMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+
+import { SspartSwitch } from '@sspart/ui/inputs';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -166,7 +145,7 @@ export function Reminders() {
 
     return (
         // Phones: room under the last card so the FAB never sits on its ⋮ button.
-        <Box sx={{ px: { xs: 3, md: 8 }, pt: 4, pb: { xs: 20, md: 4 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, pt: 2, pb: { xs: 10, md: 2 } }}>
             <PageHeader
                 icon="alarm"
                 title="Reminders"
@@ -188,54 +167,39 @@ export function Reminders() {
                             isFetching={isFetching || historyQuery.isFetching}
                             tooltipLabel="Refresh reminders"
                         />
-                        <FormControlLabel
+                        <SspartSwitch
+                            size='small'
                             // Phones: the short label keeps the switch beside the title.
-                            sx={{ mr: 0, ml: 0, gap: 1, whiteSpace: 'nowrap' }}
-                            control={
-                                <Switch
-                                    size="small"
-                                    checked={showHistory}
-                                    onChange={(e) => setShowHistory(e.target.checked)}
-                                    slotProps={{ input: { 'aria-label': 'Show history' } }}
-                                />
-                            }
-                            label={
-                                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                                    {isMobile ? 'History' : 'Show history'}
-                                </Typography>
-                            }
-                        />
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                            onClick={() => setNewOpen(true)}
-                            // Mobile gets the FAB below; Refresh + Show history stay.
+                            label={isMobile ? 'History' : 'Show history'}
+                            aria-label="Show history"
+                            checked={showHistory}
+                            onChange={setShowHistory} />
+                        <Box
                             sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                display: { xs: 'none', md: 'inline-flex' },
-                            }}
-                        >
-                            New reminder
-                        </Button>
+                                display: { xs: 'none', md: 'inline-flex' }
+                            }}>
+                            <SspartButton icon='plus' onClick={() => setNewOpen(true)}>
+                                New reminder
+                            </SspartButton>
+                        </Box>
                     </>
                 }
             />
 
             {error ? (
-                <Alert severity="error">Could not load reminders: {error.message}</Alert>
+                <SspartAlert tone="error">Could not load reminders:{' '}{error.message}</SspartAlert>
             ) : isLoading ? (
-                <Box aria-busy="true" aria-label="Loading reminders" sx={{ display: 'grid', gap: 1.5 }}>
+                <Box aria-busy="true" aria-label="Loading reminders" sx={{ display: 'grid', gap: 0.75 }}>
                     {[0, 1].map((i) => (
-                        <Skeleton key={i} variant="rounded" height={64} />
+                        <SspartSkeleton key={i} variant='rect' height={64} />
                     ))}
                 </Box>
             ) : active.length === 0 ? (
-                <HeroEmptyState
-                    icon={<AlarmRounded sx={{ fontSize: 30, color: ATLAS_PALETTE.slate60 }} />}
+                <SspartEmptyState
+                    size='page'
+                    icon='clock'
                     title="No active reminders"
-                    description="Use New reminder to add one yourself, or ask Claude to set one for you."
-                />
+                    description="Use New reminder to add one yourself, or ask Claude to set one for you." />
             ) : (
                 <ReminderList rows={active} actions={actions} />
             )}
@@ -244,39 +208,50 @@ export function Reminders() {
                 <Box
                     component="section"
                     aria-labelledby="reminders-history"
-                    sx={{ mt: 8, pt: 6, borderTop: `1px solid ${ATLAS_PALETTE.slate10}` }}
+                    sx={{ mt: 4, pt: 3, borderTop: `1px solid ${COLOR.border.base}` }}
                 >
-                    <Box sx={{ mb: 4 }}>
-                        <Typography
+                    <Box sx={{ mb: 2 }}>
+                        <SspartText
+                            variant='h6'
+                            as='h2'
                             id="reminders-history"
-                            component="h2"
-                            sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.4, color: ATLAS_PALETTE.slate }}
                         >
                             History
-                        </Typography>
-                        <Typography sx={{ mt: 0.5, fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             Cancelled and completed reminders. Open one to see when it fired.
-                        </Typography>
+                        </SspartText>
                     </Box>
                     {historyQuery.error ? (
-                        <Alert severity="error">Could not load history: {historyQuery.error.message}</Alert>
+                        <SspartAlert tone="error">Could not load history:{' '}{historyQuery.error.message}</SspartAlert>
                     ) : historyQuery.isLoading ? (
-                        <Skeleton variant="rounded" height={72} />
+                        <SspartSkeleton variant='rect' height={72} />
                     ) : history.length === 0 ? (
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='body3' tone='secondary'>
                             No finished reminders yet.
-                        </Typography>
+                        </SspartText>
                     ) : (
                         <ReminderList rows={history} actions={actions} />
                     )}
                     {historyQuery.hasNextPage && (
-                        <Button
-                            onClick={() => void historyQuery.fetchNextPage()}
-                            disabled={historyQuery.isFetchingNextPage}
-                            sx={{ mt: 3, textTransform: 'none' }}
-                        >
-                            {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more history'}
-                        </Button>
+                        <Box
+                            sx={{
+                                mt: 1.5
+                            }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                onClick={() => void historyQuery.fetchNextPage()}
+                                disabled={historyQuery.isFetchingNextPage}>
+                                {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more history'}
+                            </SspartButton>
+                        </Box>
                     )}
                 </Box>
             )}
@@ -331,38 +306,33 @@ function ConfirmDialog({
     onConfirm: () => void;
 }) {
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{title}</DialogTitle>
-            <DialogContent>
-                <DialogContentText sx={{ fontSize: 14 }}>
-                    <Box component="span" sx={{ fontWeight: 600, color: ATLAS_PALETTE.slate }}>
-                        {label}
-                    </Box>
-                    {' — '}
-                    {body}
-                </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose} disabled={pending} sx={{ textTransform: 'none' }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title={title}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                     Keep
-                </Button>
-                <Button
-                    variant="contained"
-                    color="error"
-                    onClick={onConfirm}
-                    disabled={pending}
-                    sx={{ textTransform: 'none' }}
-                >
+                </SspartButton>
+                <SspartButton tone='error' onClick={onConfirm} disabled={pending}>
                     {confirm}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartText>
+                <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
+                    {label}
+                </Box>
+                {' — '}
+                {body}
+            </SspartText>
+        </SspartDialog>
     );
 }
 
 function ReminderList({ rows, actions }: { rows: IReminder[]; actions: RowActions }) {
     return (
-        <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 2, m: 0, p: 0, listStyle: 'none' }}>
+        <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
             {rows.map((r) => (
                 <ReminderRow key={r.id} reminder={r} actions={actions} />
             ))}
@@ -385,92 +355,73 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
     const logId = `reminder-${reminder.id}-fires`;
 
     const label = (
-        <Typography
+        <SspartText
+            weight={600}
             sx={{
-                fontSize: 14,
-                fontWeight: 600,
-                lineHeight: 1.4,
-                color: ATLAS_PALETTE.slate,
                 display: '-webkit-box',
                 WebkitLineClamp: mobile ? 2 : 1,
                 WebkitBoxOrient: 'vertical',
                 overflow: 'hidden',
-                overflowWrap: 'anywhere',
-            }}
-        >
+                overflowWrap: 'anywhere'
+            }}>
             {reminder.label}
-        </Typography>
+        </SspartText>
     );
     const body = reminder.body ? (
-        <Typography
+        <SspartText
+            variant='caption'
+            tone='secondary'
+            truncate
+            as='p'
             sx={{
-                fontSize: 12,
-                color: ATLAS_PALETTE.slate60,
-                mt: 0.5,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-            }}
-        >
+                mt: 0.25
+            }}>
             {reminder.body}
-        </Typography>
+        </SspartText>
     ) : null;
     const schedule = (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-            <Chip
-                label={reminder.schedule_kind}
-                size="small"
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Box
                 sx={{
-                    height: 20,
-                    fontSize: 11,
-                    fontWeight: 500,
-                    textTransform: 'capitalize',
-                    flexShrink: 0,
-                    background: ATLAS_PALETTE.slate06,
-                    color: ATLAS_PALETTE.slate70,
-                }}
-            />
-            <Typography
+                    flexShrink: 0
+                }}>
+                <SspartBadge>{reminder.schedule_kind}</SspartBadge>
+            </Box>
+            <SspartText
+                variant='body3'
+                truncate
                 sx={{
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    minWidth: 0
+                }}>
                 {formatSchedule(reminder, actions.timeZone)}
-            </Typography>
+            </SspartText>
         </Box>
     );
     const time = <TimeLine reminder={reminder} timeZone={actions.timeZone} />;
     const status = <StatusChip status={reminder.status} />;
     const expandIcon = history ? (
-        <ExpandMoreRounded
-            aria-hidden
-            sx={{
-                fontSize: 18,
-                color: ATLAS_PALETTE.slate60,
+        <SspartIcon
+            name='down'
+            size={18}
+            style={{
+                color: COLOR.text.secondary,
                 transform: open ? 'rotate(180deg)' : 'none',
-                transition: 'transform 150ms ease',
-                flexShrink: 0,
-            }}
-        />
+                transition: 'transform 150ms ease'
+            }} />
     ) : null;
 
     const content = mobile ? (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%', minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, width: '100%', minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>{label}</Box>
                 {status}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>{schedule}</Box>
                 <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
             </Box>
             {/* Room on the right for the ⋮ button pinned over this line: 12px pad + 32px clears its 8px inset + 30px box. */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 28, pr: 8 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 28, pr: 4 }}>
                 {time}
                 {expandIcon}
             </Box>
@@ -481,10 +432,10 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1.2fr) 40px minmax(0, 1fr) 96px',
                 alignItems: 'center',
-                columnGap: 3,
+                columnGap: 1.5,
                 width: '100%',
                 // The ⋮ button is pinned in this padding.
-                pr: 7,
+                pr: 3.5,
             }}
         >
             <Box sx={{ minWidth: 0 }}>
@@ -493,7 +444,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
             </Box>
             {schedule}
             <ChannelIcons channel={reminder.channel} assistant={reminder.action === 'assistant'} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                 {time}
                 {expandIcon}
             </Box>
@@ -501,24 +452,24 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
         </Box>
     );
 
-    const pad = { px: 3, py: mobile ? 3 : 2.5 };
+    const pad = { px: 1.5, py: mobile ? 1.5 : 1.25 };
     return (
         <Box
             component="li"
             data-testid="reminder-row"
             sx={{
                 borderRadius: '12px',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 // History sinks into the page (the page surface, full opacity) so it recedes
                 // in both themes while its text keeps full contrast.
-                background: history ? ATLAS_PALETTE.pageBg : ATLAS_PALETTE.white,
+                background: history ? COLOR.bg.surface : COLOR.bg.elevated,
                 minWidth: 0,
             }}
         >
             {/* The ⋮ button is pinned to the row itself, never over the fire log below it. */}
             <Box sx={{ position: 'relative' }}>
                 {history ? (
-                    <ButtonBase
+                    <SspartPressable
                         onClick={() => setOpen((o) => !o)}
                         aria-expanded={open}
                         aria-controls={logId}
@@ -530,13 +481,13 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                             justifyContent: 'flex-start',
                             borderRadius: '12px',
                             '&.Mui-focusVisible': {
-                                outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                                outline: `2px solid ${COLOR.brand.mark}`,
                                 outlineOffset: 2,
                             },
                         }}
                     >
                         {content}
-                    </ButtonBase>
+                    </SspartPressable>
                 ) : (
                     <Box sx={{ ...pad, display: 'flex' }}>{content}</Box>
                 )}
@@ -556,91 +507,36 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
 }
 
 function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActions }) {
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const s = reminder.status;
     const live = s === 'active' || s === 'paused';
     // A completed reminder is a finished one-shot: snooze revives it.
     const canSnooze = live || s === 'completed';
-    const run = (fn: () => void) => () => {
-        setAnchor(null);
-        fn();
-    };
-    const items = [
-        live && (
-            <MenuItem key="edit" onClick={run(() => actions.onEdit(reminder))}>
-                <ListItemIcon>
-                    <EditRounded fontSize="small" />
-                </ListItemIcon>
-                Edit
-            </MenuItem>
-        ),
-        s === 'active' && (
-            <MenuItem key="pause" onClick={run(() => actions.onPause(reminder, true))}>
-                <ListItemIcon>
-                    <PauseRounded fontSize="small" />
-                </ListItemIcon>
-                Pause
-            </MenuItem>
-        ),
-        s === 'paused' && (
-            <MenuItem key="resume" onClick={run(() => actions.onPause(reminder, false))}>
-                <ListItemIcon>
-                    <PlayArrowRounded fontSize="small" />
-                </ListItemIcon>
-                Resume
-            </MenuItem>
-        ),
-        ...(canSnooze
-            ? snoozeOptions(actions.timeZone).map((o) => (
-                  <MenuItem key={o.label} onClick={run(() => actions.onSnooze(reminder, o.minutes))}>
-                      <ListItemIcon>
-                          <SnoozeRounded fontSize="small" />
-                      </ListItemIcon>
-                      {o.label}
-                  </MenuItem>
-              ))
+    const items: SspartMenuItem[] = [
+        ...(live ? [{ label: 'Edit', icon: 'edit' as const, onClick: () => actions.onEdit(reminder) }] : []),
+        ...(s === 'active'
+            ? [{ label: 'Pause', icon: 'pause' as const, onClick: () => actions.onPause(reminder, true) }]
             : []),
-        live && <Divider key="div" />,
-        live && (
-            <MenuItem key="cancel-reminder" onClick={run(() => actions.onCancel(reminder))} sx={{ color: ATLAS_PALETTE.error }}>
-                <ListItemIcon sx={{ color: 'inherit' }}>
-                    <CancelRounded fontSize="small" />
-                </ListItemIcon>
-                Cancel reminder
-            </MenuItem>
-        ),
-        !live && (
-            <MenuItem key="delete" onClick={run(() => actions.onDelete(reminder))} sx={{ color: ATLAS_PALETTE.error }}>
-                <ListItemIcon sx={{ color: 'inherit' }}>
-                    <DeleteOutlineRounded fontSize="small" />
-                </ListItemIcon>
-                Delete
-            </MenuItem>
-        ),
-    ].filter(Boolean);
-    return (
-        <>
-            <IconButton
-                size="small"
-                aria-label={`Actions for ${reminder.label}`}
-                aria-haspopup="menu"
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{ color: ATLAS_PALETTE.slate60, '&:hover': { color: ATLAS_PALETTE.slate } }}
-            >
-                <MoreVertRounded sx={{ fontSize: 20 }} />
-            </IconButton>
-            <Menu
-                anchorEl={anchor}
-                open={anchor !== null}
-                onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                slotProps={{ list: { dense: true } }}
-            >
-                {items}
-            </Menu>
-        </>
-    );
+        ...(s === 'paused'
+            ? [{ label: 'Resume', icon: 'play' as const, onClick: () => actions.onPause(reminder, false) }]
+            : []),
+        ...(canSnooze
+            ? snoozeOptions(actions.timeZone).map((o) => ({
+                  label: o.label,
+                  icon: 'clock' as const,
+                  onClick: () => actions.onSnooze(reminder, o.minutes),
+              }))
+            : []),
+        live
+            ? {
+                  label: 'Cancel reminder',
+                  icon: 'x-circle',
+                  tone: 'error',
+                  divider: true,
+                  onClick: () => actions.onCancel(reminder),
+              }
+            : { label: 'Delete', icon: 'trash', tone: 'error', onClick: () => actions.onDelete(reminder) },
+    ];
+    return <SspartRowMenu label={`Actions for ${reminder.label}`} items={items} />;
 }
 
 /** What the Owner needs to know about when: next fire for live rows, when it ended for history. */
@@ -661,23 +557,18 @@ function TimeLine({ reminder, timeZone }: { reminder: IReminder; timeZone: strin
         at = updated_at;
     }
     return (
-        <Tooltip title={formatAt(at, timeZone)} arrow placement="top">
-            <Typography
-                component="span"
+        <SspartTooltip title={formatAt(at, timeZone)} placement="top">
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                mono
+                truncate
                 sx={{
-                    fontSize: 12,
-                    fontFamily: MONO,
-                    color: ATLAS_PALETTE.slate70,
-                    fontVariantNumeric: 'tabular-nums',
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+                    minWidth: 0
+                }}>
                 {text}
-            </Typography>
-        </Tooltip>
+            </SspartText>
+        </SspartTooltip>
     );
 }
 
@@ -693,16 +584,16 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
     return (
         <Box
             id={id}
-            sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate10}`, px: 3, py: 3 }}
+            sx={{ borderTop: `1px solid ${COLOR.border.base}`, px: 1.5, py: 1.5 }}
         >
             {isLoading ? (
-                <Skeleton variant="text" width="60%" />
+                <SspartSkeleton width="60%" />
             ) : isError ? (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error }}>Could not load the fire log.</Typography>
+                <SspartText variant='caption' tone='error' as='p'>Could not load the fire log.</SspartText>
             ) : !data || data.length === 0 ? (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No fires logged. Fires before the log existed aren&apos;t listed.
-                </Typography>
+                </SspartText>
             ) : (
                 <Box
                     component="ol"
@@ -717,25 +608,18 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
                             sx={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 1,
+                                gap: 0.5,
                                 minWidth: 0,
-                                py: 2,
-                                ...(i > 0 && { borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }),
+                                py: 1,
+                                ...(i > 0 && { borderTop: `1px solid ${COLOR.border.base}` }),
                                 '&:first-of-type': { pt: 0 },
                                 '&:last-of-type': { pb: 0 },
                             }}
                         >
-                            <Typography
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 12,
-                                    color: ATLAS_PALETTE.slate,
-                                    fontVariantNumeric: 'tabular-nums',
-                                }}
-                            >
+                            <SspartText variant='caption' mono as='p'>
                                 {formatAt(f.fired_at, timeZone)}
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                            </SspartText>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                                 <DeliveryChip channel="Push" status={f.push_status} />
                                 <DeliveryChip channel="External" status={f.external_status} />
                             </Box>
@@ -753,20 +637,20 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
 function DeliveryChip({ channel, status }: { channel: string; status: IReminderFire['external_status'] }) {
     const tone =
         status === 'sent'
-            ? { bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg }
+            ? { bg: COLOR.success.bg, fg: COLOR.success.text }
             : status === 'failed'
-              ? { bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg }
+              ? { bg: COLOR.error.bg, fg: COLOR.error.text }
               : status === 'pending'
-                ? { bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg }
-                : { bg: ATLAS_PALETTE.slate06, fg: ATLAS_PALETTE.slate70 };
+                ? { bg: COLOR.warning.bg, fg: COLOR.warning.text }
+                : { bg: COLOR.neutral.bg, fg: COLOR.text.secondary };
     return (
         <Box
             component="span"
             sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 1,
-                px: 1.5,
+                gap: 0.5,
+                px: 0.75,
                 borderRadius: '9999px',
                 bgcolor: tone.bg,
                 color: tone.fg,
@@ -786,7 +670,7 @@ function DeliveryChip({ channel, status }: { channel: string; status: IReminderF
 function FailureReason({ reason }: { reason: string }) {
     const [full, setFull] = useState(false);
     return (
-        <ButtonBase
+        <SspartPressable
             onClick={() => setFull((v) => !v)}
             aria-expanded={full}
             sx={{
@@ -794,17 +678,16 @@ function FailureReason({ reason }: { reason: string }) {
                 width: '100%',
                 textAlign: 'left',
                 borderRadius: 1,
-                '&.Mui-focusVisible': { outline: `2px solid ${ATLAS_PALETTE.brandBlue}`, outlineOffset: 2 },
+                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 2 },
             }}
         >
-            <Typography
-                component="span"
+            <SspartText
+                variant='caption2'
+                tone='error'
+                mono
                 sx={{
-                    fontFamily: MONO,
-                    fontSize: 11,
-                    lineHeight: 1.5,
-                    color: ATLAS_PALETTE.error,
                     overflowWrap: 'anywhere',
+
                     ...(full
                         ? { display: 'block' }
                         : {
@@ -812,21 +695,26 @@ function FailureReason({ reason }: { reason: string }) {
                               WebkitLineClamp: 2,
                               WebkitBoxOrient: 'vertical',
                               overflow: 'hidden',
-                          }),
-                }}
-            >
+                          })
+                }}>
                 {reason}
-            </Typography>
-        </ButtonBase>
+            </SspartText>
+        </SspartPressable>
     );
 }
 
 function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assistant: boolean }) {
     if (assistant) {
         return (
-            <Tooltip title="Asks the Atlas Assistant; the reply arrives in your chat" arrow>
-                <AssistantRounded role="img" aria-label="Asks the Atlas Assistant" sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60, flexShrink: 0 }} />
-            </Tooltip>
+            <SspartTooltip title="Asks the Atlas Assistant; the reply arrives in your chat">
+                <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                    name='sparkle'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }}
+                    title="Asks the Atlas Assistant" /></Box>
+            </SspartTooltip>
         );
     }
     const label =
@@ -836,64 +724,41 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
               ? 'External Notification'
               : 'In-app';
     return (
-        <Tooltip title={label} arrow>
+        <SspartTooltip title={label}>
             <Box
                 role="img"
                 aria-label={label}
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 0.5,
+                    gap: 0.25,
                     flexShrink: 0,
-                    color: ATLAS_PALETTE.slate60,
+                    color: COLOR.text.secondary,
                 }}
             >
                 {(channel === 'notification' || channel === 'both') && (
-                    <NotificationsRounded sx={{ fontSize: 16 }} />
+                    <SspartIcon name='bell' size={16} />
                 )}
                 {(channel === 'external' || channel === 'both') && (
-                    <SendRounded sx={{ fontSize: 16 }} />
+                    <SspartIcon name='send' size={16} />
                 )}
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 
-// Reminder statuses borrow the item-status dot tokens: live = done (green),
-// paused = waiting (amber), completed = ready (blue), cancelled = draft (grey).
-// Only the dot carries the hue: the pastel chip fills/foregrounds don't reach
-// AA at 11px and don't flip for dark mode, so the text sits on a neutral fill.
-const STATUS_TOKEN: Record<ReminderStatus, keyof typeof STATUS_PALETTE> = {
-    active: 'done',
-    paused: 'waiting_for_info',
-    completed: 'ready',
-    cancelled: 'draft',
-};
+const STATUS_TONE = {
+    active: 'success',
+    paused: 'warning',
+    completed: 'info',
+    cancelled: 'neutral',
+} as const satisfies Record<ReminderStatus, string>;
 
 function StatusChip({ status }: { status: ReminderStatus }) {
-    const dot = STATUS_PALETTE[STATUS_TOKEN[status]]?.dot;
     return (
-        <Chip
-            label={status}
-            size="small"
-            icon={
-                <Box
-                    component="span"
-                    aria-hidden
-                    sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: dot, flexShrink: 0 }}
-                />
-            }
-            sx={{
-                height: 22,
-                fontSize: 11,
-                fontWeight: 600,
-                textTransform: 'capitalize',
-                flexShrink: 0,
-                background: ATLAS_PALETTE.slate06,
-                color: ATLAS_PALETTE.slate,
-                '& .MuiChip-icon': { ml: 1, mr: -0.25 },
-            }}
-        />
+        <SspartBadge variant="dot" tone={STATUS_TONE[status]}>
+            {status[0]!.toUpperCase() + status.slice(1)}
+        </SspartBadge>
     );
 }
 

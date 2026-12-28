@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import type { IOAuthApps, OAuthProvider } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useOAuthApps, useUpdateOAuthApps } from '../hooks/useConnections.js';
 import { useToast } from '../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -57,9 +57,9 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
 
     return (
         <SettingsSection title={copy.title} subtitle={copy.subtitle}>
-            <Stack
+            <SspartStack
                 component="form"
-                spacing={3}
+                spacing={1.5}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
@@ -77,39 +77,37 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                     );
                 }}
             >
-                <TextField
+                <SspartTextField
                     label="Callback URL"
                     value={saved[`${provider}_callback_url`]}
-                    slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': `${copy.title} callback URL` } }}
                     onFocus={(e) => e.target.select()}
-                    helperText="Read-only: copy it into the app's settings."
-                />
-                <TextField label="Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} />
-                <TextField
+                    hint={"Read-only: copy it into the app's settings."}
+                    readOnly
+                    aria-label={`${copy.title} callback URL`} />
+                <SspartTextField label="Client ID" value={clientId} onChange={setClientId} />
+                <SspartTextField
                     label="Client secret"
                     type="password"
                     autoComplete="off"
                     value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
                     placeholder={secretSet ? 'Stored. Type to replace.' : ''}
-                    helperText="Stored encrypted and never shown again. Clear the client ID to remove the app."
-                />
+                    hint="Stored encrypted and never shown again. Clear the client ID to remove the app."
+                    onChange={setSecret} />
                 {provider === 'azure_devops' && (
-                    <TextField
+                    <SspartTextField
                         label="Tenant (optional)"
                         value={tenant}
-                        onChange={(e) => setTenant(e.target.value)}
                         placeholder="contoso.onmicrosoft.com"
-                        helperText="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
-                    />
+                        hint="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
+                        onChange={setTenant} />
                 )}
-                {save.error && <Alert severity="error">{save.error.message}</Alert>}
+                {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
                 <Box>
-                    <Button type="submit" variant="contained" disabled={!dirty || !valid || save.isPending}>
+                    <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                         Save
-                    </Button>
+                    </SspartButton>
                 </Box>
-            </Stack>
+            </SspartStack>
         </SettingsSection>
     );
 }
@@ -122,15 +120,15 @@ export function AdminOAuthApps() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="link"
                 title="OAuth apps"
                 subtitle="Register these once, and everyone connects their own Atlassian, GitHub, Azure DevOps, Linear and Asana account in Preferences → Connections, without pasting tokens."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <>

@@ -11,7 +11,7 @@ import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { server } from '../../test-setup.js';
 import { MemoryTabContent } from './MemoryTabContent.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -132,7 +132,7 @@ describe('MemoryTabContent', () => {
         renderWithProviders(
             <>
                 <MemoryTabContent agent={makeAgent()} memory={makeMemory()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = await screen.findByRole('button', { name: /Regenerate from runs/i });
@@ -328,7 +328,7 @@ describe('MemoryTabContent', () => {
                     agent={makeAgent()}
                     memory={makeMemory({ body_md: 'Old content.' })}
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await screen.findByText(/Procedural memory/i);
@@ -438,7 +438,7 @@ describe('MemoryTabContent — save confirmation and regenerate in flight', () =
         renderWithProviders(
             <>
                 <MemoryTabContent agent={makeAgent()} memory={makeMemory({ body_md: 'Old content.' })} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }));

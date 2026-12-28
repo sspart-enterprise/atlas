@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { setThemeMode } from '../helpers/theme.js';
 import AxeBuilder from '@axe-core/playwright';
 import { goto } from '../helpers/nav.js';
 
@@ -18,7 +19,7 @@ const pages = [
 for (const mode of ['light', 'dark'] as const) {
     test.describe(`axe · ${mode}`, () => {
         test.beforeEach(async ({ page }) => {
-            await page.addInitScript((m) => localStorage.setItem('atlas.themeMode', m), mode);
+            await setThemeMode(page, mode);
         });
         for (const path of pages) {
             test(`${path} has no WCAG A/AA violations (${mode})`, async ({ page }) => {

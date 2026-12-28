@@ -6,7 +6,7 @@ import { useLabelColor } from './useLabelColor.js';
 
 describe('useLabelColor', () => {
     it("returns the correct color pair for 'emerald' in light mode (default)", () => {
-        // ThemeModeProvider defaults to light when localStorage has no persisted value.
+        // AtlasTheme defaults to light when no theme is saved.
         const { result } = renderHook(() => useLabelColor('emerald'), {
             wrapper: makeWrapper(),
         });
@@ -14,12 +14,11 @@ describe('useLabelColor', () => {
     });
 
     it("returns the dark color pair for 'emerald' when mode is dark", () => {
-        // Persist dark mode so useThemeMode initialises to dark.
-        window.localStorage.setItem('atlas.themeMode', 'dark');
+        document.cookie = 'ss_theme=dark; path=/';
         const { result } = renderHook(() => useLabelColor('emerald'), {
             wrapper: makeWrapper(),
         });
         expect(result.current).toEqual(LABEL_COLORS.emerald.dark);
-        window.localStorage.removeItem('atlas.themeMode');
+        document.cookie = 'ss_theme=; path=/; max-age=0';
     });
 });

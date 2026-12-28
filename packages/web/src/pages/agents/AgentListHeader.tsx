@@ -1,10 +1,8 @@
-import Button from '@mui/material/Button';
-import AddRounded from '@mui/icons-material/AddRounded';
-import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
-import MonitorHeartRounded from '@mui/icons-material/MonitorHeartRounded';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { PageHeader } from '../../components/PageHeader.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import Box from '@mui/material/Box';
 
 interface Props {
     installedCount: number;
@@ -35,58 +33,38 @@ export function AgentListHeader({
             actions={
                 <>
                     {showPerformance && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             component={RouterLink}
                             to="/agents/performance"
-                            startIcon={<MonitorHeartRounded sx={{ fontSize: 18 }} />}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                            }}
+                            icon='activity'
                         >
                             Fleet performance
-                        </Button>
+                        </SspartButton>
                     )}
                     {onImport && (
-                        <Button
-                            variant="outlined"
-                            startIcon={<FileUploadRounded sx={{ fontSize: 18 }} />}
-                            onClick={onImport}
+                        <Box
                             sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                                display: { xs: 'none', md: 'inline-flex' },
-                            }}
-                        >
-                            Import zip
-                        </Button>
+                                display: { xs: 'none', md: 'inline-flex' }
+                            }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                icon='upload'
+                                onClick={onImport}
+                            >Import zip
+                                                        </SspartButton>
+                        </Box>
                     )}
                     {onAdd && (
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded sx={{ fontSize: 18 }} />}
-                            onClick={onAdd}
+                        <Box
                             sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 3,
-                                py: 1.25,
-                                bgcolor: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                display: { xs: 'none', md: 'inline-flex' },
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                            }}
-                        >
-                            Add Agent
-                        </Button>
+                                display: { xs: 'none', md: 'inline-flex' }
+                            }}>
+                            <SspartButton icon='plus' onClick={onAdd}>Add Agent
+                                                        </SspartButton>
+                        </Box>
                     )}
                 </>
             }

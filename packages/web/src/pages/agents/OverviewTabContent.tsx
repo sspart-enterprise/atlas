@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import type { AgentView } from './agentViewModel.js';
 import { ModelSelect, modelsForCli } from '../../components/ModelSelect.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
@@ -20,6 +14,12 @@ import { useCliModels } from '../../hooks/useCliModels.js';
 import { FormSection, FormRow } from '../../components/FormSection.js';
 import { api } from '../../api/api.js';
 import { QualityChecklistCard } from './QualityChecklistCard.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -28,8 +28,8 @@ interface Props {
 
 const READ_ONLY_SX = {
     fontSize: 12.5,
-    fontFamily: TYPOGRAPHY.fontFamilyMono,
-    color: ATLAS_PALETTE.slate,
+    fontFamily: font.mono,
+    color: COLOR.text.primary,
 };
 
 export function OverviewTabContent({ agent, view }: Props) {
@@ -90,66 +90,48 @@ export function OverviewTabContent({ agent, view }: Props) {
             <FormSection label="Description">
                 {editingDescription ? (
                     <Box>
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Description' } }}
-                            fullWidth
+                        <SspartTextField
                             multiline
                             minRows={3}
                             value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            sx={{ '& .MuiOutlinedInput-root': { fontSize: 13.5 } }}
-                        />
+                            onChange={setDescription}
+                            aria-label='Description' />
                         <Box
-                            sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', mt: 1.5 }}
+                            sx={{ display: 'flex', gap: 0.75, justifyContent: 'flex-end', mt: 0.75 }}
                         >
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 size="small"
                                 onClick={() => {
                                     setDescription(view.description);
                                     setEditingDescription(false);
-                                }}
-                            >
+                                }}>
                                 Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
+                            </SspartButton>
+                            <SspartButton
                                 size="small"
                                 onClick={() => handleSaveDescription(description)}
-                                disabled={updateAgent.isPending || description === view.description}
-                            >
+                                disabled={updateAgent.isPending || description === view.description}>
                                 {updateAgent.isPending ? 'Saving…' : 'Save'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 ) : (
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-                        <Typography
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                        <SspartText
+                            variant='body3'
                             sx={{
-                                flex: 1,
-                                fontSize: 13.5,
-                                color: ATLAS_PALETTE.slate,
-                                lineHeight: 1.6,
-                            }}
-                        >
+                                flex: 1
+                            }}>
                             {description}
-                        </Typography>
+                        </SspartText>
                         {isAdmin && (
-                            <IconButton
+                            <SspartIconButton
+                                icon='edit'
+                                label="Edit description"
                                 size="small"
-                                aria-label="Edit description"
-                                onClick={() => setEditingDescription(true)}
-                                sx={{ color: ATLAS_PALETTE.slate60 }}
-                            >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    edit
-                                </Box>
-                            </IconButton>
+                                onClick={() => setEditingDescription(true)} />
                         )}
                     </Box>
                 )}
@@ -163,62 +145,50 @@ export function OverviewTabContent({ agent, view }: Props) {
 
             {isAdmin ? (
                 <FormSection label="Configuration">
-                    <CliUnavailableAlert cli={cli} sx={{ mb: 2 }} />
+                    <CliUnavailableAlert cli={cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
-                        <Select
-                            inputProps={{ 'aria-label': 'CLI' }}
-                            size="small"
+                        <SspartSelect
+                            aria-label='CLI'
                             value={cli}
-                            onChange={(e) => handleCliChange(e.target.value as IAgent['cli'])}
-                            fullWidth
-                            sx={{
-                                fontSize: 13.5,
-                                '& .MuiOutlinedInput-input': {
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    fontSize: 12.5,
-                                    py: 1,
-                                },
-                            }}
-                        >
-                            {AGENT_CLIS.map((value) => (
-                                <MenuItem key={value} value={value}>
-                                    {value}
-                                </MenuItem>
-                            ))}
-                        </Select>
+                            onChange={(v) => handleCliChange(v as IAgent['cli'])}
+                            options={AGENT_CLIS.map((value) => (
+                                ({
+                                    value: value,
+                                    label: value
+                                })
+                            ))} />
                     </FormRow>
                     <FormRow label="Model">
                         <ModelSelect
                             cli={cli}
                             value={model}
                             onChange={setModel}
-                            fullWidth
-                            size="dense"
                         />
                     </FormRow>
                     <FormRow label="Effort">
-                        <Select
-                            inputProps={{ 'aria-label': 'Effort' }}
-                            size="small"
+                        <SspartSelect
+                            aria-label='Effort'
                             value={effort}
-                            onChange={(e) => setEffort(e.target.value as IAgent['effort'])}
-                            fullWidth
-                            sx={{
-                                fontSize: 13.5,
-                                '& .MuiOutlinedInput-input': {
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                    fontSize: 12.5,
-                                    py: 1,
-                                },
-                            }}
-                        >
-                            <MenuItem value="none">none</MenuItem>
-                            <MenuItem value="low">low</MenuItem>
-                            <MenuItem value="medium">medium</MenuItem>
-                            <MenuItem value="high">high</MenuItem>
-                            <MenuItem value="xhigh">xhigh</MenuItem>
-                            <MenuItem value="max">max</MenuItem>
-                        </Select>
+                            onChange={(v) => setEffort(v as IAgent['effort'])}
+                            options={[{
+                                value: "none",
+                                label: 'none'
+                            }, {
+                                value: "low",
+                                label: 'low'
+                            }, {
+                                value: "medium",
+                                label: 'medium'
+                            }, {
+                                value: "high",
+                                label: 'high'
+                            }, {
+                                value: "xhigh",
+                                label: 'xhigh'
+                            }, {
+                                value: "max",
+                                label: 'max'
+                            }]} />
                     </FormRow>
 
                     <Box
@@ -226,58 +196,48 @@ export function OverviewTabContent({ agent, view }: Props) {
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'stretch',
-                            gap: 1.5,
-                            mt: 2,
+                            gap: 0.75,
+                            mt: 1,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {isDirty ? 'Unsaved changes' : 'No changes'}
-                        </Typography>
+                        </SspartText>
                         {isDirty ? (
                             <Box
                                 sx={{
                                     display: 'flex',
-                                    gap: 1.5,
+                                    gap: 0.75,
                                     justifyContent: { xs: 'stretch', sm: 'flex-end' },
                                     flexDirection: { xs: 'column', sm: 'row' },
                                 }}
                             >
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
                                     onClick={handleDiscard}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Discard
-                                </Button>
-                                <Button
-                                    variant="contained"
-                                    size="small"
-                                    onClick={handleSaveConfig}
-                                    disabled={updateAgent.isPending}
-                                    sx={{
-                                        textTransform: 'none',
-                                        bgcolor: ATLAS_PALETTE.green,
-                                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark },
-                                    }}
-                                >
+                                </SspartButton>
+                                <SspartButton size="small" onClick={handleSaveConfig} disabled={updateAgent.isPending}>
                                     Save changes
-                                </Button>
+                                </SspartButton>
                             </Box>
                         ) : null}
                     </Box>
                 </FormSection>
             ) : (
                 <FormSection label="Configuration">
-                    <CliUnavailableAlert cli={agent.cli} sx={{ mb: 2 }} />
+                    <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
-                        <Typography sx={READ_ONLY_SX}>{agent.cli}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.cli}</SspartText>
                     </FormRow>
                     <FormRow label="Model">
-                        <Typography sx={READ_ONLY_SX}>{agent.model}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.model}</SspartText>
                     </FormRow>
                     <FormRow label="Effort">
-                        <Typography sx={READ_ONLY_SX}>{agent.effort ?? 'medium'}</Typography>
+                        <SspartText sx={READ_ONLY_SX}>{agent.effort ?? 'medium'}</SspartText>
                     </FormRow>
                 </FormSection>
             )}
@@ -289,12 +249,12 @@ function RoleReadOnly({ agent }: { agent: IAgent }) {
     return (
         <FormSection label="Role">
             <FormRow label="Designation">
-                <Typography sx={{ fontSize: 13.5, color: ATLAS_PALETTE.slate }}>
+                <SspartText variant='body3'>
                     {agent.designation || '—'}
-                </Typography>
+                </SspartText>
             </FormRow>
             <FormRow label="Memory cadence">
-                <Typography sx={READ_ONLY_SX}>{agent.memory_cadence ?? 1}</Typography>
+                <SspartText sx={READ_ONLY_SX}>{agent.memory_cadence ?? 1}</SspartText>
             </FormRow>
         </FormSection>
     );
@@ -321,41 +281,33 @@ function RoleSection({ agent }: { agent: IAgent }) {
     return (
         <FormSection label="Role">
             <FormRow label="Designation">
-                <TextField
-                    slotProps={{ htmlInput: { 'aria-label': 'Designation' } }}
-                    size="small"
-                    fullWidth
+                <SspartTextField
                     value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
                     placeholder="e.g. Product Owner"
-                    helperText="Human-readable role shown next to the agent name."
-                />
+                    hint="Human-readable role shown next to the agent name."
+                    onChange={setDesignation}
+                    aria-label='Designation' />
             </FormRow>
 
             <FormRow label="Memory cadence">
-                <TextField
-                    size="small"
+                <SspartTextField
                     type="number"
-                    value={memoryCadence}
-                    onChange={(e) =>
-                        setMemoryCadence(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
-                    }
-                    helperText="Runs between automatic memory regenerations (errors count double). Owner [lesson:] markers trigger high-signal regen regardless."
-                    slotProps={{
-                        htmlInput: { min: 1, max: 100, 'aria-label': 'Memory cadence' },
-                    }}
-                />
+                    value={String(memoryCadence)}
+                    hint="Runs between automatic memory regenerations (errors count double). Owner [lesson:] markers trigger high-signal regen regardless."
+                    onChange={(v) =>
+                        setMemoryCadence(Math.max(1, Math.min(100, Number(v) || 1)))}
+                    min={1}
+                    max={100}
+                    aria-label='Memory cadence' />
             </FormRow>
 
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-                <Button
-                    variant="contained"
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+                <SspartButton
                     size="small"
                     onClick={handleSave}
-                    disabled={!dirty || updateAgent.isPending}
-                >
+                    disabled={!dirty || updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save role'}
-                </Button>
+                </SspartButton>
             </Box>
         </FormSection>
     );
@@ -373,22 +325,22 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
     if (data.length === 0) {
         return (
             <FormSection label="Commit discipline">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No agent runs have been verified yet. The verifier audits commits every
                     issue-attached run completes.
-                </Typography>
+                </SspartText>
             </FormSection>
         );
     }
     const colorFor: Record<string, string> = {
-        compliant: ATLAS_PALETTE.green,
+        compliant: COLOR.brand.fg,
         partial: '#D97706',
         silent: '#dc2626',
-        clean: ATLAS_PALETTE.slate40,
+        clean: COLOR.text.secondary,
     };
     return (
         <FormSection label="Commit discipline">
-            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1 }}>
+            <Box sx={{ display: 'flex', gap: 0.375, flexWrap: 'wrap', mb: 0.5 }}>
                 {data.map((row) => {
                     const sha = row.problems[0]?.commit_sha ?? '';
                     const detail =
@@ -401,9 +353,8 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                   )
                                   .join('\n');
                     return (
-                        <Tooltip
+                        <SspartTooltip
                             key={row.id}
-                            arrow
                             title={
                                 <Box sx={{ whiteSpace: 'pre-line', fontSize: 11.5 }}>
                                     <strong>{row.result}</strong>
@@ -411,25 +362,24 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                     {detail}
                                     {sha && `\n[${sha}]`}
                                 </Box>
-                            }
-                        >
+                            }>
                             <Box
                                 sx={{
                                     width: 14,
                                     height: 14,
                                     borderRadius: '50%',
-                                    bgcolor: colorFor[row.result] ?? ATLAS_PALETTE.slate40,
+                                    bgcolor: colorFor[row.result] ?? COLOR.neutral.mark,
                                     border: '1px solid rgba(0,0,0,0.08)',
                                 }}
                             />
-                        </Tooltip>
+                        </SspartTooltip>
                     );
                 })}
             </Box>
-            <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText variant='caption2' tone='secondary' as='p'>
                 Newest first. Green = compliant, amber = partial (missing Refs or unconventional
                 subject), red = silent (files changed, no commit), grey = clean (no work to verify).
-            </Typography>
+            </SspartText>
         </FormSection>
     );
 }

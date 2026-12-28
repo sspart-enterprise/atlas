@@ -15,7 +15,7 @@ test.describe('ConfirmDeleteModal', () => {
         await goto(page, '/tasks/ETM-1');
         // Wait for the Task title to confirm the detail page rendered.
         await expect(page.getByText('E2E linked task')).toBeVisible();
-        // The IssueDeleteAction renders a RowActionMenu button. Its aria-label
+        // The IssueDeleteAction renders a row menu button. Its aria-label
         // is "<Singular> actions" → "Task actions".
         await page.getByRole('button', { name: /Task actions/i }).click();
         // Click the delete menu item.

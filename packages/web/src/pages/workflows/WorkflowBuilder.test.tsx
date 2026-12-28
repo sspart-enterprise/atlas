@@ -3,7 +3,7 @@ import { createEvent, fireEvent, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { Route, Routes } from 'react-router-dom';
 import type * as ReactRouter from 'react-router-dom';
 import type { IWorkflow, UpdateWorkflowInput } from '@atlas/shared';
@@ -53,7 +53,7 @@ function mount(wf: IWorkflow, opts: MountOpts = {}) {
             <Routes>
                 <Route path="/workflows/:id" element={<WorkflowBuilder />} />
             </Routes>
-            <Toast />
+            <SspartToaster />
         </>,
         {
             initialEntries: [`/workflows/${wf.id}`],

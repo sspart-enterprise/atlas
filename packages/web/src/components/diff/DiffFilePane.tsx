@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Skeleton from '@mui/material/Skeleton';
-import Typography from '@mui/material/Typography';
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
 import { useWorkflowRunFilePatch } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { parseUnifiedDiff } from './parseUnifiedDiff.js';
 import { buildSplitRows, buildUnifiedRows } from './diffRows.js';
 import { SplitDiffView, UnifiedDiffView, MAX_ROWS_PER_FILE } from './DiffViews.js';
 import type { DiffViewMode } from './diffViewPrefs.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, right pane. Owns the per-file patch
 // query and every pane-level state (loading / error / binary / too-large /
@@ -88,131 +85,125 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     }, [parsed, viewMode]);
 
     const header = (
-        <Stack
+        <SspartStack
             direction="row"
-            spacing={1}
+            spacing={0.5}
             sx={{
                 alignItems: 'center',
-                px: 1.5,
-                py: 0.75,
-                borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                px: 0.75,
+                py: 0.375,
+                borderBottom: `1px solid ${COLOR.border.base}`,
                 flexShrink: 0,
                 minHeight: 36,
             }}
         >
             {onBack && (
-                <IconButton size="small" onClick={onBack} aria-label="Back to file list">
-                    <ArrowBackRounded fontSize="small" />
-                </IconButton>
+                <SspartIconButton icon='arrow-left' label="Back to file list" size="small" onClick={onBack} />
             )}
-            <Typography
-                variant="caption"
-                sx={{
-                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                }}
-            >
+            <SspartText variant='caption2' mono truncate>
                 {file ? (file.old_path ? `${file.old_path} → ${file.path}` : file.path) : ''}
-            </Typography>
-        </Stack>
+            </SspartText>
+        </SspartStack>
     );
 
     if (!file) {
         return (
-            <Stack
+            <SspartStack
                 sx={{
                     alignItems: 'center',
                     justifyContent: 'center',
                     height: '100%',
-                    p: 4,
+                    p: 2,
                 }}
             >
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Select a file to see its changes.
-                </Typography>
-            </Stack>
+                </SspartText>
+            </SspartStack>
         );
     }
 
     let body: React.ReactNode;
     if (file.binary) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="info">Binary file — no text diff to show.</Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert>Binary file — no text diff to show.</SspartAlert>
             </Box>
         );
     } else if (file.too_large) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="warning">
-                    File is too large to diff. Review it in your editor.
-                </Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert tone="warning">File is too large to diff. Review it in your editor.
+                                    </SspartAlert>
             </Box>
         );
     } else if (gated) {
         body = (
-            <Stack
-                spacing={1.5}
+            <SspartStack
+                spacing={0.75}
                 sx={{
                     alignItems: 'center',
                     justifyContent: 'center',
                     height: '100%',
-                    p: 4,
+                    p: 2,
                 }}
             >
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     Large diff — {file.additions + file.deletions} changed lines.
-                </Typography>
-                <Button
-                    variant="outlined"
+                </SspartText>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     size="small"
-                    sx={{ textTransform: 'none' }}
                     onClick={() => setLargeConfirmed(file.path)}
                 >
                     Show anyway
-                </Button>
-            </Stack>
+                </SspartButton>
+            </SspartStack>
         );
     } else if (query.isPending) {
         body = (
-            <Box sx={{ p: 1.5 }}>
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.5 }} />
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.5 }} />
-                <Skeleton variant="rectangular" height={16} width="70%" />
+            <Box sx={{ p: 0.75 }}>
+                <Box
+                    sx={{
+                        mb: 0.25
+                    }}>
+                    <SspartSkeleton variant='rect' height={16} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 0.25
+                    }}>
+                    <SspartSkeleton variant='rect' height={16} />
+                </Box>
+                <SspartSkeleton variant='rect' width="70%" height={16} />
             </Box>
         );
     } else if (query.isError) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="error">
-                    Could not load this diff. {(query.error as Error)?.message ?? ''}
-                </Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert tone="error">Could not load this diff.{' '}{(query.error as Error)?.message ?? ''}
+                </SspartAlert>
             </Box>
         );
     } else if (query.data?.truncated) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="warning">
-                    Diff truncated by the server ({query.data.byte_size} bytes).
-                </Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert tone="warning">Diff truncated by the server ({query.data.byte_size}{' '}bytes).</SspartAlert>
             </Box>
         );
     } else if (!rows || rows.length === 0) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ p: 1 }}>
+                <SspartText variant='caption' tone='secondary' as='p'>
                     No textual changes (mode or rename only).
-                </Typography>
+                </SspartText>
             </Box>
         );
     } else if (rows.length > MAX_ROWS_PER_FILE) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="warning">
-                    Diff truncated at {MAX_ROWS_PER_FILE.toLocaleString()} lines.
-                </Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert tone="warning">Diff truncated at{' '}{MAX_ROWS_PER_FILE.toLocaleString()}{' '}lines.</SspartAlert>
             </Box>
         );
     } else {
@@ -239,9 +230,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     }
 
     return (
-        <Stack sx={{ height: '100%', minHeight: 0 }}>
+        <SspartStack sx={{ height: '100%', minHeight: 0 }}>
             {header}
             <Box sx={{ flex: 1, minHeight: 0 }}>{body}</Box>
-        </Stack>
+        </SspartStack>
     );
 }

@@ -1,41 +1,25 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
-import Typography from '@mui/material/Typography';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
 
-const MONO = '"JetBrains Mono", monospace';
-
-export const inputSx = {
-    '& .MuiOutlinedInput-root': {
-        fontSize: 14,
-        '& fieldset': { borderColor: ATLAS_PALETTE.slate10 },
-        '&:hover fieldset': { borderColor: ATLAS_PALETTE.slate30 },
-        '&.Mui-focused fieldset': { borderColor: ATLAS_PALETTE.brandBlue },
-    },
-};
-
 export const LABEL_SX = {
     fontSize: 12,
     fontWeight: 500,
-    color: ATLAS_PALETTE.slate,
-    mb: 1.5,
+    color: COLOR.text.primary,
+    mb: 0.75,
     display: 'block',
 };
-const HINT_SX = { fontSize: 11, color: ATLAS_PALETTE.slate60, ml: 1 };
+const HINT_SX = { fontSize: 11, color: COLOR.text.secondary, ml: 0.5 };
 
 interface CredentialSelectProps {
     credentials: ICredential[];
@@ -57,132 +41,59 @@ export function CredentialSelect({
     githubHost = 'github.com',
     emptyMessage = 'No credentials saved yet. Add a Personal Access Token first.',
 }: CredentialSelectProps) {
+    const known = credentials.some((c) => c.id === value);
     return (
         <>
-            <Typography sx={LABEL_SX}>
+            <SspartText sx={LABEL_SX}>
                 Git credential
                 <Box component="span" sx={HINT_SX}>
                     {credentials.length} saved ·{' '}
                     {/* A button, not an href-less <a>: Tab reaches it and Enter follows it. */}
-                    <Link
-                        component="button"
-                        type="button"
-                        onClick={onManage}
-                        sx={{
-                            color: ATLAS_PALETTE.brandBlue,
-                            fontSize: 'inherit',
-                            verticalAlign: 'baseline',
-                        }}
-                    >
+                    <SspartLinkButton size='small' onClick={onManage}>
                         manage in Settings
-                    </Link>
+                    </SspartLinkButton>
                 </Box>
-            </Typography>
+            </SspartText>
             {credentials.length === 0 ? (
-                <Alert
-                    severity="warning"
-                    icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.orange }} />}
-                    action={
-                        <Button size="small" onClick={onManage} sx={{ textTransform: 'none' }}>
-                            Add credential →
-                        </Button>
-                    }
+                <Box
                     sx={{
-                        mb: 3,
-                        bgcolor: 'rgba(199,83,47,.06)',
-                        color: ATLAS_PALETTE.slate,
-                        '& .MuiAlert-message': { fontSize: 13 },
-                    }}
-                >
-                    {emptyMessage}
-                </Alert>
+                        mb: 1.5
+                    }}>
+                    <SspartAlert
+                        tone="warning"
+                        icon='info'
+                        action={
+                            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
+                                Add credential →
+                            </SspartButton>
+                        }>
+                        {emptyMessage}
+                    </SspartAlert>
+                </Box>
             ) : (
-                <Select
-                    fullWidth
-                    size="small"
-                    // The label above is a Typography, not an InputLabel: name the combobox.
-                    inputProps={{ 'aria-label': 'Git credential' }}
-                    value={value}
-                    onChange={(e) => onChange(e.target.value as string)}
-                    sx={{ ...inputSx, mb: 3 }}
-                    renderValue={(id) => {
-                        const c = credentials.find((x) => x.id === id);
-                        if (!c) return <em>Pick a credential</em>;
-                        return (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                {c.host === 'github' && (
-                                    <GitHubIcon
-                                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }}
-                                    />
-                                )}
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
-                                        fontWeight: 500,
-                                    }}
-                                >
-                                    {GIT_PROVIDER_LABELS[c.host]} · {c.label}
-                                </Typography>
-                                <Box
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 10,
-                                        fontWeight: 600,
-                                        px: 1,
-                                        py: 0.25,
-                                        bgcolor: ATLAS_PALETTE.slate08,
-                                        color: ATLAS_PALETTE.slate70,
-                                        borderRadius: '4px',
-                                    }}
-                                >
-                                    {c.kind === 'github_app' ? 'App' : 'PAT'}
-                                </Box>
-                            </Box>
-                        );
-                    }}
-                >
-                    {credentials.map((c) => (
-                        <MenuItem key={c.id} value={c.id}>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 2,
-                                    width: '100%',
-                                }}
-                            >
-                                {c.host === 'github' && (
-                                    <GitHubIcon
-                                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }}
-                                    />
-                                )}
-                                <Box sx={{ flex: 1, minWidth: 0 }}>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            color: ATLAS_PALETTE.slate,
-                                            fontWeight: 500,
-                                        }}
-                                    >
-                                        {GIT_PROVIDER_LABELS[c.host]} · {c.label}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
-                                        }}
-                                    >
-                                        {/* Only GitHub has its host here: the prop carries no other. */}
-                                        {c.host === 'github' && `${githubHost} · `}
-                                        {c.scope || 'repo'}
-                                    </Typography>
-                                </Box>
-                            </Box>
-                        </MenuItem>
-                    ))}
-                </Select>
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartSelect
+                        aria-label="Git credential"
+                        value={known ? value : ''}
+                        onChange={onChange}
+                        options={[
+                            ...(known
+                                ? []
+                                : [{ value: '', label: 'Pick a credential', disabled: true }]),
+                            ...credentials.map((c) => ({
+                                value: c.id,
+                                label: [
+                                    GIT_PROVIDER_LABELS[c.host],
+                                    c.label,
+                                    c.kind === 'github_app' ? 'App' : 'PAT',
+                                    // Only GitHub has its host here: the prop carries no other.
+                                    ...(c.host === 'github' ? [githubHost] : []),
+                                    c.scope || 'repo',
+                                ].join(' · '),
+                            })),
+                        ]}
+                    />
+                </Box>
             )}
         </>
     );
@@ -198,16 +109,7 @@ interface ConnectErrorDetailsProps {
 export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDetailsProps) {
     return (
         <>
-            <Alert
-                severity="error"
-                icon={<ErrorOutline sx={{ color: ATLAS_PALETTE.error }} />}
-                sx={{
-                    bgcolor: 'rgba(220,38,38,.06)',
-                    border: `1px solid rgba(220,38,38,.18)`,
-                    color: ATLAS_PALETTE.slate,
-                    '& .MuiAlert-message': { fontSize: 13 },
-                }}
-            >
+            <SspartAlert tone="error" icon='alert'>
                 <strong>
                     {error.error_kind === 'origin_mismatch' && 'Remote URL mismatch'}
                     {error.error_kind === 'auth_failed' && 'Credential cannot reach remote'}
@@ -216,7 +118,7 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                     {error.error_kind === 'missing_folder' && 'Folder does not exist'}
                     {error.error_kind === 'already_registered' && 'Folder already registered'}
                 </strong>
-                <Box sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70, mt: 0.5 }}>
+                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                     {error.error_kind === 'origin_mismatch' &&
                         "The folder you picked is a valid git repository, but its origin points somewhere else. Atlas won't register a project whose remote it can't verify."}
                     {error.error_kind === 'auth_failed' &&
@@ -230,12 +132,12 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                     {error.error_kind === 'already_registered' &&
                         `This folder is already registered as "${error.existing_project?.name ?? '—'}".`}
                 </Box>
-            </Alert>
+            </SspartAlert>
 
             <Box
                 sx={{
-                    mt: 4,
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    mt: 2,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: '10px',
                     overflow: 'hidden',
                 }}
@@ -261,33 +163,29 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                         sx={{
                             display: 'grid',
                             gridTemplateColumns: '160px 1fr',
-                            px: 3,
-                            py: 2,
-                            borderBottom: i < 3 ? `1px solid ${ATLAS_PALETTE.slate06}` : 'none',
-                            bgcolor: i % 2 === 0 ? ATLAS_PALETTE.white : ATLAS_PALETTE.slate08,
+                            px: 1.5,
+                            py: 1,
+                            borderBottom: i < 3 ? `1px solid ${COLOR.border.base}` : 'none',
+                            bgcolor: i % 2 === 0 ? COLOR.bg.elevated : COLOR.neutral.bg,
                         }}
                     >
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             {k as string}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 12,
-                                color: dirty ? ATLAS_PALETTE.error : ATLAS_PALETTE.slate,
-                                fontWeight: dirty ? 600 : 400,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText
+                            variant='caption'
+                            tone={dirty ? 'error' : 'primary'}
+                            weight={dirty ? 600 : 400}
+                            mono
+                            truncate
+                            as='p'>
                             {v as string}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 ))}
             </Box>
 
-            <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                 {[
                     {
                         ok: error.checks.folder_exists,
@@ -317,58 +215,54 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 2,
-                            p: 2,
-                            border: `1px solid ${c.ok ? ATLAS_PALETTE.slate10 : 'rgba(220,38,38,.25)'}`,
+                            gap: 1,
+                            p: 1,
+                            border: `1px solid ${c.ok ? COLOR.border.base : 'rgba(220,38,38,.25)'}`,
                             bgcolor: c.ok ? 'transparent' : 'rgba(220,38,38,.04)',
                             borderRadius: '8px',
                         }}
                     >
                         {c.ok ? (
-                            <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 18 }} />
+                            <SspartIcon
+                                name='check-circle'
+                                size={18}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />
                         ) : (
-                            <ErrorOutline sx={{ color: ATLAS_PALETTE.error, fontSize: 18 }} />
+                            <SspartIcon
+                                name='alert'
+                                size={18}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />
                         )}
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    color: ATLAS_PALETTE.slate,
-                                    fontWeight: 500,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={500}>
                                 {c.label}
-                            </Typography>
+                            </SspartText>
                             {c.detail && (
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: ATLAS_PALETTE.slate60,
-                                    }}
-                                >
+                                <SspartText variant='caption2' tone='secondary' mono as='p'>
                                     {c.detail}
-                                </Typography>
+                                </SspartText>
                             )}
                         </Box>
                     </Box>
                 ))}
             </Box>
 
-            <Box sx={{ mt: 3, p: 3, bgcolor: ATLAS_PALETTE.cloud, borderRadius: '8px' }}>
-                <Typography
+            <Box sx={{ mt: 1.5, p: 1.5, bgcolor: COLOR.neutral.bg, borderRadius: '8px' }}>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    weight={600}
+                    as='p'
                     sx={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                        mb: 1.5,
-                    }}
-                >
+                        mb: 0.75
+                    }}>
                     Try
-                </Typography>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                </SspartText>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                     {(error.error_kind === 'origin_mismatch'
                         ? [
                               "Update the entered URL to match the folder's origin",
@@ -393,13 +287,16 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                                 ]
                               : ['Pick a different folder', 'Verify the path still exists on disk']
                     ).map((t) => (
-                        <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <RadioButtonUnchecked
-                                sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
-                            />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate70 }}>
+                        <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                            <SspartIcon
+                                name='circle'
+                                size={14}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {t}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ))}
                 </Box>

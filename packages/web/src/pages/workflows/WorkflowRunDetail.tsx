@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Alert from '@mui/material/Alert';
-import Link from '@mui/material/Link';
-import CircularProgress from '@mui/material/CircularProgress';
 import type {
     IWorkflowGraph,
     IWorkflowRunDetail,
@@ -32,7 +27,8 @@ import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { FixHint } from '../../components/FixHint.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
@@ -44,6 +40,12 @@ import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
 import { agentRunPath } from '../../utils/itemPath.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 /**
  * How a gate verdict reads at a glance.
@@ -55,76 +57,81 @@ import { isSafeHref, safeHref } from '../../utils/safeHref.js';
  * of a run behind four green rows.
  */
 const GATE_VERDICT: Record<GateResultRow['verdict'], { label: string; color: string }> = {
-    pass: { label: 'passed', color: ATLAS_PALETTE.greenDark },
-    fail: { label: 'failed', color: ATLAS_PALETTE.red },
-    skipped: { label: 'skipped', color: ATLAS_PALETTE.slate60 },
-    unavailable: { label: 'could not run', color: ATLAS_PALETTE.slate60 },
-    needs_review: { label: 'needs review', color: ATLAS_PALETTE.amber },
+    pass: { label: 'passed', color: COLOR.brand.fg },
+    fail: { label: 'failed', color: COLOR.error.fg },
+    skipped: { label: 'skipped', color: COLOR.text.secondary },
+    unavailable: { label: 'could not run', color: COLOR.text.secondary },
+    needs_review: { label: 'needs review', color: COLOR.warning.fg },
 };
 
 function GateRow({ gate, stepName }: { gate: GateResultRow; stepName: string }) {
     const v = GATE_VERDICT[gate.verdict];
     return (
-        <Box sx={{ px: 4, py: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate12}` }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{stepName}</Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: v.color }}>
+        <Box sx={{ px: 2, py: 1, borderTop: `1px solid ${COLOR.border.base}` }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}>
+                <SspartText variant='body3' weight={600}>{stepName}</SspartText>
+                <SspartText
+                    variant='caption'
+                    weight={700}
+                    as='p'
+                    sx={{
+                        color: v.color
+                    }}>
                     {v.label}
-                </Typography>
+                </SspartText>
                 {gate.repo_name && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         {gate.repo_name}
-                    </Typography>
+                    </SspartText>
                 )}
                 {gate.exit_code != null && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption' tone='secondary' as='p'>
                         exit {gate.exit_code}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
             {/* What Atlas actually ran on the machine, as the Owner typed it on the step. */}
             {gate.command && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 0.5,
-                        overflowWrap: 'anywhere',
-                    }}
-                >
+                        mt: 0.25,
+                        overflowWrap: 'anywhere'
+                    }}>
                     {gate.command}
-                </Typography>
+                </SspartText>
             )}
             {/* The tail of the script's own words. For a skip this is the REASON. */}
             {gate.output_tail && (
-                <Typography
-                    component="pre"
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='pre'
                     sx={{
                         m: 0,
-                        mt: 0.5,
-                        fontSize: 12,
-                        fontFamily: 'monospace',
+                        mt: 0.25,
                         whiteSpace: 'pre-wrap',
-                        color: ATLAS_PALETTE.slate60,
                         maxHeight: 160,
-                        overflowY: 'auto',
-                    }}
-                >
+                        overflowY: 'auto'
+                    }}>
                     {gate.output_tail}
-                </Typography>
+                </SspartText>
             )}
             {gate.log_path && (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 0.5,
-                    }}
-                >
+                        mt: 0.25
+                    }}>
                     Full output: {gate.log_path}
-                </Typography>
+                </SspartText>
             )}
         </Box>
     );
@@ -140,13 +147,17 @@ function GatesSection({ runId, graph }: { runId: string; graph: IWorkflowGraph }
     const skipped = gates.filter((g) => g.verdict === 'skipped').length;
     return (
         <>
-            <Typography
-                variant="overline"
-                sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
-            >
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 2,
+                    pt: 1.5
+                }}>
                 Checks · {gates.length}
                 {skipped > 0 ? ` · ${skipped} skipped` : ''}
-            </Typography>
+            </SspartText>
             {gates.map((g) => (
                 <GateRow key={g.id} gate={g} stepName={nameOf(g.node_id)} />
             ))}
@@ -159,29 +170,38 @@ function ConditionsSection({ conditions }: { conditions: IWorkflowConditionResul
     if (conditions.length === 0) return null;
     return (
         <>
-            <Typography
-                variant="overline"
-                sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
-            >
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 2,
+                    pt: 1.5
+                }}>
                 Conditions · {conditions.length}
-            </Typography>
+            </SspartText>
             {conditions.map((c, i) => (
                 <Box
                     key={`${c.node_id}-${c.at}-${i}`}
                     data-testid={`wf-condition-${c.node_id}`}
-                    sx={{ px: 4, py: 2, borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }}
+                    sx={{ px: 2, py: 1, borderTop: `1px solid ${COLOR.border.base}` }}
                 >
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='body3' weight={600}>
                         {c.result ? 'true' : 'false'}
-                        <Box component="span" sx={{ fontWeight: 400, color: ATLAS_PALETTE.slate60 }}>
+                        <Box component="span" sx={{ fontWeight: 400, color: COLOR.text.secondary }}>
                             {' '}— took the {c.result ? 'true (pass)' : 'false (fail)'} connection
                         </Box>
-                    </Typography>
-                    <Typography
-                        sx={{ fontSize: 12, fontFamily: 'monospace', color: ATLAS_PALETTE.slate60, overflowWrap: 'anywhere' }}
-                    >
+                    </SspartText>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        mono
+                        as='p'
+                        sx={{
+                            overflowWrap: 'anywhere'
+                        }}>
                         {c.detail}
-                    </Typography>
+                    </SspartText>
                 </Box>
             ))}
         </>
@@ -203,76 +223,62 @@ function StepRow({ step, onOpen }: { step: IWorkflowRunStep; onOpen: () => void 
             sx={{
                 display: 'grid',
                 gridTemplateColumns: '12px minmax(0, 1fr) auto',
-                gap: 3,
-                px: 4,
-                py: 3,
+                gap: 1.5,
+                px: 2,
+                py: 1.5,
                 cursor: 'pointer',
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderTop: `1px solid ${COLOR.border.base}`,
                 '&:first-of-type': { borderTop: 0 },
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                '&:hover': { background: COLOR.neutral.bg },
             }}
         >
-            <Box sx={{ width: 10, height: 10, mt: 1, borderRadius: '50%', background: tone.dot }} />
+            <Box sx={{ width: 10, height: 10, mt: 0.5, borderRadius: '50%', background: tone.dot }} />
             <Box sx={{ minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2, flexWrap: 'wrap' }}>
-                    <Typography
-                        sx={{ fontSize: 13.5, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                    >
+                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
+                    <SspartText variant='body3' weight={600}>
                         {step.agent_name ?? step.agent_id}
-                    </Typography>
+                    </SspartText>
                     {/* Body text: the pastel pill's fg fails contrast on the dark canvas; the dot carries the hue. */}
-                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: ATLAS_PALETTE.slate60 }}>
+                    <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                         {step.status.replace('_', ' ')}
-                    </Typography>
+                    </SspartText>
                     {step.outcome_kind && (
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                color: ATLAS_PALETTE.slate60,
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             outcome: {step.outcome_kind}
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
                 {note && (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate70, mt: 1 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        as='p'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         {note}
-                    </Typography>
+                    </SspartText>
                 )}
-                <Typography
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    as='p'
                     sx={{
-                        fontSize: 11,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        color: ATLAS_PALETTE.slate60,
-                        mt: 1,
-                    }}
-                >
+                        mt: 0.5
+                    }}>
                     {[step.cli, step.model, step.effort && `${step.effort} effort`]
                         .filter(Boolean)
                         .join(' · ')}
-                </Typography>
+                </SspartText>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        color: ATLAS_PALETTE.slate,
-                    }}
-                >
+                <SspartText variant='caption' mono as='p'>
                     {durationLabel(step.started_at, step.completed_at)}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {formatCostUsd(step.total_cost_usd)}
-                </Typography>
+                </SspartText>
             </Box>
         </Box>
     );
@@ -292,36 +298,21 @@ function ChildRow({ child, onOpen }: { child: IWorkflowRunSummary; onOpen: () =>
             sx={{
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1fr) auto',
-                gap: 3,
-                px: 4,
-                py: 2.5,
+                gap: 1.5,
+                px: 2,
+                py: 1.25,
                 cursor: 'pointer',
-                borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
+                borderTop: `1px solid ${COLOR.border.base}`,
+                '&:hover': { background: COLOR.neutral.bg },
             }}
         >
             <Box sx={{ minWidth: 0 }}>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontFamily: TYPOGRAPHY.fontFamilyMono,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                <SspartText variant='caption2' tone='secondary' mono as='p'>
                     {child.item_id}
-                </Typography>
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                </SspartText>
+                <SspartText variant='body3' weight={600} truncate>
                     {child.item_title ?? 'Sub-task'}
-                </Typography>
+                </SspartText>
             </Box>
             <WorkflowRunStatusChip status={child.status} />
         </Box>
@@ -336,62 +327,77 @@ function ChildRow({ child, onOpen }: { child: IWorkflowRunSummary; onOpen: () =>
 function SimulatedBanner({ run }: { run: IWorkflowRunDetail }) {
     if (!run.steps.some((s) => s.outcome_summary?.startsWith('Simulated run'))) return null;
     return (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-            Simulated run: its agent steps did not call a real AI CLI. The runner was started with{' '}
-            <Box component="code">ATLAS_AI_ENABLED=false</Box>; restart it without that to do real work.
-        </Alert>
+        <Box
+            sx={{
+                mb: 1.5
+            }}>
+            <SspartAlert tone="warning">Simulated run: its agent steps did not call a real AI CLI. The runner was started with{' '}
+                <Box component="code">ATLAS_AI_ENABLED=false</Box>; restart it without that to do real work.
+                                    </SspartAlert>
+        </Box>
     );
 }
 
 function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: string | null }) {
     if (run.status === 'waiting_for_owner') {
         return (
-            <Alert severity="warning" sx={{ mb: 3 }}>
-                {run.park_reason && (
-                    <Box component="span" sx={{ display: 'block', fontWeight: 600, mb: 0.5 }}>
-                        {run.park_reason}
-                    </Box>
-                )}
-                {run.park_hint && (
-                    <Box sx={{ mb: 1 }}>
-                        <FixHint hint={run.park_hint} />
-                    </Box>
-                )}
-                The run is waiting for you.{' '}
-                {run.item_id ? (
-                    <>
-                        Reply on the item to continue
-                        {itemPath && (
-                            <>
-                                {' — '}
-                                <Link component={RouterLink} to={itemPath}>
-                                    open {run.item_id}
-                                </Link>
-                            </>
-                        )}
-                        .
-                    </>
-                ) : (
-                    'Resume it when you are ready.'
-                )}
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="warning">
+                    {run.park_reason && (
+                        <Box component="span" sx={{ display: 'block', fontWeight: 600, mb: 0.25 }}>
+                            {run.park_reason}
+                        </Box>
+                    )}
+                    {run.park_hint && (
+                        <Box sx={{ mb: 0.5 }}>
+                            <FixHint hint={run.park_hint} />
+                        </Box>
+                    )}The run is waiting for you.{' '}
+                    {run.item_id ? (
+                        <>
+                            Reply on the item to continue
+                            {itemPath && (
+                                <>
+                                    {' — '}
+                                    <TextLink to={itemPath}>open{' '}{run.item_id}
+                                    </TextLink>
+                                </>
+                            )}
+                            .
+                        </>
+                    ) : (
+                        'Resume it when you are ready.'
+                    )}
+                </SspartAlert>
+            </Box>
         );
     }
     if (run.status === 'completed' && run.pr_url) {
         return (
-            <Alert severity="success" sx={{ mb: 3 }}>
-                Delivered —{' '}
-                <Link href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
-                    open the pull request
-                </Link>
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="success">Delivered —{' '}
+                    <TextLink href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
+                        open the pull request
+                    </TextLink>
+                </SspartAlert>
+            </Box>
         );
     }
     if (run.status === 'error') {
         return (
-            <Alert severity="error" sx={{ mb: 3 }}>
-                The run stopped on an error. Check the failed step&apos;s log.
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="error">The run stopped on an error. Check the failed step's log.
+                                                </SspartAlert>
+            </Box>
         );
     }
     return null;
@@ -402,29 +408,32 @@ function VariablesSection({ vars }: { vars: Record<string, string> }) {
     const entries = Object.entries(vars);
     if (entries.length === 0) return null;
     return (
-        <Box sx={{ mt: 3 }}>
-            <Button
+        <Box sx={{ mt: 1.5 }}>
+            <SspartButton
+                tone='neutral'
+                variant='ghost'
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
-                endIcon={
-                    <Box component="span" className="material-symbols-rounded" aria-hidden>
-                        {open ? 'expand_more' : 'chevron_right'}
-                    </Box>
-                }
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
+                endIcon={open ? 'down' : 'chev'}>
                 Variables · {entries.length}
-            </Button>
+            </SspartButton>
             {open && (
-                <Box component="dl" sx={{ m: 0, px: 2, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 4, rowGap: 1 }}>
+                <Box component="dl" sx={{ m: 0, px: 1, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 2, rowGap: 0.5 }}>
                     {entries.map(([k, v]) => (
                         <Box key={k} sx={{ display: 'contents' }}>
-                            <Typography component="dt" sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}>
+                            <SspartText variant='caption' tone='secondary' mono as='dt'>
                                 {k}
-                            </Typography>
-                            <Typography component="dd" sx={{ m: 0, fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, overflowWrap: 'anywhere' }}>
+                            </SspartText>
+                            <SspartText
+                                variant='caption'
+                                mono
+                                as='dd'
+                                sx={{
+                                    m: 0,
+                                    overflowWrap: 'anywhere'
+                                }}>
                                 {v}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     ))}
                 </Box>
@@ -478,58 +487,57 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
         });
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'flex-end',
                     justifyContent: 'space-between',
-                    gap: 3,
+                    gap: 1.5,
                     flexWrap: 'wrap',
-                    mb: 3,
+                    mb: 1.5,
                 }}
             >
                 <Box sx={{ minWidth: 0 }}>
                     <Breadcrumb
                         items={[
-                            { label: 'Workflows', to: '/workflows' },
+                            { label: 'Workflows', href: '/workflows' },
                             {
                                 label: run.workflow_name,
-                                to: `/workflows/${run.workflow_id}?tab=runs`,
+                                href: `/workflows/${run.workflow_id}?tab=runs`,
                             },
                             { label: 'Run' },
                         ]}
                         after={
                             run.parent_workflow_run_id && (
                                 // The run page reads only :runId, so any workflow id in the path resolves.
-                                <Link
-                                    component={RouterLink}
+                                <TextLink
                                     to={`/workflows/${run.workflow_id}/runs/${run.parent_workflow_run_id}`}
                                     underline="hover"
-                                    sx={{ fontSize: 13 }}
-                                >
+                                    sx={{ fontSize: 13 }}>
                                     {run.repo_id ? 'part of the For-each run' : 'part of the Task run'}
-                                </Link>
+                                </TextLink>
                             )
                         }
                     />
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                        <Typography variant="h1" sx={PAGE_TITLE_SX}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <SspartText variant='h3' as='h1' sx={PAGE_TITLE_SX}>
                             {run.item_title ?? run.repo_name ?? 'Project run'}
-                        </Typography>
+                        </SspartText>
                         <WorkflowRunStatusChip status={run.status} />
                     </Box>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.5
+                        }}>
                         {run.item_id && itemPath ? (
-                            <Link
-                                component={RouterLink}
-                                to={itemPath}
-                                sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}
-                            >
+                            <TextLink to={itemPath} sx={{ fontFamily: font.mono }}>
                                 {run.item_id}
-                            </Link>
+                            </TextLink>
                         ) : (
-                            <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                            <Box component="span" sx={{ fontFamily: font.mono }}>
                                 {run.item_id ?? run.id.slice(0, 8)}
                             </Box>
                         )}
@@ -538,7 +546,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                             {relativeTime(run.started_at)}
                         </Box>
                         {' · '}
-                        <Box component="span" sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}>
+                        <Box component="span" sx={{ fontFamily: font.mono }}>
                             {durationLabel(run.started_at, run.finished_at)} ·{' '}
                             {formatCostUsd(run.total_cost_usd)}
                             {run.loop_count > 0
@@ -550,41 +558,28 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                                 {' · '}
                                 <Box
                                     component="span"
-                                    sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono }}
+                                    sx={{ fontFamily: font.mono }}
                                 >
                                     {run.branch}
                                 </Box>
                             </>
                         )}
-                    </Typography>
+                    </SspartText>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 2 }}>
+                <Box sx={{ display: 'flex', gap: 1 }}>
                     {mayAct && run.status === 'waiting_for_owner' && (
-                        <Button
-                            variant="contained"
-                            onClick={() => act(resume, 'resume')}
-                            disabled={resume.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                            }}
-                        >
+                        <SspartButton onClick={() => act(resume, 'resume')} disabled={resume.isPending}>
                             Resume
-                        </Button>
+                        </SspartButton>
                     )}
                     {mayAct && live && (
-                        <Button
-                            variant="outlined"
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='outline'
                             onClick={() => setConfirmStop(true)}
-                            disabled={stop.isPending}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                            disabled={stop.isPending}>
                             Stop
-                        </Button>
+                        </SspartButton>
                     )}
                     <ConfirmActionModal
                         open={confirmStop}
@@ -600,15 +595,9 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         }}
                     />
                     {run.pr_url && isSafeHref(run.pr_url) && (
-                        <Button
-                            variant="outlined"
-                            href={run.pr_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        <SspartButton tone='neutral' variant='outline' href={run.pr_url} target="_blank">
                             Pull request
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </Box>
@@ -619,7 +608,7 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
             <Box
                 sx={{
                     display: 'grid',
-                    gap: 3,
+                    gap: 1.5,
                     gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' },
                 }}
             >
@@ -637,37 +626,49 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     component="section"
                     aria-label="Steps"
                     sx={{
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: '12px',
-                        background: ATLAS_PALETTE.white,
+                        background: COLOR.bg.elevated,
                         overflowY: 'auto',
                         maxHeight: { lg: 'calc(100vh - 280px)' },
                     }}
                 >
                     {/* A run whose work so far is all elsewhere (sub-tasks, repo runs, checks) has no steps of its own to list. */}
                     {(run.steps.length > 0 || nothingElse) && (
-                        <Typography
-                            variant="overline"
-                            sx={{ display: 'block', px: 4, pt: 3, color: ATLAS_PALETTE.slate60 }}
-                        >
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            sx={{
+                                display: 'block',
+                                px: 2,
+                                pt: 1.5
+                            }}>
                             Steps · {run.steps.length}
-                        </Typography>
+                        </SspartText>
                     )}
                     {run.steps.length === 0
                         ? nothingElse
                             ? (
-                                  <Typography
-                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
-                                  >
+                                  <SspartText
+                                      variant='body3'
+                                      tone='secondary'
+                                      sx={{
+                                          px: 2,
+                                          py: 1.5
+                                      }}>
                                       No steps have started yet.
-                                  </Typography>
+                                  </SspartText>
                               )
                             : onlyRepoRuns && (
-                                  <Typography
-                                      sx={{ px: 4, py: 3, fontSize: 13, color: ATLAS_PALETTE.slate60 }}
-                                  >
+                                  <SspartText
+                                      variant='body3'
+                                      tone='secondary'
+                                      sx={{
+                                          px: 2,
+                                          py: 1.5
+                                      }}>
                                       This run's work is its repo runs, listed below. Open one for its steps.
-                                  </Typography>
+                                  </SspartText>
                               )
                         : run.steps.map((s) => (
                               <StepRow
@@ -682,19 +683,18 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                     <ConditionsSection conditions={run.conditions} />
                     {run.children.length > 0 && (
                         <>
-                            <Typography
-                                variant="overline"
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
                                 sx={{
                                     display: 'block',
-                                    px: 4,
-                                    pt: 3,
-                                    color: ATLAS_PALETTE.slate60,
-                                }}
-                            >
+                                    px: 2,
+                                    pt: 1.5
+                                }}>
                                 Sub-tasks ·{' '}
                                 {run.children.filter((c) => c.status === 'completed').length} of{' '}
                                 {run.children.length} done
-                            </Typography>
+                            </SspartText>
                             {run.children.map((c) => (
                                 <ChildRow
                                     key={c.id}
@@ -733,17 +733,17 @@ export function WorkflowRunDetail() {
 
     if (isLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
     if (!run) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <SspartText variant='body1' tone='secondary'>
                     Workflow run not found.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }

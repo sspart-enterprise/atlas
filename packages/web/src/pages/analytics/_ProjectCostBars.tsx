@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
+import { ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface ProjectRow {
     project_id: string | null;
@@ -96,7 +96,7 @@ export function ProjectCostBars({
         rows.length > 0 ? Math.max(...rows.map((r) => r.total_cost)) : topProjectMax;
     if (rows.length === 0) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Cost per project"
                     sub="Per-project split of agentic and terminal spend, normalised against the largest spender."
@@ -105,16 +105,16 @@ export function ProjectCostBars({
                     label="No project spend in this window"
                     sub="Runs and terminal sessions get attributed back to a project at completion — once one closes, it lands here."
                 />
-            </Card>
+            </SspartCard>
         );
     }
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Cost per project"
                 sub={`${rows.length} project${rows.length === 1 ? '' : 's'} touched. Each bar splits agentic spend (blue) from manual terminal spend (orange); width is normalised against the largest combined spender.`}
             />
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                 {rows.map((p) => {
                     const agentPct = maxCombined > 0 ? (p.agent_cost / maxCombined) * 100 : 0;
                     const terminalPct = maxCombined > 0 ? (p.terminal_cost / maxCombined) * 100 : 0;
@@ -139,10 +139,10 @@ export function ProjectCostBars({
                                     sm: 'unset',
                                 },
                                 alignItems: 'center',
-                                columnGap: { xs: 1.5, sm: 3 },
-                                rowGap: { xs: 0.5, sm: 0 },
-                                py: 1.5,
-                                px: 2,
+                                columnGap: { xs: 0.75, sm: 1.5 },
+                                rowGap: { xs: 0.25, sm: 0 },
+                                py: 0.75,
+                                px: 1,
                                 borderRadius: '10px',
                                 border: `1px solid transparent`,
                                 textDecoration: 'none',
@@ -150,28 +150,24 @@ export function ProjectCostBars({
                                 cursor: isClickable ? 'pointer' : 'default',
                                 transition: 'background 160ms ease, border-color 160ms ease',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.cloud,
+                                    background: COLOR.neutral.bg,
                                     borderColor: isClickable
                                         ? 'rgba(0,122,201,.18)'
                                         : 'transparent',
                                 },
                             }}
                         >
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={600}
+                                truncate
                                 sx={{
                                     gridArea: { xs: 'name', sm: 'auto' },
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    minWidth: 0,
+                                    minWidth: 0
                                 }}
-                                title={p.project_name}
-                            >
+                                title={p.project_name}>
                                 {p.project_name}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 sx={{
                                     gridArea: { xs: 'bar', sm: 'auto' },
@@ -208,37 +204,34 @@ export function ProjectCostBars({
                                     />
                                 )}
                             </Box>
-                            <Typography
+                            <SspartText
+                                variant='body3'
+                                weight={700}
+                                mono
+                                align='right'
                                 sx={{
-                                    gridArea: { xs: 'cost', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    fontWeight: 700,
-                                    color: ATLAS_PALETTE.slate,
-                                    textAlign: 'right',
-                                    fontVariantNumeric: 'tabular-nums',
-                                }}
-                            >
+                                    gridArea: { xs: 'cost', sm: 'auto' }
+                                }}>
                                 {formatCostUsd(p.total_cost)}
-                            </Typography>
-                            <Typography
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                mono
+                                align='right'
+                                as='p'
                                 sx={{
                                     gridArea: { xs: 'runs', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: ATLAS_PALETTE.slate60,
-                                    textAlign: 'right',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                    whiteSpace: 'nowrap'
+                                }}>
                                 {p.run_count} run{p.run_count === 1 ? '' : 's'}
                                 {p.session_count > 0 && <> · {p.session_count} session{p.session_count === 1 ? '' : 's'}</>}
-                            </Typography>
+                            </SspartText>
                         </Box>
                     );
                 })}
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

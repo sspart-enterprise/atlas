@@ -1,14 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import { Link as RouterLink } from 'react-router-dom';
-import Link from '@mui/material/Link';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import type {
     GitProviderId,
     IProject,
@@ -28,10 +19,16 @@ import { TaskReposRow } from './TaskReposRow.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { useRefreshIssueExternalLinks } from '../hooks/useIssueExternalLinks.js';
 import { useItemWorkflowRuns } from '../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { formatDate, relativeTime } from '../utils/time.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from './RouterLink.js';
 
 // The pickers open on a click: kept out of the detail pages' first-visit bundle.
 const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
@@ -140,24 +137,13 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
         }
     };
     return (
-        <Tooltip title={copied ? 'Copied' : 'Copy'} placement="top">
-            <IconButton
+        <SspartIconButton
+                icon={copied ? 'check' : 'copy'}
+                label={copied ? 'Copied' : `Copy ${label}`}
+                tooltip={false}
+                tone='brand'
                 size="small"
-                onClick={handleClick}
-                aria-label={copied ? 'Copied' : `Copy ${label}`}
-                sx={{
-                    p: 0.25,
-                    color: copied ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate40,
-                    '&:hover': { color: ATLAS_PALETTE.slate },
-                }}
-            >
-                {copied ? (
-                    <CheckRounded sx={{ fontSize: 14 }} />
-                ) : (
-                    <ContentCopyRounded sx={{ fontSize: 14 }} />
-                )}
-            </IconButton>
-        </Tooltip>
+                onClick={handleClick} />
     );
 }
 
@@ -250,21 +236,19 @@ export function DetailsRailCard({
         <InfoPanel label="Details">
             <InfoRow label="Project">
                 {project ? (
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/projects/${project.id}`}
                         underline="hover"
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             fontFamily: MONO,
-                        }}
-                    >
+                        }}>
                         {project.name}
-                    </Link>
+                    </TextLink>
                 ) : (
-                    <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate40 }}>—</Typography>
+                    <SspartText variant='caption' tone='secondary' as='p'>—</SspartText>
                 )}
             </InfoRow>
 
@@ -274,19 +258,17 @@ export function DetailsRailCard({
 
             {parents?.map((p) => (
                 <InfoRow key={`${p.label}-${p.href}`} label={p.label}>
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={p.href}
                         underline="hover"
                         sx={{
                             fontSize: 12.5,
                             fontWeight: 500,
-                            color: ATLAS_PALETTE.brandBlue,
+                            color: COLOR.brand.fg,
                             fontFamily: MONO,
-                        }}
-                    >
+                        }}>
                         {p.text}
-                    </Link>
+                    </TextLink>
                 </InfoRow>
             ))}
 
@@ -301,20 +283,21 @@ export function DetailsRailCard({
             >
                 <StatusChip status={status} size="sm" />
                 {runLocked ? (
-                    <LockOutlined
-                        titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
-                    />
+                    <SspartIcon
+                        name='lock'
+                        size={13}
+                        style={{
+                            color: COLOR.text.secondary
+                        }}
+                        title="Locked while a workflow run works this item" />
                 ) : (
                     statusEditable && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )
                 )}
             </InfoRow>
@@ -338,20 +321,21 @@ export function DetailsRailCard({
                     />
                 )}
                 {runLocked ? (
-                    <LockOutlined
-                        titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40 }}
-                    />
+                    <SspartIcon
+                        name='lock'
+                        size={13}
+                        style={{
+                            color: COLOR.text.secondary
+                        }}
+                        title="Locked while a workflow run works this item" />
                 ) : (
                     assigneeEditable && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )
                 )}
             </InfoRow>
@@ -388,14 +372,12 @@ export function DetailsRailCard({
                 >
                     <PriorityChip priority={priority} size="sm" />
                     {onPriorityPick && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )}
                 </InfoRow>
             )}
@@ -410,50 +392,56 @@ export function DetailsRailCard({
 
             {totalCostUsd != null && (
                 <InfoRow label="AI cost">
-                    <Typography
-                        sx={{
-                            fontSize: 12.5,
-                            color: ATLAS_PALETTE.slate,
-                            fontFamily: MONO,
-                        }}
-                    >
+                    <SspartText variant='caption' mono as='p'>
                         {formatCostUsd(totalCostUsd)}
-                    </Typography>
+                    </SspartText>
                 </InfoRow>
             )}
 
             <InfoRow label="Created">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO }}>
+                <SspartText variant='caption' mono as='p'>
                     {relativeTime(createdAt)} · {formatDate(createdAt)}
-                </Typography>
+                </SspartText>
             </InfoRow>
 
             <InfoRow label="Last updated">
-                <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO }}>
+                <SspartText variant='caption' mono as='p'>
                     {relativeTime(updatedAt)}
-                </Typography>
+                </SspartText>
             </InfoRow>
 
             {pushedBranch && (
                 <InfoRow label="Branch pushed">
                     <Box sx={{ minWidth: 0, maxWidth: { md: '70%' }, textAlign: { md: 'right' } }}>
                         {pushedHref ? (
-                            <Link
+                            <TextLink
                                 href={pushedHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 sx={{ fontSize: 12.5, fontFamily: MONO, overflowWrap: 'anywhere' }}
                             >
                                 {pushedBranch}
-                            </Link>
+                            </TextLink>
                         ) : (
-                            <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, fontFamily: MONO, overflowWrap: 'anywhere' }}>
+                            <SspartText
+                                variant='caption'
+                                mono
+                                as='p'
+                                sx={{
+                                    overflowWrap: 'anywhere'
+                                }}>
                                 {pushedBranch}
-                            </Typography>
+                            </SspartText>
                         )}
-                        <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.25
+                            }}>
                             This git host has no pull-request support in Atlas: open the PR on the host and mark the Task done when it merges.
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </InfoRow>
             )}
@@ -462,31 +450,21 @@ export function DetailsRailCard({
                 <InfoRow label="Branch">
                     {worktreeBranch ? (
                         <>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    color: ATLAS_PALETTE.slate,
-                                    fontFamily: MONO,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                                title={worktreeBranch}
-                            >
+                            <SspartText variant='caption' mono truncate as='p' title={worktreeBranch}>
                                 {worktreeBranch}
-                            </Typography>
+                            </SspartText>
                             <CopyValueButton value={worktreeBranch} label="branch" />
                         </>
                     ) : (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
                             sx={{
-                                fontSize: 12.5,
-                                color: ATLAS_PALETTE.slate40,
-                                fontStyle: 'italic',
-                            }}
-                        >
+                                fontStyle: 'italic'
+                            }}>
                             not provisioned
-                        </Typography>
+                        </SspartText>
                     )}
                 </InfoRow>
             )}
@@ -495,41 +473,31 @@ export function DetailsRailCard({
                 <InfoRow label="Path">
                     {worktreePath ? (
                         <>
-                            <Typography
-                                sx={{
-                                    fontSize: 12.5,
-                                    color: ATLAS_PALETTE.slate,
-                                    fontFamily: MONO,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}
-                                title={worktreePath}
-                            >
+                            <SspartText variant='caption' mono truncate as='p' title={worktreePath}>
                                 {worktreePath}
-                            </Typography>
+                            </SspartText>
                             {(repoIds?.length ?? 0) > 1 && (
-                                <Tooltip
-                                    title="Workspace folder — one checkout per repo"
-                                    placement="top"
-                                >
-                                    <InfoOutlined
-                                        sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }}
-                                    />
-                                </Tooltip>
+                                <SspartTooltip title="Workspace folder — one checkout per repo" placement="top">
+                                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                                        name='info'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} /></Box>
+                                </SspartTooltip>
                             )}
                             <CopyValueButton value={worktreePath} label="path" />
                         </>
                     ) : (
-                        <Typography
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
                             sx={{
-                                fontSize: 12.5,
-                                color: ATLAS_PALETTE.slate40,
-                                fontStyle: 'italic',
-                            }}
-                        >
+                                fontStyle: 'italic'
+                            }}>
                             not provisioned
-                        </Typography>
+                        </SspartText>
                     )}
                 </InfoRow>
             )}

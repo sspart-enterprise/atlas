@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
-import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import type { IScratchPad } from '@atlas/shared';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad.js';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
+import { SspartIconButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartText } from '@sspart/ui/layout';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -156,97 +154,36 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
 
     return (
         <>
-            <Dialog
+            <SspartDialog
                 aria-label="Scratch pad note"
                 open={open}
                 onClose={flushAndClose}
-                maxWidth="md"
-                fullWidth
-                slotProps={{
-                    paper: {
-                        sx: {
-                            minHeight: '70vh',
-                            maxHeight: '90vh',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            borderRadius: '12px',
-                        },
-                    },
-                }}
+                size="md"
+                stickyTop={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <SspartTextField
+                        quiet
+                        aria-label="Title"
+                        value={title}
+                        onChange={setTitle}
+                        placeholder="Title (auto from first 3 words if blank)"
+                    />
+                    <SspartIconButton
+                                icon='trash'
+                                label="Delete tile"
+                                tone='error'
+                                size="small"
+                                onClick={() => setShowDeleteModal(true)}
+                                disabled={!tile} />
+                </Box>
+                }
+                actions={
+                    <SspartText variant='caption2' tone='secondary' as='p'>
+                        {savedLabel}
+                    </SspartText>
+                }
             >
                 <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        px: 3,
-                        pt: 2.5,
-                        pb: 1.5,
-                    }}
-                >
-                    <TextField
-                        slotProps={{
-                            htmlInput: { 'aria-label': 'Title' },
-
-                            input: {
-                                disableUnderline: true,
-                                sx: {
-                                    fontSize: '1.25rem',
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                    '& input::placeholder': {
-                                        color: ATLAS_PALETTE.slate40,
-                                        opacity: 1,
-                                        fontWeight: 500,
-                                    },
-                                },
-                            },
-                        }}
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Title (auto from first 3 words if blank)"
-                        variant="standard"
-                        fullWidth
-                    />
-                    <Tooltip title="Delete tile" arrow>
-                        <span>
-                            <IconButton
-                                size="small"
-                                aria-label="Delete tile"
-                                onClick={() => setShowDeleteModal(true)}
-                                disabled={!tile}
-                                sx={{
-                                    color: ATLAS_PALETTE.slate60,
-                                    '&:hover': { color: ATLAS_PALETTE.error },
-                                }}
-                            >
-                                <DeleteOutlineRounded sx={{ fontSize: 20 }} />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                    <Tooltip title="Close" arrow>
-                        <IconButton
-                            size="small"
-                            aria-label="Close"
-                            onClick={flushAndClose}
-                            sx={{ color: ATLAS_PALETTE.slate60 }}
-                        >
-                            <CloseRounded sx={{ fontSize: 20 }} />
-                        </IconButton>
-                    </Tooltip>
-                </Box>
-
-                <Box
-                    sx={{
-                        flex: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        px: 3,
-                        pb: 2,
-                        minHeight: 0,
-                    }}
-                >
-                    <Box
                         component="textarea"
                         value={body}
                         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
@@ -260,32 +197,17 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                             border: 'none',
                             outline: 'none',
                             resize: 'none',
-                            py: 2,
+                            py: 1,
                             px: 0,
                             fontFamily: 'inherit',
                             fontSize: 15,
                             lineHeight: 1.6,
-                            color: ATLAS_PALETTE.slate,
+                            color: COLOR.text.primary,
                             background: 'transparent',
-                            '&::placeholder': { color: ATLAS_PALETTE.slate40 },
+                            '&::placeholder': { color: COLOR.text.secondary },
                         }}
                     />
-                </Box>
-
-                <Box
-                    sx={{
-                        px: 3,
-                        py: 1.5,
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
-                    }}
-                >
-                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
-                        {savedLabel}
-                    </Typography>
-                </Box>
-            </Dialog>
+            </SspartDialog>
             {tile && (
                 <ConfirmDeleteModal
                     open={showDeleteModal}

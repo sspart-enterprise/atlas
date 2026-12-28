@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Alert from '@mui/material/Alert';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
@@ -19,7 +10,7 @@ import {
     useCreateWorkflowFromTemplate,
     useWorkflowTemplates,
 } from '../../hooks/useWorkflows.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { AgentChips } from './AgentChips.js';
 import {
     INPUT_KIND_LABEL,
@@ -28,6 +19,13 @@ import {
     deliveryLabel,
     templateAgentIds,
 } from './labels.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const BLANK = 'blank';
 
@@ -52,14 +50,14 @@ function OptionCard({ title, description, meta, selected, onClick, children }: O
                 if (e.key === 'Enter' || e.key === ' ') onClick();
             }}
             sx={{
-                p: 3,
+                p: 1.5,
                 borderRadius: '12px',
                 cursor: 'pointer',
-                border: `1.5px solid ${selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                background: selected ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.white,
+                border: `1.5px solid ${selected ? COLOR.brand.mark : COLOR.border.base}`,
+                background: selected ? COLOR.brand.bg : COLOR.bg.elevated,
                 transition: 'border-color 120ms ease, background 120ms ease',
                 '&:hover': {
-                    borderColor: selected ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate30,
+                    borderColor: selected ? COLOR.brand.mark : COLOR.border.control,
                 },
             }}
         >
@@ -68,21 +66,31 @@ function OptionCard({ title, description, meta, selected, onClick, children }: O
                     display: 'flex',
                     alignItems: 'baseline',
                     justifyContent: 'space-between',
-                    gap: 2,
+                    gap: 1,
                 }}
             >
-                <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                <SspartText weight={600}>
                     {title}
-                </Typography>
-                <Typography
-                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, whiteSpace: 'nowrap' }}
-                >
+                </SspartText>
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    as='p'
+                    sx={{
+                        whiteSpace: 'nowrap'
+                    }}>
                     {meta}
-                </Typography>
+                </SspartText>
             </Box>
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                as='p'
+                sx={{
+                    mt: 0.5
+                }}>
                 {description}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -155,105 +163,97 @@ export function NewWorkflowDialog({
     }
 
     return (
-        <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 2 }}>New workflow</DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
-            >
-                <TextField
-                    select
-                    label="Project"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    fullWidth
-                    helperText="Workflows run on one project's repository and items."
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-
-                <Box
-                    role="radiogroup"
-                    aria-label="Start from"
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                        gap: 3,
-                    }}
-                >
-                    <OptionCard
-                        title={loopOnly ? 'Blank loop workflow' : 'Blank'}
-                        description={
-                            loopOnly
-                                ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
-                                : 'A Start and an End node. Drag agents in and connect them yourself.'
-                        }
-                        meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
-                        selected={choice === BLANK}
-                        onClick={() => setChoice(BLANK)}
-                    />
-                    {!loopOnly && templates.map((t) => (
-                        <OptionCard
-                            key={t.id}
-                            title={t.name}
-                            description={t.description}
-                            meta={`${INPUT_KIND_LABEL[t.input_kind]} · ${deliveryLabel(t)}`}
-                            selected={choice === t.id}
-                            onClick={() => setChoice(t.id)}
-                        >
-                            <AgentChips
-                                ids={templateAgentIds(t, templates)}
-                                agentsById={agentsById}
-                            />
-                        </OptionCard>
-                    ))}
-                </Box>
-
-                {choice === BLANK && !loopOnly && (
-                    <TextField
-                        select
-                        label="Runs when"
-                        value={trigger}
-                        onChange={(e) => setTrigger(e.target.value as WorkflowTrigger)}
-                        fullWidth
-                        helperText="A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."
-                    >
-                        {WORKFLOW_TRIGGERS.map((t) => (
-                            <MenuItem key={t} value={t}>
-                                {TRIGGER_LABEL[t]}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                )}
-
-                {missing.length > 0 && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                        Installs from the marketplace:{' '}
-                        {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
-                    </Typography>
-                )}
-                {error && <Alert severity="error">{error.message}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={pending}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            persistent={pending}
+            title='New workflow'
+            size="md"
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void handleCreate().catch(() => undefined)}
-                    disabled={!projectId || pending}
-                    sx={{
-                        bgcolor: ATLAS_PALETTE.green,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                    }}
-                >
+                    disabled={!projectId || pending}>
                     {pending ? 'Creating…' : 'Create workflow'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartSelect
+                label="Project"
+                value={projectId}
+                hint={"Workflows run on one project's repository and items."}
+                onChange={setProjectId}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
+
+            <Box
+                role="radiogroup"
+                aria-label="Start from"
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                    gap: 1.5,
+                }}
+            >
+                <OptionCard
+                    title={loopOnly ? 'Blank loop workflow' : 'Blank'}
+                    description={
+                        loopOnly
+                            ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
+                            : 'A Start and an End node. Drag agents in and connect them yourself.'
+                    }
+                    meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
+                    selected={choice === BLANK}
+                    onClick={() => setChoice(BLANK)}
+                />
+                {!loopOnly && templates.map((t) => (
+                    <OptionCard
+                        key={t.id}
+                        title={t.name}
+                        description={t.description}
+                        meta={`${INPUT_KIND_LABEL[t.input_kind]} · ${deliveryLabel(t)}`}
+                        selected={choice === t.id}
+                        onClick={() => setChoice(t.id)}
+                    >
+                        <AgentChips
+                            ids={templateAgentIds(t, templates)}
+                            agentsById={agentsById}
+                        />
+                    </OptionCard>
+                ))}
+            </Box>
+
+            {choice === BLANK && !loopOnly && (
+                <SspartSelect
+                    label="Runs when"
+                    value={trigger}
+                    hint={"A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."}
+                    onChange={(v) => setTrigger(v as WorkflowTrigger)}
+                    options={WORKFLOW_TRIGGERS.map((t) => (
+                        ({
+                            value: t,
+                            label: TRIGGER_LABEL[t]
+                        })
+                    ))} />
+            )}
+
+            {missing.length > 0 && (
+                <SspartText variant='caption' tone='secondary' as='p'>
+                    Installs from the marketplace:{' '}
+                    {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
+                </SspartText>
+            )}
+            {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }

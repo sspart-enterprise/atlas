@@ -1,42 +1,25 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import Alert from '@mui/material/Alert';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import Button from '@mui/material/Button';
-import FormControl from '@mui/material/FormControl';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormHelperText from '@mui/material/FormHelperText';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import Link from '@mui/material/Link';
-import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IOrgSettings } from '@atlas/shared';
 import { useUpdateSso } from '../../hooks/useSettings.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 export function CopyField({ label, value }: { label: string; value: string }) {
     return (
-        <TextField
+        <SspartTextField
             label={label}
             value={value}
-            slotProps={{
-                input: {
-                    readOnly: true,
-                    endAdornment: (
-                        <InputAdornment position="end">
-                            <IconButton
-                                aria-label={`Copy ${label}`}
-                                edge="end"
-                                onClick={() => void navigator.clipboard?.writeText(value)}
-                            >
-                                <ContentCopyRounded fontSize="small" />
-                            </IconButton>
-                        </InputAdornment>
-                    ),
-                },
-            }}
-        />
+            readOnly
+            suffix={<SspartIconButton
+                icon='copy'
+                label={`Copy ${label}`}
+                onClick={() => void navigator.clipboard?.writeText(value)} />} />
     );
 }
 
@@ -69,9 +52,9 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
     };
 
     return (
-        <Stack
+        <SspartStack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -91,28 +74,28 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
         >
             <CopyField label="Entity ID (Audience)" value={org.saml_sp_entity_id} />
             <CopyField label="ACS URL" value={org.saml_acs_url} />
-            <Link href="/api/auth/saml/metadata" sx={{ alignSelf: 'flex-start' }}>
+            <TextLink href="/api/auth/saml/metadata" sx={{ alignSelf: 'flex-start' }}>
                 Download Atlas metadata
-            </Link>
-            <Stack spacing={1}>
-                <TextField
+            </TextLink>
+            <SspartStack spacing={0.5}>
+                <SspartTextField
                     label="Identity provider metadata"
                     multiline
                     rows={8}
                     value={metadata}
-                    onChange={(e) => setMetadata(e.target.value)}
-                    error={metadataError}
-                    helperText={
-                        metadataError
-                            ? save.error?.message
-                            : org.saml_idp_entity_id
-                            ? `Saved: ${org.saml_idp_entity_id}. Paste new metadata to replace it.`
-                            : 'Paste the federation metadata XML from Okta or Entra ID.'
-                    }
-                />
-                <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} onClick={() => fileInput.current?.click()}>
-                    Upload XML file
-                </Button>
+                    error={metadataError ? save.error?.message : null}
+                    hint={org.saml_idp_entity_id
+                        ? `Saved: ${org.saml_idp_entity_id}. Paste new metadata to replace it.`
+                        : 'Paste the federation metadata XML from Okta or Entra ID.'}
+                    onChange={setMetadata} />
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton tone='neutral' variant='outline' onClick={() => fileInput.current?.click()}>
+                        Upload XML file
+                    </SspartButton>
+                </Box>
                 <input
                     ref={fileInput}
                     hidden
@@ -123,63 +106,54 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     aria-hidden
                 />
                 {org.saml_idp_certs.map((c) => (
-                    <Typography key={c.sha256} variant="body2" data-testid="saml-cert">
+                    <SspartText key={c.sha256} variant='caption' as='p' data-testid="saml-cert">
                         Certificate {c.sha256.slice(0, 11)}… expires {new Date(c.not_after).toLocaleDateString()}
-                    </Typography>
+                    </SspartText>
                 ))}
-            </Stack>
-            <TextField
+            </SspartStack>
+            <SspartTextField
                 label="Allowed domains"
                 required
                 value={domains}
-                onChange={(e) => setDomains(e.target.value)}
-                helperText="Comma-separated email domains that may sign in, e.g. example.com"
-            />
-            <TextField
+                hint="Comma-separated email domains that may sign in, e.g. example.com"
+                onChange={setDomains} />
+            <SspartTextField
                 label="Admin group"
                 required
                 value={adminGroup}
-                onChange={(e) => setAdminGroup(e.target.value)}
-                helperText="Members of this group sign in as org admins."
-            />
-            <TextField
+                hint="Members of this group sign in as org admins."
+                onChange={setAdminGroup} />
+            <SspartTextField
                 label="Email attribute"
                 value={emailAttr}
-                onChange={(e) => setEmailAttr(e.target.value)}
-                helperText="Leave blank for the Okta and Entra ID defaults."
-            />
-            <TextField
+                hint="Leave blank for the Okta and Entra ID defaults."
+                onChange={setEmailAttr} />
+            <SspartTextField
                 label="Name attribute"
                 value={nameAttr}
-                onChange={(e) => setNameAttr(e.target.value)}
-                helperText="Leave blank for the Okta and Entra ID defaults."
-            />
-            <TextField
+                hint="Leave blank for the Okta and Entra ID defaults."
+                onChange={setNameAttr} />
+            <SspartTextField
                 label="Groups attribute"
                 value={groupsAttr}
-                onChange={(e) => setGroupsAttr(e.target.value)}
-                helperText="Leave blank for the Okta and Entra ID defaults. Entra ID sends group Object IDs; map those on Admin → Teams."
-            />
-            <FormControl>
-                <FormControlLabel
-                    control={
-                        <Switch
-                            checked={idpInitiated}
-                            onChange={(e) => setIdpInitiated(e.target.checked)}
-                            slotProps={{ input: { 'aria-describedby': 'saml-idp-initiated-help' } }}
-                        />
-                    }
+                hint="Leave blank for the Okta and Entra ID defaults. Entra ID sends group Object IDs; map those on Admin → Teams."
+                onChange={setGroupsAttr} />
+            <SspartSwitch
+                    size='small'
                     label="Allow IdP-initiated sign-in"
-                />
-                <FormHelperText id="saml-idp-initiated-help">
-                    Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas. Off is safer.
-                </FormHelperText>
-            </FormControl>
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}
-            <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }} disabled={!ready || save.isPending}>
-                Save
-            </Button>
-        </Stack>
+                    checked={idpInitiated}
+                    onChange={setIdpInitiated}
+                hint="Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas. Off is safer." />
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+            {save.isSuccess && !save.isPending && <SspartAlert tone="success">Single sign-on saved.</SspartAlert>}
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!ready || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
+        </SspartStack>
     );
 }

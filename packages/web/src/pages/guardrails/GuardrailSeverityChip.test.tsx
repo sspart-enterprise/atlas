@@ -7,9 +7,4 @@ describe('GuardrailSeverityChip', () => {
         renderWithProviders(<GuardrailSeverityChip severity={sev} />);
         expect(document.body.textContent?.length).toBeGreaterThan(0);
     });
-
-    it('renders the md size', () => {
-        renderWithProviders(<GuardrailSeverityChip severity="block" size="md" />);
-        expect(document.body.textContent?.length).toBeGreaterThan(0);
-    });
 });

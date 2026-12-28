@@ -1,6 +1,8 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export type SearchMode = 'filters' | 'query';
 
@@ -14,10 +16,10 @@ export function SearchModeToggle({ mode, onChange }: Props) {
         <Box
             sx={{
                 display: 'inline-flex',
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '8px',
-                p: 0.5,
+                p: 0.25,
             }}
         >
             {(['filters', 'query'] as const).map((m) => {
@@ -37,39 +39,27 @@ export function SearchModeToggle({ mode, onChange }: Props) {
                         sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 1,
-                            px: 2,
-                            py: 1,
+                            gap: 0.5,
+                            px: 1,
+                            py: 0.5,
                             borderRadius: '6px',
-                            background: active ? ATLAS_PALETTE.slate08 : 'transparent',
+                            background: active ? COLOR.neutral.bg : 'transparent',
                             cursor: 'pointer',
                             transition: 'background 150ms ease',
                             '&:hover': {
-                                background: active ? ATLAS_PALETTE.slate08 : ATLAS_PALETTE.cloud,
+                                background: active ? COLOR.neutral.bg : COLOR.neutral.bg,
                             },
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 16,
-                                color: active ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate60,
-                            }}
-                        >
-                            {m === 'filters' ? 'tune' : 'code'}
-                        </Box>
-                        <Typography
-                            component="span"
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 500,
-                                color: active ? ATLAS_PALETTE.slate : ATLAS_PALETTE.slate60,
-                            }}
-                        >
+                        <SspartIcon
+                            name={m === 'filters' ? 'sliders' : 'code'}
+                            size={16}
+                            style={{
+                                color: active ? COLOR.text.primary : COLOR.text.secondary
+                            }} />
+                        <SspartText variant='caption' tone={active ? 'primary' : 'secondary'} weight={500}>
                             {m === 'filters' ? 'Filters' : 'Query'}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 );
             })}

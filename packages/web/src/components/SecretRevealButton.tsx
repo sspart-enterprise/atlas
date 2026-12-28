@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartText } from '@sspart/ui/layout';
+
 
 // Batch-9 audit (enterprise-secrets read model). Small helper that pairs
 // with the on-demand reveal endpoints:
@@ -127,7 +126,7 @@ export function SecretRevealButton({
     if (revealedValue !== undefined && revealedValue !== null) {
         // Visible state: value + countdown + copy + mask-now button.
         return (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box
                     component="code"
                     sx={{
@@ -135,8 +134,8 @@ export function SecretRevealButton({
                         fontSize: 12,
                         background: 'rgba(0,0,0,0.05)',
                         borderRadius: 0.75,
-                        px: 1,
-                        py: 0.5,
+                        px: 0.5,
+                        py: 0.25,
                         userSelect: 'all',
                         overflowX: 'auto',
                         maxWidth: 320,
@@ -145,71 +144,43 @@ export function SecretRevealButton({
                 >
                     {revealedValue}
                 </Box>
-                <Tooltip title="Copy to clipboard">
-                    <IconButton
+                <SspartIconButton
+                        icon="copy"
+                        label="Copy revealed secret"
+                        tooltip={false}
                         size="small"
-                        onClick={copyToClipboard}
-                        aria-label="Copy revealed secret"
-                    >
-                        <span
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            style={{ fontSize: 18 }}
-                        >
-                            content_copy
-                        </span>
-                    </IconButton>
-                </Tooltip>
-                <Tooltip title="Re-mask now">
-                    <IconButton
+                        onClick={copyToClipboard} />
+                <SspartIconButton
+                        icon="eyeoff"
+                        label="Re-mask secret"
+                        tooltip={false}
                         size="small"
-                        onClick={() => onExpireRef.current?.()}
-                        aria-label="Re-mask secret"
-                    >
-                        <span
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            style={{ fontSize: 18 }}
-                        >
-                            visibility_off
-                        </span>
-                    </IconButton>
-                </Tooltip>
-                <Typography
-                    variant="caption"
-                    sx={{
-                        color: 'text.secondary',
-                    }}
+                        onClick={() => onExpireRef.current?.()} />
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
                 >
                     Auto-masks in {secondsLeft}s
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
 
     // Masked state: dots + Reveal button.
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography
-                component="span"
-                sx={{
-                    fontFamily: '"JetBrains Mono", monospace',
-                    fontSize: 12,
-                    color: 'text.secondary',
-                    letterSpacing: 1,
-                }}
-            >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <SspartText variant='caption' tone='secondary' mono>
                 ••••••••••••
-            </Typography>
-            <Button
+            </SspartText>
+            <SspartButton
+                tone='neutral'
+                variant='outline'
                 size="small"
-                variant="outlined"
                 onClick={onReveal}
                 disabled={isRevealing}
-                aria-label="Reveal secret"
-            >
+                aria-label="Reveal secret">
                 {isRevealing ? 'Revealing…' : 'Reveal'}
-            </Button>
+            </SspartButton>
         </Box>
     );
 }

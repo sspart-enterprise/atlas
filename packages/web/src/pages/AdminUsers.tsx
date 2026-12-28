@@ -1,30 +1,22 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks/useTeam.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -51,58 +43,46 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
             { onSuccess: close }
         );
     return (
-        <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-            <DialogTitle>Add user</DialogTitle>
-            <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
-                    <TextField
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                    />
-                    <TextField
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                    />
-                    <TextField
-                        select
-                        label="Org role"
-                        value={role}
-                        onChange={(e) => setRole(e.target.value as OrgRole)}
-                    >
-                        <MenuItem value="member">Member</MenuItem>
-                        <MenuItem value="admin">Admin</MenuItem>
-                    </TextField>
-                    <TextField
-                        label="Password (optional)"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        helperText="Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."
-                    />
-                    {create.error && <Alert severity="error">{create.error.message}</Alert>}
-                </Stack>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button
-                    variant="contained"
+        <SspartDialog
+            open={open}
+            onClose={close}
+            title='Add user'
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                <SspartButton
                     onClick={submit}
                     disabled={
                         !email.trim() ||
                         !name.trim() ||
                         (password.length > 0 && password.length < 12) ||
                         create.isPending
-                    }
-                >
+                    }>
                     Add user
-                </Button>
-            </DialogActions>
-        </Dialog>
+                </SspartButton>
+            </>}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
+                <SspartTextField label="Email" type="email" value={email} required onChange={setEmail} />
+                <SspartTextField label="Name" value={name} required onChange={setName} />
+                <SspartSelect
+                    label="Org role"
+                    value={role}
+                    onChange={(v) => setRole(v as OrgRole)}
+                    options={[{
+                        value: "member",
+                        label: 'Member'
+                    }, {
+                        value: "admin",
+                        label: 'Admin'
+                    }]} />
+                <SspartTextField
+                    label="Password (optional)"
+                    type="password"
+                    value={password}
+                    hint={"Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."}
+                    onChange={setPassword} />
+                {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
+            </SspartStack>
+        </SspartDialog>
     );
 }
 
@@ -111,138 +91,154 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
     const update = useUpdateUser();
     const [password, setPassword] = useState('');
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>Set password for {u.display_name}</DialogTitle>
-            <DialogContent>
-                <TextField
+        <SspartDialog
+            open
+            onClose={onClose}
+            title={<>Set password for{' '}{u.display_name}</>}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
+                <SspartButton
+                    disabled={password.length < 12 || update.isPending}
+                    onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}>
+                    Set password
+                </SspartButton>
+            </>}>
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField
                     autoFocus
-                    fullWidth
                     type="password"
                     label="New password"
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    helperText="At least 12 characters. They are signed out everywhere and sign in with this."
-                    sx={{ mt: 1 }}
-                />
-                {update.error && (
-                    <Alert severity="error" sx={{ mt: 2 }}>
+                    hint="At least 12 characters. They are signed out everywhere and sign in with this."
+                    onChange={setPassword} />
+            </Box>
+            {update.error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
                         {update.error.message}
-                    </Alert>
-                )}
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button
-                    variant="contained"
-                    disabled={password.length < 12 || update.isPending}
-                    onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}
-                >
-                    Set password
-                </Button>
-            </DialogActions>
-        </Dialog>
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }
 
-function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
+function UsersTable({ users, me }: { users: IUser[]; me: IUser }) {
     const update = useUpdateUser();
-    const [settingPassword, setSettingPassword] = useState(false);
+    const [settingPassword, setSettingPassword] = useState<IUser | null>(null);
     const [confirmSelfDemote, setConfirmSelfDemote] = useState(false);
-    const active = u.status === 'active';
+    const busy = (u: IUser) => update.isPending && update.variables.id === u.id;
     return (
-        <TableRow data-testid={`user-row-${u.email}`}>
-            <TableCell>
-                <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{u.display_name}</Typography>
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                    {u.email}
-                </Typography>
-            </TableCell>
-            <TableCell>
-                <TextField
-                    select
-                    size="small"
-                    value={u.org_role}
-                    disabled={update.isPending}
-                    onChange={(e) => {
-                        const role = e.target.value as OrgRole;
-                        // Demoting yourself locks you out of Admin at once: ask first.
-                        if (u.id === me.id && role !== 'admin') setConfirmSelfDemote(true);
-                        else update.mutate({ id: u.id, org_role: role });
-                    }}
-                    slotProps={{ htmlInput: { 'aria-label': `Org role for ${u.display_name}` } }}
-                >
-                    <MenuItem value="member">Member</MenuItem>
-                    <MenuItem value="admin">Admin</MenuItem>
-                </TextField>
-            </TableCell>
-            <TableCell>
-                <TextField
-                    select
-                    size="small"
-                    value={u.manager_id ?? ''}
-                    disabled={update.isPending}
-                    onChange={(e) =>
-                        update.mutate({ id: u.id, manager_id: e.target.value || null })
-                    }
-                    slotProps={{ htmlInput: { 'aria-label': `${u.display_name} reports to` } }}
-                    sx={{ minWidth: 140 }}
-                >
-                    <MenuItem value="">No one</MenuItem>
-                    {users
-                        .filter((o) => o.id !== u.id)
-                        .map((o) => (
-                            <MenuItem key={o.id} value={o.id}>
-                                {o.display_name}
-                            </MenuItem>
-                        ))}
-                </TextField>
-            </TableCell>
-            <TableCell sx={{ fontSize: 13 }}>{u.has_password ? 'Local' : 'SSO'}</TableCell>
-            <TableCell sx={{ fontSize: 13 }}>{active ? 'Active' : 'Deactivated'}</TableCell>
-            <TableCell sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono }}>
-                {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
-            </TableCell>
-            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                {u.has_password && (
-                    <Button size="small" onClick={() => setSettingPassword(true)}>
-                        Set password
-                    </Button>
-                )}
-                {settingPassword && (
-                    <SetPasswordDialog u={u} onClose={() => setSettingPassword(false)} />
-                )}
-                <ConfirmActionModal
-                    open={confirmSelfDemote}
-                    title="Remove your own admin role?"
-                    body="You lose access to Admin as soon as this saves. Only another admin can give it back."
-                    confirmLabel="Make me a member"
-                    tone="destructive"
-                    onCancel={() => setConfirmSelfDemote(false)}
-                    onConfirm={() => {
-                        setConfirmSelfDemote(false);
-                        update.mutate({ id: u.id, org_role: 'member' });
-                    }}
-                />
-                {u.id !== me.id && (
-                    <Button
-                        size="small"
-                        color={active ? 'error' : 'primary'}
-                        disabled={update.isPending}
-                        onClick={() =>
-                            update.mutate({ id: u.id, status: active ? 'deactivated' : 'active' })
-                        }
-                    >
-                        {active ? 'Deactivate' : 'Reactivate'}
-                    </Button>
-                )}
-                {update.error && (
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.red }}>
-                        {update.error.message}
-                    </Typography>
-                )}
-            </TableCell>
-        </TableRow>
+        <>
+            {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
+            <SspartSimpleTable
+                label="Users"
+                rows={users}
+                columns={[
+                    {
+                        field: 'display_name',
+                        header: 'Person',
+                        render: (u) => (
+                            <>
+                                <SspartText variant='body3' weight={500}>{u.display_name}</SspartText>
+                                <SspartText variant='caption' tone='secondary' as='p'>{u.email}</SspartText>
+                            </>
+                        ),
+                    },
+                    {
+                        field: 'org_role',
+                        header: 'Org role',
+                        minWidth: 130,
+                        render: (u) => (
+                            <SspartSelect
+                                value={u.org_role}
+                                disabled={busy(u)}
+                                onChange={(v) => {
+                                    const role = v as OrgRole;
+                                    // Demoting yourself locks you out of Admin at once: ask first.
+                                    if (u.id === me.id && role !== 'admin') setConfirmSelfDemote(true);
+                                    else update.mutate({ id: u.id, org_role: role });
+                                }}
+                                aria-label={`Org role for ${u.display_name}`}
+                                options={[
+                                    { value: 'member', label: 'Member' },
+                                    { value: 'admin', label: 'Admin' },
+                                ]}
+                            />
+                        ),
+                    },
+                    {
+                        field: 'manager_id',
+                        header: 'Reports to',
+                        minWidth: 170,
+                        render: (u) => (
+                            <SspartSelect
+                                value={u.manager_id ?? ''}
+                                disabled={busy(u)}
+                                onChange={(v) => update.mutate({ id: u.id, manager_id: v || null })}
+                                aria-label={`${u.display_name} reports to`}
+                                options={[
+                                    { value: '', label: 'No one' },
+                                    ...users
+                                        .filter((o) => o.id !== u.id)
+                                        .map((o) => ({ value: o.id, label: o.display_name })),
+                                ]}
+                            />
+                        ),
+                    },
+                    { field: 'has_password', header: 'Sign-in', render: (u) => (u.has_password ? 'Local' : 'SSO') },
+                    { field: 'status', header: 'Status', render: (u) => (u.status === 'active' ? 'Active' : 'Deactivated') },
+                    {
+                        field: 'last_login_at',
+                        header: 'Last sign-in',
+                        render: (u) => (u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'),
+                    },
+                ]}
+                rowActions={(u) => [
+                    ...(u.has_password
+                        ? [{ label: 'Set password', icon: 'lock' as const, onClick: () => setSettingPassword(u) }]
+                        : []),
+                    ...(u.id === me.id
+                        ? []
+                        : u.status === 'active'
+                          ? [
+                                {
+                                    label: 'Deactivate',
+                                    icon: 'x' as const,
+                                    destructive: true,
+                                    disabled: busy(u),
+                                    onClick: () => update.mutate({ id: u.id, status: 'deactivated' }),
+                                },
+                            ]
+                          : [
+                                {
+                                    label: 'Reactivate',
+                                    icon: 'refresh' as const,
+                                    disabled: busy(u),
+                                    onClick: () => update.mutate({ id: u.id, status: 'active' }),
+                                },
+                            ]),
+                ]}
+            />
+            {settingPassword && <SetPasswordDialog u={settingPassword} onClose={() => setSettingPassword(null)} />}
+            <ConfirmActionModal
+                open={confirmSelfDemote}
+                title="Remove your own admin role?"
+                body="You lose access to Admin as soon as this saves. Only another admin can give it back."
+                confirmLabel="Make me a member"
+                tone="destructive"
+                onCancel={() => setConfirmSelfDemote(false)}
+                onConfirm={() => {
+                    setConfirmSelfDemote(false);
+                    update.mutate({ id: me.id, org_role: 'member' });
+                }}
+            />
+        </>
     );
 }
 
@@ -256,42 +252,25 @@ export function AdminUsers() {
     if (me && me.org_role !== 'admin') return <NotFound />;
     if (!me || isLoading || !users) {
         return (
-            <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+            <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="group"
                 title="Users"
                 subtitle="Everyone who can sign in to this Atlas install. Deactivating someone keeps their history and Tasks."
                 actions={
-                    <Button variant="contained" onClick={() => setAdding(true)}>
+                    <SspartButton onClick={() => setAdding(true)}>
                         Add user
-                    </Button>
+                    </SspartButton>
                 }
             />
             <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
-                <Table size="small" aria-label="Users" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Person</TableCell>
-                            <TableCell>Org role</TableCell>
-                            <TableCell>Reports to</TableCell>
-                            <TableCell>Sign-in</TableCell>
-                            <TableCell>Status</TableCell>
-                            <TableCell>Last sign-in</TableCell>
-                            <TableCell />
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {users.map((u) => (
-                            <UserRow key={u.id} u={u} me={me} users={users} />
-                        ))}
-                    </TableBody>
-                </Table>
+                <UsersTable users={users} me={me} />
             </SettingsSection>
             <AddUserDialog open={adding} onClose={() => setAdding(false)} />
         </Box>

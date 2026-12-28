@@ -119,8 +119,8 @@ test('Run now on a project workflow: two repos migrate and open PRs, one is skip
     const panel = page.getByRole('region', { name: 'For each: Every repo' });
     await expect(panel.getByText('Every repo · 3 repos')).toBeVisible();
     await expect(panel.getByText('2 completed · 1 skipped · 0 running · 0 need attention · 0 pending')).toBeVisible();
-    await expect(panel.getByRole('tab', { name: 'Completed · 2' })).toBeVisible();
-    await expect(panel.getByRole('tab', { name: 'Skipped · 1' })).toBeVisible();
+    await expect(panel.getByRole('tab', { name: 'Completed 2' })).toBeVisible();
+    await expect(panel.getByRole('tab', { name: 'Skipped 1' })).toBeVisible();
     // No bulk actions once the run is over.
     await expect(panel.getByRole('button', { name: /Retry failed|Cancel all waiting/ })).toHaveCount(0);
     const api = panel.getByTestId(`foreach-row-${project.repos[0]?.id}`);
@@ -129,9 +129,9 @@ test('Run now on a project workflow: two repos migrate and open PRs, one is skip
     const lib = panel.getByTestId(`foreach-row-${project.repos[2]?.id}`);
     await expect(lib.getByText('skipped', { exact: true })).toBeVisible();
     await expect(lib.getByRole('link', { name: 'PR' })).toHaveCount(0);
-    await panel.getByRole('tab', { name: 'Skipped · 1' }).click();
+    await panel.getByRole('tab', { name: 'Skipped 1' }).click();
     await expect(panel.getByTestId(/^foreach-row-/)).toHaveCount(1);
-    await panel.getByRole('tab', { name: 'All · 3' }).click();
+    await panel.getByRole('tab', { name: 'All 3' }).click();
 
     // The parent's Variables: the For-each counts.
     await page.getByRole('button', { name: /^Variables · \d+$/ }).click();

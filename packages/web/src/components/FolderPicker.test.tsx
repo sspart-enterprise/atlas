@@ -15,6 +15,7 @@ import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { api } from '../api/api.js';
 import { FolderPicker as BareFolderPicker } from './FolderPicker.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 type PickerProps = Parameters<typeof BareFolderPicker>[0];
 // Every case below browses a runner's folders.
@@ -95,7 +96,7 @@ describe('FolderPicker', () => {
         renderWithProviders(<FolderPicker value="/home/user/projects" onChange={vi.fn()} />);
         // Wait for debounce + stat response → "exists" state renders Check icon (data-testid)
         await waitFor(
-            () => expect(document.querySelector('[data-testid="CheckIcon"]')).not.toBeNull(),
+            () => expect(iconsNamed('check')[0]).toBeDefined(),
             { timeout: 2000 }
         );
     });
@@ -104,7 +105,7 @@ describe('FolderPicker', () => {
         server.use(fsOp('stat', () => HttpResponse.json(statMissing)));
         renderWithProviders(<FolderPicker value="/tmp/gone" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
+            () => expect(iconsNamed('alert')[0]).toBeDefined(),
             { timeout: 2000 }
         );
     });
@@ -191,17 +192,6 @@ describe('FolderPicker', () => {
         expect(screen.getByRole('button', { name: /Browse/i })).toBeInTheDocument();
     });
 
-    it('renders with textFieldSx prop (truthy branch of textFieldSx ternary)', () => {
-        renderWithProviders(
-            <FolderPicker
-                value="/some/path"
-                onChange={vi.fn()}
-                textFieldSx={{ backgroundColor: 'red' }}
-            />
-        );
-        expect(screen.getByRole('textbox')).toBeInTheDocument();
-    });
-
     it('renders with size=small (default is medium; exercises size prop)', () => {
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} size="small" />);
         expect(screen.getByRole('textbox')).toBeInTheDocument();
@@ -213,11 +203,6 @@ describe('FolderPicker', () => {
         );
         const input = screen.getByRole('textbox') as HTMLInputElement;
         expect(input.placeholder).toBe('/enter/a/path');
-    });
-
-    it('renders with error=true prop (error branch)', () => {
-        renderWithProviders(<FolderPicker value="/bad/path" onChange={vi.fn()} error={true} />);
-        expect(screen.getByRole('textbox')).toBeInTheDocument();
     });
 
     it('renders with autoFocus=true prop (autoFocus branch)', () => {
@@ -261,7 +246,7 @@ describe('FolderPicker', () => {
         );
         renderWithProviders(<FolderPicker value="/tmp/file.txt" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
+            () => expect(iconsNamed('alert')[0]).toBeDefined(),
             { timeout: 2000 }
         );
     });
@@ -305,8 +290,7 @@ describe('FolderPicker', () => {
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('projects'));
         // Up button is the first IconButton in the popover toolbar
-        const upButton = document
-            .querySelector('[data-testid="ArrowUpwardIcon"]')
+        const upButton = iconsNamed('arrow-up')[0]
             ?.closest('button');
         if (upButton) {
             await userEvent.click(upButton);
@@ -344,7 +328,7 @@ describe('FolderPicker', () => {
                 screen.queryByText('No subfolders here') !== null
         );
         // Home button is the second IconButton in the popover toolbar (after Up)
-        const homeButton = document.querySelector('[data-testid="HomeIcon"]')?.closest('button');
+        const homeButton = iconsNamed('home')[0]?.closest('button');
         if (homeButton) {
             await userEvent.click(homeButton);
             await waitFor(() => expect(screen.getByText('Desktop')).toBeInTheDocument());
@@ -435,8 +419,7 @@ describe('FolderPicker', () => {
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('Users'));
         // Click Up from drive root → navigates to drives list
-        const upButton = document
-            .querySelector('[data-testid="ArrowUpwardIcon"]')
+        const upButton = iconsNamed('arrow-up')[0]
             ?.closest('button');
         if (upButton && !upButton.hasAttribute('disabled')) {
             await userEvent.click(upButton);
@@ -459,8 +442,7 @@ describe('FolderPicker', () => {
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('child'));
-        const upButton = document
-            .querySelector('[data-testid="ArrowUpwardIcon"]')
+        const upButton = iconsNamed('arrow-up')[0]
             ?.closest('button');
         // Up button should be disabled (path does not match drive pattern and parent is null)
         if (upButton) {
@@ -476,7 +458,7 @@ describe('FolderPicker', () => {
             () =>
                 expect(
                     screen.queryByText(/could not list folder/i) ??
-                        document.querySelector('[data-testid="ErrorOutlinedIcon"]')
+                        iconsNamed('alert')[0]
                 ).not.toBeNull(),
             { timeout: 3000 }
         );
@@ -492,7 +474,7 @@ describe('FolderPicker', () => {
             () =>
                 expect(
                     screen.queryByText(/could not enter folder/i) ??
-                        document.querySelector('[data-testid="ErrorOutlinedIcon"]')
+                        iconsNamed('alert')[0]
                 ).not.toBeNull(),
             { timeout: 3000 }
         );
@@ -527,14 +509,14 @@ describe('FolderPicker', () => {
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} />);
         await userEvent.click(screen.getByRole('button', { name: /Browse/i }));
         await waitFor(() => screen.getByText('C:\\'));
-        expect(document.querySelector('[data-testid="StorageOutlinedIcon"]')).not.toBeNull();
+        expect(iconsNamed('database')[0]).toBeDefined();
     });
 
     it('stat returns missing when API throws → shows ErrorOutline', async () => {
         server.use(fsOp('stat', () => HttpResponse.error()));
         renderWithProviders(<FolderPicker value="/some/path" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
+            () => expect(iconsNamed('alert')[0]).toBeDefined(),
             { timeout: 2000 }
         );
     });
@@ -552,14 +534,14 @@ describe('FolderPicker', () => {
         // Now override home to throw
         server.use(fsOp('home', () => HttpResponse.error()));
 
-        const homeButton = document.querySelector('[data-testid="HomeIcon"]')?.closest('button');
+        const homeButton = iconsNamed('home')[0]?.closest('button');
         if (homeButton) {
             await userEvent.click(homeButton);
             await waitFor(
                 () =>
                     expect(
                         screen.queryByText(/Could not resolve home/i) ??
-                            document.querySelector('[data-testid="ErrorOutlinedIcon"]')
+                            iconsNamed('alert')[0]
                     ).not.toBeNull(),
                 { timeout: 3000 }
             );
@@ -603,7 +585,7 @@ describe('FolderPicker', () => {
         // statTimer.current still pointing at the first (unfired) timer id.
         rerender(<FolderPicker value="/tmp/ab" onChange={onChange} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="CheckIcon"]')).not.toBeNull(),
+            () => expect(iconsNamed('check')[0]).toBeDefined(),
             { timeout: 2000 }
         );
     });

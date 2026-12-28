@@ -1,36 +1,25 @@
 import type { ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { WorkflowInputKind } from '@atlas/shared';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableHead from '@mui/material/TableHead';
-import TableBody from '@mui/material/TableBody';
-import TableRow from '@mui/material/TableRow';
-import TableCell from '@mui/material/TableCell';
-import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import Alert from '@mui/material/Alert';
-import Link from '@mui/material/Link';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
-import { EmptyState } from '../../components/EmptyState.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { durationLabel } from './labels.js';
 import { safeHref } from '../../utils/safeHref.js';
+import { RowLink } from '../../components/RouterLink.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
-const HEAD_SX = {
-    fontSize: 11,
-    fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-} as const;
 const MONO_SX = {
-    fontFamily: TYPOGRAPHY.fontFamilyMono,
+    fontFamily: font.mono,
     fontSize: 12,
-    color: ATLAS_PALETTE.slate70,
+    color: COLOR.text.secondary,
 } as const;
 
 /** The empty state offers only what fits the workflow's kind (review M8). */
@@ -42,9 +31,13 @@ function emptyCopy(workflowId: string, inputKind: WorkflowInputKind, canRun: boo
     return {
         description: canRun ? 'Runs appear when a Task is submitted to this workflow. Use Run now, or create a Task for it.' : 'Runs appear when a Task is submitted to this workflow.',
         action: (
-            <Button variant="outlined" component={RouterLink} to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
+            <SspartButton
+                tone='neutral'
+                variant='outline'
+                component={RouterLink}
+                to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
                 New Task
-            </Button>
+            </SspartButton>
         ),
     };
 }
@@ -53,96 +46,81 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
     const navigate = useNavigate();
     const { data: runs, isLoading, error } = useWorkflowRuns(workflowId);
 
-    if (error) return <Alert severity="error">Couldn&apos;t load runs: {error.message}</Alert>;
-    if (isLoading) return <Skeleton variant="rounded" height={160} />;
+    if (error) return <SspartAlert tone="error">Couldn't load runs:{' '}{error.message}</SspartAlert>;
+    if (isLoading) return <SspartSkeleton variant='rect' height={160} />;
     if (!runs || runs.length === 0) {
         const { description, action } = emptyCopy(workflowId, inputKind, canRun);
-        return <EmptyState icon="history" variant="dashed" title="No runs yet" description={description} actions={action} />;
+        return (
+            <SspartCard>
+                <SspartEmptyState
+                    titleAs='p'
+                    icon='history'
+                    title="No runs yet"
+                    description={description}
+                    action={action} />
+            </SspartCard>
+        );
     }
 
     return (
         <Box
             sx={{
                 overflowX: 'auto',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
             }}
         >
-            <Table size="small" sx={{ minWidth: 640 }}>
-                <TableHead>
-                    <TableRow>
-                        <TableCell sx={HEAD_SX}>Item</TableCell>
-                        <TableCell sx={HEAD_SX}>Status</TableCell>
-                        <TableCell sx={HEAD_SX}>Started</TableCell>
-                        <TableCell sx={HEAD_SX}>Duration</TableCell>
-                        <TableCell sx={HEAD_SX}>Pull requests</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {runs.map((run) => (
-                        <TableRow
-                            key={run.id}
-                            hover
-                            onClick={() => navigate(`/workflows/${workflowId}/runs/${run.id}`)}
-                            sx={{ cursor: 'pointer' }}
-                        >
-                            <TableCell>
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate,
-                                        fontWeight: 500,
-                                    }}
-                                >
+            <SspartSimpleTable
+                label="Workflow runs"
+                minWidth={640}
+                rows={runs}
+                onRowClick={(run) => navigate(`/workflows/${workflowId}/runs/${run.id}`)}
+                columns={[
+                    {
+                        field: 'item_title',
+                        header: 'Item',
+                        render: (run) => (
+                            <>
+                                <RowLink href={`/workflows/${workflowId}/runs/${run.id}`}>
                                     {run.item_title ?? 'Project run'}
-                                </Typography>
-                                <Typography sx={MONO_SX}>
-                                    {run.item_id ?? run.id.slice(0, 8)}
-                                </Typography>
-                            </TableCell>
-                            <TableCell>
-                                <WorkflowRunStatusChip status={run.status} />
-                            </TableCell>
-                            <TableCell title={formatAbsolute(run.started_at)} sx={MONO_SX}>
-                                {relativeTime(run.started_at)}
-                            </TableCell>
-                            <TableCell sx={MONO_SX}>
-                                {durationLabel(run.started_at, run.finished_at)}
-                            </TableCell>
-                            <TableCell>
-                                {/* F-018 — a multi-repo run opens one PR per repo it
-                                    changed (ADR 0017/0018). `pr_url` is only the
-                                    first; rendering it alone silently dropped the
-                                    rest. Fall back to `pr_url` so runs recorded
-                                    before `pr_urls` existed still link. */}
-                                {(run.pr_urls?.length
-                                    ? run.pr_urls
-                                    : run.pr_url
-                                      ? [run.pr_url]
-                                      : []
-                                ).map((url, i, all) => (
-                                    <Link
-                                        key={url}
-                                        href={safeHref(url)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        sx={{ fontSize: 12.5, display: 'block' }}
-                                    >
-                                        {all.length > 1
-                                            ? `PR ${i + 1} of ${all.length}`
-                                            : 'Open PR'}
-                                    </Link>
-                                ))}
-                                {!run.pr_urls?.length && !run.pr_url && (
-                                    <Typography sx={MONO_SX}>—</Typography>
-                                )}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+                                </RowLink>
+                                <SspartText sx={MONO_SX}>{run.item_id ?? run.id.slice(0, 8)}</SspartText>
+                            </>
+                        ),
+                    },
+                    { field: 'status', header: 'Status', render: (run) => <WorkflowRunStatusChip status={run.status} /> },
+                    {
+                        field: 'started_at',
+                        header: 'Started',
+                        render: (run) => <span title={formatAbsolute(run.started_at)}>{relativeTime(run.started_at)}</span>,
+                    },
+                    { field: 'duration', header: 'Duration', render: (run) => durationLabel(run.started_at, run.finished_at) },
+                    {
+                        field: 'pr_urls',
+                        header: 'Pull requests',
+                        // A multi-repo run opens one PR per repo it changed (ADR 0017/0018); `pr_url` is only the first,
+                        // kept for runs recorded before `pr_urls` existed.
+                        render: (run) => {
+                            const urls = run.pr_urls?.length ? run.pr_urls : run.pr_url ? [run.pr_url] : [];
+                            if (!urls.length) return '—';
+                            return urls.map((url, i) => (
+                                <Box
+                                    key={url}
+                                    component="a"
+                                    href={safeHref(url)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    sx={{ display: 'block' }}
+                                >
+                                    {urls.length > 1 ? `PR ${i + 1} of ${urls.length}` : 'Open PR'}
+                                </Box>
+                            ));
+                        },
+                    },
+                ]}
+            />
         </Box>
     );
 }

@@ -2,13 +2,6 @@ import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Link from '@mui/material/Link';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import BlockRounded from '@mui/icons-material/BlockRounded';
 import {
     AddRelatedMenu,
     DetailsRailCard,
@@ -17,9 +10,9 @@ import {
     ActivityLogCard,
     RelatedItemsCard,
     WorkItemTable,
-    type AddRelatedMenuOption,
     type WorkItemTableRow,
 } from '../components/index.js';
+import type { SspartMenuItem } from '@sspart/ui/overlays';
 import { TestItemTag } from '../components/TestItemTag.js';
 import { LabelsFormField } from '../components/LabelsFormField.js';
 import { TaskOwnerRow } from '../components/TaskOwnerRow.js';
@@ -42,11 +35,18 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -57,27 +57,25 @@ const ReorderSubTasksDialog = lazyNamed(
 );
 
 const CARD_SX = {
-    background: ATLAS_PALETTE.white,
-    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+    background: COLOR.bg.elevated,
+    border: `1px solid ${COLOR.border.base}`,
     borderRadius: '12px',
-    p: 5,
+    p: 2.5,
 };
 
 const CARD_TITLE_SX = {
     fontSize: 11,
     fontWeight: 600,
-    color: ATLAS_PALETTE.slate60,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    mb: 2,
+    color: COLOR.text.secondary,
+    mb: 1
 } as const;
 
 function ReadOnlyCard({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Box sx={CARD_SX}>
-            <Typography component="h2" sx={CARD_TITLE_SX}>
+            <SspartText as='h2' sx={CARD_TITLE_SX}>
                 {title}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -121,53 +119,45 @@ function AddSubTaskForm({
                 e.preventDefault();
                 void submit().catch(() => undefined);
             }}
-            sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 3 }}
+            sx={{ ...CARD_SX, display: 'flex', flexDirection: 'column', gap: 1.5 }}
         >
-            <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>
+            <SspartText as='h2' sx={{
+                ...CARD_TITLE_SX,
+                mb: 0
+            }}>
                 New sub-task
-            </Typography>
-            <TextField
-                size="small"
-                label="Title"
-                required
-                autoFocus
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-            />
-            <TextField
-                size="small"
+            </SspartText>
+            <SspartTextField label="Title" required autoFocus value={title} onChange={setTitle} />
+            <SspartTextField
                 label="Description"
                 multiline
                 minRows={3}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-            />
-            <TextField
-                size="small"
+                onChange={setDescription} />
+            <SspartTextField
                 label="Acceptance criteria"
                 multiline
                 minRows={2}
                 placeholder={'- User can…\n- System ensures…'}
                 value={acceptanceCriteria}
-                onChange={(e) => setAcceptanceCriteria(e.target.value)}
-            />
+                onChange={setAcceptanceCriteria} />
             <LabelsFormField labels={labels} onChange={setLabels} suggestions={labelSuggestions} />
             {createSubTask.error && (
-                <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error }}>
+                <SspartText variant='caption' tone='error' as='p'>
                     {createSubTask.error.message}
-                </Typography>
+                </SspartText>
             )}
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                <Button variant="text" onClick={onDone} disabled={createSubTask.isPending}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    onClick={onDone}
+                    disabled={createSubTask.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!title.trim() || createSubTask.isPending}
-                >
+                </SspartButton>
+                <SspartButton type="submit" disabled={!title.trim() || createSubTask.isPending}>
                     Add sub-task
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );
@@ -233,9 +223,13 @@ export function TaskDetail() {
 
     if (!task) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>Task not found</Typography>
-                <Button onClick={() => navigate('/tasks')}>Back to Tasks</Button>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>Task not found</SspartText>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/tasks')}>Back to Tasks</SspartButton>
             </Box>
         );
     }
@@ -249,18 +243,18 @@ export function TaskDetail() {
     // The Task owner, not whoever is looking at it.
     const owner = people?.find((u) => u.id === task?.owner_user_id);
     const ownerName = owner?.display_name ?? currentUser?.display_name ?? '';
-    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? COLOR.text.primary;
     const labelSuggestions = projectLabels?.labels ?? [];
 
-    const addOptions: AddRelatedMenuOption[] = [
+    const addOptions: SspartMenuItem[] = [
         {
             label: 'Link an item',
-            icon: <LinkRounded sx={{ fontSize: 16 }} />,
+            icon: 'link',
             onClick: () => setPickerMode('relates_to'),
         },
         {
             label: 'Add dependency',
-            icon: <BlockRounded sx={{ fontSize: 16 }} />,
+            icon: 'block',
             onClick: () => setPickerMode('depends_on'),
         },
     ];
@@ -281,7 +275,7 @@ export function TaskDetail() {
                 titleSaving={updateTask.isPending}
                 issueType="task"
                 headerExtras={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         {task.is_test && <TestItemTag />}
                         {canWrite && (
                             <AddRelatedMenu options={addOptions} label="Add related item" />
@@ -446,14 +440,14 @@ export function TaskDetail() {
 
                 {task.pr_url && (
                     <ReadOnlyCard title="Pull request">
-                        <Link
+                        <TextLink
                             href={safeHref(task.pr_url)}
                             target="_blank"
                             rel="noreferrer"
                             sx={{ fontSize: 13 }}
                         >
                             {task.pr_url}
-                        </Link>
+                        </TextLink>
                     </ReadOnlyCard>
                 )}
 
@@ -479,24 +473,24 @@ export function TaskDetail() {
                     onRowClick={(row) => navigate(`/sub-tasks/${row.id}`)}
                     headerRight={
                         adding || !canWrite ? null : (
-                            <Stack direction="row" spacing={1}>
+                            <SspartStack direction="row" spacing={0.5}>
                                 {subTasks.length > 1 && (
-                                    <Button
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='ghost'
                                         size="small"
-                                        variant="text"
-                                        onClick={() => setReordering(true)}
-                                    >
+                                        onClick={() => setReordering(true)}>
                                         Reorder
-                                    </Button>
+                                    </SspartButton>
                                 )}
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    variant="outlined"
-                                    onClick={() => setAdding(true)}
-                                >
+                                    onClick={() => setAdding(true)}>
                                     Add sub-task
-                                </Button>
-                            </Stack>
+                                </SspartButton>
+                            </SspartStack>
                         )
                     }
                 />

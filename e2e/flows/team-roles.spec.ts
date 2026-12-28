@@ -254,7 +254,7 @@ test.describe('Team model: what each role sees and may do', () => {
 
             await openTask(page, t.task.id, t.task.title);
             await page.getByRole('button', { name: /^Task owner/ }).click();
-            await page.getByRole('menuitem', { name: t.as['Moe']!.name }).click();
+            await page.getByRole('menuitemradio', { name: t.as['Moe']!.name }).click();
             await expect(page.getByRole('button', { name: new RegExp(`^Task owner.*${t.as['Moe']!.name}`) })).toBeVisible();
             expect(one(`SELECT owner_user_id FROM items WHERE id = '${t.task.id}'`)).toBe(t.as['Moe']!.id);
 

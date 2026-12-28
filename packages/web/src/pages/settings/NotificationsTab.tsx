@@ -1,16 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
-import Switch from '@mui/material/Switch';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import SendRounded from '@mui/icons-material/SendRounded';
 import {
     EXTERNAL_NOTIFICATION_EVENT_KEYS,
     EXTERNAL_NOTIFICATION_EVENT_LABELS,
@@ -26,7 +15,7 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
@@ -37,7 +26,11 @@ const AssistantPrefsSection = lazyNamed(
 );
 import { WebPushRow } from './WebPushRow.js';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSwitch, SspartTextField, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function NotificationsTab() {
     const { data: prefs } = usePreferences();
@@ -343,167 +336,134 @@ export function NotificationsTab() {
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Provider">
-                        <Select
-                            size="small"
-                            value={provider}
-                            inputProps={{ 'aria-label': 'Notification provider' }}
-                            onChange={(e) =>
-                                commitProvider(e.target.value as ExternalNotificationProvider)
-                            }
-                            sx={{ minWidth: 240 }}
-                        >
-                            <MenuItem value="telegram">Telegram</MenuItem>
-                            <MenuItem value="teams">Microsoft Teams</MenuItem>
-                            <MenuItem value="slack">Slack</MenuItem>
-                            <MenuItem value="email">Email</MenuItem>
-                        </Select>
+                        <Box
+                            sx={{
+                                minWidth: 240
+                            }}>
+                            <SspartSelect
+                                aria-label='Notification provider'
+                                value={provider}
+                                onChange={(v) =>
+                                    commitProvider(v as ExternalNotificationProvider)}
+                                options={[{
+                                    value: "telegram",
+                                    label: 'Telegram'
+                                }, {
+                                    value: "teams",
+                                    label: 'Microsoft Teams'
+                                }, {
+                                    value: "slack",
+                                    label: 'Slack'
+                                }, {
+                                    value: "email",
+                                    label: 'Email'
+                                }]} />
+                        </Box>
                     </Row>
                     <Divider />
                     {provider === 'telegram' && (
                         <>
                             <Row label="Bot Token *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     type={showToken || revealedToken !== null ? 'text' : 'password'}
                                     value={revealedToken ?? token}
-                                    onChange={(e) => {
-                                        // Editing clears any active reveal.
-                                        setRevealedToken(null);
-                                        setToken(e.target.value);
-                                    }}
-                                    onBlur={commitConnection}
                                     placeholder={
                                         tokenIsStored && !token
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
                                             : '123456789:ABC-def…'
                                     }
-                                    slotProps={{
-                                        input: {
-                                            // If a revealed value is displayed, prevent
-                                            // accidental edits — Owner explicitly
-                                            // hides or waits for auto-mask. This MUST
-                                            // live in `slotProps.input`: MUI v7 ignores
-                                            // the deprecated `InputProps` entirely once
-                                            // `slotProps.input` is present, so the
-                                            // read-only guard silently did nothing here
-                                            // and one stray keystroke on a revealed
-                                            // token committed a mangled value on blur.
-                                            readOnly: revealedToken !== null,
-                                            endAdornment: (
-                                                <InputAdornment position="end">
-                                                    <IconButton
-                                                        size="small"
-                                                        // Keep focus in the field: a blur
-                                                        // saves, so clicking the eye to check
-                                                        // a typed value would commit it.
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                        onClick={() => {
-                                                            // Enterprise read model:
-                                                            //   - Empty typed + stored value → fetch reveal
-                                                            //   - Otherwise → toggle local show
-                                                            if (tokenIsStored && !token) {
-                                                                if (revealedToken !== null) {
-                                                                    setRevealedToken(null);
-                                                                } else {
-                                                                    void handleRevealToken();
-                                                                }
-                                                            } else {
-                                                                setShowToken((v) => !v);
-                                                            }
-                                                        }}
-                                                        aria-label={
-                                                            showToken || revealedToken !== null
-                                                                ? 'Hide token'
-                                                                : 'Reveal token'
-                                                        }
-                                                        sx={{ color: ATLAS_PALETTE.slate60 }}
-                                                    >
-                                                        {showToken || revealedToken !== null ? (
-                                                            <VisibilityOffOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        ) : (
-                                                            <VisibilityOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        )}
-                                                    </IconButton>
-                                                </InputAdornment>
-                                            ),
-                                        },
-
-                                        htmlInput: {
-                                            'aria-label': 'Telegram bot token',
-                                            style: {
-                                                fontFamily: showToken ? MONO : 'inherit',
-                                                fontSize: 13,
-                                                letterSpacing: showToken ? 'normal' : '0.05em',
-                                            },
-                                        },
+                                    onChange={(v) => {
+                                        // Editing clears any active reveal.
+                                        setRevealedToken(null);
+                                        setToken(v);
                                     }}
-                                />
+                                    onBlur={commitConnection}
+                                    readOnly={revealedToken !== null}
+                                    suffix={<SspartIconButton
+                                        icon={showToken || revealedToken !== null ? 'eyeoff' : 'eye'}
+                                        label={
+                                            showToken || revealedToken !== null
+                                                ? 'Hide token'
+                                                : 'Reveal token'
+                                        }
+                                        size="small"
+                                        // Keep focus in the field: a blur
+                                        // saves, so clicking the eye to check
+                                        // a typed value would commit it.
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            // Enterprise read model:
+                                            //   - Empty typed + stored value → fetch reveal
+                                            //   - Otherwise → toggle local show
+                                            if (tokenIsStored && !token) {
+                                                if (revealedToken !== null) {
+                                                    setRevealedToken(null);
+                                                } else {
+                                                    void handleRevealToken();
+                                                }
+                                            } else {
+                                                setShowToken((v) => !v);
+                                            }
+                                        }} />}
+                                    aria-label='Telegram bot token'
+                                    mono />
                             </Row>
                             <Divider />
                             <Row label="Chat ID *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     value={chatId}
-                                    onChange={(e) => setChatId(e.target.value)}
-                                    onBlur={commitConnection}
                                     placeholder="-100123456789"
-                                    slotProps={{
-                                        htmlInput: {
-                                            'aria-label': 'Telegram chat ID',
-                                            style: { fontFamily: MONO, fontSize: 13 },
-                                        },
-                                    }}
-                                />
+                                    onChange={setChatId}
+                                    onBlur={commitConnection}
+                                    aria-label='Telegram chat ID'
+                                    mono />
                             </Row>
                             <Divider />
-                            <Typography
-                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    px: 1,
+                                    py: 0.5
+                                }}>
                                 Message this bot to chat with the Atlas Assistant (when your admin
                                 has set it up). It only answers this chat ID.
-                            </Typography>
+                            </SspartText>
                             <Divider />
                         </>
                     )}
                     {provider === 'email' && (
                         <>
                             <Row label="Sent to">
-                                <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>
+                                <SspartText variant='body3' mono>
                                     {me?.email}
-                                </Typography>
+                                </SspartText>
                             </Row>
-                            <Typography
-                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
-                            >
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    px: 1,
+                                    py: 0.5
+                                }}>
                                 Uses the mail server your admin set under Admin → Email. Send a test
                                 to confirm it works.
-                            </Typography>
+                            </SspartText>
                             <Divider />
                         </>
                     )}
                     {(provider === 'teams' || provider === 'slack') && (
                         <>
                             <Row label="Webhook URL *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     type={
                                         showWebhook || revealedWebhook !== null
                                             ? 'text'
                                             : 'password'
                                     }
                                     value={revealedWebhook ?? webhookUrl}
-                                    onChange={(e) => {
-                                        setRevealedWebhook(null);
-                                        setWebhookUrl(e.target.value);
-                                    }}
-                                    onBlur={commitWebhookUrl}
                                     placeholder={
                                         webhookIsStored && !webhookUrl
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
@@ -511,71 +471,39 @@ export function NotificationsTab() {
                                               ? 'https://hooks.slack.com/services/…'
                                               : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
                                     }
-                                    slotProps={{
-                                        input: {
-                                            // Same as the token field above: `readOnly`
-                                            // has to be here, not on `InputProps`, or
-                                            // MUI v7 drops it.
-                                            readOnly: revealedWebhook !== null,
-                                            endAdornment: (
-                                                <InputAdornment position="end">
-                                                    <IconButton
-                                                        size="small"
-                                                        // Keep focus in the field: a blur
-                                                        // saves, so clicking the eye to check
-                                                        // a typed value would commit it.
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                        onClick={() => {
-                                                            if (webhookIsStored && !webhookUrl) {
-                                                                if (revealedWebhook !== null) {
-                                                                    setRevealedWebhook(null);
-                                                                } else {
-                                                                    void handleRevealWebhook();
-                                                                }
-                                                            } else {
-                                                                setShowWebhook((v) => !v);
-                                                            }
-                                                        }}
-                                                        aria-label={
-                                                            showWebhook || revealedWebhook !== null
-                                                                ? 'Hide webhook URL'
-                                                                : 'Reveal webhook URL'
-                                                        }
-                                                        sx={{ color: ATLAS_PALETTE.slate60 }}
-                                                    >
-                                                        {showWebhook || revealedWebhook !== null ? (
-                                                            <VisibilityOffOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        ) : (
-                                                            <VisibilityOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        )}
-                                                    </IconButton>
-                                                </InputAdornment>
-                                            ),
-                                        },
-
-                                        htmlInput: {
-                                            'aria-label':
-                                                provider === 'slack'
-                                                    ? 'Slack webhook URL'
-                                                    : 'Teams webhook URL',
-                                            style: {
-                                                fontFamily:
-                                                    showWebhook || revealedWebhook !== null
-                                                        ? MONO
-                                                        : 'inherit',
-                                                fontSize: 13,
-                                                letterSpacing:
-                                                    showWebhook || revealedWebhook !== null
-                                                        ? 'normal'
-                                                        : '0.05em',
-                                            },
-                                        },
+                                    onChange={(v) => {
+                                        setRevealedWebhook(null);
+                                        setWebhookUrl(v);
                                     }}
-                                />
+                                    onBlur={commitWebhookUrl}
+                                    readOnly={revealedWebhook !== null}
+                                    suffix={<SspartIconButton
+                                        icon={showWebhook || revealedWebhook !== null ? 'eyeoff' : 'eye'}
+                                        label={
+                                            showWebhook || revealedWebhook !== null
+                                                ? 'Hide webhook URL'
+                                                : 'Reveal webhook URL'
+                                        }
+                                        size="small"
+                                        // Keep focus in the field: a blur
+                                        // saves, so clicking the eye to check
+                                        // a typed value would commit it.
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            if (webhookIsStored && !webhookUrl) {
+                                                if (revealedWebhook !== null) {
+                                                    setRevealedWebhook(null);
+                                                } else {
+                                                    void handleRevealWebhook();
+                                                }
+                                            } else {
+                                                setShowWebhook((v) => !v);
+                                            }
+                                        }} />}
+                                    aria-label={provider === 'slack'
+                                        ? 'Slack webhook URL'
+                                        : 'Teams webhook URL'}
+                                    mono />
                             </Row>
                             <Divider />
                         </>
@@ -586,7 +514,7 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 flexDirection: { xs: 'column', sm: 'row' },
                                 alignItems: { xs: 'flex-start', sm: 'center' },
-                                gap: 2,
+                                gap: 1,
                                 flexWrap: 'wrap',
                             }}
                         >
@@ -594,23 +522,23 @@ export function NotificationsTab() {
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 1,
+                                    gap: 0.5,
                                     bgcolor:
                                         connection === 'ok'
                                             ? 'rgba(49,171,70,.12)'
                                             : connection === 'bad'
                                               ? 'rgba(220,38,38,.10)'
-                                              : ATLAS_PALETTE.slate08,
+                                              : COLOR.neutral.bg,
                                     color:
                                         connection === 'ok'
-                                            ? ATLAS_PALETTE.success
+                                            ? COLOR.success.fg
                                             : connection === 'bad'
-                                              ? ATLAS_PALETTE.error
-                                              : ATLAS_PALETTE.slate60,
+                                              ? COLOR.error.fg
+                                              : COLOR.text.secondary,
                                     fontSize: 12,
                                     fontWeight: 600,
-                                    px: 2,
-                                    py: 0.5,
+                                    px: 1,
+                                    py: 0.25,
                                     borderRadius: '9999px',
                                 }}
                             >
@@ -621,10 +549,10 @@ export function NotificationsTab() {
                                         borderRadius: '50%',
                                         bgcolor:
                                             connection === 'ok'
-                                                ? ATLAS_PALETTE.success
+                                                ? COLOR.success.fill
                                                 : connection === 'bad'
-                                                  ? ATLAS_PALETTE.error
-                                                  : ATLAS_PALETTE.slate40,
+                                                  ? COLOR.error.fill
+                                                  : COLOR.neutral.mark,
                                     }}
                                 />
                                 {connection === 'ok'
@@ -633,15 +561,15 @@ export function NotificationsTab() {
                                       ? 'Not connected'
                                       : 'Untested'}
                             </Box>
-                            <Button
-                                variant="outlined"
-                                startIcon={<SendRounded sx={{ fontSize: 14 }} />}
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                icon='send'
                                 onClick={() => void handleTest()}
                                 disabled={!canTest || testing}
-                                sx={{ textTransform: 'none' }}
                             >
                                 {testing ? 'Sending…' : 'Send Test Message'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Row>
                 </Box>
@@ -668,39 +596,33 @@ export function NotificationsTab() {
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
-                                    gap: 3,
-                                    py: 2,
+                                    gap: 1.5,
+                                    py: 1,
                                     borderTop:
-                                        i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                                        i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                                 }}
                             >
                                 <Box>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            fontWeight: 500,
-                                            color: ATLAS_PALETTE.slate,
-                                        }}
-                                    >
+                                    <SspartText variant='body3' weight={500}>
                                         {meta.title}
-                                    </Typography>
-                                    <Typography
+                                    </SspartText>
+                                    <SspartText
+                                        variant='caption2'
+                                        tone='secondary'
+                                        mono
+                                        as='p'
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 0.25,
-                                        }}
-                                    >
+                                            mt: 0.125
+                                        }}>
                                         {meta.sub}
-                                    </Typography>
+                                    </SspartText>
                                 </Box>
-                                <Switch
+                                <SspartSwitch
+                                    size='small'
+                                    label={meta.title}
+                                    hideLabel
                                     checked={isToggled(key)}
-                                    onChange={(_, v) => setToggle(key, v)}
-                                    color="success"
-                                    slotProps={{ input: { 'aria-label': meta.title } }}
-                                />
+                                    onChange={v => setToggle(key, v)} />
                             </Box>
                         );
                     })}
@@ -718,59 +640,49 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 {!quietEnabled
                                     ? 'Off — external notifications deliver at any hour.'
                                     : quietFrom === quietTo
                                       ? 'From and To are the same, so there is no quiet window.'
                                       : 'External notifications are held between the times below.'}
-                            </Typography>
-                            <Switch
+                            </SspartText>
+                            <SspartSwitch
+                                size='small'
+                                label='Quiet hours'
+                                hideLabel
                                 checked={quietEnabled}
-                                onChange={(_, v) => setQuietHoursEnabled(v)}
-                                color="success"
-                                slotProps={{ input: { 'aria-label': 'Quiet hours' } }}
-                            />
+                                onChange={v => setQuietHoursEnabled(v)} />
                         </Box>
                     </Row>
                     <Divider />
                     <Row label="From">
-                        <TextField
-                            size="small"
-                            value={quietFrom}
-                            onChange={(e) => setQuietFrom(e.target.value)}
-                            onBlur={commitQuiet}
-                            placeholder="22:00"
-                            disabled={!quietEnabled}
-                            sx={{ maxWidth: 160 }}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Quiet hours from',
-                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                                },
-                            }}
-                        />
+                        <Box sx={{ maxWidth: 160 }}>
+                            <SspartTextField
+                                value={quietFrom}
+                                placeholder="22:00"
+                                disabled={!quietEnabled}
+                                onChange={setQuietFrom}
+                                onBlur={commitQuiet}
+                                aria-label='Quiet hours from'
+                                mono />
+                        </Box>
                     </Row>
                     <Divider />
                     <Row label="To">
-                        <TextField
-                            size="small"
-                            value={quietTo}
-                            onChange={(e) => setQuietTo(e.target.value)}
-                            onBlur={commitQuiet}
-                            placeholder="08:00"
-                            disabled={!quietEnabled}
-                            sx={{ maxWidth: 160 }}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Quiet hours to',
-                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                                },
-                            }}
-                        />
+                        <Box sx={{ maxWidth: 160 }}>
+                            <SspartTextField
+                                value={quietTo}
+                                placeholder="08:00"
+                                disabled={!quietEnabled}
+                                onChange={setQuietTo}
+                                onBlur={commitQuiet}
+                                aria-label='Quiet hours to'
+                                mono />
+                        </Box>
                     </Row>
                     <Divider />
                     <Row label="Time Zone">
@@ -779,27 +691,25 @@ export function NotificationsTab() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 flexWrap: 'wrap',
-                                gap: 2,
+                                gap: 1,
                             }}
                         >
-                            <Typography
-                                data-testid="owner-timezone"
-                                sx={{ fontFamily: MONO, fontSize: 13, color: ATLAS_PALETTE.slate }}
-                            >
+                            <SspartText variant='body3' mono data-testid="owner-timezone">
                                 {savedZone}
-                            </Typography>
+                            </SspartText>
                             {savedZone === detectedTimezone ? (
-                                <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                                <SspartText variant='caption2' tone='secondary' as='p'>
                                     (this device&apos;s zone)
-                                </Typography>
+                                </SspartText>
                             ) : (
                                 <>
-                                    <Typography sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}>
+                                    <SspartText variant='caption2' tone='secondary' as='p'>
                                         (this device is in {detectedTimezone})
-                                    </Typography>
-                                    <Button
+                                    </SspartText>
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='outline'
                                         size="small"
-                                        variant="outlined"
                                         onClick={() =>
                                             update.mutate(
                                                 { timezone: detectedTimezone },
@@ -811,10 +721,9 @@ export function NotificationsTab() {
                                                 }
                                             )
                                         }
-                                        sx={{ textTransform: 'none' }}
                                     >
                                         Use {detectedTimezone}
-                                    </Button>
+                                    </SspartButton>
                                 </>
                             )}
                         </Box>
@@ -828,26 +737,21 @@ export function NotificationsTab() {
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Threshold (minutes)">
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                            <TextField
-                                size="small"
-                                type="number"
-                                value={idleMinutes}
-                                onChange={(e) => setIdleMinutes(Number(e.target.value))}
-                                onBlur={commitIdleMinutes}
-                                sx={{ width: 90 }}
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': 'Terminal idle threshold in minutes',
-                                        min: 1,
-                                        max: 60,
-                                        step: 1,
-                                    },
-                                }}
-                            />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                            <Box sx={{ width: 90 }}>
+                                <SspartTextField
+                                    type="number"
+                                    value={String(idleMinutes)}
+                                    onChange={(v) => setIdleMinutes(Number(v))}
+                                    onBlur={commitIdleMinutes}
+                                    aria-label='Terminal idle threshold in minutes'
+                                    min={1}
+                                    max={60}
+                                    step={1} />
+                            </Box>
+                            <SspartText variant='caption' tone='secondary' as='p'>
                                 Valid range 1&ndash;60 min. Default 5 min.
-                            </Typography>
+                            </SspartText>
                         </Box>
                     </Row>
                 </Box>
@@ -866,27 +770,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
             sx={{
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', md: '180px 1fr' },
-                gap: { xs: 1, md: 4 },
+                gap: { xs: 0.5, md: 2 },
                 alignItems: { xs: 'stretch', md: 'center' },
-                py: 2,
+                py: 1,
             }}
         >
-            <Typography
-                sx={{
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
-                    fontWeight: 500,
-                }}
-            >
+            <SspartText variant='body3' tone='secondary' weight={500}>
                 {label}
-            </Typography>
+            </SspartText>
             <Box sx={{ minWidth: 0 }}>{children}</Box>
         </Box>
     );
 }
 
 function Divider() {
-    return <Box sx={{ borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }} />;
+    return <Box sx={{ borderTop: `1px solid ${COLOR.border.base}` }} />;
 }
 
 function providerLabel(p: ExternalNotificationProvider): string {

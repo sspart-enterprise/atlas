@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import Typography from '@mui/material/Typography';
 import type { CliSessionDiffScopeName, WorkflowRunRepoDiff } from '@atlas/shared';
 import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
 import { StopSessionReviewPanel } from '../../components/StopSessionReviewPanel.js';
 import { loadDiffPrefs, saveDiffPrefs, type DiffPrefs } from '../../components/diff/diffViewPrefs.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs, SspartText, SspartStack } from '@sspart/ui/layout';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -33,19 +31,26 @@ function RepoBody({ runId, repo }: { runId: string; repo: WorkflowRunRepoDiff })
 
     if (!repo.summary) {
         return (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="info">{repo.reason}</Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert>{repo.reason}</SspartAlert>
             </Box>
         );
     }
     return (
         <>
-            <Typography variant="caption" sx={{ display: 'block', px: 2, pt: 1.5, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText
+                variant='caption2'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 1,
+                    pt: 0.75
+                }}>
                 {repo.source === 'branch'
                     ? "Read from the run's branch — its checkout was removed after delivery."
                     : "Read from the run's checkout."}
                 {repo.summary.base_ref ? ` Compared with ${repo.summary.base_ref}.` : ''}
-            </Typography>
+            </SspartText>
             <Box sx={{ height: { xs: 520, md: 640 }, display: 'flex' }}>
                 <StopSessionReviewPanel
                     sessionId=""
@@ -101,42 +106,45 @@ export function RunChangesSection({ runId }: { runId: string }) {
     let body: React.ReactNode;
     if (!near || isLoading) {
         body = (
-            <Stack spacing={1} sx={{ p: 2 }}>
-                <Skeleton variant="rectangular" height={24} />
-                <Skeleton variant="rectangular" height={200} />
-            </Stack>
+            <SspartStack spacing={0.5} sx={{ p: 1 }}>
+                <SspartSkeleton variant='rect' height={24} />
+                <SspartSkeleton variant='rect' height={200} />
+            </SspartStack>
         );
     } else if (error) {
         body = (
-            <Box sx={{ p: 2 }}>
-                <Alert severity="error">Could not load the changes. {error.message}</Alert>
+            <Box sx={{ p: 1 }}>
+                <SspartAlert tone="error">Could not load the changes.{' '}{error.message}</SspartAlert>
             </Box>
         );
     } else if (!active) {
         body = (
-            <Typography sx={{ p: 2, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    p: 1
+                }}>
                 This run has no repository checkout, so there are no code changes to review.
-            </Typography>
+            </SspartText>
         );
     } else {
         body = (
             <>
                 {repos.length > 1 && (
-                    <Tabs
-                        value={active.repo_id}
-                        onChange={(_e, v: string) => setRepoId(v)}
-                        aria-label="Repository"
+                    <Box
                         sx={{
-                            px: 1.5,
-                            minHeight: 40,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
-                            '& .MuiTab-root': { minHeight: 40, textTransform: 'none' },
-                        }}
-                    >
-                        {repos.map((r) => (
-                            <Tab key={r.repo_id} value={r.repo_id} label={r.repo_name} />
-                        ))}
-                    </Tabs>
+                            px: 0.75
+                        }}>
+                        <SspartTabs
+                            label='Repository'
+                            value={active.repo_id}
+                            onChange={setRepoId}
+                            tabs={repos.map(r => ({
+                                value: r.repo_id,
+                                label: r.repo_name
+                            }))} />
+                    </Box>
                 )}
                 {/* Keyed so scope and file selection reset per repo. */}
                 <RepoBody key={active.repo_id} runId={runId} repo={active} />
@@ -151,16 +159,23 @@ export function RunChangesSection({ runId }: { runId: string }) {
             ref={ref}
             aria-label="Changes"
             sx={{
-                mt: 3,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                mt: 1.5,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                background: ATLAS_PALETTE.white,
+                background: COLOR.bg.elevated,
                 overflow: 'hidden',
             }}
         >
-            <Typography variant="overline" sx={{ display: 'block', px: 2, pt: 1.5, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText
+                variant='caption'
+                tone='secondary'
+                sx={{
+                    display: 'block',
+                    px: 1,
+                    pt: 0.75
+                }}>
                 Changes
-            </Typography>
+            </SspartText>
             {body}
         </Box>
     );

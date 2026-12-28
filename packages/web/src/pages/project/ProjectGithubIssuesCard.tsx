@@ -1,21 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
 import { githubIssueHooks } from '../../hooks/useGithubIssues.js';
 import { gitlabIssueHooks } from '../../hooks/useGitlabIssues.js';
@@ -23,11 +7,18 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
+import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
+import { SspartSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
+import { SspartText } from '@sspart/ui/layout';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -73,7 +64,7 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
             await remove.mutateAsync(removing.id);
             toast.show({ message: 'Source deleted' });
         } catch (e) {
-            toast.show({ message: errText(e, 'Could not delete the source') });
+            toast.show({ tone: 'error', message: errText(e, 'Could not delete the source') });
         }
         setRemoving(null);
     }
@@ -85,61 +76,72 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                 message: `Imported ${r.imported} (${r.queued} queued, ${r.needs_workflow} need a workflow), refreshed ${r.updated}, ${r.comments_posted} comment(s) out.`,
             });
         } catch (e) {
-            toast.show({ message: errText(e, 'Sync failed') });
+            toast.show({ tone: 'error', message: errText(e, 'Sync failed') });
         }
     }
 
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
-                p: 4,
-                mb: 3,
+                p: 2,
+                mb: 1.5,
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 3, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='h6' as='p'>
                         {title}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
+                    </SspartText>
+                    <SspartText
+                        variant='body3'
+                        tone='secondary'
+                        sx={{
+                            mt: 0.25
+                        }}>
                         Open issues that carry every label of a source become Tasks. Atlas comments
                         on the issue as the Task moves and closes it when the Task is done.
-                    </Typography>
+                    </SspartText>
                 </Box>
                 {canAdmin && (
-                    <Box sx={{ display: 'flex', gap: 1.5, flexShrink: 0 }}>
-                        <Button
-                            variant="outlined"
+                    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<SyncRounded />}
+                            icon='refresh'
                             onClick={() => void runSync()}
                             disabled={sync.isPending || !sources?.length}
-                            sx={{ textTransform: 'none' }}
                         >
                             {sync.isPending ? 'Syncing…' : 'Sync now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<AddRounded />}
+                            icon='plus'
                             onClick={() => setAdding(true)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Add source
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {sources?.length === 0 && (
-                <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    align='center'
+                    sx={{
+                        py: 2
+                    }}>
                     No {title} sources yet.
-                </Typography>
+                </SspartText>
             )}
 
             {sources?.map((s) => (
@@ -149,40 +151,52 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                     sx={{
                         display: 'flex',
                         alignItems: 'flex-start',
-                        gap: 2,
-                        py: 2,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate06}`,
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                         '&:first-of-type': { borderTop: 0 },
                     }}
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                            <Chip label={repoName(s.repo_id)} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                            <SspartBadge>{repoName(s.repo_id)}</SspartBadge>
                             {s.labels.map((l) => (
-                                <Chip key={l} label={l} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                             ))}
                         </Box>
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                        <SspartText
+                            variant='caption'
+                            tone='secondary'
+                            as='p'
+                            sx={{
+                                mt: 0.5
+                            }}>
                             {workflowName(s.workflow_id) ?? 'No workflow: Tasks stay Draft'} · Syncs as{' '}
                             {s.owner_name ?? 'nobody'}
-                        </Typography>
+                        </SspartText>
                         {s.last_sync_ok === false && s.last_sync_message && (
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 0.5 }}>
+                            <SspartText
+                                variant='caption'
+                                tone='error'
+                                as='p'
+                                sx={{
+                                    mt: 0.25
+                                }}>
                                 {s.last_sync_message}
-                            </Typography>
+                            </SspartText>
                         )}
                     </Box>
                     {canAdmin && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for source ${s.id}`}
+                        <SspartRowMenu
+                            label={`Actions for source ${s.id}`}
                             items={[
-                                { label: 'Edit', icon: <EditRounded fontSize="small" />, onClick: () => setEditing(s) },
+                                { label: 'Edit', icon: 'edit', onClick: () => setEditing(s) },
                                 {
                                     label: 'Delete',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: 'trash',
                                     onClick: () => setRemoving(s),
-                                    danger: true,
-                                    dividerAbove: true,
+                                    tone: 'error',
+                                    divider: true,
                                 },
                             ]}
                         />
@@ -262,85 +276,69 @@ function SourceDialog({
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? `Edit ${title} source` : `Add ${title} source`}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {noRepo ? (
-                    <Typography sx={{ fontSize: 14 }}>
-                        Attach a {host} credential to a repo on the Repos tab first.
-                    </Typography>
-                ) : (
-                    <>
-                        {!source && (
-                            <TextField
-                                select
-                                label="Repo"
-                                value={effectiveRepo}
-                                onChange={(e) => setRepoId(e.target.value)}
-                                fullWidth
-                            >
-                                {repos.map((r) => (
-                                    <MenuItem key={r.id} value={r.id}>
-                                        {r.name}
-                                    </MenuItem>
-                                ))}
-                            </TextField>
-                        )}
-                        <Autocomplete
-                            multiple
-                            freeSolo
-                            options={[] as string[]}
-                            value={labels}
-                            onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
-                            renderValue={(v, getProps) =>
-                                v.map((l, i) => {
-                                    const { key, ...p } = getProps({ index: i });
-                                    return <Chip key={key} label={l} size="small" {...p} />;
-                                })
-                            }
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Labels"
-                                    error={tooLong.length > 0}
-                                    helperText={
-                                        tooLong.length > 0
-                                            ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                            : labelHelp
-                                    }
-                                />
-                            )}
-                        />
-                        <TextField
-                            select
-                            label="Workflow"
-                            value={workflowId}
-                            onChange={(e) => setWorkflowId(e.target.value)}
-                            fullWidth
-                        >
-                            <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                            {options.map((w) => (
-                                <MenuItem key={w.id} value={w.id}>
-                                    {w.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                    </>
-                )}
-                {error && <Alert severity="error">{error}</Alert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 6, pb: 4, gap: 2 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? `Edit ${title} source` : `Add ${title} source`}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
+                </SspartButton>
                 {!noRepo && (
-                    <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
+                    <SspartButton onClick={() => void save()} disabled={!canSave}>
                         {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
-                    </Button>
+                    </SspartButton>
                 )}
-            </DialogActions>
-        </Dialog>
+            </>}>
+            {noRepo ? (
+                <SspartText>Attach a{' '}{host}{' '}credential to a repo on the Repos tab first.</SspartText>
+            ) : (
+                <>
+                    {!source && (
+                        <SspartSelect
+                            label="Repo"
+                            value={effectiveRepo}
+                            onChange={setRepoId}
+                            options={repos.map((r) => (
+                                ({
+                                    value: r.id,
+                                    label: r.name
+                                })
+                            ))} />
+                    )}
+                    <TagsInput
+                        label="Labels"
+                        value={labels}
+                        onChange={setLabels}
+                        error={
+                            tooLong.length > 0
+                                ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                                : null
+                        }
+                        hint={labelHelp}
+                    />
+                    <SspartSelect
+                        label="Workflow"
+                        value={workflowId}
+                        onChange={setWorkflowId}
+                        options={[{
+                            value: "",
+                            label: 'No workflow (leave Tasks as Draft)'
+                        }, ...options.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
+                </>
+            )}
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

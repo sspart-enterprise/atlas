@@ -1,14 +1,8 @@
+import Box from '@mui/material/Box';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { InfoRow } from '../../components/InfoPanel.js';
@@ -19,10 +13,15 @@ import {
     useWorkflows,
 } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
 import { LIVE_WORKFLOW_RUN_STATUSES } from '../../theme/workflowRunStatusPalette.js';
 import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     itemId: string;
@@ -77,7 +76,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         openSubtasks > 0 &&
         Boolean(assigned?.graph.nodes.some((n) => n.type === 'subtasks'));
     const onError = (message: string) => (err: Error) =>
-        toast.show({ message, detail: err.message });
+        toast.show({ tone: 'error', message, detail: err.message });
 
     // "Start now" is a RESTART, not a resume: the engine re-enters at the node
     // after Start and re-provisions the worktree, which resets the branch hard.
@@ -96,118 +95,97 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
         <>
             <InfoRow label="Workflow">
                 {!canWrite ? (
-                    <Typography component="span" sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate }}>
+                    <SspartText variant='caption'>
                         {assigned?.name ?? (workflowId ? 'Current workflow' : 'None')}
-                    </Typography>
+                    </SspartText>
                 ) : options.length === 0 && !workflowId ? (
-                    <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12.5 }}>
+                    <TextLink to="/workflows" sx={{ fontSize: 12.5 }}>
                         Create a workflow
-                    </Link>
+                    </TextLink>
                 ) : (
-                    <Select
-                        size="small"
-                        variant="standard"
-                        disableUnderline
-                        value={workflowId ?? ''}
-                        displayEmpty
-                        inputProps={{ 'aria-label': 'Workflow' }}
-                        onChange={(e) =>
-                            setWorkflow.mutate(
-                                { itemId, workflowId: e.target.value || null },
-                                { onError: onError('Could not change workflow') }
-                            )
-                        }
-                        sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate, maxWidth: 180 }}
-                    >
-                        <MenuItem value="">None</MenuItem>
-                        {workflowId && !options.some((w) => w.id === workflowId) && (
-                            <MenuItem value={workflowId}>Current workflow</MenuItem>
-                        )}
-                        {options.map((w) => (
-                            <MenuItem key={w.id} value={w.id}>
-                                {w.name}
-                            </MenuItem>
-                        ))}
-                    </Select>
+                    <Box
+                        sx={{
+                            maxWidth: 180
+                        }}>
+                        <SspartSelect
+                            aria-label='Workflow'
+                            value={workflowId ?? ''}
+                            quiet
+                            onChange={(v) =>
+                                setWorkflow.mutate(
+                                    { itemId, workflowId: v || null },
+                                    { onError: onError('Could not change workflow') }
+                                )}
+                            options={[{
+                                value: "",
+                                label: 'None'
+                            }, ...(workflowId && !options.some((w) => w.id === workflowId) ? [{
+                                value: workflowId,
+                                label: 'Current workflow'
+                            }] : []), ...options.map((w) => (
+                                ({
+                                    value: w.id,
+                                    label: w.name
+                                })
+                            ))]} />
+                    </Box>
                 )}
             </InfoRow>
             {latest && (
                 <InfoRow label="Workflow run">
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${latest.workflow_id}/runs/${latest.id}`}
                         underline="none"
-                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
-                    >
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                         <WorkflowRunStatusChip status={latest.status} />
-                        <Typography
-                            component="span"
+                        <SspartText
+                            variant='caption2'
+                            tone='secondary'
                             sx={{
-                                fontSize: 11.5,
-                                color: ATLAS_PALETTE.slate60,
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
+                                whiteSpace: 'nowrap'
+                            }}>
                             {relativeTime(latest.started_at)}
-                        </Typography>
-                    </Link>
+                        </SspartText>
+                    </TextLink>
                 </InfoRow>
             )}
             {latest?.branch && (
                 <InfoRow label="Changes">
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${latest.workflow_id}/runs/${latest.id}#changes`}
-                        sx={{ fontSize: 12 }}
-                    >
+                        sx={{ fontSize: 12 }}>
                         View changes
-                    </Link>
+                    </TextLink>
                 </InfoRow>
             )}
             {workflowId && canStart && (
                 <InfoRow label="Actions">
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
                         disabled={start.isPending}
                         onClick={() => (restartsReview ? setConfirmRestart(true) : startRun())}
-                        sx={{
-                            textTransform: 'none',
-                            fontSize: 12,
-                            py: 0,
-                            minWidth: 0,
-                            whiteSpace: 'nowrap',
-                        }}
                     >
                         {restartsReview ? 'Restart' : 'Start now'}
-                    </Button>
+                    </SspartButton>
                     {canContinue && (
-                        <Tooltip
-                            describeChild
+                        <SspartTooltip
+                            describe
                             title="Runs the open sub-tasks on the same branch and updates the pull request"
                         >
-                            <Button
+                            <SspartButton
                                 size="small"
-                                variant="contained"
                                 disabled={start.isPending}
                                 onClick={() =>
                                     start.mutate(
                                         { workflowId, itemId, fromSubtasks: true },
                                         { onError: onError('Could not continue the workflow') }
                                     )
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontSize: 12,
-                                    py: 0,
-                                    minWidth: 0,
-                                    boxShadow: 'none',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                }>
                                 Continue · {openSubtasks} open
-                            </Button>
-                        </Tooltip>
+                            </SspartButton>
+                        </SspartTooltip>
                     )}
                 </InfoRow>
             )}

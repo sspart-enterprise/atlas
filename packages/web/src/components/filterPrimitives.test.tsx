@@ -120,7 +120,7 @@ describe('DropdownChip', () => {
         expect(screen.getByText('Draft')).toBeInTheDocument();
     });
 
-    it('opens menu on Enter keydown', async () => {
+    it('opens from the keyboard', async () => {
         renderWithProviders(
             <DropdownChip
                 label="Status"
@@ -129,8 +129,8 @@ describe('DropdownChip', () => {
                 onChange={vi.fn()}
             />
         );
-        const chip = screen.getByRole('button');
-        fireEvent.keyDown(chip, { key: 'Enter' });
+        screen.getByRole('button').focus();
+        await userEvent.keyboard('{Enter}');
         await waitFor(() => expect(screen.getByText('Draft')).toBeInTheDocument());
     });
 

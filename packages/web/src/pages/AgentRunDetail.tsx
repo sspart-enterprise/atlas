@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CLI_DIALECT, type ApiErrorKind, type IAgentRun, type RunStatus } from '@atlas/shared';
 import { useAgent, useAgentRun } from '../hooks/useAgents.js';
@@ -27,17 +22,20 @@ import { RunEventViewer, RUN_EVENT_SOURCE } from '../components/RunEventViewer.j
 import { RunTracePanel } from '../components/RunTracePanel.js';
 import { AiUsagePanel } from '../components/AiUsagePanel.js';
 import { api, downloadFile } from '../api/api.js';
-import { ATLAS_PALETTE, TYPOGRAPHY, MOBILE_SHELL } from '../theme/tokens.js';
+import { MOBILE_SHELL } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { runStatusPaletteEntry } from '../theme/runStatusPalette.js';
 import { relativeTime } from './agents/agentViewModel.js';
 import { itemPath, DELETED_AGENT_SEGMENT } from '../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
-// Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
-// pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
-// that collapsed to black/white. Now centralised in `runStatusPalette.ts`
-// as `{ bg, fg }` pairs so every run surface stays in sync.
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 const RUN_STATUS_LABEL: Record<RunStatus, string> = {
     queued: 'Queued',
@@ -353,24 +351,24 @@ export function AgentRunDetail() {
             return;
         }
         downloadFile(api.run.transcriptUrl(runId), `run-${runId}.ndjson`).catch((err: unknown) =>
-            toast.show({ message: err instanceof Error ? err.message : 'Download failed' })
+            toast.show({ tone: 'error', message: err instanceof Error ? err.message : 'Download failed' })
         );
     }
 
     if (agentLoading || runLoading) {
         return (
-            <Box sx={{ p: 8, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+            <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     if (!run || (!agent && id !== DELETED_AGENT_SEGMENT)) {
         return (
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Typography sx={{ fontSize: 16, color: ATLAS_PALETTE.slate60 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <SspartText variant='body1' tone='secondary'>
                     Run not found.
-                </Typography>
+                </SspartText>
             </Box>
         );
     }
@@ -383,14 +381,14 @@ export function AgentRunDetail() {
         : 0;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4, pb: { xs: 18, md: 4 } }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, pb: { xs: 9, md: 2 } }}>
             <Breadcrumb
                 items={[
-                    { label: 'Agents', to: '/agents' },
+                    { label: 'Agents', href: '/agents' },
                     ...(agent
                         ? [
-                              { label: agent.name, to: `/agents/${agent.id}` },
-                              { label: 'Runs', to: `/agents/${agent.id}?tab=runs` },
+                              { label: agent.name, href: `/agents/${agent.id}` },
+                              { label: 'Runs', href: `/agents/${agent.id}?tab=runs` },
                           ]
                         : [{ label: agentName }]),
                     { label: runId.slice(0, 8), mono: true },
@@ -403,19 +401,23 @@ export function AgentRunDetail() {
                     flexWrap: 'wrap',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 3,
+                    gap: 1,
+                    mb: 1.5,
                 }}
             >
                 <Box>
-                    <Typography
-                        variant="h1"
-                        sx={{ ...PAGE_TITLE_SX, fontFamily: TYPOGRAPHY.fontFamilyMono, mb: 1 }}
-                    >
+                    <SspartText
+                        variant='h3'
+                        mono
+                        as='h1'
+                        sx={{
+                            ...PAGE_TITLE_SX,
+                            mb: 0.5
+                        }}>
                         {runId.slice(0, 8)}
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    </SspartText>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {/* Single mid-tone dot — see runStatusPalette
                                 comment for why we no longer paint pastel
                                 bg + tonal border at this size. */}
@@ -428,151 +430,71 @@ export function AgentRunDetail() {
                                     flexShrink: 0,
                                 }}
                             />
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    // Body text: the pastel pill's fg fails contrast on the dark canvas.
-                                    color: ATLAS_PALETTE.slate,
-                                }}
-                            >
+                            <SspartText variant='body3' weight={500}>
                                 {statusLabel}
-                            </Typography>
+                            </SspartText>
                         </Box>
                         {isSimulatedRun(
                             run /* v8 ignore next -- unreachable: `run` is guaranteed non-null by the `!run` early-return above */ ??
                                 null,
                             aiEnabled
                         ) && <SimulatedBadge size="sm" trial={settings?.trial === true} />}
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='body3' tone='secondary'>
                             {agentName}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Started {run.started_at ? relativeTime(run.started_at) : '—'}
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                        </SspartText>
+                        <SspartText variant='body3' tone='secondary'>
                             Duration {durationLabel(run)}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
 
                 {!isMobile && (
-                    <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 0.5 }}>
                         {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='error'
+                                variant='outline'
                                 onClick={handleStop}
                                 disabled={stopRun.isPending}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        stop_circle
-                                    </Box>
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.error,
-                                    borderColor: ATLAS_PALETTE.error,
-                                    bgcolor: ATLAS_PALETTE.white,
-                                    '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.dangerSoft,
-                                        borderColor: ATLAS_PALETTE.error,
-                                    },
-                                }}
+                                icon='stop'
                             >
                                 Stop run
-                            </Button>
+                            </SspartButton>
                         )}
                         {workflowRunHref && (
-                            <Button
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 component={RouterLink}
                                 to={workflowRunHref}
-                                variant="outlined"
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
                             >
                                 Open workflow run
-                            </Button>
+                            </SspartButton>
                         )}
                         {canRerun && (
-                            <Button
-                                variant="contained"
-                                onClick={() => rerun.mutate()}
-                                disabled={rerun.isPending}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        replay
-                                    </Box>
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: ATLAS_PALETTE.green,
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        bgcolor: ATLAS_PALETTE.greenDark,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
+                            <SspartButton onClick={() => rerun.mutate()} disabled={rerun.isPending} icon='undo'>
                                 Re-run with same inputs
-                            </Button>
+                            </SspartButton>
                         )}
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={handleCopyLog}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    content_copy
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                borderColor: ATLAS_PALETTE.slate12,
-                                bgcolor: ATLAS_PALETTE.white,
-                            }}
+                            icon='copy'
                         >
                             Copy log
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={handleDownloadLog}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    download
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                color: ATLAS_PALETTE.slate,
-                                borderColor: ATLAS_PALETTE.slate12,
-                                bgcolor: ATLAS_PALETTE.white,
-                            }}
+                            icon='download'
                         >
                             Download log
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
@@ -585,49 +507,39 @@ export function AgentRunDetail() {
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
-                        p: 2,
-                        mb: 3,
+                        gap: 0.75,
+                        p: 1,
+                        mb: 1.5,
                         borderRadius: '8px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        background: ATLAS_PALETTE.white,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
                         textDecoration: 'none',
                         transition: 'border-color 120ms ease, background 120ms ease',
                         '&:hover': {
-                            borderColor: ATLAS_PALETTE.brandBlue,
-                            background: ATLAS_PALETTE.slate06,
+                            borderColor: COLOR.brand.mark,
+                            background: COLOR.neutral.bg,
                         },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.brandBlue }}
-                    >
-                        flag
-                    </Box>
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
+                    <SspartIcon
+                        name='flag'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
+                    <SspartText variant='caption' tone='secondary' mono as='p'>
                         {run.issue_type} / {run.issue_id}
-                    </Typography>
-                    <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, fontWeight: 500 }}>
+                    </SspartText>
+                    <SspartText variant='body3' weight={500}>
                         Open issue
-                    </Typography>
+                    </SspartText>
                     <Box sx={{ ml: 'auto' }}>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: ATLAS_PALETTE.slate40 }}
-                        >
-                            chevron_right
-                        </Box>
+                        <SspartIcon
+                            name='chev'
+                            size={18}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     </Box>
                 </Box>
             )}
@@ -642,7 +554,7 @@ export function AgentRunDetail() {
                 failure. Shown above the raw log so the Owner sees the
                 next-action copy before scrolling. */}
             {errorForAlert && (
-                <Box sx={{ mb: 2 }}>
+                <Box sx={{ mb: 1 }}>
                     <ApiErrorAlert error={errorForAlert} contextLabel="Run failed" />
                 </Box>
             )}
@@ -657,21 +569,26 @@ export function AgentRunDetail() {
                 run?.status === 'error' &&
                 !run?.output_text &&
                 run?.outcome_summary && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
-                        <AlertTitle>Run failed before the CLI started</AlertTitle>
-                        <Box
-                            component="pre"
-                            sx={{
-                                m: 0,
-                                fontFamily: '"JetBrains Mono", monospace',
-                                fontSize: 12,
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {run.outcome_summary}
-                        </Box>
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="error" title='Run failed before the CLI started'>
+
+                            <Box
+                                component="pre"
+                                sx={{
+                                    m: 0,
+                                    fontFamily: '"JetBrains Mono", monospace',
+                                    fontSize: 12,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word',
+                                }}
+                            >
+                                {run.outcome_summary}
+                            </Box>
+                        </SspartAlert>
+                    </Box>
                 )}
 
             {/* Live header — queued/in_progress only. The event viewer below
@@ -679,20 +596,14 @@ export function AgentRunDetail() {
                 Timeline fills from the SSE tail while live and swaps to the
                 persisted `output_text` once the run ends, without a DOM swap. */}
             {isStreaming && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                    <Typography
-                        sx={{
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            fontSize: 11,
-                            color: ATLAS_PALETTE.slate60,
-                        }}
-                    >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+                    <SspartText variant='caption2' tone='secondary' mono as='p'>
                         {isLive ? 'live · agent_output' : 'final · no new lines'}
-                    </Typography>
+                    </SspartText>
                     {isLive && (
                         <LiveDot
                             size={7}
-                            hex={agent?.accent_color ?? ATLAS_PALETTE.cerulean}
+                            hex={agent?.accent_color ?? COLOR.brand.fg}
                             label="Live"
                         />
                     )}
@@ -706,33 +617,29 @@ export function AgentRunDetail() {
                 (secret values redacted) into `setup_output_text`. The
                 CLI never spawned, so there's no event timeline to
                 render — just the captured output and a hint pointing
-                at the project's Setup tab + Settings > Shared Secrets. */}
+                at the project's Setup tab + Settings &gt; Shared Secrets. */}
             {run.status === 'setup_failed' && (
-                <Box sx={{ mb: 1.5 }}>
-                    <Alert
-                        severity="warning"
+                <Box sx={{ mb: 0.75 }}>
+                    <Box
                         sx={{
-                            mb: 1.5,
-                            bgcolor: 'rgba(168,106,31,.08)',
-                            color: ATLAS_PALETTE.slate,
-                            border: `1px solid rgba(168,106,31,.20)`,
-                        }}
-                    >
-                        The per-project setup script did not complete cleanly. The agent CLI was not
-                        spawned. Edit the project&apos;s Setup tab or check Settings &gt; Shared
-                        Secrets, then re-dispatch.
-                    </Alert>
+                            mb: 0.75
+                        }}>
+                        <SspartAlert tone="warning">The per-project setup script did not complete cleanly. The agent CLI was not
+                                                    spawned. Edit the project's Setup tab or check Settings &gt; Shared
+                                                    Secrets, then re-dispatch.
+                                                </SspartAlert>
+                    </Box>
                     <Box
                         component="pre"
                         sx={{
                             fontFamily: 'JetBrains Mono, monospace',
                             fontSize: 12,
                             lineHeight: 1.5,
-                            bgcolor: ATLAS_PALETTE.slate06,
-                            color: ATLAS_PALETTE.slate,
-                            p: 2,
+                            bgcolor: COLOR.neutral.bg,
+                            color: COLOR.text.primary,
+                            p: 1,
                             borderRadius: 1,
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            border: `1px solid ${COLOR.border.base}`,
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word',
                             maxHeight: 480,
@@ -772,53 +679,39 @@ export function AgentRunDetail() {
             {summary && (run.status === 'completed' || run.status === 'error') && (
                 <Box
                     sx={{
-                        mt: 3,
-                        background: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        mt: 1.5,
+                        background: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderLeft: `3px solid ${
-                            run.status === 'error' ? ATLAS_PALETTE.error : ATLAS_PALETTE.green
+                            run.status === 'error' ? COLOR.error.mark : COLOR.brand.mark
                         }`,
                         borderRadius: '10px',
-                        p: 3,
+                        p: 1.5,
                     }}
                 >
                     <Box
                         sx={{
                             display: 'flex',
                             alignItems: 'baseline',
-                            gap: 1.5,
-                            mb: 1.5,
+                            gap: 0.75,
+                            mb: 0.75,
                         }}
                     >
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate60,
-                                letterSpacing: '0.06em',
-                                textTransform: 'uppercase',
-                            }}
-                        >
+                        <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                             {run.status === 'error' ? 'Error tail' : 'Summary'}
-                        </Typography>
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                color: ATLAS_PALETTE.slate40,
-                                fontFamily: TYPOGRAPHY.fontFamilyMono,
-                            }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption2' tone='secondary' mono as='p'>
                             · from result event
-                        </Typography>
+                        </SspartText>
                     </Box>
                     <Box
                         component="pre"
                         sx={{
                             m: 0,
-                            fontFamily: TYPOGRAPHY.fontFamilyMono,
+                            fontFamily: font.mono,
                             fontSize: 12.5,
                             lineHeight: 1.6,
-                            color: ATLAS_PALETTE.slate80,
+                            color: COLOR.text.secondary,
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word',
                         }}
@@ -847,72 +740,47 @@ export function AgentRunDetail() {
                         bottom: stickyBottom,
                         zIndex: (t) => t.zIndex.appBar - 1,
                         display: 'flex',
-                        gap: 1,
-                        p: 1.5,
-                        background: ATLAS_PALETTE.white,
-                        borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        gap: 0.5,
+                        p: 0.75,
+                        background: COLOR.bg.elevated,
+                        borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
                     {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='error'
+                            variant='outline'
                             fullWidth
                             onClick={handleStop}
                             disabled={stopRun.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.error,
-                                borderColor: ATLAS_PALETTE.error,
-                                '&:hover': {
-                                    bgcolor: ATLAS_PALETTE.dangerSoft,
-                                    borderColor: ATLAS_PALETTE.error,
-                                },
-                            }}
                         >
                             Stop
-                        </Button>
+                        </SspartButton>
                     )}
                     {workflowRunHref && (
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             component={RouterLink}
                             to={workflowRunHref}
-                            variant="outlined"
                             fullWidth
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
                         >
                             Open workflow run
-                        </Button>
+                        </SspartButton>
                     )}
                     {canRerun && (
-                        <Button
-                            variant="contained"
-                            fullWidth
-                            onClick={() => rerun.mutate()}
-                            disabled={rerun.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: ATLAS_PALETTE.green,
-                                boxShadow: 'none',
-                                '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                            }}
-                        >
+                        <SspartButton fullWidth onClick={() => rerun.mutate()} disabled={rerun.isPending}>
                             Re-run
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         fullWidth
                         onClick={handleCopyLog}
-                        sx={{
-                            textTransform: 'none',
-                            color: ATLAS_PALETTE.slate,
-                            borderColor: ATLAS_PALETTE.slate12,
-                        }}
                     >
                         Copy log
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
             <ConfirmActionModal

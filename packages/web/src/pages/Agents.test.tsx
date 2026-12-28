@@ -1683,7 +1683,7 @@ describe('Agents page — sorting, badges and guards', () => {
             })
         );
         renderAsAdmin(<Agents />);
-        await userEvent.click(await screen.findByText('more_vert'));
+        await userEvent.click(await screen.findByRole('button', { name: /^(Actions for|Agent actions)/ }));
         await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
         await userEvent.click(await screen.findByRole('button', { name: 'Delete agent' }));
         expect(await screen.findByRole('button', { name: 'Deleting…' })).toBeDisabled();

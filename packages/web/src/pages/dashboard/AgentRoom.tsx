@@ -1,18 +1,19 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { ATLAS_PALETTE, ELEVATION, LABEL_COLORS } from '../../theme/tokens.js';
+import { useMediaQuery } from '@sspart/ui/hooks';
+import { LABEL_COLORS } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
-import { useThemeModeContext } from '../../hooks/useThemeModeContext.js';
+import { useSspartMode } from '@sspart/ui/theme';
 import { CATEGORIES } from './categories.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface IAgentRoomProps {
     agents: AgentSummary[];
@@ -571,9 +572,9 @@ export function coffeeQueue(n: number, hall: Hall2D): Spot[] {
  * off-screen, the tab hidden, or the user prefers reduced motion.
  */
 export function AgentRoom({ agents }: IAgentRoomProps) {
-    const { mode } = useThemeModeContext();
+    const { mode } = useSspartMode();
     const { agentIds: busy } = useActiveRuns();
-    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
+    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const roomRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [spots, setSpots] = useState<Record<string, Spot>>({});
@@ -728,69 +729,47 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
     const caption = ACTIONS.find((a) => a.key === action)?.caption;
 
     return (
-        <Paper
-            elevation={0}
-            component="section"
+        <SspartCard
+            as="section"
             id="agent-roster"
             aria-labelledby="roster-heading"
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: ELEVATION.low,
-                p: { xs: 4, sm: 5 },
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             {/* Title on the left, its two icon actions on the right; the count below. */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box id="roster-heading" sx={{ mr: 'auto' }}>
                     <FormHeading>Your agents</FormHeading>
                 </Box>
                 {shown.length > 1 && (
-                    <Tooltip title="Fun action">
-                        <IconButton size="small" aria-label="Fun action" onClick={doFunAction}>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 20 }}
-                            >
-                                auto_awesome
-                            </Box>
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon='sparkle' label="Fun action" size="small" onClick={doFunAction} />
                 )}
-                <Tooltip title="Manage agents">
-                    <IconButton
-                        size="small"
-                        aria-label="Manage agents"
-                        component={RouterLink}
-                        to="/agents"
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 20 }}
-                        >
-                            tune
-                        </Box>
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='sliders'
+                    label="Manage agents"
+                    size="small"
+                    {...{ component: RouterLink, to: '/agents' }} />
             </Box>
-            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText variant='body3' tone='secondary'>
                 {busy.size > 0 ? `${busy.size} working, ` : ''}
                 {active.length} active
-            </Typography>
+            </SspartText>
 
             {active.length === 0 ? (
-                <Typography sx={{ mt: 4, fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mt: 2
+                    }}>
                     No active agents.{' '}
-                    <Link component={RouterLink} to="/agents/marketplace" underline="hover">
+                    <TextLink to="/agents/marketplace" underline="hover">
                         Install agents from the Marketplace
-                    </Link>
+                    </TextLink>
                     .
-                </Typography>
+                </SspartText>
             ) : (
                 <Box
                     ref={roomRef}
@@ -798,7 +777,7 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     data-paused={visible ? undefined : ''}
                     sx={{
                         position: 'relative',
-                        mt: 4,
+                        mt: 2,
                         height: { xs: 360, md: 480 },
                         borderRadius: '8px',
                         overflow: 'hidden',
@@ -898,34 +877,37 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         />
                     )}
                     {caption && (
-                        <Typography
+                        <SspartText
                             key={action}
-                            role="status"
+                            weight={700}
                             sx={{
                                 position: 'absolute',
+
                                 // Just below the wall: clear of the whiteboard, and
                                 // near the button that started it — a phone shows
                                 // the top of the hall, not always its bottom.
                                 top: `calc(${WALL * 100}% + 12px)`,
+
                                 left: '50%',
                                 zIndex: 3001,
                                 pointerEvents: 'none',
                                 fontSize: { xs: 18, md: 24 },
-                                fontWeight: 800,
-                                letterSpacing: '-0.01em',
+
                                 // White with a dark outline, in both themes: it reads
                                 // on any floor, robot or lighting, and survives
                                 // browsers that recolour pages in dark mode (theme
                                 // colours alone vanished on some Android phones).
                                 color: '#FFFFFF',
+
                                 textShadow:
                                     '1px 1px 0 #0F172A, -1px 1px 0 #0F172A, 1px -1px 0 #0F172A, -1px -1px 0 #0F172A, 0 2px 0 #0F172A, 0 3px 10px rgba(0,0,0,.45)',
+
                                 whiteSpace: 'nowrap',
-                                animation: `atlas-hall-caption ${ACTION_MS}ms ease-out forwards`,
+                                animation: `atlas-hall-caption ${ACTION_MS}ms ease-out forwards`
                             }}
-                        >
+                            role="status">
                             {caption}
-                        </Typography>
+                        </SspartText>
                     )}
 
                     {shown.map((agent, i) => {
@@ -940,14 +922,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         // Moonwalk: walk one way, face the other.
                         const left = action === 'moonwalk' ? !spot.left : spot.left;
                         return (
-                            <Link
+                            <TextLink
                                 key={agent.id}
                                 className={performer ? 'bot-perform' : undefined}
                                 ref={(el: HTMLAnchorElement | null) => {
                                     if (el) robotEls.current.set(agent.id, el);
                                     else robotEls.current.delete(agent.id);
                                 }}
-                                component={RouterLink}
                                 to={`/agents/${agent.id}`}
                                 aria-label={`${agent.name}${busy.has(agent.id) ? ' (working)' : ''}`}
                                 title={agent.name}
@@ -989,8 +970,7 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                     '&:hover .bot-name, &:focus-visible .bot-name': {
                                         opacity: 1,
                                     },
-                                }}
-                            >
+                                }}>
                                 <Box
                                     className="bot-body"
                                     sx={{
@@ -1030,51 +1010,46 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                         z
                                     </Box>
                                 )}
-                                <Typography
-                                    component="span"
-                                    className="bot-name"
-                                    noWrap
+                                <SspartText
+                                    variant='caption2'
+                                    weight={600}
+                                    truncate
                                     sx={{
                                         position: 'absolute',
                                         bottom: '100%',
                                         maxWidth: 160,
-                                        px: 1.5,
-                                        py: 0.5,
+                                        px: 0.75,
+                                        py: 0.25,
                                         borderRadius: '4px',
                                         bgcolor: 'background.paper',
-                                        boxShadow: ELEVATION.low,
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
+                                        boxShadow: COLOR.shadow.xs,
                                         opacity: 0,
                                         transition: 'opacity 120ms',
-                                        pointerEvents: 'none',
+                                        pointerEvents: 'none'
                                     }}
-                                >
+                                    className="bot-name">
                                     {agent.name}
-                                </Typography>
-                            </Link>
+                                </SspartText>
+                            </TextLink>
                         );
                     })}
                 </Box>
             )}
 
             {active.length > MAX_ROBOTS && (
-                <Link
-                    component={RouterLink}
+                <TextLink
                     to="/agents"
                     underline="hover"
                     sx={{
                         display: 'inline-block',
-                        mt: 2,
+                        mt: 1,
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                        color: COLOR.text.secondary,
+                    }}>
                     +{active.length - MAX_ROBOTS} more
-                </Link>
+                </TextLink>
             )}
-        </Paper>
+        </SspartCard>
     );
 }
 

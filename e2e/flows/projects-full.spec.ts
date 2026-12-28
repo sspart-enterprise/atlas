@@ -63,7 +63,7 @@ test.describe('/projects list', () => {
         await page.getByRole('button', { name: 'Table' }).click();
         await expect(page.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
         const table = page.getByRole('table');
-        for (const h of ['ID', 'Project', 'Repos', 'Tasks', 'Sub-tasks', 'Last Activity', 'Owner']) {
+        for (const h of ['ID', 'Project', 'Repos', 'Tasks', 'Sub-tasks', 'Last activity', 'Owner']) {
             await expect(table.getByRole('columnheader', { name: h, exact: true })).toBeVisible();
         }
         await expect(table.getByRole('row')).toHaveCount(names.length + 1);
@@ -166,7 +166,7 @@ test.describe('/projects list', () => {
         await page.route(/\/api\/projects$/, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.continue()));
         await goto(page, '/projects');
         await expect(page.getByText('No projects yet.')).toBeVisible();
-        await expect(page.getByText('Add your first project')).toBeVisible();
+        await expect(page.getByText('A project holds your Tasks')).toBeVisible();
         await page.getByRole('button', { name: 'New Project' }).click();
         await expect(page.getByRole('dialog').getByText('New project', { exact: true })).toBeVisible();
     });

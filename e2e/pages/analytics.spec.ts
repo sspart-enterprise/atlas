@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { setThemeMode } from '../helpers/theme.js';
 import AxeBuilder from '@axe-core/playwright';
 import { goto } from '../helpers/nav.js';
 import { routeAnalytics } from '../fixtures/analytics-fixtures.js';
@@ -86,7 +87,7 @@ test.describe('/analytics — tabs and window', () => {
 for (const mode of ['light', 'dark'] as const) {
     test.describe(`/analytics axe · ${mode}`, () => {
         test.beforeEach(async ({ page }) => {
-            await page.addInitScript((m) => localStorage.setItem('atlas.themeMode', m), mode);
+            await setThemeMode(page, mode);
             await routeAnalytics(page);
         });
         for (const t of TABS) {
@@ -113,8 +114,13 @@ test.describe('/analytics on a phone @mobile', () => {
             await page.waitForTimeout(500);
             const overflow = await page.evaluate(() => {
                 const doc = document.documentElement;
+                // A chart's screen-reader table sits, clipped, in a 1px box: wide on paper, never on screen.
+                const clipped = (e: Element) => {
+                    const box = e.closest('table')?.parentElement;
+                    return !!box && box.clientWidth <= 1 && getComputedStyle(box).overflow === 'hidden';
+                };
                 const offenders = [...document.body.querySelectorAll('*')]
-                    .filter((e) => !e.closest('[role="region"]') && !e.closest('[role="tablist"]') && e.getBoundingClientRect().right > window.innerWidth + 1)
+                    .filter((e) => !clipped(e) && !e.closest('[role="region"]') && !e.closest('[role="tablist"]') && e.getBoundingClientRect().right > window.innerWidth + 1)
                     .slice(0, 3)
                     .map((e) => e.tagName + '.' + String(e.className).slice(0, 40));
                 return { scroll: doc.scrollWidth - doc.clientWidth, offenders };

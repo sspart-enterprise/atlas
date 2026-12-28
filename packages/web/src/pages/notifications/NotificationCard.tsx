@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartText } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -17,14 +17,14 @@ export function PillRow({ children, label }: { children: ReactNode; label: strin
             sx={{
                 display: 'flex',
                 flexWrap: 'nowrap',
-                gap: 1,
+                gap: 0.5,
                 minWidth: 0,
                 overflowX: 'auto',
                 scrollSnapType: 'x proximity',
                 scrollbarWidth: 'none',
                 '&::-webkit-scrollbar': { display: 'none' },
                 // Room for the pills' focus ring inside the scroll clip.
-                py: 0.5,
+                py: 0.25,
                 '& > *': { flexShrink: 0, whiteSpace: 'nowrap', scrollSnapAlign: 'start' },
             }}
         >
@@ -96,74 +96,67 @@ export function NotificationCard({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: '32px minmax(0, 1fr) 40px',
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'start',
-                px: 3,
-                py: 3,
-                bgcolor: ATLAS_PALETTE.white,
+                px: 1.5,
+                py: 1.5,
+                bgcolor: COLOR.bg.elevated,
                 // State is an edge bar, not a fill: a tinted card swallowed
                 // icon tiles of the same tint. Gold = held, blue = unread.
                 boxShadow:
                     tone === 'held'
-                        ? `inset 3px 0 0 ${ATLAS_PALETTE.gold}`
+                        ? `inset 3px 0 0 ${COLOR.warning.mark}`
                         : tone === 'unread'
-                          ? `inset 3px 0 0 ${ATLAS_PALETTE.brandBlue}`
+                          ? `inset 3px 0 0 ${COLOR.brand.mark}`
                           : 'none',
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: 1.5,
                 cursor: clickable ? 'pointer' : 'default',
                 '&:focus-visible': {
-                    outline: `2px solid ${ATLAS_PALETTE.brandBlue}`,
+                    outline: `2px solid ${COLOR.brand.mark}`,
                     outlineOffset: 2,
                 },
             }}
         >
             <Box sx={{ width: 32, height: 32 }}>{icon}</Box>
             <Box sx={{ minWidth: 0 }}>
-                <Typography
-                    component="div"
+                <SspartText
+                    weight={600}
+                    truncate
+                    as='div'
                     sx={{
                         minHeight: 22,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        lineHeight: 1.4,
+
                         // Line up with the 32px icon tile's centre.
-                        pt: 0.25,
-                        color: ATLAS_PALETTE.slate,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        pt: 0.125
+                    }}>
                     {title}
-                </Typography>
-                <Typography
+                </SspartText>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
                     sx={{
-                        mt: 0.5,
-                        fontSize: 13,
-                        lineHeight: 1.45,
-                        color: ATLAS_PALETTE.slate70,
+                        mt: 0.25,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
                         overflow: 'hidden',
-                        overflowWrap: 'anywhere',
-                    }}
-                >
+                        overflowWrap: 'anywhere'
+                    }}>
                     {message}
-                </Typography>
+                </SspartText>
                 {/* The status gets its own line (chip + detail), so it never squeezes the
                     title and "sends 08:00" is never ellipsised away with the meta. */}
                 {chip && (
                     <Box
                         data-testid="notification-card-status"
                         sx={{
-                            mt: 1.5,
+                            mt: 0.75,
                             display: 'flex',
                             flexWrap: 'wrap',
                             alignItems: 'center',
-                            columnGap: 1.5,
-                            rowGap: 1,
+                            columnGap: 0.75,
+                            rowGap: 0.5,
                         }}
                     >
                         {chip}
@@ -173,7 +166,7 @@ export function NotificationCard({
                                 sx={{
                                     fontFamily: MONO,
                                     fontSize: 11,
-                                    color: ATLAS_PALETTE.slate70,
+                                    color: COLOR.text.secondary,
                                     whiteSpace: 'nowrap',
                                 }}
                             >
@@ -182,38 +175,32 @@ export function NotificationCard({
                         )}
                     </Box>
                 )}
-                <Typography
-                    component="div"
+                <SspartText
+                    variant='caption2'
+                    tone='secondary'
+                    mono
+                    truncate
+                    as='div'
                     sx={{
-                        mt: 1,
-                        fontFamily: MONO,
-                        fontSize: 11,
-                        lineHeight: 1.4,
-                        color: ATLAS_PALETTE.slate60,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}
-                >
+                        mt: 0.5
+                    }}>
                     {meta}
-                </Typography>
+                </SspartText>
                 {alert && (
-                    <Typography
+                    <SspartText
+                        variant='caption2'
+                        tone={alertMuted ? 'secondary' : 'error'}
+                        mono
+                        truncate
+                        as='p'
                         sx={{
-                            mt: 0.5,
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: alertMuted ? ATLAS_PALETTE.slate60 : ATLAS_PALETTE.error,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                            mt: 0.25
+                        }}>
                         {alert}
-                    </Typography>
+                    </SspartText>
                 )}
             </Box>
-            <Box sx={{ width: 40, display: 'flex', justifyContent: 'center', mt: -1 }}>
+            <Box sx={{ width: 40, display: 'flex', justifyContent: 'center', mt: -0.5 }}>
                 {action}
             </Box>
         </Box>

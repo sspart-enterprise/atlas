@@ -1,12 +1,11 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import { HeroEmptyState } from '../../components/HeroEmptyState.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 interface Props {
     onAdd: () => void;
@@ -21,132 +20,58 @@ const BULLETS = [
 
 export function CredentialsEmptyState({ onAdd }: Props) {
     return (
-        <HeroEmptyState
-            icon={<VpnKeyOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 28 }} />}
-            title="No credentials yet."
-            description={
-                <>
-                    Add a git credential and Atlas can clone your repos for you — no shell commands,
-                    no tokens floating around in env files.
-                </>
-            }
-            primaryAction={
-                <Box
-                    sx={{
-                        p: 5,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        borderRadius: '12px',
-                        textAlign: 'left',
-                        bgcolor: ATLAS_PALETTE.white,
-                    }}
-                >
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            mb: { xs: 3, sm: 0 },
-                        }}
-                    >
-                        <Box
-                            sx={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: '10px',
-                                bgcolor: ATLAS_PALETTE.cloud,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                            }}
-                        >
-                            <AddRounded sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 20 }} />
-                        </Box>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 14,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate,
-                                    mb: 0.5,
-                                }}
-                            >
-                                Add your first credential
-                            </Typography>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
-                                Personal Access Token — encrypted at rest with AES-256-GCM, scoped
-                                per project.
-                            </Typography>
-                        </Box>
-                        <Button
-                            variant="contained"
-                            color="success"
-                            startIcon={<AddRounded />}
-                            onClick={onAdd}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                display: { xs: 'none', sm: 'inline-flex' },
-                            }}
-                        >
-                            Add credential
-                        </Button>
-                    </Box>
-                    {/* Mobile: button drops below, full width. Desktop hides this copy. */}
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<AddRounded />}
-                        onClick={onAdd}
-                        fullWidth
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            display: { xs: 'inline-flex', sm: 'none' },
-                        }}
-                    >
+        <SspartStack sx={{ maxWidth: 720, mx: 'auto' }}>
+            <SspartEmptyState
+                size='page'
+                icon='key'
+                title="No credentials yet."
+                description={
+                    <>
+                        Add a git credential and Atlas can clone your repos for you — no shell commands,
+                        no tokens floating around in env files.
+                    </>
+                }
+                action={
+                    <SspartButton icon='plus' onClick={onAdd}>
                         Add credential
-                    </Button>
+                    </SspartButton>
+                } />
+            <Box
+                sx={{
+                    p: 2.5,
+                    border: `1px solid ${COLOR.border.base}`,
+                    borderRadius: '12px',
+                    textAlign: 'left',
+                    bgcolor: COLOR.bg.elevated,
+                }}
+            >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                    <SspartIcon
+                        name='lock'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
+                    <SspartText variant='body3' weight={600}>
+                        How we store credentials
+                    </SspartText>
                 </Box>
-            }
-            supplemental={
-                <Box
-                    sx={{
-                        p: 5,
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        borderRadius: '12px',
-                        textAlign: 'left',
-                        bgcolor: ATLAS_PALETTE.white,
-                    }}
-                >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-                        <LockOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 18 }} />
-                        <Typography
-                            sx={{ fontSize: 13, fontWeight: 600, color: ATLAS_PALETTE.slate }}
-                        >
-                            How we store credentials
-                        </Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        {BULLETS.map((b) => (
-                            <Box key={b} sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-                                <CheckCircleOutline
-                                    sx={{ color: ATLAS_PALETTE.green, fontSize: 16, mt: '2px' }}
-                                />
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        color: ATLAS_PALETTE.slate70,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
-                                    {b}
-                                </Typography>
-                            </Box>
-                        ))}
-                    </Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    {BULLETS.map((b) => (
+                        <Box key={b} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                            <SspartIcon
+                                name='check-circle'
+                                size={16}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />
+                            <SspartText variant='body3' tone='secondary'>
+                                {b}
+                            </SspartText>
+                        </Box>
+                    ))}
                 </Box>
-            }
-        />
+            </Box>
+        </SspartStack>
     );
 }

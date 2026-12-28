@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { BrandedFallback } from '../BrandedFallback.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 
 // Warm React.lazy chunks resolve synchronously, so the keyed AppShell Suspense
 // never throws on the second visit to a route. This overlay fills that gap with
@@ -35,7 +35,7 @@ export function NavigationCurtain() {
                 position: 'absolute',
                 inset: 0,
                 zIndex: 10,
-                bgcolor: ATLAS_PALETTE.pageBg,
+                bgcolor: COLOR.bg.surface,
                 pointerEvents: 'auto',
             }}
         >

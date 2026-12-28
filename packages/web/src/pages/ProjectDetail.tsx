@@ -4,11 +4,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import Skeleton from '@mui/material/Skeleton';
-import Button from '@mui/material/Button';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -17,17 +12,17 @@ import { useProjectRole } from '../hooks/useTeam.js';
 import { useProjectCounts } from '../hooks/useProjectCounts.js';
 import { useProjectGuardrails } from '../hooks/useProjectGuardrails.js';
 import { flattenIssueTree, useIssues } from '../hooks/useIssues.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { RefreshButton } from '../components/index.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { AtlasApiError } from '../api/api.js';
 import { ProjectHeader } from './project/ProjectHeader.js';
 import { ProjectRightRail } from './project/ProjectRightRail.js';
 import { OverviewTab } from './project/OverviewTab.js';
-import { TasksTab } from './project/TasksTab.js';
 import { GuardrailsTab } from './project/GuardrailsTab.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
 // Non-default tabs and dialogs: kept out of the page's first-visit bundle.
+const TasksTab = lazyNamed(() => import('./project/TasksTab.js'), 'TasksTab');
 const HistoryTab = lazyNamed(() => import('./project/HistoryTab.js'), 'HistoryTab');
 const MembersTab = lazyNamed(() => import('./project/MembersTab.js'), 'MembersTab');
 const SetupTab = lazyNamed(() => import('./project/SetupTab.js'), 'SetupTab');
@@ -65,6 +60,13 @@ import { useSetPageTitle } from '../components/shell/index.js';
 
 import { relativeTime } from '../utils/time.js';
 import type { IProject, IProjectRepo } from '@atlas/shared';
+
+
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 type TabKey =
     'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
@@ -185,7 +187,7 @@ export function ProjectDetail() {
     }, [queryClient, id]);
 
     const ownerName = currentUser?.display_name ?? '';
-    const ownerAccent = currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
     useSetPageTitle(project?.name ?? 'Project', project ? 'Project' : undefined);
 
@@ -224,10 +226,20 @@ export function ProjectDetail() {
 
     if (projectsLoading) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-                <Skeleton variant="text" width={200} height={20} sx={{ mb: 3 }} />
-                <Skeleton variant="rectangular" height={80} sx={{ borderRadius: '12px', mb: 5 }} />
-                <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartSkeleton width={200} height={20} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 2.5
+                    }}>
+                    <SspartSkeleton variant='rect' height={80} />
+                </Box>
+                <SspartSkeleton variant='rect' height={400} />
             </Box>
         );
     }
@@ -240,14 +252,18 @@ export function ProjectDetail() {
         !(projectError instanceof AtlasApiError && projectError.status === 404)
     ) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
                 <ApiErrorAlert
                     error={projectError}
                     contextLabel="Could not load this project"
                     actionSlot={
-                        <Button size="small" onClick={() => void refetchProject()}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
+                            size="small"
+                            onClick={() => void refetchProject()}>
                             Retry
-                        </Button>
+                        </SspartButton>
                     }
                 />
             </Box>
@@ -256,11 +272,15 @@ export function ProjectDetail() {
 
     if (!project) {
         return withDelete(
-            <Box sx={{ px: { xs: 3, md: 8 }, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ color: ATLAS_PALETTE.slate40, mb: 3 }}>
+            <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
+                <SspartText
+                    tone='secondary'
+                    sx={{
+                        mb: 1.5
+                    }}>
                     Project not found
-                </Typography>
-                <Button onClick={() => navigate('/projects')}>Back to Projects</Button>
+                </SspartText>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/projects')}>Back to Projects</SspartButton>
             </Box>
         );
     }
@@ -268,8 +288,8 @@ export function ProjectDetail() {
     const showRail = currentTab !== 'guardrails';
 
     return withDelete(
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: -3 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: -1.5 }}>
                 <RefreshButton
                     onRefresh={handleRefresh}
                     isFetching={projectFetching > 0}
@@ -292,158 +312,55 @@ export function ProjectDetail() {
                 aiScaffoldEnabled={repos.some((r) => r.clone_status === 'ready')}
             />
 
-            <Tabs
-                value={currentTab}
-                onChange={(_, v) => setTab(v as TabKey)}
-                variant="scrollable"
-                scrollButtons={false}
+            <Box
                 sx={{
-                    mb: 5,
-                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
-                    minHeight: 40,
-                    '& .MuiTab-root': {
-                        textTransform: 'none',
-                        fontFamily: '"Inter", system-ui, sans-serif',
-                        fontSize: 13,
-                        color: ATLAS_PALETTE.slate60,
-                        minHeight: 40,
-                        px: 2,
-                        '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
-                    },
-                    '& .MuiTabs-indicator': { background: ATLAS_PALETTE.slate },
-                }}
-            >
-                <Tab
-                    value="overview"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            dashboard
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="Overview"
-                />
-                <Tab
-                    value="tasks"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            flag
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label={`Tasks  ${counts?.task_count ?? 0}`}
-                />
-                <Tab
-                    value="guardrails"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            shield
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="Guard-rails"
-                />
-                <Tab
-                    value="repos"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            source
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="Repos"
-                />
-                {canWrite && (
-                    <Tab
-                        value="jira"
-                        icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                sync_alt
-                            </Box>
-                        }
-                        iconPosition="start"
-                        label="Trackers"
-                    />
-                )}
-                {canAdmin && (
-                    <Tab
-                        value="setup"
-                        icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                terminal
-                            </Box>
-                        }
-                        iconPosition="start"
-                        label="Setup"
-                    />
-                )}
-                <Tab
-                    value="members"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            group
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="Members"
-                />
-                <Tab
-                    value="history"
-                    icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            history
-                        </Box>
-                    }
-                    iconPosition="start"
-                    label="History"
-                />
-            </Tabs>
+                    mb: 2.5
+                }}>
+                <SspartTabs
+                    label='Project sections'
+                    value={currentTab}
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'overview',
+                        label: 'Overview',
+                        icon: 'grid'
+                    }, {
+                        value: 'tasks',
+                        label: 'Tasks',
+                        icon: 'flag',
+                        count: counts?.task_count ?? 0
+                    }, {
+                        value: 'guardrails',
+                        label: 'Guard-rails',
+                        icon: 'shield'
+                    }, {
+                        value: 'repos',
+                        label: 'Repos',
+                        icon: 'code'
+                    }, ...(canWrite ? [{
+                        value: 'jira' as const,
+                        label: 'Trackers',
+                        icon: 'swap' as const
+                    }] : []), ...(canAdmin ? [{
+                        value: 'setup' as const,
+                        label: 'Setup',
+                        icon: 'terminal' as const
+                    }] : []), {
+                        value: 'members',
+                        label: 'Members',
+                        icon: 'users'
+                    }, {
+                        value: 'history',
+                        label: 'History',
+                        icon: 'history'
+                    }]} />
+            </Box>
 
             <Box
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: showRail ? { xs: '1fr', md: '1fr 320px' } : '1fr',
-                    gap: 4,
+                    gap: 2,
                     alignItems: 'flex-start',
                 }}
             >
@@ -458,16 +375,18 @@ export function ProjectDetail() {
                         />
                     )}
                     {currentTab === 'tasks' && (
-                        <TasksTab
-                            projectId={id}
-                            tasks={issueTree ? tasks : undefined}
-                            error={issueTree ? null : issueTreeError}
-                            onRetry={() => void refetchIssueTree()}
-                            projects={project ? [project] : []}
-                            agents={agents}
-                            ownerName={ownerName}
-                            ownerAccent={ownerAccent}
-                        />
+                        <Suspense fallback={<SspartSkeleton variant='rect' height={240} />}>
+                            <TasksTab
+                                projectId={id}
+                                tasks={issueTree ? tasks : undefined}
+                                error={issueTree ? null : issueTreeError}
+                                onRetry={() => void refetchIssueTree()}
+                                projects={project ? [project] : []}
+                                agents={agents}
+                                ownerName={ownerName}
+                                ownerAccent={ownerAccent}
+                            />
+                        </Suspense>
                     )}
                     {currentTab === 'guardrails' && <GuardrailsTab project={project} />}
                     {currentTab === 'repos' && (

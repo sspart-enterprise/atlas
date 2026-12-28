@@ -1,12 +1,15 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { Breadcrumb } from '../../components/index.js';
-import { ATLAS_PALETTE, VISUALLY_HIDDEN } from '../../theme/tokens.js';
+import { VISUALLY_HIDDEN } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { ProjectActionsMenu } from './ProjectActionsMenu.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     project: IProject;
@@ -31,10 +34,10 @@ const PILL_SX = {
     display: 'inline-flex',
     alignItems: 'center',
     height: 22,
-    px: 1.25,
+    px: 0.625,
     borderRadius: '6px',
-    background: ATLAS_PALETTE.slate08,
-    color: ATLAS_PALETTE.slate,
+    background: COLOR.neutral.bg,
+    color: COLOR.text.primary,
     fontFamily: MONO,
     fontSize: 11.5,
     fontWeight: 500,
@@ -61,46 +64,44 @@ export const ProjectHeader = memo(function ProjectHeader({
 }: Props) {
     const { canAdmin } = useProjectRole(project.id);
     return (
-        <Box sx={{ mb: 5 }}>
-            {/* MobileAppBar already shows the project name + "Project" subtitle;
+        <Box sx={{ mb: 2.5 }}>
+            {/* the phone's top bar already shows the project name + "Project" subtitle;
                 the breadcrumb's last segment would repeat that. Hide on small. */}
             <Box sx={{ display: { xs: 'none', md: 'block' } }}>
                 <Breadcrumb
-                    items={[{ label: 'Projects', to: '/projects' }, { label: project.name }]}
+                    items={[{ label: 'Projects', href: '/projects' }, { label: project.name }]}
                 />
             </Box>
 
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box
                         sx={{
                             display: 'flex',
                             alignItems: 'baseline',
-                            gap: 2,
-                            mb: 1.5,
+                            gap: 1,
+                            mb: 0.75,
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Typography
-                            component="h1"
+                        <SspartText
+                            as='h1'
                             sx={(theme) => ({
                                 ...PAGE_TITLE_SX,
-                                // Out of sight on mobile — MobileAppBar already shows the project
+                                // Out of sight on mobile — the phone's top bar already shows the project
                                 // name — but still the page's h1 for screen readers (display:none
                                 // left the phone page with no heading at all).
                                 [theme.breakpoints.down('md')]: VISUALLY_HIDDEN,
                             })}
                         >
                             {project.name}
-                        </Typography>
-                        <Typography
-                            sx={{ fontSize: 12, color: ATLAS_PALETTE.slate40, fontFamily: MONO }}
-                        >
+                        </SspartText>
+                        <SspartText variant='caption' tone='secondary' mono as='p'>
                             {displayId}
-                        </Typography>
+                        </SspartText>
                     </Box>
 
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
                         {/* ADR 0018 — a project holds 0..N equal repos, so the
                             header counts them and sends you to the Repos tab.
                             It used to special-case exactly one repo and print
@@ -125,13 +126,13 @@ export const ProjectHeader = memo(function ProjectHeader({
                                 sx={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: 0.75,
+                                    gap: 0.375,
                                     height: 22,
-                                    px: 1.25,
+                                    px: 0.625,
                                     border: 'none',
                                     borderRadius: '6px',
                                     background: 'rgba(70,33,124,.08)',
-                                    color: ATLAS_PALETTE.purple,
+                                    color: COLOR.brand.fg,
                                     fontSize: 11.5,
                                     fontWeight: 600,
                                     fontFamily: 'inherit',
@@ -140,21 +141,14 @@ export const ProjectHeader = memo(function ProjectHeader({
                                     '&:hover': { background: 'rgba(70,33,124,.14)' },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 14 }}
-                                >
-                                    shield
-                                </Box>
+                                <SspartIcon name='shield' size={14} />
                                 Guard-rails active
                             </Box>
                         )}
 
-                        <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText variant='caption' tone='secondary' as='p'>
                             Last activity {lastActivity}
-                        </Typography>
+                        </SspartText>
                     </Box>
                 </Box>
 

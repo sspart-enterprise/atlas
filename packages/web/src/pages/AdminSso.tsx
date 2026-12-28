@@ -1,22 +1,20 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import TextField from '@mui/material/TextField';
 import type { IOrgSettings, SsoProtocol } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { SamlForm } from './admin-sso/SamlForm.js';
 import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -41,9 +39,9 @@ function OidcForm({ org }: { org: IOrgSettings }) {
         domainList.length > 0;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
-            spacing={3}
+            spacing={1.5}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(
@@ -60,89 +58,81 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                 );
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Issuer URL"
                 required
                 value={issuer}
-                onChange={(e) => setIssuer(e.target.value)}
-                helperText="Your identity provider's OIDC issuer, e.g. https://login.example.com"
-            />
-            <TextField
-                label="Client ID"
-                required
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-            />
-            <TextField
+                hint={"Your identity provider's OIDC issuer, e.g. https://login.example.com"}
+                onChange={setIssuer} />
+            <SspartTextField label="Client ID" required value={clientId} onChange={setClientId} />
+            <SspartTextField
                 label="Client secret"
                 type="password"
                 autoComplete="new-password"
                 value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                helperText={
-                    org.oidc_client_secret_set
-                        ? 'A secret is saved. Leave blank to keep it.'
-                        : 'No secret saved yet. Single sign-on needs one.'
-                }
-            />
-            <TextField
+                hint={org.oidc_client_secret_set
+                    ? 'A secret is saved. Leave blank to keep it.'
+                    : 'No secret saved yet. Single sign-on needs one.'}
+                onChange={setSecret} />
+            <SspartTextField
                 label="Allowed domains"
                 required
                 value={domains}
-                onChange={(e) => setDomains(e.target.value)}
-                helperText="Comma-separated email domains that may sign in, e.g. example.com"
-            />
-            <TextField
+                hint="Comma-separated email domains that may sign in, e.g. example.com"
+                onChange={setDomains} />
+            <SspartTextField
                 label="Admin group"
                 required
                 value={adminGroup}
-                onChange={(e) => setAdminGroup(e.target.value)}
-                helperText="Members of this group sign in as org admins."
-            />
-            <TextField
+                hint="Members of this group sign in as org admins."
+                onChange={setAdminGroup} />
+            <SspartTextField
                 label="Groups claim"
                 required
                 value={groupsClaim}
-                onChange={(e) => setGroupsClaim(e.target.value)}
-                helperText="The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)."
-            />
-            <TextField
+                hint={"The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)."}
+                onChange={setGroupsClaim} />
+            <SspartTextField
                 label="Extra scope"
                 value={groupsScope}
-                onChange={(e) => setGroupsScope(e.target.value)}
-                helperText="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
-            />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+                hint="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
+                onChange={setGroupsScope} />
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {save.isSuccess && !save.isPending && (
-                <Alert severity="success">Single sign-on saved.</Alert>
+                <SspartAlert tone="success">Single sign-on saved.</SspartAlert>
             )}
-            <Button
-                type="submit"
-                variant="contained"
-                sx={{ alignSelf: 'flex-start' }}
-                disabled={!ready || save.isPending}
-            >
-                Save
-            </Button>
-        </Stack>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!ready || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
+        </SspartStack>
     );
 }
 
 function SsoBody({ org }: { org: IOrgSettings }) {
     const [protocol, setProtocol] = useState<SsoProtocol>(org.sso_protocol);
     return (
-        <Stack spacing={3}>
-            <ToggleButtonGroup
-                exclusive
-                color="primary"
-                aria-label="Protocol"
-                value={protocol}
-                onChange={(_, v: SsoProtocol | null) => v && setProtocol(v)}
-                sx={{ alignSelf: 'flex-start' }}
-            >
-                <ToggleButton value="oidc">OpenID Connect</ToggleButton>
-                <ToggleButton value="saml">SAML 2.0</ToggleButton>
-            </ToggleButtonGroup>
+        <SspartStack spacing={1.5}>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartSegmented
+                    label='Protocol'
+                    value={protocol}
+                    onChange={setProtocol}
+                    options={[{
+                        value: 'oidc',
+                        label: 'OpenID Connect'
+                    }, {
+                        value: 'saml',
+                        label: 'SAML 2.0'
+                    }]} />
+            </Box>
             {/* Both stay mounted so switching the toggle keeps unsaved input. */}
             <Box hidden={protocol !== 'saml'}>
                 <SamlForm org={org} />
@@ -151,7 +141,7 @@ function SsoBody({ org }: { org: IOrgSettings }) {
                 <OidcForm org={org} />
             </Box>
             <ScimTokens org={org} />
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -163,15 +153,15 @@ export function AdminSso() {
 
     if (user && user.org_role !== 'admin') return <NotFound />;
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="security"
                 title="SSO"
                 subtitle="The identity provider people sign in with. One protocol is active at a time. Changes are audited."
             />
             {!user || !data ? (
-                <Box sx={{ p: 6, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.green }} />
+                <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

@@ -85,7 +85,7 @@ describe('Analytics — tabs and window', () => {
     it('deep-links a tab and window, and fetches only what that tab shows', async () => {
         const calls = mockAll();
         renderAt('/analytics?tab=delivery&window=7d');
-        expect(await screen.findByText('Throughput per day')).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Throughput per day' })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Delivery/ })).toHaveAttribute('aria-selected', 'true');
         expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
         expect(calls).toEqual(['/analytics/delivery?7d']);
@@ -123,7 +123,7 @@ describe('Analytics — Delivery tab', () => {
     it('renders every section with its definition and links work and projects', async () => {
         mockAll();
         renderAt('/analytics?tab=delivery');
-        await screen.findByText('Throughput per day');
+        await screen.findByRole('heading', { name: 'Throughput per day' });
         for (const title of ['Cycle time trend', 'Cycle time distribution', 'Where shipped work waited', 'Cycle time by priority', 'Where shipped Tasks came from', 'Oldest work in progress', 'By project']) {
             expect(screen.getByText(title)).toBeInTheDocument();
         }
@@ -301,7 +301,7 @@ describe('Analytics — Spend tab', () => {
         renderAt('/analytics?tab=spend&window=90d');
         expect(await screen.findAllByText('No spend in this window')).toHaveLength(3);
         expect(screen.getByText('No tokens in this window')).toBeInTheDocument();
-        expect(screen.getByText('Spend per week')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Spend per week' })).toBeInTheDocument();
         expect(screen.getByText('0 Tasks shipped')).toBeInTheDocument();
     });
 });

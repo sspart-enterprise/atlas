@@ -28,7 +28,7 @@ describe('useAiEnabled', () => {
         expect(result.current.aiEnabled).toBe(false);
     });
 
-    it('returns aiEnabled=undefined while loading (so the Topbar can skip the chip until we know)', () => {
+    it('returns aiEnabled=undefined while loading (so the top bar can skip the chip until we know)', () => {
         server.use(
             http.get('http://localhost:3000/api/settings', () => new Promise<Response>(() => {}))
         );

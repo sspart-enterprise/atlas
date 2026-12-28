@@ -1,30 +1,26 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import CircularProgress from '@mui/material/CircularProgress';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import IconButton from '@mui/material/IconButton';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
-import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -52,56 +48,54 @@ export function SetupTab({ projectId }: Props) {
 
     if (isError) {
         return (
-            <Alert severity="error">
-                Could not load this project&apos;s repos. Refresh to try again.
-            </Alert>
+            <SspartAlert tone="error">Could not load this project's repos. Refresh to try again.
+                            </SspartAlert>
         );
     }
     if (isLoading || !repos) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-                <CircularProgress size={20} aria-label="Loading repos" />
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                <SspartSpinner size='small' label="Loading repos" inline />
             </Box>
         );
     }
     if (repos.length === 0) {
         return (
-            <Alert severity="info">
-                This project has no repos yet. Setup scripts belong to a repo — add one on the Repos
-                tab.
-            </Alert>
+            <SspartAlert>This project has no repos yet. Setup scripts belong to a repo — add one on the Repos
+                                tab.
+                            </SspartAlert>
         );
     }
 
     return (
         <Box>
             <RequiredToolsCard projectId={projectId} />
-            <Typography
-                component="h2"
+            <SspartText
+                variant='h6'
+                as='h2'
                 sx={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: ATLAS_PALETTE.slate,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
-                }}
-            >
-                <TerminalRounded sx={{ fontSize: 20, color: ATLAS_PALETTE.brandBlue }} />
+                    gap: 0.5
+                }}>
+                <SspartIcon
+                    name='terminal'
+                    size={20}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
                 Setup scripts
-            </Typography>
-            <Typography
+            </SspartText>
+            <SspartText
+                variant='body3'
+                tone='secondary'
                 sx={{
-                    fontSize: 13,
-                    color: ATLAS_PALETTE.slate60,
-                    mt: 0.5,
-                    mb: 2.5,
-                    lineHeight: 1.5,
-                }}
-            >
+                    mt: 0.25,
+                    mb: 1.25
+                }}>
                 Each repo has a shell and a PowerShell script that run in its fresh worktree before
                 the agent CLI starts. A failing script ends the run as setup failed.
-            </Typography>
+            </SspartText>
 
             <Box
                 component="ul"
@@ -110,7 +104,7 @@ export function SetupTab({ projectId }: Props) {
                     listStyle: 'none',
                     m: 0,
                     p: 0,
-                    border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                    border: `1px solid ${COLOR.border.base}`,
                     borderRadius: 1.5,
                 }}
             >
@@ -119,55 +113,63 @@ export function SetupTab({ projectId }: Props) {
                         component="li"
                         key={r.id}
                         sx={{
-                            borderTop: i === 0 ? 'none' : `1px solid ${ATLAS_PALETTE.slate12}`,
+                            borderTop: i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                             display: 'flex',
                             alignItems: 'center',
                         }}
                     >
-                        <ButtonBase
+                        <SspartPressable
                             onClick={() => setOpenId(r.id)}
                             aria-label={`Edit setup scripts for ${r.name}`}
                             sx={{
                                 width: '100%',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1.5,
-                                px: 2,
-                                py: 1.5,
+                                gap: 0.75,
+                                px: 1,
+                                py: 0.75,
                                 textAlign: 'left',
-                                '&:hover, &.Mui-focusVisible': { bgcolor: ATLAS_PALETTE.slate06 },
+                                '&:hover, &.Mui-focusVisible': { bgcolor: COLOR.neutral.bg },
                             }}
                         >
                             <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <Typography
+                                <SspartText
+                                    variant='body3'
+                                    weight={600}
+                                    mono
                                     sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: ATLAS_PALETTE.slate,
-                                        overflowWrap: 'anywhere',
-                                    }}
-                                >
+                                        overflowWrap: 'anywhere'
+                                    }}>
                                     {r.name}
-                                </Typography>
-                                <Box sx={{ display: 'flex', gap: 1, mt: 0.75, flexWrap: 'wrap' }}>
+                                </SspartText>
+                                <Box sx={{ display: 'flex', gap: 0.5, mt: 0.375, flexWrap: 'wrap' }}>
                                     <ScriptChip ext=".sh" body={r.setup_sh_body} />
                                     <ScriptChip ext=".ps1" body={r.setup_ps1_body} />
                                     {r.provider === 'generic' && <GenericGitChip />}
                                 </Box>
                             </Box>
-                            <ChevronRightRounded sx={{ color: ATLAS_PALETTE.slate40 }} />
-                        </ButtonBase>
+                            <SspartIcon
+                                name='chev'
+                                size={24}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
+                        </SspartPressable>
                         {canAdmin && (
-                            <Button
-                                size="small"
-                                startIcon={<KeyRounded />}
-                                onClick={() => setSecretsId(r.id)}
-                                aria-label={`Secrets for ${r.name}`}
-                                sx={{ textTransform: 'none', mr: 1.5, flexShrink: 0 }}
-                            >
-                                Secrets
-                            </Button>
+                            <Box
+                                sx={{
+                                    mr: 0.75,
+                                    flexShrink: 0
+                                }}>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
+                                    size="small"
+                                    icon='key'
+                                    onClick={() => setSecretsId(r.id)}
+                                    aria-label={`Secrets for ${r.name}`}>Secrets
+                                                                </SspartButton>
+                            </Box>
                         )}
                     </Box>
                 ))}
@@ -212,14 +214,14 @@ function ScriptChip({ ext, body }: { ext: string; body: string | null | undefine
             sx={{
                 fontFamily: MONO,
                 fontSize: 11,
-                px: 1,
-                py: 0.25,
+                px: 0.5,
+                py: 0.125,
                 borderRadius: 1,
-                bgcolor: set ? ATLAS_PALETTE.accentSoft : ATLAS_PALETTE.slate08,
-                color: set ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate60,
+                bgcolor: set ? COLOR.brand.bg : COLOR.neutral.bg,
+                color: set ? COLOR.brand.fg : COLOR.text.secondary,
             }}
         >
-            {ext} · {summary}
+            {`${ext} · ${summary}`}
         </Box>
     );
 }
@@ -276,162 +278,135 @@ function SetupScriptsDialog({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open
             onClose={requestClose}
-            fullScreen={fullScreen}
-            maxWidth="lg"
-            fullWidth
-            aria-labelledby="setup-dialog-title"
-        >
-            <DialogTitle
-                id="setup-dialog-title"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 6 }}
-            >
-                <Box component="span" sx={{ fontSize: 16, fontWeight: 600 }}>
-                    Setup scripts ·{' '}
+            title={<>
+                Setup scripts ·{' '}
                     <Box component="span" sx={{ fontFamily: MONO, overflowWrap: 'anywhere' }}>
                         {repo.name}
                     </Box>
-                </Box>
-                <IconButton
-                    aria-label="Close"
-                    onClick={requestClose}
-                    sx={{ position: 'absolute', right: 8, top: 8 }}
-                >
-                    <CloseRounded />
-                </IconButton>
-            </DialogTitle>
-            <DialogContent dividers>
-                <Typography
-                    sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mb: 2, lineHeight: 1.5 }}
-                >
-                    The API host runs the PowerShell script on Windows and the shell script
-                    elsewhere. Leave a script blank if it isn&apos;t needed.
-                </Typography>
+            </>}
+            size="lg"
+            fullScreen={fullScreen}
+            dividers
+            actions={confirmDiscard ? (
+                <>
+                    <SspartText
+                        variant='body3'
+                        sx={{
+                            mr: 'auto'
+                        }}
+                        role="alert">
+                        Discard your unsaved changes?
+                    </SspartText>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setConfirmDiscard(false)}>
+                        Keep editing
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={onClose}>
+                        Discard
+                    </SspartButton>
+                </>
+            ) : (
+                <>
+                    {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
+                    <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            onClick={() => setTesting(true)}
+                            disabled={dirty}
+                            aria-describedby={dirty ? 'setup-test-save-first' : undefined}
+                        >
+                            Test on my runner
+                        </SspartButton>
+                        {dirty && (
+                            <SspartText variant='caption' tone='secondary' as='p' id="setup-test-save-first">
+                                Save first: the test runs the saved script.
+                            </SspartText>
+                        )}
+                    </Box>
+                    <SspartButton tone='neutral' variant='ghost' onClick={requestClose}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        onClick={() => void save()}
+                        disabled={!dirty || update.isPending}
+                        loading={update.isPending}>
+                        {update.isPending ? 'Saving…' : 'Save scripts'}
+                    </SspartButton>
+                </>
+            )}>
+            <SspartText
+                variant='body3'
+                tone='secondary'
+                sx={{
+                    mb: 1
+                }}>
+                The API host runs the PowerShell script on Windows and the shell script
+                elsewhere. Leave a script blank if it isn&apos;t needed.
+            </SspartText>
 
-                {update.isError && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
-                        Could not save:{' '}
-                        {update.error instanceof Error ? update.error.message : 'unknown error'}.
-                        Your edits are still here.
-                    </Alert>
-                )}
-
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Test command"
-                    value={testCmd}
-                    onChange={(e) => setTestCmd(e.target.value)}
-                    placeholder="make test"
-                    helperText="Run by Script steps with no command and by agents as the declared suite"
-                    slotProps={{
-                        htmlInput: { spellCheck: false, maxLength: 1000 },
-                        input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
-                    }}
-                    sx={{ mb: 2 }}
-                />
-
-                <SecretsHelp />
-
+            {update.isError && (
                 <Box
                     sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-                        gap: 3,
-                    }}
-                >
-                    <ScriptEditor
-                        ext=".sh"
-                        label="Bash / POSIX shell"
-                        ariaLabel="Bash setup script"
-                        value={sh}
-                        onChange={setSh}
-                        placeholder={
-                            '#!/usr/bin/env bash\nset -euo pipefail\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n'
-                        }
-                    />
-                    <ScriptEditor
-                        ext=".ps1"
-                        label="Windows PowerShell"
-                        ariaLabel="PowerShell setup script"
-                        value={ps1}
-                        onChange={setPs1}
-                        placeholder={
-                            "$ErrorActionPreference = 'Stop'\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n"
-                        }
-                    />
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">Could not save:{' '}
+                        {update.error instanceof Error ? update.error.message : 'unknown error'}.
+                                                Your edits are still here.
+                                            </SspartAlert>
                 </Box>
-            </DialogContent>
-            <DialogActions sx={{ px: 3, py: 1.5, gap: 1, flexWrap: 'wrap' }}>
-                {confirmDiscard ? (
-                    <>
-                        <Typography
-                            role="alert"
-                            sx={{ fontSize: 13, color: ATLAS_PALETTE.slate, mr: 'auto' }}
-                        >
-                            Discard your unsaved changes?
-                        </Typography>
-                        <Button
-                            onClick={() => setConfirmDiscard(false)}
-                            sx={{ textTransform: 'none' }}
-                        >
-                            Keep editing
-                        </Button>
-                        <Button
-                            color="error"
-                            variant="contained"
-                            onClick={onClose}
-                            sx={{ textTransform: 'none' }}
-                        >
-                            Discard
-                        </Button>
-                    </>
-                ) : (
-                    <>
-                        {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
-                        <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                            <Button
-                                variant="outlined"
-                                onClick={() => setTesting(true)}
-                                disabled={dirty}
-                                aria-describedby={dirty ? 'setup-test-save-first' : undefined}
-                                sx={{ textTransform: 'none' }}
-                            >
-                                Test on my runner
-                            </Button>
-                            {dirty && (
-                                <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                                    Save first: the test runs the saved script.
-                                </Typography>
-                            )}
-                        </Box>
-                        <Button onClick={requestClose} sx={{ textTransform: 'none' }}>
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => void save()}
-                            disabled={!dirty || update.isPending}
-                            startIcon={
-                                update.isPending ? (
-                                    <CircularProgress size={14} color="inherit" />
-                                ) : null
-                            }
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
-                            {update.isPending ? 'Saving…' : 'Save scripts'}
-                        </Button>
-                    </>
-                )}
-            </DialogActions>
+            )}
+
+            <Box sx={{ mb: 1 }}>
+                <SspartTextField
+                    label="Test command"
+                    value={testCmd}
+                    placeholder="make test"
+                    hint="Run by Script steps with no command and by agents as the declared suite"
+                    onChange={setTestCmd}
+                    spellCheck={false}
+                    maxLength={1000}
+                    mono />
+            </Box>
+
+            <SecretsHelp />
+
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+                    gap: 1.5,
+                }}
+            >
+                <ScriptEditor
+                    ext=".sh"
+                    label="Bash / POSIX shell"
+                    ariaLabel="Bash setup script"
+                    value={sh}
+                    onChange={setSh}
+                    placeholder={
+                        '#!/usr/bin/env bash\nset -euo pipefail\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n'
+                    }
+                />
+                <ScriptEditor
+                    ext=".ps1"
+                    label="Windows PowerShell"
+                    ariaLabel="PowerShell setup script"
+                    value={ps1}
+                    onChange={setPs1}
+                    placeholder={
+                        "$ErrorActionPreference = 'Stop'\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n"
+                    }
+                />
+            </Box>
             {testing && (
                 <Suspense fallback={null}>
                     <SetupTestDialog projectId={projectId} repo={repo} onClose={() => setTesting(false)} />
                 </Suspense>
             )}
-        </Dialog>
+        </SspartDialog>
     );
 }
 
@@ -445,79 +420,66 @@ function ScriptEditor(props: {
 }) {
     return (
         <Box>
-            <Typography
+            <SspartText
+                variant='body3'
+                weight={600}
                 sx={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: ATLAS_PALETTE.slate,
-                    mb: 1,
+                    mb: 0.5,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
-                }}
-            >
+                    gap: 0.5
+                }}>
                 <Box
                     component="span"
                     sx={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        bgcolor: ATLAS_PALETTE.slate08,
-                        color: ATLAS_PALETTE.slate60,
-                        px: 1,
-                        py: 0.25,
+                        bgcolor: COLOR.neutral.bg,
+                        color: COLOR.text.secondary,
+                        px: 0.5,
+                        py: 0.125,
                         borderRadius: 1,
                     }}
                 >
                     {props.ext}
                 </Box>
                 {props.label}
-            </Typography>
-            <TextField
-                fullWidth
+            </SspartText>
+            <SspartTextField
                 multiline
                 minRows={14}
                 maxRows={30}
                 value={props.value}
-                onChange={(e) => props.onChange(e.target.value)}
                 placeholder={props.placeholder}
-                slotProps={{
-                    htmlInput: { 'aria-label': props.ariaLabel, spellCheck: false },
-                    input: {
-                        sx: {
-                            fontFamily: MONO,
-                            fontSize: 12.5,
-                            lineHeight: 1.6,
-                            alignItems: 'flex-start',
-                            py: 1.5,
-                        },
-                    },
-                }}
-            />
+                onChange={(v) => props.onChange(v)}
+                aria-label={props.ariaLabel}
+                spellCheck={false}
+                mono />
         </Box>
     );
 }
 
 // Collapsed by default: the reference is for when you need it, not on every open.
 function SecretsHelp() {
-    const code = { fontFamily: MONO, color: ATLAS_PALETTE.slate } as const;
+    const code = { fontFamily: MONO, color: COLOR.text.primary } as const;
     return (
         <Box
             sx={{
-                border: `1px solid ${ATLAS_PALETTE.slate12}`,
-                bgcolor: ATLAS_PALETTE.slate08,
+                border: `1px solid ${COLOR.border.base}`,
+                bgcolor: COLOR.neutral.bg,
                 borderRadius: 1.5,
-                px: 2,
-                py: 1.25,
-                mb: 2.5,
+                px: 1,
+                py: 0.625,
+                mb: 1.25,
                 fontSize: 12.5,
-                color: ATLAS_PALETTE.slate60,
+                color: COLOR.text.secondary,
                 lineHeight: 1.6,
-                '& summary': { cursor: 'pointer', fontWeight: 600, color: ATLAS_PALETTE.slate },
+                '& summary': { cursor: 'pointer', fontWeight: 600, color: COLOR.text.primary },
             }}
         >
             <details>
                 <summary>Using secrets in your scripts</summary>
-                <Box sx={{ mt: 1 }}>
+                <Box sx={{ mt: 0.5 }}>
                     Write{' '}
                     <Box component="span" sx={code}>
                         ${'{variable.KEY}'}
@@ -527,22 +489,22 @@ function SecretsHelp() {
                 </Box>
                 <Box
                     sx={{
-                        mt: 1,
+                        mt: 0.5,
                         fontFamily: MONO,
                         fontSize: 12,
-                        color: ATLAS_PALETTE.slate,
-                        bgcolor: ATLAS_PALETTE.white,
-                        border: `1px solid ${ATLAS_PALETTE.slate12}`,
+                        color: COLOR.text.primary,
+                        bgcolor: COLOR.bg.elevated,
+                        border: `1px solid ${COLOR.border.base}`,
                         borderRadius: 1,
-                        px: 1.25,
-                        py: 1,
+                        px: 0.625,
+                        py: 0.5,
                         whiteSpace: 'pre',
                         overflowX: 'auto',
                     }}
                 >
                     {`# bash\nexport GITHUB_TOKEN="\${variable.GITHUB_TOKEN}"\n\n# powershell\n$env:GITHUB_TOKEN = "\${variable.GITHUB_TOKEN}"`}
                 </Box>
-                <Box component="ul" sx={{ m: 0, mt: 1.25, pl: 2.5, '& li + li': { mt: 0.25 } }}>
+                <Box component="ul" sx={{ m: 0, mt: 0.625, pl: 1.25, '& li + li': { mt: 0.125 } }}>
                     <li>
                         <Box component="span" sx={code}>
                             KEY

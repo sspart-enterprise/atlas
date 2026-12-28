@@ -1,38 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import Radio from '@mui/material/Radio';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import RadioGroup from '@mui/material/RadioGroup';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ArrowForward from '@mui/icons-material/ArrowForward';
-import ArrowBack from '@mui/icons-material/ArrowBack';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
-import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField, SspartRadioGroup, SspartSelect } from '@sspart/ui/inputs';
+
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -47,8 +30,8 @@ type View = 'kind' | 'form' | 'saved';
 const SECTION_LABEL_SX = {
     fontSize: 12,
     fontWeight: 500,
-    color: ATLAS_PALETTE.slate,
-    mb: 1.5,
+    color: COLOR.text.primary,
+    mb: 0.75,
     display: 'block',
 };
 
@@ -381,781 +364,562 @@ export function CredentialModal({ open, mode, onClose }: Props) {
     const isPending = create.isPending || updateCred.isPending;
 
     return (
-        <Dialog
-            aria-labelledby="credential-modal-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{
-                paper: {
-                    ref: paperRef,
-                    tabIndex: -1,
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: ATLAS_PALETTE.white,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: 2,
-                    },
-                },
-            }}
-        >
-            {/* Header */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, p: 5, pb: 0 }}>
-                {view !== 'saved' ? (
+            title={<>
+                    {view === 'kind' && 'Add credential'}
+                    {view === 'form' &&
+                        (mode.kind === 'edit'
+                            ? chosenKind === 'app'
+                                ? 'Edit GitHub App'
+                                : 'Edit Personal Access Token'
+                            : chosenKind === 'app'
+                              ? 'Add GitHub App'
+                              : 'Add Personal Access Token')}
+                    {view === 'saved' && 'Credential saved'}
+                </>}
+            icon={view === 'saved' ? 'check-circle' : 'key'}
+            description={<>
+                {view === 'kind' && 'Pick the credential type your git host supports.'}
+                {view === 'form' &&
+                    (chosenKind === 'app'
+                        ? 'Point atlas at the folder holding your App id and .pem file.'
+                        : 'Atlas encrypts the token before it leaves your browser.')}
+                {view === 'saved' && 'Encrypted and ready to use in any project.'}
+            </>}>
+
+            {view === 'kind' && (
+                <>
+                    <SspartRadioGroup
+                        label="Credential type"
+                        variant="card"
+                        value={chosenKind}
+                        onChange={setChosenKind}
+                        options={[
+                            {
+                                value: 'pat',
+                                label: 'Personal Access Token',
+                                description: 'GitHub · GitLab · any git host',
+                            },
+                            {
+                                value: 'app',
+                                label: 'GitHub App',
+                                description: 'Commits & PRs authored as a bot identity',
+                            },
+                        ]}
+                    />
+
                     <Box
                         sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '10px',
-                            bgcolor: ATLAS_PALETTE.cloud,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <VpnKeyOutlined sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 18 }} />
+                            mt: 2
+                        }}>
+                        <SspartAlert icon='info'>PATs are easiest for GitHub — generate one with{' '}<strong>repo</strong>{' '}scope.
+                                                    </SspartAlert>
                     </Box>
-                ) : (
+
+                    <Box sx={{ mt: 2.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
+                            Cancel
+                        </SspartButton>
+                        <SspartButton
+                            endIcon='arrow-right'
+                            onClick={() => setView('form')}
+                            disabled={chosenKind !== 'pat' && chosenKind !== 'app'}>
+                            Continue
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+            {view === 'form' && (
+                <>
                     <Box
                         sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '10px',
-                            bgcolor: 'rgba(49,171,70,.12)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            display: 'grid',
+                            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                            gap: { xs: 2, md: 1.5 },
+                            mb: 1.5,
                         }}
                     >
-                        <CheckCircleOutline sx={{ color: ATLAS_PALETTE.green, fontSize: 22 }} />
+                        <SspartSelect
+                            label="Host"
+                            value={chosenKind === 'app' ? 'github' : host}
+                            onChange={setHost}
+                            disabled={mode.kind === 'edit' || chosenKind === 'app'}
+                            options={[
+                                { value: 'github', label: 'GitHub' },
+                                { value: 'gitlab', label: GIT_PROVIDER_LABELS.gitlab },
+                                { value: 'bitbucket', label: GIT_PROVIDER_LABELS.bitbucket },
+                                // Hidden, not greyed, until an admin sets the host.
+                                ...(settings?.bitbucket_dc_host || host === 'bitbucket_dc'
+                                    ? [{ value: 'bitbucket_dc' as const, label: GIT_PROVIDER_LABELS.bitbucket_dc }]
+                                    : []),
+                                { value: 'generic', label: GIT_PROVIDER_LABELS.generic },
+                            ]}
+                        />
+                        <SspartTextField
+                            required
+                            label="Label"
+                            value={label}
+                            placeholder="acme-bot"
+                            hint="Your choice — used in the project picker."
+                            onChange={setLabel} />
                     </Box>
-                )}
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="credential-modal-title">
-                        {view === 'kind' && 'Add credential'}
-                        {view === 'form' &&
-                            (mode.kind === 'edit'
-                                ? chosenKind === 'app'
-                                    ? 'Edit GitHub App'
-                                    : 'Edit Personal Access Token'
-                                : chosenKind === 'app'
-                                  ? 'Add GitHub App'
-                                  : 'Add Personal Access Token')}
-                        {view === 'saved' && 'Credential saved'}
-                    </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        {view === 'kind' && 'Pick the credential type your git host supports.'}
-                        {view === 'form' &&
-                            (chosenKind === 'app'
-                                ? 'Point atlas at the folder holding your App id and .pem file.'
-                                : 'Atlas encrypts the token before it leaves your browser.')}
-                        {view === 'saved' && 'Encrypted and ready to use in any project.'}
-                    </Typography>
-                </Box>
-            </Box>
 
-            <Box sx={{ p: 5, pt: 4 }}>
-                {view === 'kind' && (
-                    <>
-                        <Typography sx={SECTION_LABEL_SX}>Credential type</Typography>
-                        <RadioGroup
-                            value={chosenKind}
-                            onChange={(e) => setChosenKind(e.target.value as 'pat' | 'app')}
-                        >
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 2,
-                                }}
-                            >
-                                <FormControlLabel
-                                    value="pat"
-                                    control={<Radio sx={{ color: ATLAS_PALETTE.brandBlue }} />}
-                                    label={
-                                        <Box>
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
-                                                }}
-                                            >
-                                                Personal Access Token
-                                            </Typography>
-                                            <Typography
-                                                sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}
-                                            >
-                                                GitHub · GitLab · any git host
-                                            </Typography>
-                                        </Box>
-                                    }
-                                    sx={{
-                                        border: `1px solid ${chosenKind === 'pat' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                                        borderRadius: '10px',
-                                        m: 0,
-                                        p: 2.5,
-                                        bgcolor:
-                                            chosenKind === 'pat'
-                                                ? ATLAS_PALETTE.slate06
-                                                : 'transparent',
-                                    }}
-                                />
-                                <FormControlLabel
-                                    value="app"
-                                    control={<Radio sx={{ color: ATLAS_PALETTE.brandBlue }} />}
-                                    label={
-                                        <Box>
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 13,
-                                                    fontWeight: 600,
-                                                    color: ATLAS_PALETTE.slate,
-                                                }}
-                                            >
-                                                GitHub App
-                                            </Typography>
-                                            <Typography
-                                                sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60 }}
-                                            >
-                                                Commits &amp; PRs authored as a bot identity
-                                            </Typography>
-                                        </Box>
-                                    }
-                                    sx={{
-                                        border: `1px solid ${chosenKind === 'app' ? ATLAS_PALETTE.brandBlue : ATLAS_PALETTE.slate10}`,
-                                        borderRadius: '10px',
-                                        m: 0,
-                                        p: 2.5,
-                                        bgcolor:
-                                            chosenKind === 'app'
-                                                ? ATLAS_PALETTE.slate06
-                                                : 'transparent',
-                                    }}
-                                />
-                            </Box>
-                        </RadioGroup>
-
-                        <Alert
-                            icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
-                            sx={{
-                                mt: 4,
-                                bgcolor: ATLAS_PALETTE.cloud,
-                                color: ATLAS_PALETTE.slate,
-                                fontSize: 12,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
-                            PATs are easiest for GitHub — generate one with <strong>repo</strong>{' '}
-                            scope.
-                        </Alert>
-
-                        <Box sx={{ mt: 5, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                endIcon={<ArrowForward />}
-                                onClick={() => setView('form')}
-                                disabled={chosenKind !== 'pat' && chosenKind !== 'app'}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Continue
-                            </Button>
-                        </Box>
-                    </>
-                )}
-
-                {view === 'form' && (
-                    <>
-                        <Box
-                            sx={{
-                                display: 'grid',
-                                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                gap: { xs: 4, md: 3 },
-                                mb: 3,
-                            }}
-                        >
-                            <FormControl fullWidth size="small">
-                                <InputLabel id="credential-host-label">Host</InputLabel>
-                                <Select
-                                    labelId="credential-host-label"
-                                    label="Host"
-                                    value={chosenKind === 'app' ? 'github' : host}
-                                    onChange={(e) => setHost(e.target.value as CredentialHost)}
-                                    disabled={mode.kind === 'edit' || chosenKind === 'app'}
-                                >
-                                    <MenuItem value="github">
-                                        <Box
-                                            sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
-                                        >
-                                            <GitHubIcon sx={{ fontSize: 16 }} />
-                                            GitHub
-                                        </Box>
-                                    </MenuItem>
-                                    <MenuItem value="gitlab">{GIT_PROVIDER_LABELS.gitlab}</MenuItem>
-                                    <MenuItem value="bitbucket">
-                                        {GIT_PROVIDER_LABELS.bitbucket}
-                                    </MenuItem>
-                                    {/* Hidden, not greyed, until an admin sets the host. */}
-                                    {(settings?.bitbucket_dc_host || host === 'bitbucket_dc') && (
-                                        <MenuItem value="bitbucket_dc">
-                                            {GIT_PROVIDER_LABELS.bitbucket_dc}
-                                        </MenuItem>
-                                    )}
-                                    <MenuItem value="generic">
-                                        {GIT_PROVIDER_LABELS.generic}
-                                    </MenuItem>
-                                </Select>
-                            </FormControl>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                required
-                                label="Label"
-                                value={label}
-                                onChange={(e) => setLabel(e.target.value)}
-                                placeholder="acme-bot"
-                                helperText="Your choice — used in the project picker."
-                            />
-                        </Box>
-
-                        {chosenKind === 'pat' && host === 'generic' && mode.kind === 'add' && (
-                            <TextField
-                                fullWidth
-                                size="small"
+                    {chosenKind === 'pat' && host === 'generic' && mode.kind === 'add' && (
+                        <Box sx={{ mb: 1.5 }}>
+                            <SspartTextField
                                 required
                                 label="Username"
                                 value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                                helperText="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
-                                sx={{ mb: 3 }}
-                            />
-                        )}
+                                hint="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
+                                onChange={setUsername} />
+                        </Box>
+                    )}
 
-                        {chosenKind === 'pat' && (
-                            <TextField
-                                fullWidth
-                                size="small"
+                    {chosenKind === 'pat' && (
+                        <Box sx={{ mb: 1.5 }}>
+                            <SspartTextField
                                 required={mode.kind !== 'edit'}
                                 label={TOKEN_LABEL[host] ?? 'Token'}
                                 type={showToken ? 'text' : 'password'}
                                 value={revealedToken ?? token}
-                                onChange={(e) => {
-                                    setToken(e.target.value);
-                                    setRevealedToken(null);
-                                }}
                                 placeholder={
                                     mode.kind === 'edit'
                                         ? '••••••••••••••••'
                                         : TOKEN_COPY[host].placeholder
                                 }
-                                helperText={
-                                    mode.kind === 'edit'
-                                        ? 'Leave blank to keep existing token.'
-                                        : host === 'bitbucket_dc' && settings?.bitbucket_dc_host
-                                          ? `An HTTP access token from ${settings.bitbucket_dc_host} (personal, project or repository) with Repository write permission.`
-                                          : TOKEN_COPY[host].helper
-                                }
-                                sx={{ mb: 3 }}
-                                slotProps={{
-                                    input: {
-                                        // Read-only while showing a freshly-revealed
-                                        // stored token, so a stray keystroke can't
-                                        // turn a reveal into a silent rotation.
-                                        readOnly: revealedToken !== null,
-                                        endAdornment: (
-                                            <InputAdornment position="end">
-                                                <IconButton
-                                                    size="small"
-                                                    disabled={revealToken.isPending}
-                                                    aria-label={
-                                                        showToken ? 'Hide token' : 'Reveal token'
-                                                    }
-                                                    onClick={() => {
-                                                        void handleToggleReveal();
-                                                    }}
-                                                >
-                                                    {showToken ? (
-                                                        <VisibilityOffOutlined
-                                                            sx={{ fontSize: 16 }}
-                                                        />
-                                                    ) : (
-                                                        <VisibilityOutlined sx={{ fontSize: 16 }} />
-                                                    )}
-                                                </IconButton>
-                                            </InputAdornment>
-                                        ),
-                                    },
+                                hint={mode.kind === 'edit'
+                                    ? 'Leave blank to keep existing token.'
+                                    : host === 'bitbucket_dc' && settings?.bitbucket_dc_host
+                                      ? `An HTTP access token from ${settings.bitbucket_dc_host} (personal, project or repository) with Repository write permission.`
+                                      : TOKEN_COPY[host].helper}
+                                onChange={(v) => {
+                                    setToken(v);
+                                    setRevealedToken(null);
                                 }}
-                            />
-                        )}
-
-                        {chosenKind === 'app' && (
-                            <>
-                                <Box sx={{ mb: 3 }}>
-                                    <Typography
-                                        variant="caption"
-                                        sx={{
-                                            display: 'block',
-                                            color: ATLAS_PALETTE.slate60,
-                                            mb: 1,
-                                        }}
-                                    >
-                                        App files{mode.kind === 'edit' ? '' : ' *'}
-                                    </Typography>
-                                    <Stack
-                                        direction="row"
-                                        spacing={2}
-                                        sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-                                    >
-                                        <Button
-                                            component="label"
-                                            variant="outlined"
-                                            size="small"
-                                            sx={{ textTransform: 'none' }}
-                                        >
-                                            {botInfo
-                                                ? 'Choose other files'
-                                                : 'Choose app-config.json + .pem'}
-                                            <input
-                                                hidden
-                                                type="file"
-                                                multiple
-                                                accept=".json,.pem,application/json"
-                                                aria-label="App files"
-                                                onChange={(e) => {
-                                                    const files = Array.from(e.target.files ?? []);
-                                                    e.target.value = '';
-                                                    void readBotInfoFiles(files).then(
-                                                        (picked) => {
-                                                            setBotInfo(picked);
-                                                            setBotInfoError(null);
-                                                        },
-                                                        (err: Error) => {
-                                                            setBotInfo(null);
-                                                            setBotInfoError(err.message);
-                                                        }
-                                                    );
-                                                }}
-                                            />
-                                        </Button>
-                                        {botInfo && (
-                                            <Typography
-                                                sx={{
-                                                    fontSize: 12,
-                                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
-                                                    color: ATLAS_PALETTE.slate,
-                                                }}
-                                            >
-                                                {botInfo.names.join(' · ')}
-                                            </Typography>
-                                        )}
-                                    </Stack>
-                                    {botInfoError && (
-                                        <Typography
-                                            role="alert"
-                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}
-                                        >
-                                            {botInfoError}
-                                        </Typography>
-                                    )}
-                                    <Typography
-                                        sx={{
-                                            fontSize: 12,
-                                            color: ATLAS_PALETTE.slate60,
-                                            mt: 1,
-                                        }}
-                                    >
-                                        Select both files from the bot info folder (app-config.json
-                                        and the App&apos;s .pem private key). Atlas encrypts the
-                                        key; the files on your machine stay put.
-                                        {mode.kind === 'edit' &&
-                                            ' Atlas keeps the current key unless you choose new files.'}
-                                    </Typography>
-                                </Box>
-                                <TextField
-                                    fullWidth
+                                readOnly={revealedToken !== null}
+                                suffix={<SspartIconButton
+                                    icon={showToken ? 'eyeoff' : 'eye'}
+                                    label={
+                                        showToken ? 'Hide token' : 'Reveal token'
+                                    }
                                     size="small"
+                                    disabled={revealToken.isPending}
+                                    onClick={() => {
+                                        void handleToggleReveal();
+                                    }} />} />
+                        </Box>
+                    )}
+
+                    {chosenKind === 'app' && (
+                        <>
+                            <Box sx={{ mb: 1.5 }}>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    sx={{
+                                        display: 'block',
+                                        mb: 0.5
+                                    }}>
+                                    App files{mode.kind === 'edit' ? '' : ' *'}
+                                </SspartText>
+                                <SspartStack
+                                    direction="row"
+                                    spacing={1}
+                                    sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                                >
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='outline'
+                                        component="label"
+                                        size="small"
+                                    >
+                                        {botInfo
+                                            ? 'Choose other files'
+                                            : 'Choose app-config.json + .pem'}
+                                        <input
+                                            hidden
+                                            type="file"
+                                            multiple
+                                            accept=".json,.pem,application/json"
+                                            aria-label="App files"
+                                            onChange={(e) => {
+                                                const files = Array.from(e.target.files ?? []);
+                                                e.target.value = '';
+                                                void readBotInfoFiles(files).then(
+                                                    (picked) => {
+                                                        setBotInfo(picked);
+                                                        setBotInfoError(null);
+                                                    },
+                                                    (err: Error) => {
+                                                        setBotInfo(null);
+                                                        setBotInfoError(err.message);
+                                                    }
+                                                );
+                                            }}
+                                        />
+                                    </SspartButton>
+                                    {botInfo && (
+                                        <SspartText variant='caption' mono as='p'>
+                                            {botInfo.names.join(' · ')}
+                                        </SspartText>
+                                    )}
+                                </SspartStack>
+                                {botInfoError && (
+                                    <SspartText
+                                        variant='caption'
+                                        tone='error'
+                                        as='p'
+                                        sx={{
+                                            mt: 0.5
+                                        }}
+                                        role="alert">
+                                        {botInfoError}
+                                    </SspartText>
+                                )}
+                                <SspartText
+                                    variant='caption'
+                                    tone='secondary'
+                                    as='p'
+                                    sx={{
+                                        mt: 0.5
+                                    }}>
+                                    Select both files from the bot info folder (app-config.json
+                                    and the App&apos;s .pem private key). Atlas encrypts the
+                                    key; the files on your machine stay put.
+                                    {mode.kind === 'edit' &&
+                                        ' Atlas keeps the current key unless you choose new files.'}
+                                </SspartText>
+                            </Box>
+                            <Box sx={{ mb: 1.5 }}>
+                                <SspartTextField
                                     required
                                     label="Installation owner"
                                     value={installOwner}
-                                    onChange={(e) => setInstallOwner(e.target.value)}
                                     placeholder="sspartorg"
-                                    helperText="GitHub user or org the App is installed on."
-                                    sx={{ mb: 3 }}
-                                />
-                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 2, mb: 1 }}>
-                                    Human attribution (optional)
-                                </Typography>
-                                <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 2 }}
-                                >
-                                    When set, commits get a Co-Authored-By trailer and PRs are
-                                    assigned to you. Bot stays as the primary author.
-                                </Typography>
-                                <Box
-                                    sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                        gap: { xs: 3, md: 2 },
-                                        mb: 3,
-                                    }}
-                                >
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        label="Your name"
-                                        value={humanName}
-                                        onChange={(e) => setHumanName(e.target.value)}
-                                        placeholder="sspart"
-                                        helperText="Shows on the Co-Authored-By trailer."
-                                    />
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        label="Your email"
-                                        type="email"
-                                        value={humanEmail}
-                                        onChange={(e) => setHumanEmail(e.target.value)}
-                                        placeholder="sspart.org@gmail.com"
-                                        helperText="Trailer email — GitHub matches this to your profile."
-                                    />
-                                </Box>
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                    hint="GitHub user or org the App is installed on."
+                                    onChange={setInstallOwner} />
+                            </Box>
+                            <SspartText sx={{
+                                ...SECTION_LABEL_SX,
+                                mt: 1,
+                                mb: 0.5
+                            }}>
+                                Human attribution (optional)
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mb: 1
+                                }}>
+                                When set, commits get a Co-Authored-By trailer and PRs are
+                                assigned to you. Bot stays as the primary author.
+                            </SspartText>
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                                    gap: { xs: 1.5, md: 1 },
+                                    mb: 1.5,
+                                }}
+                            >
+                                <SspartTextField
+                                    label="Your name"
+                                    value={humanName}
+                                    placeholder="sspart"
+                                    hint="Shows on the Co-Authored-By trailer."
+                                    onChange={setHumanName} />
+                                <SspartTextField
+                                    label="Your email"
+                                    type="email"
+                                    value={humanEmail}
+                                    placeholder="sspart.org@gmail.com"
+                                    hint="Trailer email — GitHub matches this to your profile."
+                                    onChange={setHumanEmail} />
+                            </Box>
+                            <Box sx={{ mb: 1.5 }}>
+                                <SspartTextField
                                     label="Your GitHub login"
                                     value={humanGhLogin}
-                                    onChange={(e) => setHumanGhLogin(e.target.value)}
                                     placeholder="sspartorg"
-                                    helperText="Used for --assignee and Requested-By: @<login> in the PR body."
-                                    sx={{ mb: 3 }}
-                                />
-                            </>
-                        )}
+                                    hint="Used for --assignee and Requested-By: @<login> in the PR body."
+                                    onChange={setHumanGhLogin} />
+                            </Box>
+                        </>
+                    )}
 
-                        {chosenKind === 'pat' && (
-                            <>
-                                <Typography sx={{ ...SECTION_LABEL_SX, mt: 2, mb: 1 }}>
-                                    Commit identity (optional)
-                                </Typography>
-                                <Typography
-                                    sx={{ fontSize: 11, color: ATLAS_PALETTE.slate60, mb: 2 }}
-                                >
-                                    Set both to author commits made under this credential as you.
-                                    Leave blank and commits fall back to this machine&apos;s git
-                                    config.
-                                </Typography>
-                                <Box
-                                    sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                                        gap: { xs: 3, md: 2 },
-                                        mb: 3,
-                                    }}
-                                >
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        label="Your name"
-                                        value={humanName}
-                                        onChange={(e) => setHumanName(e.target.value)}
-                                        placeholder="sspart"
-                                        helperText="Becomes git user.name."
-                                    />
-                                    <TextField
-                                        fullWidth
-                                        size="small"
-                                        label="Your email"
-                                        type="email"
-                                        value={humanEmail}
-                                        onChange={(e) => setHumanEmail(e.target.value)}
-                                        placeholder="sspart.org@gmail.com"
-                                        helperText="Becomes git user.email."
-                                    />
-                                </Box>
-                            </>
-                        )}
+                    {chosenKind === 'pat' && (
+                        <>
+                            <SspartText sx={{
+                                ...SECTION_LABEL_SX,
+                                mt: 1,
+                                mb: 0.5
+                            }}>
+                                Commit identity (optional)
+                            </SspartText>
+                            <SspartText
+                                variant='caption2'
+                                tone='secondary'
+                                as='p'
+                                sx={{
+                                    mb: 1
+                                }}>
+                                Set both to author commits made under this credential as you.
+                                Leave blank and commits fall back to this machine&apos;s git
+                                config.
+                            </SspartText>
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                                    gap: { xs: 1.5, md: 1 },
+                                    mb: 1.5,
+                                }}
+                            >
+                                <SspartTextField
+                                    label="Your name"
+                                    value={humanName}
+                                    placeholder="sspart"
+                                    hint="Becomes git user.name."
+                                    onChange={setHumanName} />
+                                <SspartTextField
+                                    label="Your email"
+                                    type="email"
+                                    value={humanEmail}
+                                    placeholder="sspart.org@gmail.com"
+                                    hint="Becomes git user.email."
+                                    onChange={setHumanEmail} />
+                            </Box>
+                        </>
+                    )}
 
-                        <TextField
-                            fullWidth
-                            size="small"
+                    <Box sx={{ mb: 1.5 }}>
+                        <SspartTextField
                             label="Repo scope"
                             value={scope}
-                            onChange={(e) => setScope(e.target.value)}
                             placeholder="acme/*, mantra-*"
-                            helperText="Comma-separated — used for the project picker."
-                            sx={{ mb: 3 }}
-                        />
+                            hint="Comma-separated — used for the project picker."
+                            onChange={setScope} />
+                    </Box>
 
-                        <Alert
-                            icon={<InfoOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
-                            sx={{
-                                bgcolor: ATLAS_PALETTE.cloud,
-                                color: ATLAS_PALETTE.slate,
-                                fontSize: 12,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
-                            {chosenKind === 'app' ? (
-                                <>
-                                    Atlas reads <strong>app-config.json</strong> and the{' '}
-                                    <Box
-                                        component="code"
-                                        sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
-                                            borderRadius: '4px',
-                                            fontFamily: '"JetBrains Mono", monospace',
-                                            fontSize: 11,
-                                        }}
-                                    >
-                                        *.pem
-                                    </Box>{' '}
-                                    from that folder, encrypts the private key, and mints
-                                    short-lived installation tokens on demand. Commits pushed with
-                                    this credential are authored by the App&apos;s bot identity.
-                                </>
-                            ) : (
-                                <>
-                                    Atlas stores the token encrypted; GitHub checks it the first
-                                    time Atlas clones or pushes with it. Required scopes:{' '}
-                                    <Box
-                                        component="code"
-                                        sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
-                                            borderRadius: '4px',
-                                            fontFamily: '"JetBrains Mono", monospace',
-                                            fontSize: 11,
-                                        }}
-                                    >
-                                        repo
-                                    </Box>{' '}
-                                    <Box
-                                        component="code"
-                                        sx={{
-                                            bgcolor: ATLAS_PALETTE.white,
-                                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                            px: 0.75,
-                                            py: 0.25,
-                                            borderRadius: '4px',
-                                            fontFamily: '"JetBrains Mono", monospace',
-                                            fontSize: 11,
-                                        }}
-                                    >
-                                        read:org
-                                    </Box>
-                                    .
-                                </>
-                            )}
-                        </Alert>
-
-                        {error != null && error !== '' && (
-                            <Box sx={{ mt: 3 }}>
-                                <ApiErrorAlert
-                                    error={error}
-                                    contextLabel="Couldn't save credential"
-                                />
-                            </Box>
-                        )}
-
-                        <Box
-                            sx={{
-                                mt: 4,
-                                display: 'flex',
-                                flexDirection: { xs: 'column', sm: 'row' },
-                                alignItems: { xs: 'stretch', sm: 'center' },
-                                justifyContent: 'space-between',
-                                gap: 2,
-                            }}
-                        >
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    color: ATLAS_PALETTE.slate60,
-                                    fontSize: 11,
-                                }}
-                            >
-                                <LockOutlined sx={{ fontSize: 14 }} />
-                                Encrypted before upload
-                            </Box>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    gap: 2,
-                                    justifyContent: { xs: 'flex-end', sm: 'flex-start' },
-                                }}
-                            >
-                                {mode.kind === 'edit' && (
-                                    // Add has Back (to the kind step); edit had no way
-                                    // out but Save or a backdrop tap.
-                                    <Button
-                                        onClick={handleClose}
-                                        sx={{
-                                            textTransform: 'none',
-                                            color: ATLAS_PALETTE.slate60,
-                                        }}
-                                        disabled={isPending}
-                                    >
-                                        Cancel
-                                    </Button>
-                                )}
-                                {mode.kind === 'add' && (
-                                    <Button
-                                        onClick={() => setView('kind')}
-                                        sx={{
-                                            textTransform: 'none',
-                                            color: ATLAS_PALETTE.slate60,
-                                        }}
-                                        disabled={isPending}
-                                    >
-                                        <ArrowBack sx={{ fontSize: 16, mr: 1 }} />
-                                        Back
-                                    </Button>
-                                )}
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    onClick={handleSave}
-                                    disabled={isPending}
-                                    endIcon={
-                                        isPending ? (
-                                            <CircularProgress size={14} color="inherit" />
-                                        ) : (
-                                            <CheckCircleOutline />
-                                        )
-                                    }
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
-                                    {mode.kind === 'edit'
-                                        ? 'Save changes'
-                                        : chosenKind === 'app'
-                                          ? 'Verify & save'
-                                          : 'Save credential'}
-                                </Button>
-                            </Box>
-                        </Box>
-                    </>
-                )}
-
-                {view === 'saved' && savedCred && (
-                    <>
-                        <Alert
-                            icon={<CheckCircleOutline sx={{ color: ATLAS_PALETTE.green }} />}
-                            sx={{
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: ATLAS_PALETTE.slate,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
-                            <strong>Encrypted at rest.</strong> Available in the New Project picker
-                            as {GIT_PROVIDER_LABELS[savedCred.host]} · {savedCred.label}.
-                        </Alert>
-
-                        <Box
-                            sx={{
-                                mt: 4,
-                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                                borderRadius: '10px',
-                                overflow: 'hidden',
-                            }}
-                        >
-                            {(savedCred.kind === 'github_app'
-                                ? ([
-                                      ['Label', savedCred.label],
-                                      ['Host', githubHost],
-                                      ['Kind', 'GitHub App'],
-                                      ['App id', String(savedCred.app_id ?? '—')],
-                                      [
-                                          'Installation owner',
-                                          savedCred.app_installation_owner ?? '—',
-                                      ],
-                                      [
-                                          'Token expires',
-                                          savedCred.expires_at
-                                              ? new Date(savedCred.expires_at).toLocaleString()
-                                              : 'not minted yet',
-                                      ],
-                                  ] as const)
-                                : ([
-                                      ['Label', savedCred.label],
-                                      ['Host', hostName(savedCred.host)],
-                                      ['Kind', 'Personal Access Token'],
-                                      ['Scope', savedCred.scope || 'repo'],
-                                      ['Fingerprint', savedCred.token_fingerprint ?? '—'],
-                                  ] as const)
-                            ).map(([k, v], i, arr) => (
+                    <SspartAlert icon='info'>
+                        {chosenKind === 'app' ? (
+                            <>
+                                Atlas reads <strong>app-config.json</strong> and the{' '}
                                 <Box
-                                    key={k}
+                                    component="code"
                                     sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '160px 1fr',
-                                        px: 3,
-                                        py: 2,
-                                        borderBottom:
-                                            i < arr.length - 1
-                                                ? `1px solid ${ATLAS_PALETTE.slate06}`
-                                                : 'none',
-                                        bgcolor:
-                                            i % 2 === 0
-                                                ? ATLAS_PALETTE.white
-                                                : ATLAS_PALETTE.slate08,
+                                        bgcolor: COLOR.bg.elevated,
+                                        border: `1px solid ${COLOR.border.base}`,
+                                        px: 0.375,
+                                        py: 0.125,
+                                        borderRadius: '4px',
+                                        fontFamily: '"JetBrains Mono", monospace',
+                                        fontSize: 11,
                                     }}
                                 >
-                                    <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
-                                        {k}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily:
-                                                k === 'Fingerprint'
-                                                    ? '"JetBrains Mono", monospace'
-                                                    : 'inherit',
-                                            fontSize: 12,
-                                            color: ATLAS_PALETTE.slate,
-                                        }}
-                                    >
-                                        {v}
-                                    </Typography>
-                                </Box>
-                            ))}
-                        </Box>
-
-                        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                            {mode.kind === 'add' && (
-                                <Button
-                                    onClick={resetForAddAnother}
-                                    sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
+                                    *.pem
+                                </Box>{' '}
+                                from that folder, encrypts the private key, and mints
+                                short-lived installation tokens on demand. Commits pushed with
+                                this credential are authored by the App&apos;s bot identity.
+                            </>
+                        ) : (
+                            <>
+                                Atlas stores the token encrypted; GitHub checks it the first
+                                time Atlas clones or pushes with it. Required scopes:{' '}
+                                <Box
+                                    component="code"
+                                    sx={{
+                                        bgcolor: COLOR.bg.elevated,
+                                        border: `1px solid ${COLOR.border.base}`,
+                                        px: 0.375,
+                                        py: 0.125,
+                                        borderRadius: '4px',
+                                        fontFamily: '"JetBrains Mono", monospace',
+                                        fontSize: 11,
+                                    }}
                                 >
-                                    Add another
-                                </Button>
-                            )}
-                            <Button
-                                variant="contained"
-                                color="success"
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
-                                Done
-                            </Button>
+                                    repo
+                                </Box>{' '}
+                                <Box
+                                    component="code"
+                                    sx={{
+                                        bgcolor: COLOR.bg.elevated,
+                                        border: `1px solid ${COLOR.border.base}`,
+                                        px: 0.375,
+                                        py: 0.125,
+                                        borderRadius: '4px',
+                                        fontFamily: '"JetBrains Mono", monospace',
+                                        fontSize: 11,
+                                    }}
+                                >
+                                    read:org
+                                </Box>
+                                .
+                            </>
+                        )}
+                    </SspartAlert>
+
+                    {error != null && error !== '' && (
+                        <Box sx={{ mt: 1.5 }}>
+                            <ApiErrorAlert
+                                error={error}
+                                contextLabel="Couldn't save credential"
+                            />
                         </Box>
-                    </>
-                )}
-            </Box>
-        </Dialog>
+                    )}
+
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'flex',
+                            flexDirection: { xs: 'column', sm: 'row' },
+                            alignItems: { xs: 'stretch', sm: 'center' },
+                            justifyContent: 'space-between',
+                            gap: 1,
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                color: COLOR.text.secondary,
+                                fontSize: 11,
+                            }}
+                        >
+                            <SspartIcon name='lock' size={14} />
+                            Encrypted before upload
+                        </Box>
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                gap: 1,
+                                justifyContent: { xs: 'flex-end', sm: 'flex-start' },
+                            }}
+                        >
+                            {mode.kind === 'edit' && (
+                                // Add has Back (to the kind step); edit had no way
+                                // out but Save or a backdrop tap.
+                                <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={isPending}>
+                                    Cancel
+                                </SspartButton>
+                            )}
+                            {mode.kind === 'add' && (
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
+                                    onClick={() => setView('kind')}
+                                    disabled={isPending}>
+                                    <SspartIcon
+                                        name='arrow-left'
+                                        size={16}
+                                        style={{
+                                            marginRight: 4
+                                        }} />
+                                    Back
+                                </SspartButton>
+                            )}
+                            <SspartButton
+                                onClick={handleSave}
+                                disabled={isPending}
+                                loading={isPending}
+                                endIcon={'check-circle'}>
+                                {mode.kind === 'edit'
+                                    ? 'Save changes'
+                                    : chosenKind === 'app'
+                                      ? 'Verify & save'
+                                      : 'Save credential'}
+                            </SspartButton>
+                        </Box>
+                    </Box>
+                </>
+            )}
+
+            {view === 'saved' && savedCred && (
+                <>
+                    <SspartAlert tone='success' icon='check-circle'>
+                        <strong>Encrypted at rest.</strong>{' '}Available in the New Project picker as{' '}{GIT_PROVIDER_LABELS[savedCred.host]}{' '}·{' '}{savedCred.label}.
+                                                </SspartAlert>
+
+                    <Box
+                        sx={{
+                            mt: 2,
+                            border: `1px solid ${COLOR.border.base}`,
+                            borderRadius: '10px',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        {(savedCred.kind === 'github_app'
+                            ? ([
+                                  ['Label', savedCred.label],
+                                  ['Host', githubHost],
+                                  ['Kind', 'GitHub App'],
+                                  ['App id', String(savedCred.app_id ?? '—')],
+                                  [
+                                      'Installation owner',
+                                      savedCred.app_installation_owner ?? '—',
+                                  ],
+                                  [
+                                      'Token expires',
+                                      savedCred.expires_at
+                                          ? new Date(savedCred.expires_at).toLocaleString()
+                                          : 'not minted yet',
+                                  ],
+                              ] as const)
+                            : ([
+                                  ['Label', savedCred.label],
+                                  ['Host', hostName(savedCred.host)],
+                                  ['Kind', 'Personal Access Token'],
+                                  ['Scope', savedCred.scope || 'repo'],
+                                  ['Fingerprint', savedCred.token_fingerprint ?? '—'],
+                              ] as const)
+                        ).map(([k, v], i, arr) => (
+                            <Box
+                                key={k}
+                                sx={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '160px 1fr',
+                                    px: 1.5,
+                                    py: 1,
+                                    borderBottom:
+                                        i < arr.length - 1
+                                            ? `1px solid ${COLOR.border.base}`
+                                            : 'none',
+                                    bgcolor:
+                                        i % 2 === 0
+                                            ? COLOR.bg.elevated
+                                            : COLOR.neutral.bg,
+                                }}
+                            >
+                                <SspartText variant='caption' tone='secondary' as='p'>
+                                    {k}
+                                </SspartText>
+                                <SspartText variant='caption' mono={!!(k === 'Fingerprint')} as='p'>
+                                    {v}
+                                </SspartText>
+                            </Box>
+                        ))}
+                    </Box>
+
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        {mode.kind === 'add' && (
+                            <SspartButton tone='neutral' variant='ghost' onClick={resetForAddAnother}>
+                                Add another
+                            </SspartButton>
+                        )}
+                        <SspartButton onClick={handleClose}>
+                            Done
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+        </SspartDialog>
     );
 }

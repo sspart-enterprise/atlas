@@ -8,8 +8,9 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent, makeUser } from '../../test-utils/factories.js';
 import { makeRunDetail, makeRunStep, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { WorkflowRunDetail } from './WorkflowRunDetail.js';
+import { hasIcon } from '../../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -37,7 +38,7 @@ function mount(run: IWorkflowRunDetail, gates: unknown[] = [], tasks: Array<{ id
     );
     return renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <Routes>
                 <Route path="/workflows/:id/runs/:runId" element={<WorkflowRunDetail />} />
                 <Route path="/agents/:id/runs/:runId" element={<div>agent run page</div>} />
@@ -271,11 +272,11 @@ describe('WorkflowRunDetail', () => {
 
     describe('for-each panel and variables', () => {
         const kid = (o: Partial<IWorkflowRunDetail> & { repo_id: string }) =>
-            ({
+            (({
                 ...makeRunDetail({ id: `k-${o.repo_id}`, workflow_id: 'wf-kid' }),
                 parent_workflow_run_id: 'wfr-1',
-                ...o,
-            }) as IWorkflowRunDetail;
+                ...o
+            }) as IWorkflowRunDetail);
         const withForeach = (extra: Partial<IWorkflowRunDetail> = {}) =>
             makeRunDetail({
                 current_node_id: 'fe',
@@ -423,9 +424,9 @@ describe('WorkflowRunDetail', () => {
             ).toBeInTheDocument();
             expect(screen.getByTestId('foreach-row-r1')).toHaveTextContent('cancelled');
             expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('not started');
-            await user.click(screen.getByRole('tab', { name: 'Cancelled · 1' }));
+            await user.click(screen.getByRole('tab', { name: 'Cancelled 1' }));
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
-            await user.click(screen.getByRole('tab', { name: 'Not started · 2' }));
+            await user.click(screen.getByRole('tab', { name: 'Not started 2' }));
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(2);
         });
 
@@ -437,7 +438,7 @@ describe('WorkflowRunDetail', () => {
                 )
             ).toBeInTheDocument();
             expect(screen.queryByRole('tab', { name: /^Cancelled/ })).not.toBeInTheDocument();
-            expect(screen.getByRole('tab', { name: 'Pending · 1' })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: 'Pending 1' })).toBeInTheDocument();
         });
 
         it('filters by tab', async () => {
@@ -804,7 +805,7 @@ describe('WorkflowRunDetail', () => {
                 </Routes>,
                 { initialEntries: ['/workflows/wf-1/runs/missing'] }
             );
-            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
             expect(await screen.findByText('Workflow run not found.')).toBeInTheDocument();
         });
 
@@ -974,7 +975,7 @@ describe('WorkflowRunDetail', () => {
         const build = await screen.findByTestId('wf-node-build');
         expect(build).toHaveAttribute('data-run-state', 'cancelled');
         expect(build).toHaveTextContent('0 of 1 sub-tasks done');
-        expect(build).toHaveTextContent('block');
+        expect(hasIcon(build, 'block')).toBe(true);
         expect(screen.getByTestId('wf-node-chk')).toHaveTextContent('Repo test command');
         expect(screen.getByTestId('wf-node-blank')).toHaveTextContent('Choose an agent');
         expect(screen.getByTestId('wf-node-subs')).toHaveTextContent('Sub-tasks');

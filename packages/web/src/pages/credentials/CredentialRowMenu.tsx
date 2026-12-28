@@ -1,6 +1,5 @@
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartRowMenu } from '@sspart/ui/overlays';
+
 
 interface Props {
     onEdit: () => void;
@@ -9,16 +8,16 @@ interface Props {
 
 export function CredentialRowMenu({ onEdit, onDelete }: Props) {
     return (
-        <RowActionMenu
-            ariaLabel="Credential actions"
+        <SspartRowMenu
+            label="Credential actions"
             items={[
-                { label: 'Edit', icon: <EditOutlined fontSize="small" />, onClick: onEdit },
+                { label: 'Edit', icon: 'edit', onClick: onEdit },
                 {
                     label: 'Delete credential…',
-                    icon: <DeleteOutlineRounded fontSize="small" />,
+                    icon: 'trash',
                     onClick: onDelete,
-                    danger: true,
-                    dividerAbove: true,
+                    tone: 'error',
+                    divider: true,
                 },
             ]}
         />

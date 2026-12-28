@@ -1,21 +1,10 @@
 import { Suspense, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useToast } from '../hooks/useToast.js';
 import { api } from '../api/api.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
 import { CredentialsEmptyState } from './credentials/CredentialsEmptyState.js';
 import { CredentialsTable, daysUntilExpiry } from './credentials/CredentialsTable.js';
 import { type CredentialModalMode } from './credentials/CredentialModal.js';
@@ -27,6 +16,14 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
+
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartText } from '@sspart/ui/layout';
 
 export function Credentials() {
     useSetPageTitle('Service credentials');
@@ -75,7 +72,7 @@ export function Credentials() {
                     justifyContent: 'center',
                 }}
             >
-                <CircularProgress size={32} sx={{ color: ATLAS_PALETTE.brandBlue }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -93,7 +90,7 @@ export function Credentials() {
     }
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="password"
                 title="Service credentials"
@@ -108,15 +105,9 @@ export function Credentials() {
                     ) : undefined
                 }
                 actions={
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<AddRounded />}
-                        onClick={openAdd}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                    <SspartButton icon='plus' onClick={openAdd}>
                         Add credential
-                    </Button>
+                    </SspartButton>
                 }
             />
 
@@ -124,21 +115,14 @@ export function Credentials() {
                 <CredentialsEmptyState onAdd={openAdd} />
             ) : (
                 <>
-                    <Alert
-                        icon={<LockOutlined sx={{ color: ATLAS_PALETTE.brandBlue }} />}
+                    <Box
                         sx={{
-                            mb: 4,
-                            bgcolor: ATLAS_PALETTE.cloud,
-                            color: ATLAS_PALETTE.slate,
-                            border: `1px solid rgba(0,122,201,.12)`,
-                            alignItems: 'center',
-                            '& .MuiAlert-icon': { alignSelf: 'center', py: 0 },
-                            '& .MuiAlert-message': { fontSize: 13 },
-                        }}
-                    >
-                        Credentials are encrypted with AES-256-GCM at rest and decrypted in-memory
-                        only for the duration of a clone.
-                    </Alert>
+                            mb: 2
+                        }}>
+                        <SspartAlert icon='lock'>Credentials are encrypted with AES-256-GCM at rest and decrypted in-memory
+                                                    only for the duration of a clone.
+                                                </SspartAlert>
+                    </Box>
                     <CredentialsTable
                         rows={rows}
                         onEdit={openEdit}
@@ -157,39 +141,27 @@ export function Credentials() {
                 </Suspense>
             )}
 
-            <Dialog
+            <SspartDialog
                 open={Boolean(deleteId)}
                 onClose={() => setDeleteId(null)}
-                maxWidth="xs"
-                fullWidth
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete credential?</DialogTitle>
-                <DialogContent>
-                    <Typography
-                        sx={{ fontSize: 13, color: ATLAS_PALETTE.slate70, lineHeight: 1.6 }}
-                    >
-                        This will not affect projects already cloned — but new clones using this
-                        credential will fail until you replace it.
-                    </Typography>
-                </DialogContent>
-                <DialogActions sx={{ p: 4 }}>
-                    <Button
-                        onClick={() => setDeleteId(null)}
-                        sx={{ textTransform: 'none', color: ATLAS_PALETTE.slate60 }}
-                    >
+                title='Delete credential?'
+                size="xs"
+                actions={<>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setDeleteId(null)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="error"
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         onClick={() => deleteId && deleteMut.mutate(deleteId)}
-                        disabled={deleteMut.isPending}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={deleteMut.isPending}>
                         Delete
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                    </SspartButton>
+                </>}>
+                <SspartText variant='body3' tone='secondary'>
+                    This will not affect projects already cloned — but new clones using this
+                    credential will fail until you replace it.
+                </SspartText>
+            </SspartDialog>
 
             {/* Mobile: the add action is a FAB, like every other add page. */}
             <PageFab onClick={openAdd} label="Add credential" />

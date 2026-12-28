@@ -1,13 +1,5 @@
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Tooltip from '@mui/material/Tooltip';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useNavigate } from 'react-router-dom';
 import type {
     ExternalCiState,
@@ -27,12 +19,20 @@ import { useToast } from '../hooks/useToast.js';
 import { WorkItemTable, type WorkItemTableRow } from './WorkItemTable.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
-
+import { COLOR } from '../theme/colors.js';
+import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
 import type { AgentSummary } from '../api/types.js';
+
 import { safeHref } from '../utils/safeHref.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // Opens only from Add PR link: kept out of the detail pages' first-visit bundle.
 const AddPrLinkDialog = lazyNamed(() => import('./AddPrLinkDialog.js'), 'AddPrLinkDialog');
@@ -69,18 +69,18 @@ interface Props {
     ownerAccent?: string | undefined;
 }
 
-const PR_STATE_CHIP: Record<ExternalPrState, { label: string; bg: string; fg: string }> = {
-    open: { label: 'Open', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    merged: { label: 'Merged', bg: ATLAS_PALETTE.accentSoft, fg: ATLAS_PALETTE.accentFg },
-    closed: { label: 'Closed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+const PR_STATE_CHIP: Record<ExternalPrState, { label: string; tone: 'success' | 'brand' | 'warning' | 'error' }> = {
+    open: { label: 'Open', tone: 'success' },
+    merged: { label: 'Merged', tone: 'brand' },
+    closed: { label: 'Closed', tone: 'error' },
 };
 
 // CI on the PR's head commit (migration 023). No chip at all when the API saw
 // no CI — a repo without checks must not read as green.
-const CI_CHIP: Record<ExternalCiState, { label: string; bg: string; fg: string }> = {
-    success: { label: 'CI passed', bg: ATLAS_PALETTE.successSoft, fg: ATLAS_PALETTE.successFg },
-    pending: { label: 'CI running', bg: ATLAS_PALETTE.warnSoft, fg: ATLAS_PALETTE.warnFg },
-    failure: { label: 'CI failed', bg: ATLAS_PALETTE.dangerSoft, fg: ATLAS_PALETTE.dangerFg },
+const CI_CHIP: Record<ExternalCiState, { label: string; tone: 'success' | 'brand' | 'warning' | 'error' }> = {
+    success: { label: 'CI passed', tone: 'success' },
+    pending: { label: 'CI running', tone: 'warning' },
+    failure: { label: 'CI failed', tone: 'error' },
 };
 
 function ciTooltip(l: IItemExternalLink): string {
@@ -150,7 +150,7 @@ export function RelatedItemsCard({
     const currentUser = useCurrentUser();
 
     const ownerName = pageOwnerName ?? currentUser?.display_name ?? '';
-    const ownerAccent = pageOwnerAccent ?? currentUser?.accent_color ?? ATLAS_PALETTE.slate;
+    const ownerAccent = pageOwnerAccent ?? currentUser?.accent_color ?? COLOR.text.primary;
 
     const agentsById = useMemo(() => new Map(agents.map((w) => [w.id, w] as const)), [agents]);
 
@@ -242,73 +242,48 @@ export function RelatedItemsCard({
                 }
             };
             return (
-                <IconButton
+                <SspartIconButton
+                    icon='unlink'
+                    label={`Unlink ${row.shortId}`}
+                    tone='error'
                     size="small"
-                    aria-label={`Unlink ${row.shortId}`}
-                    onClick={() => void handleUnlink()}
-                    sx={{
-                        color: ATLAS_PALETTE.slate40,
-                        '&:hover': { color: ATLAS_PALETTE.error },
-                    }}
-                >
-                    <LinkOffRounded sx={{ fontSize: 16 }} />
-                </IconButton>
+                    onClick={() => void handleUnlink()} />
             );
         };
     }
 
     const addDependencyButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            tone='warning'
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('depends_on')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: ATLAS_PALETTE.orange,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
-            }}
+            icon='plus'
         >
             Add dependency
-        </Button>
+        </SspartButton>
     );
 
     const addRelatedButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('relates_to')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: ATLAS_PALETTE.brandBlue,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
-            }}
-        >
+            icon='plus'>
             Link an item
-        </Button>
+        </SspartButton>
     );
 
     const addTestLinkButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            tone='neutral'
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('tested_by')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: ATLAS_PALETTE.slate,
-                '&:hover': { background: ATLAS_PALETTE.cloud },
-            }}
+            icon='plus'
         >
             Add test link
-        </Button>
+        </SspartButton>
     );
 
     // Tested-by section rendering rules:
@@ -320,38 +295,30 @@ export function RelatedItemsCard({
     let testedBySection: ReactNode = null;
     if (allowAddTestLink && onOpenPicker && testedByRows.length === 0) {
         testedBySection = (
-            <Box sx={{ pt: 1 }}>
+            <Box sx={{ pt: 0.5 }}>
                 <Box
                     sx={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 1.5,
-                        pb: 0.5,
+                        gap: 0.75,
+                        pb: 0.25,
                     }}
                 >
-                    <Typography
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                        }}
-                    >
+                    <SspartText variant='caption' tone='secondary' weight={600} as='p'>
                         Tested by
-                    </Typography>
+                    </SspartText>
                     {addTestLinkButton}
                 </Box>
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     No test links yet.
-                </Typography>
+                </SspartText>
             </Box>
         );
     } else if (testedByRows.length > 0) {
@@ -393,75 +360,57 @@ export function RelatedItemsCard({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: 1.5,
-                    pb: 0.5,
+                    gap: 0.75,
+                    pb: 0.25,
                 }}
             >
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: ATLAS_PALETTE.slate60,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' weight={600} as='p'>
                     Pull Requests
-                </Typography>
+                </SspartText>
                 {onOpenPicker && (
-                    <Button
-                        variant="text"
+                    <SspartButton
+                        variant='ghost'
                         size="small"
                         onClick={() => setAddPrOpen(true)}
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                        sx={{
-                            height: 26,
-                            textTransform: 'none',
-                            fontSize: 12,
-                            color: ATLAS_PALETTE.brandBlue,
-                            '&:hover': { background: ATLAS_PALETTE.cloud },
-                        }}
-                    >
+                        icon='plus'>
                         Add PR link
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
             {extLinks.length === 0 ? (
-                <Typography
+                <SspartText
+                    variant='caption'
+                    tone='secondary'
+                    as='p'
                     sx={{
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate40,
-                        fontStyle: 'italic',
-                    }}
-                >
+                        fontStyle: 'italic'
+                    }}>
                     No pull requests linked yet.
-                </Typography>
+                </SspartText>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                     {extLinks.map((l) => (
                         <Box
                             key={l.id}
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                py: 0.5,
-                                px: 1,
+                                gap: 0.5,
+                                py: 0.25,
+                                px: 0.5,
                                 borderRadius: 1,
-                                '&:hover': { background: ATLAS_PALETTE.cloud },
+                                '&:hover': { background: COLOR.neutral.bg },
                             }}
                         >
-                            <Typography
-                                component="span"
+                            <SspartText
+                                variant='caption'
+                                tone='secondary'
+                                weight={600}
                                 sx={{
-                                    fontSize: 12,
-                                    fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
-                                    minWidth: 48,
-                                }}
-                            >
+                                    minWidth: 48
+                                }}>
                                 {l.external_ref ? `#${l.external_ref}` : 'PR'}
-                            </Typography>
+                            </SspartText>
                             <Box
                                 component="a"
                                 href={safeHref(l.url)}
@@ -472,9 +421,9 @@ export function RelatedItemsCard({
                                     minWidth: 0,
                                     display: 'flex',
                                     alignItems: 'center',
-                                    gap: 0.5,
+                                    gap: 0.25,
                                     fontSize: 13,
-                                    color: ATLAS_PALETTE.brandBlue,
+                                    color: COLOR.brand.fg,
                                     textDecoration: 'none',
                                     '&:hover': { textDecoration: 'underline' },
                                     overflow: 'hidden',
@@ -492,48 +441,25 @@ export function RelatedItemsCard({
                                 >
                                     {l.title ?? l.url}
                                 </Box>
-                                <OpenInNewRounded sx={{ fontSize: 14, flexShrink: 0 }} />
+                                <SspartIcon name='external' size={14} />
                             </Box>
                             {l.pr_state && (
-                                <Chip
-                                    size="small"
-                                    label={PR_STATE_CHIP[l.pr_state].label}
-                                    sx={{
-                                        height: 20,
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        bgcolor: PR_STATE_CHIP[l.pr_state].bg,
-                                        color: PR_STATE_CHIP[l.pr_state].fg,
-                                    }}
-                                />
+                                <SspartBadge tone={PR_STATE_CHIP[l.pr_state].tone}>{PR_STATE_CHIP[l.pr_state].label}</SspartBadge>
                             )}
                             {l.ci_state && (
-                                <Tooltip title={ciTooltip(l)}>
-                                    <Chip
-                                        size="small"
-                                        label={CI_CHIP[l.ci_state].label}
-                                        sx={{
-                                            height: 20,
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            bgcolor: CI_CHIP[l.ci_state].bg,
-                                            color: CI_CHIP[l.ci_state].fg,
-                                        }}
-                                    />
-                                </Tooltip>
+                                <SspartTooltip title={ciTooltip(l)}>
+                                    <Box component="span" sx={{ display: 'inline-flex' }}>
+                                        <SspartBadge tone={CI_CHIP[l.ci_state].tone}>{CI_CHIP[l.ci_state].label}</SspartBadge>
+                                    </Box>
+                                </SspartTooltip>
                             )}
                             {onOpenPicker && (
-                                <IconButton
+                                <SspartIconButton
+                                    icon='unlink'
+                                    label="Remove PR link"
+                                    tone='error'
                                     size="small"
-                                    aria-label="Remove PR link"
-                                    onClick={() => setUnlinkingPr(l)}
-                                    sx={{
-                                        color: ATLAS_PALETTE.slate40,
-                                        '&:hover': { color: ATLAS_PALETTE.error },
-                                    }}
-                                >
-                                    <LinkOffRounded sx={{ fontSize: 16 }} />
-                                </IconButton>
+                                    onClick={() => setUnlinkingPr(l)} />
                             )}
                         </Box>
                     ))}
@@ -545,19 +471,17 @@ export function RelatedItemsCard({
     return (
         <>
             {trackerSections.map(({ label, links: trackerLinks }) => (
-                <Box key={label} sx={{ mb: 3 }}>
-                    <Typography
+                <Box key={label} sx={{ mb: 1.5 }}>
+                    <SspartText
+                        variant='caption'
+                        tone='secondary'
+                        weight={600}
+                        as='p'
                         sx={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: ATLAS_PALETTE.slate60,
-                            letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                            pb: 0.5,
-                        }}
-                    >
+                            pb: 0.25
+                        }}>
                         {label}
-                    </Typography>
+                    </SspartText>
                     {trackerLinks.map((l) => (
                         <Box
                             key={l.id}
@@ -568,15 +492,15 @@ export function RelatedItemsCard({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: 1,
-                                py: 0.5,
-                                px: 1,
+                                gap: 0.5,
+                                py: 0.25,
+                                px: 0.5,
                                 borderRadius: 1,
                                 fontSize: 13,
-                                color: ATLAS_PALETTE.brandBlue,
+                                color: COLOR.brand.fg,
                                 textDecoration: 'none',
                                 '&:hover': {
-                                    background: ATLAS_PALETTE.cloud,
+                                    background: COLOR.neutral.bg,
                                     textDecoration: 'underline',
                                 },
                             }}
@@ -584,10 +508,10 @@ export function RelatedItemsCard({
                             <Box
                                 component="span"
                                 sx={{
-                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                    fontFamily: font.mono,
                                     fontSize: 12,
                                     fontWeight: 600,
-                                    color: ATLAS_PALETTE.slate60,
+                                    color: COLOR.text.secondary,
                                 }}
                             >
                                 {l.external_ref}
@@ -604,12 +528,12 @@ export function RelatedItemsCard({
                             >
                                 {l.title ?? l.url}
                             </Box>
-                            <OpenInNewRounded sx={{ fontSize: 14, flexShrink: 0 }} />
+                            <SspartIcon name='external' size={14} />
                         </Box>
                     ))}
                 </Box>
             ))}
-            <Box sx={{ mb: 3 }}>{prSection}</Box>
+            <Box sx={{ mb: 1.5 }}>{prSection}</Box>
 
             <WorkItemTable
                 title="Blocked by"
@@ -626,13 +550,13 @@ export function RelatedItemsCard({
 
             {testedBySection &&
                 (dependsRows.length > 0 ? (
-                    <Box sx={{ mt: 3 }}>{testedBySection}</Box>
+                    <Box sx={{ mt: 1.5 }}>{testedBySection}</Box>
                 ) : (
                     testedBySection
                 ))}
 
             {(dependsRows.length > 0 || testedByRows.length > 0) && relatesRows.length > 0 ? (
-                <Box sx={{ mt: 3 }}>
+                <Box sx={{ mt: 1.5 }}>
                     <WorkItemTable
                         title="Relates to"
                         rows={relatesRows}

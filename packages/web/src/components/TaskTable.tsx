@@ -1,17 +1,12 @@
 import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import Checkbox from '@mui/material/Checkbox';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { ProjectTag } from './ProjectTag.js';
 import { AgentChip } from './AgentChip.js';
 import { LiveDot } from './LiveDot.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MobileTaskList } from './MobileTaskList.js';
 import { relativeTime } from '../utils/time.js';
@@ -20,6 +15,12 @@ import { SortableHeader } from './filterPrimitives.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
+
+import { SspartCheckbox } from '@sspart/ui/inputs';
+
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -51,9 +52,7 @@ type SortDir = 'asc' | 'desc';
 const HEADER_SX = {
     fontSize: 11,
     fontWeight: 600,
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase' as const,
-    color: ATLAS_PALETTE.slate60,
+    color: COLOR.text.secondary
 };
 
 // Fixed column widths so virtualised rows (which fall outside the parent
@@ -114,39 +113,38 @@ const TaskRow = memo(function TaskRow({
             sx={{
                 display: 'grid',
                 gridTemplateColumns: select ? SELECT_COLUMN + '1fr' : '1fr',
-                columnGap: 3,
+                columnGap: 1.5,
                 alignItems: 'center',
-                pl: select ? 5 : 0,
+                pl: select ? 2.5 : 0,
                 height: ROW_HEIGHT_PX,
-                borderBottom: isLast ? 'none' : `1px solid ${ATLAS_PALETTE.slate06}`,
+                borderBottom: isLast ? 'none' : `1px solid ${COLOR.border.base}`,
                 width: '100%',
                 transition: 'background 120ms ease',
-                '&:hover, &:has(.Mui-focusVisible)': { background: ATLAS_PALETTE.cloud },
+                '&:hover, &:has(.Mui-focusVisible)': { background: COLOR.neutral.bg },
             }}
         >
             {select &&
                 (select.enabled ? (
-                    <Checkbox
-                        size="small"
+                    <SspartCheckbox
+                        size='small'
+                        label={`Select ${row.id}`}
+                        hideLabel
                         checked={select.checked}
-                        onChange={() => select.onToggle(row.id)}
-                        slotProps={{ input: { 'aria-label': `Select ${row.id}` } }}
-                        sx={{ p: 0 }}
-                    />
+                        onChange={() => select.onToggle(row.id)} />
                 ) : (
                     <Box />
                 ))}
-            <ButtonBase
+            <SspartPressable
                 component="div"
                 disableRipple
                 onClick={() => onOpen(row.id)}
                 sx={{
                     display: 'grid',
                     gridTemplateColumns: GRID_TEMPLATE,
-                    columnGap: 3,
+                    columnGap: 1.5,
                     alignItems: 'center',
-                    pl: select ? 0 : 5,
-                    pr: 5,
+                    pl: select ? 0 : 2.5,
+                    pr: 2.5,
                     height: '100%',
                     width: '100%',
                     minWidth: 0,
@@ -157,53 +155,33 @@ const TaskRow = memo(function TaskRow({
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {row.status === 'in_progress' && <LiveDot />}
                 </Box>
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        fontFamily: '"JetBrains Mono", monospace',
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' mono as='p'>
                     {row.id}
-                </Typography>
+                </SspartText>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: ATLAS_PALETTE.cerulean, flexShrink: 0 }}
-                    >
-                        flag
-                    </Box>
-                    <Typography
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                    <SspartIcon
+                        name='flag'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
+                    <SspartText
+                        weight={500}
+                        truncate
                         sx={{
-                            fontSize: 14,
-                            fontWeight: 500,
-                            color: ATLAS_PALETTE.slate,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
                             flexShrink: 1,
-                            minWidth: 0,
-                        }}
-                    >
+                            minWidth: 0
+                        }}>
                         {row.title}
-                    </Typography>
+                    </SspartText>
                     {row.is_test && <TestItemTag />}
                     {project && <ProjectTag projectId={project.id} name={project.name} clickable />}
                 </Box>
 
-                <Typography
-                    sx={{
-                        fontSize: 13,
-                        fontFamily: '"JetBrains Mono", monospace',
-                        color: ATLAS_PALETTE.slate,
-                        textAlign: 'center',
-                    }}
-                >
+                <SspartText variant='body3' mono align='center'>
                     {row.sub_task_count}
-                </Typography>
+                </SspartText>
 
                 {reporter ? (
                     <AgentChip agent={reporter} size="sm" layout="stacked" />
@@ -229,17 +207,10 @@ const TaskRow = memo(function TaskRow({
                     <StatusChip status={row.status} size="sm" />
                 </Box>
 
-                <Typography
-                    sx={{
-                        fontSize: 12,
-                        color: ATLAS_PALETTE.slate60,
-                        textAlign: 'right',
-                        fontFamily: '"JetBrains Mono", monospace',
-                    }}
-                >
+                <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                     {relativeTime(row.updated_at)}
-                </Typography>
-            </ButtonBase>
+                </SspartText>
+            </SspartPressable>
         </Box>
     );
 });
@@ -420,8 +391,8 @@ export function TaskTable({
     return (
         <Box
             sx={{
-                background: ATLAS_PALETTE.white,
-                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                background: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
             }}
@@ -435,12 +406,12 @@ export function TaskTable({
                             gridTemplateColumns: onToggleSelect
                                 ? SELECT_COLUMN + GRID_TEMPLATE
                                 : GRID_TEMPLATE,
-                            columnGap: 3,
+                            columnGap: 1.5,
                             alignItems: 'center',
-                            px: 5,
-                            py: 2.5,
-                            background: ATLAS_PALETTE.slate08,
-                            borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            px: 2.5,
+                            py: 1.25,
+                            background: COLOR.neutral.bg,
+                            borderBottom: `1px solid ${COLOR.border.base}`,
                         }}
                     >
                         {onToggleSelect && <Box />}
@@ -459,12 +430,16 @@ export function TaskTable({
                             dir={sortDir}
                             onChange={toggleSort}
                         />
-                        <Typography sx={{ ...HEADER_SX, textAlign: 'center' }}>
+                        <SspartText
+                            align='center'
+                            sx={{
+                                ...HEADER_SX
+                            }}>
                             Sub-tasks
-                        </Typography>
-                        <Typography sx={HEADER_SX}>Reporter</Typography>
-                        <Typography sx={HEADER_SX}>Assignee</Typography>
-                        <Typography sx={HEADER_SX}>Status</Typography>
+                        </SspartText>
+                        <SspartText sx={HEADER_SX}>Reporter</SspartText>
+                        <SspartText sx={HEADER_SX}>Assignee</SspartText>
+                        <SspartText sx={HEADER_SX}>Status</SspartText>
                         <SortableHeader
                             label="Updated"
                             sortKey="updated"
@@ -476,20 +451,19 @@ export function TaskTable({
                     </Box>
 
                     {sorted.length === 0 ? (
-                        <Box sx={{ py: 16, textAlign: 'center' }}>
-                            <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate40, mb: 3 }}>
+                        <Box sx={{ py: 8, textAlign: 'center' }}>
+                            <SspartText
+                                variant='body3'
+                                tone='secondary'
+                                sx={{
+                                    mb: 1.5
+                                }}>
                                 No tasks match this view.
-                            </Typography>
+                            </SspartText>
                             {onCreate && (
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    startIcon={<AddRounded />}
-                                    onClick={onCreate}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                <SspartButton icon='plus' onClick={onCreate}>
                                     New task
-                                </Button>
+                                </SspartButton>
                             )}
                         </Box>
                     ) : shouldVirtualize ? (
@@ -559,40 +533,27 @@ function PaginationFooter({
     onPageChange,
     onPageSizeChange,
 }: PaginationFooterProps) {
-    const navBtnSx = {
-        minWidth: 28,
-        height: 28,
-        px: 1,
-        fontSize: 14,
-        color: ATLAS_PALETTE.slate60,
-        borderColor: ATLAS_PALETTE.slate10,
-        '&:hover': {
-            borderColor: ATLAS_PALETTE.slate30,
-            background: ATLAS_PALETTE.slate06,
-        },
-        '&.Mui-disabled': { color: ATLAS_PALETTE.slate30 },
-    } as const;
     return (
         <Box
             sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3,
-                px: 5,
-                py: 2,
-                borderTop: `1px solid ${ATLAS_PALETTE.slate10}`,
-                background: ATLAS_PALETTE.slate06,
+                gap: 1.5,
+                px: 2.5,
+                py: 1,
+                borderTop: `1px solid ${COLOR.border.base}`,
+                background: COLOR.neutral.bg,
                 fontSize: 12,
-                color: ATLAS_PALETTE.slate60,
+                color: COLOR.text.secondary,
             }}
         >
-            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
+            <SspartText variant='caption' tone='secondary' as='p'>
                 {totalRows} task{totalRows === 1 ? '' : 's'} · page {page} of {pageCount}
-            </Typography>
+            </SspartText>
             <Box sx={{ flex: 1 }} />
             <Box
                 component="label"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontSize: 12 }}
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12 }}
             >
                 <span>Rows</span>
                 <Box
@@ -606,11 +567,11 @@ function PaginationFooter({
                     }}
                     sx={{
                         height: 28,
-                        px: 1.5,
+                        px: 0.75,
                         borderRadius: '8px',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
-                        background: ATLAS_PALETTE.white,
-                        color: ATLAS_PALETTE.slate,
+                        border: `1px solid ${COLOR.border.base}`,
+                        background: COLOR.bg.elevated,
+                        color: COLOR.text.primary,
                         fontSize: 12,
                         fontFamily: 'inherit',
                         cursor: 'pointer',
@@ -622,47 +583,23 @@ function PaginationFooter({
                     <option value="all">all</option>
                 </Box>
             </Box>
-            <Box sx={{ display: 'flex', gap: 0.5 }}>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page <= 1}
-                    onClick={() => onPageChange(1)}
-                    aria-label="First page"
-                >
+            <Box sx={{ display: 'flex', gap: 0.25 }}>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
+                    onClick={() => onPageChange(1)} aria-label="First page">
                     «
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page <= 1}
-                    onClick={() => onPageChange(page - 1)}
-                    aria-label="Previous page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
+                    onClick={() => onPageChange(page - 1)} aria-label="Previous page">
                     ‹
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page >= pageCount}
-                    onClick={() => onPageChange(page + 1)}
-                    aria-label="Next page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
+                    onClick={() => onPageChange(page + 1)} aria-label="Next page">
                     ›
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page >= pageCount}
-                    onClick={() => onPageChange(pageCount)}
-                    aria-label="Last page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
+                    onClick={() => onPageChange(pageCount)} aria-label="Last page">
                     »
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

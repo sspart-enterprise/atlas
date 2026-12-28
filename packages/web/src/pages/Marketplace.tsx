@@ -2,16 +2,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import Chip from '@mui/material/Chip';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
-import SearchRounded from '@mui/icons-material/SearchRounded';
+import { SspartChipGroup, SspartTextField } from '@sspart/ui/inputs';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { ATLAS_PALETTE } from '../theme/tokens.js';
+import { COLOR } from '../theme/colors.js';
 import { MarketplaceAgentCard } from './marketplace/MarketplaceAgentCard.js';
 import { BulkInstallBar } from './marketplace/BulkInstallBar.js';
 import { runBulkInstall } from './marketplace/bulkInstall.js';
@@ -22,6 +16,9 @@ import { useTabParam } from '../hooks/useTabParam.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflows.js';
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs, SspartText } from '@sspart/ui/layout';
 
 const TABS = ['agents', 'workflows'] as const;
 
@@ -144,36 +141,25 @@ export function Marketplace() {
                 : `${totalCount} available`;
 
     return (
-        <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
+        <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader
                 icon="storefront"
                 title={tab === 'workflows' ? 'Workflow Marketplace' : 'Agent Marketplace'}
                 subtitle={subtitle}
             />
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: 4 }}>
-                <Tabs
+            <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
+                <SspartTabs
+                    label='Marketplace sections'
                     value={tab}
-                    onChange={(_, v: (typeof TABS)[number]) => setTab(v)}
-                    sx={{
-                        minHeight: 42,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: ATLAS_PALETTE.brandBlue,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 42,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: ATLAS_PALETTE.slate60,
-                            '&.Mui-selected': { color: ATLAS_PALETTE.brandBlue, fontWeight: 600 },
-                        },
-                    }}
-                >
-                    <Tab value="agents" label="Agents" />
-                    <Tab value="workflows" label="Workflows" />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'agents',
+                        label: 'Agents'
+                    }, {
+                        value: 'workflows',
+                        label: 'Workflows'
+                    }]} />
             </Box>
 
             {tab === 'workflows' ? (
@@ -184,47 +170,25 @@ export function Marketplace() {
                         sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 3,
-                            mb: 5,
+                            gap: 1.5,
+                            mb: 2.5,
                             flexWrap: 'wrap',
                         }}
                     >
-                        <TextField
-                            slotProps={{
-                                htmlInput: { 'aria-label': 'Search marketplace' },
-
-                                input: {
-                                    startAdornment: (
-                                        <SearchRounded
-                                            sx={{
-                                                fontSize: 18,
-                                                mr: 1,
-                                                color: ATLAS_PALETTE.slate60,
-                                            }}
-                                        />
-                                    ),
-                                },
-                            }}
-                            size="small"
-                            placeholder="Search marketplace"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            sx={{ minWidth: 280, flex: '0 0 auto' }}
-                        />
-                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-                            {CATEGORIES.map((c) => (
-                                <Chip
-                                    key={c.key}
-                                    label={c.label}
-                                    clickable
-                                    color={category === c.key ? 'primary' : 'default'}
-                                    variant={category === c.key ? 'filled' : 'outlined'}
-                                    onClick={() => setCategory(c.key)}
-                                    size="small"
-                                    sx={{ fontWeight: 500 }}
-                                />
-                            ))}
+                        <Box sx={{ minWidth: 280, flex: '0 0 auto' }}>
+                            <SspartTextField
+                                placeholder="Search marketplace"
+                                value={query}
+                                onChange={setQuery}
+                                aria-label='Search marketplace'
+                                startIcon='search' />
                         </Box>
+                        <SspartChipGroup
+                            label="Category"
+                            value={[category]}
+                            onChange={([c]) => c && setCategory(c)}
+                            options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
+                        />
                     </Box>
 
                     {marketplace.isLoading ? (
@@ -237,41 +201,34 @@ export function Marketplace() {
                                     md: 'repeat(3, minmax(0, 1fr))',
                                     xl: 'repeat(4, minmax(0, 1fr))',
                                 },
-                                gap: 3,
+                                gap: 1.5,
                             }}
                         >
                             {Array.from({ length: 6 }).map((_, i) => (
-                                <Skeleton
-                                    key={i}
-                                    variant="rectangular"
-                                    height={180}
-                                    sx={{ borderRadius: 2 }}
-                                />
+                                <SspartSkeleton key={i} variant='rect' height={180} />
                             ))}
                         </Box>
                     ) : marketplace.isError ? (
-                        <Typography sx={{ color: ATLAS_PALETTE.error }}>
+                        <SspartText tone='error'>
                             Failed to load marketplace.
-                        </Typography>
+                        </SspartText>
                     ) : (marketplace.data?.length ?? 0) === 0 ? (
-                        <Typography sx={{ color: ATLAS_PALETTE.slate60 }}>
+                        <SspartText tone='secondary'>
                             No marketplace agents match the current filters.
-                        </Typography>
+                        </SspartText>
                     ) : (
                         Array.from(grouped.entries()).map(([cat, agents]) => (
-                            <Box key={cat} sx={{ mb: 6 }}>
-                                <Typography
+                            <Box key={cat} sx={{ mb: 3 }}>
+                                <SspartText
+                                    variant='caption2'
+                                    tone='secondary'
+                                    weight={600}
+                                    as='p'
                                     sx={{
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        letterSpacing: '0.08em',
-                                        textTransform: 'uppercase',
-                                        color: ATLAS_PALETTE.slate60,
-                                        mb: 3,
-                                    }}
-                                >
+                                        mb: 1.5
+                                    }}>
                                     {cat}
-                                </Typography>
+                                </SspartText>
                                 <Box
                                     sx={{
                                         display: 'grid',
@@ -281,7 +238,7 @@ export function Marketplace() {
                                             md: 'repeat(3, minmax(0, 1fr))',
                                             xl: 'repeat(4, minmax(0, 1fr))',
                                         },
-                                        gap: 3,
+                                        gap: 1.5,
                                     }}
                                 >
                                     {agents.map((a) => (

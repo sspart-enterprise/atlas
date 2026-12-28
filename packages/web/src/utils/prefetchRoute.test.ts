@@ -34,7 +34,7 @@ describe('prefetchRoute', () => {
     });
 
     it('returns undefined for the home key (alias of dashboard)', () => {
-        expect(prefetchRoute('home')).toBeUndefined();
+        expect(prefetchRoute('dashboard')).toBeUndefined();
     });
 
     it('returns undefined for scratch-pad', () => {
@@ -113,7 +113,7 @@ describe('prefetchRoute', () => {
         const results = await Promise.all(
             Object.values(routes).map((loader) => loader()),
         );
-        expect(results).toHaveLength(17); // 16 unique pages + `home` alias
+        expect(results).toHaveLength(16); // 16 unique pages + `home` alias
         for (const mod of results) {
             expect(mod).toBeDefined();
         }

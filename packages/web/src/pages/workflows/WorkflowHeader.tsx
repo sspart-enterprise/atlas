@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
 import type { IWorkflow } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { usePublishWorkflow, useUpgradeWorkflow } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { INPUT_KIND_LABEL, deliveryLabel, triggerLabel } from './labels.js';
 import { WorkflowScheduleDialog } from './WorkflowScheduleDialog.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     workflow: IWorkflow;
@@ -35,16 +38,7 @@ interface Props {
 }
 
 function Icon({ name }: { name: string }) {
-    return (
-        <Box
-            component="span"
-            className="material-symbols-rounded"
-            aria-hidden="true"
-            sx={{ fontSize: 18 }}
-        >
-            {name}
-        </Box>
-    );
+    return <SspartIcon name={iconFor(name)} size={18} />;
 }
 
 export function WorkflowHeader({
@@ -105,56 +99,63 @@ export function WorkflowHeader({
                 display: 'flex',
                 alignItems: 'flex-end',
                 justifyContent: 'space-between',
-                gap: 3,
+                gap: 1.5,
                 flexWrap: 'wrap',
-                mb: 3,
+                mb: 1.5,
             }}
         >
             <Box sx={{ minWidth: 0 }}>
                 <Breadcrumb
                     items={[
-                        { label: 'Workflows', to: '/workflows' },
+                        { label: 'Workflows', href: '/workflows' },
                         { label: wf.name || 'Untitled workflow' },
                     ]}
                 />
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-                    <Typography
-                        variant="h1"
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                    <SspartText
+                        variant='h3'
+                        truncate
+                        as='h1'
                         sx={{
-                            ...PAGE_TITLE_SX,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}
-                    >
+                            ...PAGE_TITLE_SX
+                        }}>
                         {wf.name || 'Untitled workflow'}
-                    </Typography>
+                    </SspartText>
                     <Box
                         component="span"
                         sx={{
-                            px: 2,
+                            px: 1,
                             height: 20,
                             display: 'inline-flex',
                             alignItems: 'center',
                             borderRadius: '9999px',
                             fontSize: 10.5,
                             fontWeight: 600,
-                            background: active ? ATLAS_PALETTE.successSoft : ATLAS_PALETTE.slate06,
-                            color: active ? ATLAS_PALETTE.successFg : ATLAS_PALETTE.slate60,
+                            background: active ? COLOR.success.bg : COLOR.neutral.bg,
+                            color: active ? COLOR.success.text : COLOR.text.secondary,
                             flexShrink: 0,
                         }}
                     >
                         {active ? 'Active' : 'Inactive'}
                     </Box>
                     {dirty && (
-                        <Typography
-                            sx={{ fontSize: 12, color: ATLAS_PALETTE.warnFg, flexShrink: 0 }}
-                        >
+                        <SspartText
+                            variant='caption'
+                            tone='warning'
+                            as='p'
+                            sx={{
+                                flexShrink: 0
+                            }}>
                             Unsaved changes
-                        </Typography>
+                        </SspartText>
                     )}
                 </Box>
-                <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60, mt: 1 }}>
+                <SspartText
+                    variant='body3'
+                    tone='secondary'
+                    sx={{
+                        mt: 0.5
+                    }}>
                     {projectName} · {INPUT_KIND_LABEL[wf.input_kind]} ·{' '}
                     {onScheduleChange && wf.input_kind !== 'sub_task' && wf.input_kind !== 'repo' ? (
                         <Box
@@ -171,7 +172,7 @@ export function WorkflowHeader({
                                 textDecoration: 'underline',
                                 textDecorationStyle: 'dotted',
                                 textUnderlineOffset: 3,
-                                '&:hover': { color: ATLAS_PALETTE.slate },
+                                '&:hover': { color: COLOR.text.primary },
                             }}
                         >
                             {triggerLabel(wf)}
@@ -180,100 +181,79 @@ export function WorkflowHeader({
                         triggerLabel(wf)
                     )}{' '}
                     · {deliveryLabel(wf)}
-                </Typography>
+                </SspartText>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {canEdit && (
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         onClick={onSave}
                         disabled={saveDisabled || saving}
-                        startIcon={<Icon name="save" />}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: ATLAS_PALETTE.green,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: ATLAS_PALETTE.greenDark, boxShadow: 'none' },
-                        }}
-                    >
+                        icon={<Icon name="save" />}>
                         {saving ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {canRun && (
-                    <Tooltip title={runDisabledReason ?? ''}>
+                    <SspartTooltip title={runDisabledReason ?? ''}>
                         <Box component="span">
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={onRun}
                                 disabled={runDisabledReason !== null}
-                                startIcon={<Icon name="play_arrow" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                                icon={<Icon name="play_arrow" />}
                             >
                                 Run now
-                            </Button>
+                            </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
                 {canEdit && wf.upgrade_available && (
-                    <Tooltip title="This workflow's marketplace source has a newer version">
+                    <SspartTooltip title="This workflow's marketplace source has a newer version">
                         <Box component="span">
-                            <Button
-                                variant="contained"
+                            <SspartButton
                                 onClick={() => void handleUpgrade()}
                                 disabled={upgrade.isPending}
-                                startIcon={<Icon name="upgrade" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                icon={<Icon name="upgrade" />}>
                                 {upgrade.isPending ? 'Upgrading…' : 'Upgrade available'}
-                            </Button>
+                            </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
-                <Tooltip title={dirty ? 'Save your changes before exporting' : ''}>
+                <SspartTooltip title={dirty ? 'Save your changes before exporting' : ''}>
                     <Box component="span">
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             href={api.workflows.exportZipUrl(wf.id)}
                             disabled={dirty}
-                            startIcon={<Icon name="download" />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
+                            icon={<Icon name="download" />}
                         >
                             Export
-                        </Button>
+                        </SspartButton>
                     </Box>
-                </Tooltip>
+                </SspartTooltip>
                 {canEdit && canPublish && (
-                    <Tooltip
+                    <SspartTooltip
                         title={
                             dirty
                                 ? 'Save your changes before publishing'
                                 : 'Lists it in your own marketplace on this Atlas. Nothing leaves this machine.'
-                        }
-                    >
+                        }>
                         <Box component="span">
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => void handlePublish()}
                                 disabled={dirty || publish.isPending}
-                                startIcon={<Icon name="storefront" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                                icon={<Icon name="storefront" />}
                             >
                                 {publish.isPending ? 'Publishing…' : 'Publish'}
-                            </Button>
+                            </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
                 {canEdit && (
-                    <Tooltip title="Delete workflow">
-                        <IconButton
-                            aria-label="Delete workflow"
-                            onClick={onDelete}
-                            sx={{ color: ATLAS_PALETTE.slate60 }}
-                        >
-                            <Icon name="delete" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon={<Icon name="delete" />} label="Delete workflow" onClick={onDelete} />
                 )}
             </Box>
             {onScheduleChange && (

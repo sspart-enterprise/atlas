@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AtlasLogo } from './AtlasLogo.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { ThemeModeContext, type ThemeModeContextValue } from '../hooks/useThemeModeContext.js';
+import { SspartThemeProvider } from '@sspart/ui/theme';
 
 describe('AtlasLogo', () => {
     it('renders an image with default alt text', () => {
@@ -30,19 +30,12 @@ describe('AtlasLogo', () => {
         expect(img.src).toContain('atlas_dark.png');
     });
 
-    it('uses light mark /atlas.png when ThemeModeContext is dark', () => {
-        const darkCtx: ThemeModeContextValue = {
-            mode: 'dark',
-            setMode: () => {},
-            toggle: () => {},
-        };
+    it('uses the light mark on a dark theme', () => {
         render(
-            <ThemeModeContext.Provider value={darkCtx}>
+            <SspartThemeProvider mode="dark" persist={false}>
                 <AtlasLogo />
-            </ThemeModeContext.Provider>
+            </SspartThemeProvider>
         );
-        const img = screen.getByRole('img') as HTMLImageElement;
-        // In dark mode the component picks /atlas.png (light mark on dark bg)
-        expect(img.getAttribute('src')).toBe('/atlas.png');
+        expect(screen.getByRole('img')).toHaveAttribute('src', '/atlas.png');
     });
 });

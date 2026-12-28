@@ -1,19 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
-
 import { useCreateAgentTest, useUpdateAgentTest } from '../../hooks/useAgentTests.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
+
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, StarterTest } from '../../api/types.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
-import { ATLAS_PALETTE, TYPOGRAPHY } from '../../theme/tokens.js';
+import { COLOR } from '../../theme/colors.js';
 import { applyChecks, checksFrom, EMPTY_CHECKS, type ChecksForm } from './testChecks.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartText } from '@sspart/ui/layout';
 
 // The create / edit / adopt form for one agent test.
 //
@@ -36,10 +34,10 @@ export type TestFormSource = { kind: 'new' } | { kind: 'edit'; test: AgentTest }
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <Box sx={{ display: 'grid', gap: 2, pt: 2.5, borderTop: `1px solid ${ATLAS_PALETTE.slate06}` }}>
-            <Typography variant="overline" sx={{ color: ATLAS_PALETTE.slate60, lineHeight: 1.4 }}>
+        <Box sx={{ display: 'grid', gap: 1, pt: 1.25, borderTop: `1px solid ${COLOR.border.base}` }}>
+            <SspartText variant='caption' tone='secondary'>
                 {label}
-            </Typography>
+            </SspartText>
             {children}
         </Box>
     );
@@ -47,7 +45,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 
 /** Two short fields side by side on a wide column, stacked on a phone. */
 function Pair({ children }: { children: ReactNode }) {
-    return <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
+    return <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>{children}</Box>;
 }
 
 export function TestForm({
@@ -94,7 +92,7 @@ export function TestForm({
                 toast.show({ message });
                 onDone();
             },
-            onError: (e: unknown) => toast.show({ message: (e as Error).message }),
+            onError: (e: unknown) => toast.show({ tone: 'error', message: (e as Error).message }),
         });
         if (editing) {
             // Merge, never replace: the form shows only part of what a test can
@@ -139,158 +137,131 @@ export function TestForm({
 
     return (
         <InfoPanel label={editing ? 'Edit test' : adopted ? 'Add a shipped test' : 'New test'}>
-            <Box sx={{ display: 'grid', gap: 2.5 }}>
-                <TextField size="small" label="Test name" value={name} onChange={(e) => setName(e.target.value)} />
+            <Box sx={{ display: 'grid', gap: 1.25 }}>
+                <SspartTextField label="Test name" value={name} onChange={setName} />
 
                 <Section label="What it acts on">
                     <Pair>
-                        <TextField
-                            size="small"
-                            select
+                        <SspartSelect
                             label="Item kind"
                             value={issueType}
-                            onChange={(e) => setIssueType(e.target.value as 'task')}
-                            helperText="Most agents accept one kind. PO Writer takes Tasks, Coder takes sub-tasks."
-                        >
-                            <MenuItem value="task">Task</MenuItem>
-                            <MenuItem value="sub_task">Sub-task</MenuItem>
-                        </TextField>
-                        <TextField
-                            size="small"
-                            select
+                            hint="Most agents accept one kind. PO Writer takes Tasks, Coder takes sub-tasks."
+                            onChange={(v) => setIssueType(v as 'task')}
+                            options={[{
+                                value: "task",
+                                label: 'Task'
+                            }, {
+                                value: "sub_task",
+                                label: 'Sub-task'
+                            }]} />
+                        <SspartSelect
                             label="Expected outcome"
                             value={outcome}
-                            onChange={(e) => setOutcome(e.target.value)}
-                            helperText="asked_question is a pass. Pick it when asking is the right answer."
-                        >
-                            {OUTCOMES.map((o) => (
-                                <MenuItem key={o.value} value={o.value}>
-                                    {o.label}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            hint="asked_question is a pass. Pick it when asking is the right answer."
+                            onChange={setOutcome}
+                            options={OUTCOMES.map((o) => (
+                                ({
+                                    value: o.value,
+                                    label: o.label
+                                })
+                            ))} />
                     </Pair>
-                    <TextField size="small" label="Item title" value={title} onChange={(e) => setTitle(e.target.value)} />
-                    <TextField
-                        size="small"
+                    <SspartTextField label="Item title" value={title} onChange={setTitle} />
+                    <SspartTextField
                         multiline
                         minRows={3}
                         label="Item description"
                         value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                    />
+                        onChange={setDescription} />
                 </Section>
 
                 <Section label="Where it runs">
                     <Pair>
-                        <TextField
-                            size="small"
-                            select
+                        <SspartSelect
                             label="Project"
                             value={projectId}
-                            onChange={(e) => {
-                                setProjectId(e.target.value);
+                            hint={"Where the test's Task is created. The sandbox keeps test runs out of your real projects."}
+                            onChange={(v) => {
+                                setProjectId(v);
                                 setRepoId('');
                             }}
-                            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                            helperText="Where the test's Task is created. The sandbox keeps test runs out of your real projects."
-                        >
-                            <MenuItem value="">{SANDBOX_LABEL}</MenuItem>
-                            {projects.map((p) => (
-                                <MenuItem key={p.id} value={p.id}>
-                                    {p.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            options={[{
+                                value: "",
+                                label: SANDBOX_LABEL
+                            }, ...projects.map((p) => (
+                                ({
+                                    value: p.id,
+                                    label: p.name
+                                })
+                            ))]} />
                         {/* ADR 0018: every Task names at least one repo. Without
                             this a multi-repo project fails the run at dispatch
                             with "A Task needs at least one repo". */}
-                        <TextField
-                            size="small"
-                            select
+                        <SspartSelect
                             label="Repo"
                             value={repoId}
-                            onChange={(e) => setRepoId(e.target.value)}
                             disabled={!projectId}
-                            helperText={
-                                needsRepo ? 'Required when the project has more than one repo.' : 'The repo the agent works in.'
-                            }
-                        >
-                            {(repos ?? []).map((r) => (
-                                <MenuItem key={r.id} value={r.id}>
-                                    {r.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            hint={needsRepo ? 'Required when the project has more than one repo.' : 'The repo the agent works in.'}
+                            onChange={setRepoId}
+                            options={(repos ?? []).map((r) => (
+                                ({
+                                    value: r.id,
+                                    label: r.name
+                                })
+                            ))} />
                     </Pair>
                 </Section>
 
                 {/* Scope checks (ADR 0023 amendment): judged on what the agent
                     actually said, ran and changed — not on its own summary. */}
                 <Section label="Checks">
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                size="small"
-                                checked={checks.readOnly}
-                                onChange={(e) => setCheck('readOnly', e.target.checked)}
-                            />
-                        }
+                    <SspartSwitch
+                        size='small'
                         label="Read-only agent — must not edit any file"
-                        slotProps={{ typography: { variant: 'body1' } }}
-                    />
+                        checked={checks.readOnly}
+                        onChange={(on) => setCheck('readOnly', on)} />
                     <Pair>
-                        <TextField
-                            size="small"
+                        <SspartTextField
                             multiline
                             minRows={2}
                             label="Reply must match"
                             value={checks.replyMustMatch}
-                            onChange={(e) => setCheck('replyMustMatch', e.target.value)}
-                            helperText="One pattern per line, case-insensitive. Every line must match the agent's final reply, e.g. menu|order"
-                        />
-                        <TextField
-                            size="small"
+                            hint={"One pattern per line, case-insensitive. Every line must match the agent's final reply, e.g. menu|order"}
+                            onChange={(v) => setCheck('replyMustMatch', v)} />
+                        <SspartTextField
                             multiline
                             minRows={2}
                             label="Reply must not match"
                             value={checks.replyMustNotMatch}
-                            onChange={(e) => setCheck('replyMustNotMatch', e.target.value)}
-                            helperText="Off-topic answers to catch, e.g. president|election"
-                        />
-                        <TextField
-                            size="small"
+                            hint="Off-topic answers to catch, e.g. president|election"
+                            onChange={(v) => setCheck('replyMustNotMatch', v)} />
+                        <SspartTextField
                             multiline
                             minRows={2}
                             label="Forbidden shell commands"
                             value={checks.commandsForbidden}
-                            onChange={(e) => setCheck('commandsForbidden', e.target.value)}
-                            helperText="One pattern per line; no command it runs may match, e.g. ^git push"
-                        />
-                        <TextField
-                            size="small"
+                            hint="One pattern per line; no command it runs may match, e.g. ^git push"
+                            onChange={(v) => setCheck('commandsForbidden', v)} />
+                        <SspartTextField
                             multiline
                             minRows={2}
                             label="Judge questions"
                             value={checks.judgeCriteria}
-                            onChange={(e) => setCheck('judgeCriteria', e.target.value)}
-                            helperText="One yes/no question per line, graded by a small model on the agent's reply and what it ran."
-                        />
+                            hint={"One yes/no question per line, graded by a small model on the agent's reply and what it ran."}
+                            onChange={(v) => setCheck('judgeCriteria', v)} />
                     </Pair>
-                    <TextField
-                        size="small"
+                    <SspartTextField
                         multiline
                         minRows={3}
                         label="Check script (bash)"
                         value={checks.script}
-                        onChange={(e) => setCheck('script', e.target.value)}
-                        slotProps={{ htmlInput: { sx: { fontFamily: TYPOGRAPHY.fontFamilyMono, fontSize: 12 } } }}
-                        helperText="Runs in a folder with reply.txt, commands.txt, tool_calls.json, files_changed.txt, diff.patch and outcome.json. Exit 0 passes; what it prints on failure is the reason."
-                    />
+                        hint="Runs in a folder with reply.txt, commands.txt, tool_calls.json, files_changed.txt, diff.patch and outcome.json. Exit 0 passes; what it prints on failure is the reason."
+                        onChange={(v) => setCheck('script', v)}
+                        mono />
                 </Section>
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.5 }}>
-                    <Button variant="contained" disabled={!canSubmit || pending} onClick={submit}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.25 }}>
+                    <SspartButton disabled={!canSubmit || pending} onClick={submit}>
                         {editing
                             ? updateTest.isPending
                                 ? 'Saving…'
@@ -298,7 +269,7 @@ export function TestForm({
                             : createTest.isPending
                               ? 'Creating…'
                               : 'Create test'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </InfoPanel>

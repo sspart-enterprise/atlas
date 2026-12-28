@@ -7,7 +7,7 @@ import { makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProjectGithubIssuesCard } from './ProjectGithubIssuesCard.js';
 
 let canAdmin = true;
@@ -56,7 +56,7 @@ function mock(rows: IGithubIssueSource[], repos = true) {
 function renderCard() {
     renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <ProjectGithubIssuesCard project={PROJECT} />
         </>
     );

@@ -1,12 +1,11 @@
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { ApiErrorKind } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
 import { hintOf } from '../utils/apiErrorToast.js';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     /** The thrown value from a useMutation/useQuery onError or a try/catch. */
@@ -43,15 +42,15 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 title: 'Credentials not configured',
                 detail: "This integration doesn't have credentials yet. Open Admin → Service credentials to add them.",
                 cta: (
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         component={RouterLink}
                         to="/admin/credentials"
-                        variant="outlined"
                         size="small"
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
                         Open Credentials
-                    </Button>
+                    </SspartButton>
                 ),
             };
         case 'credentials_invalid':
@@ -59,15 +58,15 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 title: "Credentials aren't working",
                 detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Admin → Service credentials.',
                 cta: (
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         component={RouterLink}
                         to="/admin/credentials"
-                        variant="outlined"
                         size="small"
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
                         Open Credentials
-                    </Button>
+                    </SspartButton>
                 ),
             };
         case 'rate_limited':
@@ -136,14 +135,10 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
     // sees *something* rather than the alert silently failing closed.
     if (!(error instanceof AtlasApiError)) {
         return (
-            <Alert
-                severity="error"
-                sx={{ '& .MuiAlert-message': { fontSize: 12.5 }, ...sx }}
-                action={actionSlot}
-            >
+            <Box sx={sx ?? {}}><SspartAlert tone="error" action={actionSlot}>
                 {contextLabel ? `${contextLabel}: ` : ''}
                 {error === null || error === undefined ? 'Unknown error' : String(error)}
-            </Alert>
+            </SspartAlert></Box>
         );
     }
 
@@ -157,30 +152,25 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
                   <>
                       {hint.fix}
                       {hint.command && (
-                          <Box component="code" sx={{ display: 'block', mt: 0.5, fontFamily: 'mono', fontSize: 12 }}>
+                          <Box component="code" sx={{ display: 'block', mt: 0.25, fontFamily: 'mono', fontSize: 12 }}>
                               {hint.command}
                           </Box>
                       )}
                   </>
               ),
               cta: hint.link && (
-                  <Button component={RouterLink} to={hint.link.href} variant="outlined" size="small" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                  <SspartButton tone='neutral' variant='outline' component={RouterLink} to={hint.link.href} size="small">
                       {hint.link.label}
-                  </Button>
+                  </SspartButton>
               ),
           }
         : copyForKind(error.kind, error.message, error.details);
     return (
-        <Alert
-            severity="error"
-            sx={{ '& .MuiAlert-message': { fontSize: 12.5, width: '100%' }, ...sx }}
-            action={cta ?? actionSlot}
-        >
-            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 600, mb: 0.5 }}>
-                {contextLabel ? `${contextLabel} — ${title}` : title}
-            </AlertTitle>
-            <Box sx={{ fontSize: 12.5, lineHeight: 1.55 }}>{detail}</Box>
-        </Alert>
+        <Box sx={sx ?? {}}>
+            <SspartAlert tone="error" title={contextLabel ? `${contextLabel} — ${title}` : title} action={cta ?? actionSlot}>
+                {detail}
+            </SspartAlert>
+        </Box>
     );
 }
 
@@ -200,9 +190,9 @@ export function RetryAlert({
             contextLabel={label}
             actionSlot={
                 onRetry ? (
-                    <Button size="small" onClick={onRetry}>
+                    <SspartButton tone='neutral' variant='ghost' size="small" onClick={onRetry}>
                         Retry
-                    </Button>
+                    </SspartButton>
                 ) : undefined
             }
         />

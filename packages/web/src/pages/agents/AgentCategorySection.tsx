@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { ATLAS_PALETTE } from '../../theme/tokens.js';
+import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
     label: string;
@@ -11,22 +10,14 @@ interface Props {
 
 export function AgentCategorySection({ label, count, children }: Props) {
     return (
-        <Box sx={{ mb: 6 }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 3 }}>
-                <Typography
-                    sx={{
-                        fontSize: 11,
-                        fontWeight: 600,
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: ATLAS_PALETTE.slate60,
-                    }}
-                >
+        <Box sx={{ mb: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, mb: 1.5 }}>
+                <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
                     {label}
-                </Typography>
-                <Typography sx={{ fontSize: 11.5, color: ATLAS_PALETTE.slate40 }}>
+                </SspartText>
+                <SspartText variant='caption2' tone='secondary' as='p'>
                     {count}
-                </Typography>
+                </SspartText>
             </Box>
             <Box
                 sx={{
@@ -37,7 +28,7 @@ export function AgentCategorySection({ label, count, children }: Props) {
                         md: 'repeat(3, minmax(0, 1fr))',
                         xl: 'repeat(4, minmax(0, 1fr))',
                     },
-                    gap: 3,
+                    gap: 1.5,
                 }}
             >
                 {children}

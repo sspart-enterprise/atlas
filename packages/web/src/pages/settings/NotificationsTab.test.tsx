@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { NotificationsTab } from './NotificationsTab.js';
 import { api } from '../../api/api.js';
 import { makePreferences, makeUser } from '../../test-utils/factories.js';
@@ -201,7 +201,7 @@ describe('NotificationsTab', () => {
         renderWithProviders(
             <>
                 <NotificationsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await screen.findByDisplayValue('42');
@@ -223,7 +223,7 @@ describe('NotificationsTab', () => {
         renderWithProviders(
             <>
                 <NotificationsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const from = await screen.findByLabelText('Quiet hours from');
@@ -1486,7 +1486,7 @@ describe('NotificationsTab', () => {
         renderWithProviders(
             <>
                 <NotificationsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await screen.findByText(/Untested/i);
@@ -1511,7 +1511,7 @@ describe('NotificationsTab', () => {
         const { container } = renderWithProviders(
             <>
                 <NotificationsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await screen.findByText(/Untested/i);
@@ -1568,7 +1568,7 @@ describe('NotificationsTab — outcomes the user sees', () => {
         renderWithProviders(
             <>
                 <NotificationsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
         return patches;
@@ -1766,7 +1766,7 @@ describe('NotificationsTab — outcomes the user sees', () => {
             renderWithProviders(
                 <>
                     <NotificationsTab />
-                    <Toast />
+                    <SspartToaster />
                 </>
             );
             await screen.findByText('pat@acme.test');

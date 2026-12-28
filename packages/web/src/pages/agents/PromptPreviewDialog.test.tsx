@@ -74,7 +74,7 @@ describe('PromptPreviewDialog', () => {
         // jsdom doesn't implement URL.createObjectURL; stub it
         const createObjectURL = vi.fn().mockReturnValue('blob:fake');
         const revokeObjectURL = vi.fn();
-        vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+        vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }));
 
         renderWithProviders(<PromptPreviewDialog open={true} data={mockData} onClose={vi.fn()} />);
         await expect(

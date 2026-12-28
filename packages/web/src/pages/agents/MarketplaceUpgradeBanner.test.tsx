@@ -6,7 +6,7 @@ import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { MarketplaceUpgradeBanner } from './MarketplaceUpgradeBanner.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -250,7 +250,7 @@ describe('MarketplaceUpgradeBanner', () => {
         renderWithProviders(
             <>
                 <MarketplaceUpgradeBanner agent={agent} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         // Open AcceptUpgradeModal
@@ -315,7 +315,7 @@ describe('MarketplaceUpgradeBanner', () => {
         renderWithProviders(
             <>
                 <MarketplaceUpgradeBanner agent={agent} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         // Open AcceptUpgradeModal
@@ -368,7 +368,7 @@ describe('MarketplaceUpgradeBanner', () => {
         renderWithProviders(
             <>
                 <MarketplaceUpgradeBanner agent={agent} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const detachBtn = await screen.findByRole('button', { name: /detach/i });
