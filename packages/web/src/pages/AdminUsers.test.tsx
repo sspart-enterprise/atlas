@@ -17,7 +17,6 @@ function renderUsers(role: 'admin' | 'member' = 'admin') {
     server.use(
         http.get(`${BASE}/auth/me`, () => HttpResponse.json({ ...me, org_role: role })),
         http.get(`${BASE}/admin/users`, () => HttpResponse.json([me, bob])),
-        http.get(`${BASE}/license`, () => HttpResponse.json({ banner: null, read_only: false, expires_at: null, grace_ends_at: null, detail: null })),
     );
     return renderWithProviders(<AdminUsers />, { initialEntries: ['/admin/users'] });
 }
@@ -56,10 +55,10 @@ describe('AdminUsers', () => {
         await waitFor(() => expect(sent).toEqual([{ manager_id: 'u-admin' }]));
     });
 
-    it('adds a person and shows the server refusal (no seat)', async () => {
+    it('adds a person and shows the server refusal', async () => {
         server.use(
             http.post(`${BASE}/admin/users`, () =>
-                HttpResponse.json({ error: 'No seat available: deactivate someone or add seats to the licence', kind: 'conflict' }, { status: 409 }),
+                HttpResponse.json({ error: 'A user with that email already exists', kind: 'conflict' }, { status: 409 }),
             ),
         );
         renderUsers();
@@ -68,7 +67,7 @@ describe('AdminUsers', () => {
         await userEvent.type(within(dialog).getByLabelText(/Email/), 'new@x.io');
         await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Newcomer');
         await userEvent.click(within(dialog).getByRole('button', { name: 'Add user' }));
-        expect(await within(dialog).findByText(/No seat available/)).toBeInTheDocument();
+        expect(await within(dialog).findByText(/already exists/)).toBeInTheDocument();
     });
 
     it('is Not found for a member', async () => {

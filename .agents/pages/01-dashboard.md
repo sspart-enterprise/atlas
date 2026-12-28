@@ -17,7 +17,7 @@ The post-onboarding home. Shows a greeting with fleet figures, the Running now p
 - `cli` — Log in to an AI CLI on that runner · **Check <runner_name>** → `/runners/<runner_id>` (else **My runners** → `/runners`); with `runner_simulated` the extra line about `ATLAS_AI_ENABLED=false`
 - `project` — admin: Add your first project · **New project** (lazy `NewProjectModal`); member: Join a project · **Projects** → `/projects`
 - `first_pr` — Run your first Task to a pull request · **New Task** → `/tasks/new?workflow=<quick_workflow_id>`; with no Quick change: admin **Add Quick change** → `/agents/marketplace/workflows/quick`, member **New Task** → `/tasks/new`
-- Org admins only, under the overline "Your organisation": `sso` (**Admin → SSO** → `/admin/sso`), `license` (**Admin → Licence** → `/admin/license`), `git_credential` (**Service credentials** → `/admin/credentials`)
+- Org admins only, under the overline "Your organisation": `sso` (**Admin → SSO** → `/admin/sso`), `git_credential` (**Service credentials** → `/admin/credentials`)
 
 Members see four steps, org admins seven (the server sends only those).
 

@@ -11,7 +11,6 @@ import { asanaSync } from './asana-sync.js';
 import { linearSync } from './linear-sync.js';
 import { azdoSync } from './azdo-sync.js';
 import { checkBudgetAlerts } from './budgets.js';
-import { checkInIfDue } from './license.js';
 import { onStepFinished, reconcileWorkflowRuns, tickWorkflowDispatch } from './workflow-engine.js';
 import type { TrackerBridge } from './tracker-common.js';
 import { pruneSamlCache } from './saml-cache.js';
@@ -23,8 +22,7 @@ import { indexRunTranscript } from './transcript-search.js';
 // in order: the stuck-run watchdog, due reminders, the quiet-hours flush of
 // held outward sends, GitHub App token
 // pre-warm, the workflow-run reconcile sweep, PR-state sync, the tracker
-// bridges (Jira, GitHub Issues), workflow dispatch, and the daily licence check-in (which no-ops
-// until a day has passed since its last attempt).
+// bridges (Jira, GitHub Issues) and workflow dispatch.
 //
 // ADR 0014 — agents no longer have schedules or queues. Workflows do: the
 // engine starts runs for `item_ready` workflows whenever a ready item waits
@@ -114,14 +112,8 @@ export async function tickAgentScheduler(): Promise<void> {
         return ifAny(n, `pruned ${n} SAML cache row(s)`);
     });
 
-    // Late: a push to a slow git host never delays this minute's run work.
+    // Last: a push to a slow git host never delays this minute's run work.
     await runJob('config-repo', () => tickConfigRepo(now));
-
-    // Last, so a slow or unreachable portal never delays this minute's work.
-    await runJob('license', async () => {
-        const result = await checkInIfDue(now);
-        return result === 'skipped' ? null : `check-in ${result}`;
-    });
 }
 
 // Each job gets its own try so one failing job never costs the rest of the

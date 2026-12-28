@@ -52,7 +52,6 @@ const TABLES: { name: string; omit?: string[] }[] = [
         name: 'org_settings',
         omit: [
             'updated_at',
-            'license_status',
             'config_repo_url',
             'config_repo_credential_id',
             'config_repo_branch',

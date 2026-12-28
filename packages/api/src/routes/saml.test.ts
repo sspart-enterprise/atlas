@@ -3,15 +3,9 @@ import type * as SsoProvisionModule from '../services/sso-provision.js';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { testLicense } from '../../tests/_license.js';
 import { ALG, makeKeyPair, makeSamlIdp, readAuthnRequest, SP_ACS, TRANSIENT, type IResponseOpts, type ISignedResponse } from '../../tests/_mock-saml.js';
-import { installLicense, loadLicense } from '../services/license.js';
 import { samlFlowSetCookie } from '../services/saml-cache.js';
 import { buildApp } from '../server.js';
-
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 // M1: a failure that is not an SsoLoginError (a bug, a DB error) must still be audited.
 const boom = vi.hoisted(() => ({ next: null as Error | null }));
@@ -45,8 +39,6 @@ beforeEach(async () => {
     await truncateAll();
     logs.length = 0;
     boom.next = null;
-    await installLicense(testLicense({ seats: 10 }), { user_id: null, ip: null }, 'upload');
-    await loadLicense();
     await testDb
         .updateTable('org_settings')
         .set({

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { IOrgSettings } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { githubHost } from './github-host.js';
@@ -65,4 +66,12 @@ export async function updateOrgSettings(patch: {
             .execute();
     }
     return getOrgSettings();
+}
+
+/** This install's id, minted on first read. The setup token is derived from it, so every replica must see the same one. */
+export async function installId(): Promise<string> {
+    await db.updateTable('org_settings').set({ install_id: randomUUID() }).where('id', '=', 1).where('install_id', 'is', null).execute();
+    const row = await db.selectFrom('org_settings').select('install_id').where('id', '=', 1).executeTakeFirstOrThrow();
+    // Set by the update above when it was null.
+    return row.install_id as string;
 }

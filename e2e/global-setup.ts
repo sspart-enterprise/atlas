@@ -154,7 +154,6 @@ async function bootstrapAdmin(apiLog: string): Promise<void> {
         await page.getByLabel('Your name').fill(E2E_ADMIN.display_name);
         await page.getByLabel(/^Password/).fill(E2E_ADMIN.password);
         await page.getByRole('button', { name: 'Next' }).click();
-        await page.getByRole('button', { name: 'Skip' }).click(); // licence
         await page.getByLabel('Organisation name').fill('E2E Org');
         await page.getByRole('button', { name: 'Finish setup' }).click();
         await page.waitForURL(`${E2E_ORIGIN}/`, { timeout: 30_000 });
@@ -310,8 +309,6 @@ export function startApi(
                 // The e2e stack executes workflow steps in-process
                 // (no runner on the CI box); runners.spec.ts covers the runner UI.
                 ATLAS_EXECUTION: 'local',
-                // Unlicensed (one seat), whatever the developer's .env holds: dotenv never overrides a set var.
-                ATLAS_LICENSE: '',
                 ATLAS_WORKSPACE_PATH: join(o.dataDir, 'workspace'),
                 ATLAS_LOG_LEVEL: 'error',
                 // Disable per-request log noise.

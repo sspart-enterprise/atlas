@@ -62,48 +62,7 @@ describe('Setup', () => {
         await fill(user, screen.getByLabelText(/your name/i), 'Ada');
         await fill(user, screen.getByLabelText(/password/i), 'a-long-password');
         await user.keyboard('{Enter}');
-        expect(screen.getByText(/only your admin account can sign in/i)).toBeInTheDocument();
-    });
-
-    it('the license step takes a pasted key; Next waits for one and Skip is offered', async () => {
-        renderSetup();
-        const user = userEvent.setup();
-        await throughAdmin(user);
-        await user.click(screen.getByRole('button', { name: 'Next' }));
-        expect(screen.getByText(/only your admin account can sign in/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
-        await fill(user, screen.getByLabelText(/license key/i), 'abc.def');
-        expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
-    });
-
-    it('sends the license loaded from a file, and explains a rejected one', async () => {
-        let body: { license?: string } = {};
-        server.use(
-            http.post(`${BASE}/setup`, async ({ request }) => {
-                body = (await request.json()) as { license?: string };
-                return HttpResponse.json(
-                    { error: 'License is not valid: signature does not match', kind: 'validation_error' },
-                    { status: 400 }
-                );
-            })
-        );
-        renderSetup();
-        const user = userEvent.setup();
-        await throughAdmin(user);
-        await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.upload(
-            screen.getByLabelText(/license file/i),
-            new File(['  file.token \n'], 'acme.lic', { type: 'text/plain' })
-        );
-        expect(await screen.findByDisplayValue('file.token')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Next' }));
-        await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
-        await user.click(screen.getByRole('button', { name: 'Finish setup' }));
-        expect(await screen.findByText(/License is not valid/)).toBeInTheDocument();
-        // Back on the license step, where the key can be fixed.
-        expect(screen.getByLabelText(/license key/i)).toHaveValue('file.token');
-        expect(body.license).toBe('file.token');
+        expect(screen.getByLabelText(/organisation name/i)).toHaveFocus();
     });
 
     it('posts the SetupSchema shape without SSO, then goes home', async () => {
@@ -118,7 +77,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText('home')).toBeInTheDocument();
@@ -143,7 +101,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         const zone = screen.getByRole('combobox', { name: 'Timezone' });
         await user.clear(zone);
@@ -159,7 +116,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         expect(screen.getByLabelText(/organisation name/i)).toBeInTheDocument();
         expect(screen.queryByLabelText(/issuer/i)).not.toBeInTheDocument();
         expect(screen.getByText(/under Admin → SSO\. It\s+supports OpenID Connect and SAML 2\.0/)).toBeInTheDocument();
@@ -179,7 +135,6 @@ describe('Setup', () => {
         const user = userEvent.setup();
         await throughAdmin(user);
         await user.click(screen.getByRole('button', { name: 'Next' }));
-        await user.click(screen.getByRole('button', { name: 'Skip' }));
         await fill(user, screen.getByLabelText(/organisation name/i), 'Acme');
         await user.click(screen.getByRole('button', { name: 'Finish setup' }));
         expect(await screen.findByText(new RegExp(copy))).toBeInTheDocument();

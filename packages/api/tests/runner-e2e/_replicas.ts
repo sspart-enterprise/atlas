@@ -65,7 +65,7 @@ export interface IReplicaProcess {
 
 /**
  * Boots `src/main.ts` on `port` and resolves once `/api/ready` answers 200.
- * The child env is this process's, scrubbed of the owner's debug, licence,
+ * The child env is this process's, scrubbed of the owner's debug,
  * test-mode, proxy and git-host exports (set to '' so the root `.env` cannot
  * fill them back in), with its own data and workspace dirs (removed when it
  * exits) and its own MCP port. `opts.env` is spread over that, but never over
@@ -87,7 +87,6 @@ export async function startReplicaProcess(opts: { port: number; publicUrl: strin
         ATLAS_ENV: '',
         ATLAS_PTY_DUMP: '',
         ATLAS_REQUEST_LOG: '',
-        ATLAS_LICENSE: '',
         ATLAS_LAN_ACCESS: '',
         ATLAS_MCP_TOKEN: '',
         ATLAS_E2E: '',

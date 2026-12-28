@@ -110,7 +110,6 @@ test.describe('Team model: what each role sees and may do', () => {
                 '/admin/secrets',
                 '/admin/models',
                 '/admin/audit',
-                '/admin/license',
             ]) {
                 await goto(page, path);
                 await expect(page.getByText(/not found/i).first(), path).toBeVisible();

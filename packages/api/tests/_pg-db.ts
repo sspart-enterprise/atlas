@@ -301,7 +301,7 @@ export async function truncateAll({ lockTimeoutMs = 10_000, attempts = 3 }: Trun
     await sql`
         UPDATE org_settings SET
             org_name='', public_url=NULL, scheduling_timezone='UTC',
-            license=NULL, license_status=NULL, install_id=NULL,
+            install_id=NULL,
             oidc_issuer=NULL, oidc_client_id=NULL, oidc_client_secret_enc=NULL,
             oidc_allowed_domains='{}', oidc_admin_group=NULL, local_login_enabled=true,
             oidc_groups_scope=DEFAULT, oidc_groups_claim=DEFAULT,

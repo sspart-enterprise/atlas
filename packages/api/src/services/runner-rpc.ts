@@ -98,7 +98,6 @@ export function gatewayCounts(): { sockets: number; pending: number } {
 /** Runners whose socket another live replica holds, as read from `runners`. */
 let remote = new Map<string, { replica: string; os: string; capabilities: IRunnerCapabilities }>();
 let claimSeq = 0;
-let onlinePeak = 0;
 
 /** Set by `terminal-relay.ts`: PTY traffic and the moments a runner arrives or leaves. */
 export const terminalHooks: {
@@ -145,16 +144,6 @@ export function onlineRunnerIds(): string[] {
 export function runnerInfo(runnerId: string): { os: string; capabilities: IRunnerCapabilities } | null {
     const c = connections.get(runnerId) ?? remote.get(runnerId);
     return c ? { os: c.os, capabilities: c.capabilities } : null;
-}
-
-const onlineCount = (): number => onlineRunnerIds().length;
-
-/** Check-in: the most runners online at once since the last read; the read resets it. */
-export function takeRunnersOnlinePeak(): number {
-    const now = onlineCount();
-    const peak = Math.max(onlinePeak, now);
-    onlinePeak = now;
-    return peak;
 }
 
 async function setJobStatus(jobId: string, status: 'running' | 'done' | 'failed' | 'lost' | 'cancelled', result?: unknown): Promise<void> {
@@ -290,7 +279,6 @@ async function readRemote(): Promise<void> {
         if (was !== info.replica) onRunnerMoved(id);
     }
     for (const id of prev.keys()) if (!next.has(id) && !connections.has(id)) onRunnerGone(id);
-    onlinePeak = Math.max(onlinePeak, onlineCount());
 }
 
 /** Dead hook: the runners a dead replica held are offline until they reconnect to a live one. */
@@ -476,7 +464,6 @@ async function onHello(
     }
     conn.claimSeq = ++claimSeq;
     conn.tokenHash = claimed.token_hash;
-    onlinePeak = Math.max(onlinePeak, onlineCount());
     // The socket closed while the row was written: its jobs are in their grace period now,
     // and the offline write may have run before the claim landed.
     if (connections.get(runner.id) !== conn) {
@@ -831,7 +818,6 @@ export function resetRunnerGateway(): void {
     for (const job of pending.values()) settle(job);
     pending.clear();
     routes.clear();
-    onlinePeak = 0;
     if (sweeper) clearInterval(sweeper);
     sweeper = null;
 }

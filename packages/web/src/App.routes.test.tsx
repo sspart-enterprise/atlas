@@ -26,7 +26,6 @@ vi.mock('./pages/Dashboard.js', () => stub('Dashboard'));
 vi.mock('./pages/ScratchPad.js', () => stub('ScratchPad'));
 vi.mock('./pages/Setup.js', () => stub('Setup'));
 vi.mock('./pages/Login.js', () => stub('Login'));
-vi.mock('./pages/AdminLicense.js', () => stub('AdminLicense'));
 vi.mock('./pages/AdminSso.js', () => stub('AdminSso'));
 vi.mock('./pages/AdminEmail.js', () => stub('AdminEmail'));
 vi.mock('./pages/AdminOrg.js', () => stub('AdminOrg'));
@@ -139,7 +138,6 @@ describe('App routes', () => {
         ['/admin/models', 'AdminSettings:models'],
         // Jira became personal: the old Admin page goes to Settings → Jira.
         ['/admin/jira', 'Settings'],
-        ['/admin/license', 'AdminLicense'],
         ['/admin/sso', 'AdminSso'],
         ['/admin/email', 'AdminEmail'],
         ['/admin/org', 'AdminOrg'],
@@ -194,7 +192,6 @@ describe('App routes', () => {
             '/admin/secrets',
             '/admin/models',
             '/admin/audit',
-            '/admin/license',
             '/admin/oauth-apps',
             '/admin/config-repo',
             '/admin/assistant',

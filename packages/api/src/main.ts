@@ -18,7 +18,6 @@ import { assertMasterKey } from './services/crypto.js';
 import { githubHost } from './services/github-host.js';
 import { assertGitHostsConfig } from './services/git-providers/gitlab.js';
 import { ensureSetupToken } from './services/setup.js';
-import { initLicense, registerLicenseBus } from './services/license.js';
 import { withBootLock } from './db/boot-lock.js';
 import { refreshLive, replicaHooks, setReplicaState, startReplica, stopReplica } from './services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.js';
@@ -110,9 +109,6 @@ async function main(): Promise<void> {
             // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
             // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
             await bootStep('agent defaults sync', syncAgentDefaults);
-            // Verify the stored licence (and seed ATLAS_LICENSE) before
-            // the first request or tick reads the cached result.
-            await bootStep('license', () => initLicense({ warn: (msg) => console.warn(msg) }));
         });
     } finally {
         await bootKnex.destroy();
@@ -133,10 +129,8 @@ async function main(): Promise<void> {
     });
     registerSseBus();
     registerTerminalBus();
-    registerLicenseBus();
     await bootStep('replica bus', startBus);
     busBroadcast({ t: 'replica.joined' });
-    busBroadcast({ t: 'license' });
     // Boot-time reap of rows that carry no replica id (written before
     // migration 023): nobody can be driving them only if this replica is
     // alone. Runs a previous process owned are its dead hook's, not this step's.

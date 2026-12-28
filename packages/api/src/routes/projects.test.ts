@@ -1735,9 +1735,9 @@ describe('POST /api/projects/:id/generate-ai-scaffold — named repo and refusal
         expect(res.statusCode).toBe(202);
     });
 
-    it('passes an ApiError (the read-only licence guard) through instead of calling it a spawn failure', async () => {
+    it('passes an ApiError through instead of calling it a spawn failure', async () => {
         const { startWorkflowRun } = await import('../services/workflow-engine.js');
-        (startWorkflowRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('forbidden', 'Read-only licence', 403));
+        (startWorkflowRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('forbidden', 'No access', 403));
         const res = await app.inject({ method: 'POST', url: '/api/projects/p-s/generate-ai-scaffold' });
         expect(res.statusCode).toBe(403);
     });

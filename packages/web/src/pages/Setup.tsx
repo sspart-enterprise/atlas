@@ -8,13 +8,11 @@ import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
 import Stepper from '@mui/material/Stepper';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
-import { LicenseKeyField } from '../components/LicenseKeyField.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 
-const STEPS = ['Setup token', 'Admin account', 'License', 'Organisation'];
+const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -42,7 +40,6 @@ export function Setup() {
         if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }, []);
     const [admin, setAdmin] = useState({ email: '', display_name: '', password: '' });
-    const [license, setLicense] = useState('');
     const [orgName, setOrgName] = useState('');
     const [timezone, setTimezone] = useState(BROWSER_ZONE);
 
@@ -57,15 +54,12 @@ export function Setup() {
             admin,
             org_name: orgName,
             scheduling_timezone: timezone,
-            ...(license.trim() ? { license: license.trim() } : {}),
         };
         complete.mutate(body, {
             onSuccess: () => navigate('/', { replace: true }),
             // Send the admin back to the step that holds the bad value.
             onError: (err) => {
-                if (!(err instanceof AtlasApiError)) return;
-                if (err.status === 401) setStep(0);
-                else if (err.status === 400 && body.license) setStep(2);
+                if (err instanceof AtlasApiError && err.status === 401) setStep(0);
             },
         });
     };
@@ -75,13 +69,12 @@ export function Setup() {
     const canAdvance = [
         !!token.trim(),
         adminComplete,
-        !!license.trim(),
         !!orgName.trim() && !complete.isPending,
     ][step];
     const onSubmit = (e: FormEvent) => {
         e.preventDefault();
         if (!canAdvance) return;
-        if (step === 3) finish();
+        if (step === 2) finish();
         else next();
     };
 
@@ -138,16 +131,6 @@ export function Setup() {
                 )}
                 {step === 2 && (
                     <>
-                        <Typography variant="body2" color="text.secondary">
-                            Upload the license file from Sspart, or paste its key. Without a license
-                            only your admin account can sign in; you can add one later in Admin →
-                            License.
-                        </Typography>
-                        <LicenseKeyField value={license} onChange={setLicense} />
-                    </>
-                )}
-                {step === 3 && (
-                    <>
                         <TextField
                             label="Organisation name"
                             value={orgName}
@@ -197,18 +180,8 @@ export function Setup() {
 
                 <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
                     {step > 0 && <Button onClick={back}>Back</Button>}
-                    {step === 2 && (
-                        <Button
-                            onClick={() => {
-                                setLicense('');
-                                next();
-                            }}
-                        >
-                            Skip
-                        </Button>
-                    )}
                     <Button type="submit" variant="contained" disabled={!canAdvance}>
-                        {step === 3 ? 'Finish setup' : 'Next'}
+                        {step === 2 ? 'Finish setup' : 'Next'}
                     </Button>
                 </Stack>
             </Stack>

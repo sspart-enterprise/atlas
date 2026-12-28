@@ -15,7 +15,7 @@ import { lazyNamed } from '../../utils/lazyNamed.js';
 
 const NewProjectModal = lazyNamed(() => import('../projects/NewProjectModal.js'), 'NewProjectModal');
 
-const ORG_STEPS: ReadonlySet<OnboardingStepId> = new Set(['sso', 'license', 'git_credential']);
+const ORG_STEPS: ReadonlySet<OnboardingStepId> = new Set(['sso', 'git_credential']);
 
 function LinkButton({ to, children }: { to: string; children: ReactNode }) {
     return (
@@ -99,12 +99,6 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                 title: 'Turn on single sign-on',
                 body: 'OIDC or SAML with your identity provider. SCIM can then remove leavers.',
                 action: <LinkButton to="/admin/sso">Admin → SSO</LinkButton>,
-            };
-        case 'license':
-            return {
-                title: 'Add your licence',
-                body: 'Paste the licence key you received. Seats come from it.',
-                action: <LinkButton to="/admin/license">Admin → Licence</LinkButton>,
             };
         case 'git_credential':
             return {

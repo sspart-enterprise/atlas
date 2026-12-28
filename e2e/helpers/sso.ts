@@ -11,9 +11,8 @@ export function resetSso(): void {
 }
 
 /**
- * A person with no password, as an earlier SSO sign-in leaves them. The e2e
- * install is unlicensed (one seat, the admin's), so a brand-new person can
- * never take a seat: SAML and SCIM link this row by email instead.
+ * A person with no password, as an earlier SSO sign-in leaves them:
+ * SAML and SCIM link this row by email.
  */
 export function ssoPerson(email: string, name: string): string {
     return sql(`INSERT INTO users (id, email, display_name, org_role) VALUES ('e2e-sso-' || md5(random()::text), '${email}', '${name}', 'member') RETURNING id`)[0]?.[0] ?? '';

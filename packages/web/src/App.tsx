@@ -18,7 +18,6 @@ import { DraftGuardProvider } from './hooks/useDraftGuard.js';
 import { MOBILE_SHELL, ATLAS_PALETTE } from './theme/tokens.js';
 import { AuthGate } from './components/AuthGate.js';
 import { useCurrentUser } from './hooks/useAuth.js';
-import { LicenseBanner } from './components/LicenseBanner.js';
 import { useSSE } from './hooks/useSSE.js';
 import { ShellScrollContext } from './hooks/shellScrollContext.js';
 
@@ -36,7 +35,6 @@ const ScratchPad = lazyNamed(() => import('./pages/ScratchPad.js'), 'ScratchPad'
 const Chat = lazyNamed(() => import('./pages/Chat.js'), 'Chat');
 const Setup = lazyNamed(() => import('./pages/Setup.js'), 'Setup');
 const Login = lazyNamed(() => import('./pages/Login.js'), 'Login');
-const AdminLicense = lazyNamed(() => import('./pages/AdminLicense.js'), 'AdminLicense');
 const AdminEmail = lazyNamed(() => import('./pages/AdminEmail.js'), 'AdminEmail');
 const AdminConfigRepo = lazyNamed(() => import('./pages/AdminConfigRepo.js'), 'AdminConfigRepo');
 const AdminOAuthApps = lazyNamed(() => import('./pages/AdminOAuthApps.js'), 'AdminOAuthApps');
@@ -177,7 +175,6 @@ function AppShell() {
                         ) : (
                             <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
                         )}
-                        <LicenseBanner />
                         <Box
                             ref={scrollRef}
                             // The page's landmark: screen readers jump here past the nav.
@@ -629,14 +626,6 @@ export function App() {
                                     element={
                                         <Wrap name="OrgSettings">
                                             <AdminOrg />
-                                        </Wrap>
-                                    }
-                                />
-                                <Route
-                                    path="/admin/license"
-                                    element={
-                                        <Wrap name="License">
-                                            <AdminLicense />
                                         </Wrap>
                                     }
                                 />

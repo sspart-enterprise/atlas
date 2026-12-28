@@ -7,7 +7,7 @@ import { db } from '../db/kysely-client.js';
 import { ApiError } from '../utils/errors.js';
 import { writeAudit } from './audit.js';
 import { deriveSubkey, encrypt } from './crypto.js';
-import { installId, installLicense, reloadLicenseEverywhere } from './license.js';
+import { installId } from './org-settings.js';
 import { hashPassword } from './passwords.js';
 import { createSession } from './sessions.js';
 import { countUsers, createUser, type UserRow } from './users.js';
@@ -89,15 +89,12 @@ export async function completeSetup(
                 action: 'setup.complete',
                 target_type: 'user',
                 target_id: admin.id,
-                detail: { org_name: input.org_name, oidc_configured: !!input.oidc, license_installed: !!input.license },
+                detail: { org_name: input.org_name, oidc_configured: !!input.oidc },
                 ip: meta.ip,
             },
             trx,
         );
-        // An invalid licence throws 400 here and rolls back the whole setup.
-        if (input.license) await installLicense(input.license, { user_id: admin.id, ip: meta.ip }, 'setup', trx);
         return admin;
     });
-    if (input.license) await reloadLicenseEverywhere();
     return { user, session: await createSession(user.id, meta) };
 }

@@ -26,7 +26,7 @@ test.describe('Admin → Org settings', () => {
         await expect(name).toHaveValue('E2E Org');
         await expect(page.getByLabel(/Scheduling timezone/)).toHaveValue('UTC');
         await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-        // Licence and SSO keep their own pages.
+        // SSO keeps its own page.
         await expect(page.getByLabel(/Issuer/)).toHaveCount(0);
 
         await name.fill('E2E Org Renamed');

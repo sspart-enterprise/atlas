@@ -80,5 +80,5 @@ export function assertTrialConfig(): void {
     }
 }
 
-/** The server version reported by /api/health, the OpenAPI doc and licence check-in. */
+/** The server version reported by /api/health, and the OpenAPI doc. */
 export const ATLAS_VERSION = '0.2.0';

@@ -89,7 +89,6 @@ import { redactSecretValues } from './project-setup-runner.js';
 import { stageArgs } from './atlas-artifacts.js';
 import { spawnAgentRun, cancelRun } from './agent-runner.js';
 import { isRetryableStepError } from './step-error-retry.js';
-import { assertLicenseWritable, isLicenseWritable } from './license.js';
 import { assertWithinBudget, budgetBlock, budgetSubjectFor, OverBudgetError } from './budgets.js';
 import { executionMode, isRunnerGone, pickRunner, RUNNER_WAIT, runnerCommand, runnerFit, runnerGitOp, runnerPrepare, runnerStepExec, secretValues } from './runner-exec.js';
 import { cancelWorkflowRunJobs, isRunnerOnline, workflowHooks } from './runner-rpc.js';
@@ -389,9 +388,6 @@ async function createWorkflowRun(
     parent: ParentStep | undefined,
     opts: StartOpts,
 ): Promise<CreatedRun> {
-    // A read-only install starts no new runs. A sub-task run is a
-    // step of a run already in flight, which is left to finish.
-    if (!parent) assertLicenseWritable();
     const workflow = await loadWorkflow(workflowId);
     if (!workflow) throw new WorkflowStartError('not_found', 'Workflow not found');
     const graph = workflow.graph;
@@ -1035,7 +1031,6 @@ async function supersedeFailedRepos(parentId: string, node: IWorkflowNode): Prom
  * place. Returns how many children started now; the rest start as slots free.
  */
 export async function retryForeachFailed(runId: string): Promise<number> {
-    assertLicenseWritable();
     const run = await loadRun(runId);
     const node = run ? nodeById(run.graph_snapshot, run.current_node_id) : undefined;
     if (!run || node?.type !== 'foreach' || (run.status !== 'running' && run.status !== 'waiting_for_owner')) {
@@ -1160,7 +1155,7 @@ async function foreachParents(): Promise<Array<{ id: string; node_id: string }>>
  * The reconciler's safety net against a missed child callback: a parent whose
  * repos are all settled gets its pass, which routes it. One with a repo still
  * pending or running is left to the children and the tick: never started from
- * here, where the tick's licence and budget gates do not apply.
+ * here, where the tick's budget gate does not apply.
  */
 async function reconcileForeachParents(): Promise<void> {
     for (const row of await foreachParents()) {
@@ -1979,7 +1974,6 @@ async function waitOnChild(child: RunRow, parentId: string, reason: string): Pro
 
 /** Owner-initiated resume (project-level runs have no item to reply on). */
 export async function resumeWorkflowRun(runId: string): Promise<void> {
-    assertLicenseWritable();
     await assertRunnerOnline(runId);
     const updated = await db
         .updateTable('workflow_runs')
@@ -3110,10 +3104,7 @@ export function tickWorkflowDispatch(now: Date = new Date()): Promise<number> {
 }
 
 async function dispatchPass(now: Date): Promise<number> {
-    // Read-only: nothing starts, and nothing is reported as a
-    // failed dispatch either — the banner already says why.
-    if (!isLicenseWritable(now)) return 0;
-    // Over the org budget: the same, nothing starts and nothing is reported.
+    // Over the org budget: nothing starts, and nothing is reported as a failed dispatch.
     if (await budgetBlock({ userId: null, projectId: null }, now)) return 0;
     let started = await tickForeachParents();
     const workflows = await db

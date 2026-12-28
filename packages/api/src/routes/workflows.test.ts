@@ -38,13 +38,7 @@ vi.mock('../services/worktree-orchestrator.js', async (importOriginal) => ({
     cleanupWorktreeAfterPush: vi.fn(async () => ({ worktreeRemoved: true, branchDeleted: true, dbCleared: false, warnings: [] })),
 }));
 
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
-
 import { addMember, buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
-import { daysFrom, testLicense } from '../../tests/_license.js';
-import { installLicense, loadLicense } from '../services/license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 import { rescheduleWorkflows, workflowsService } from '../services/workflows.js';
@@ -826,23 +820,6 @@ describe('workflow run routes — edges', () => {
         expect(res.statusCode).toBe(409);
         expect(res.json().error).toBe('This item depends on items that are not done yet');
         expect(JSON.stringify(res.json())).toContain('ATL-3');
-    });
-
-    it('passes any other start error through untouched: a read-only licence is 403, not a 400', async () => {
-        const wf = await (await createWorkflow()).json();
-        await installLicense(
-            testLicense({ issued_at: daysFrom(new Date(), -400).toISOString(), expires_at: daysFrom(new Date(), -20).toISOString() }),
-            { user_id: null, ip: null },
-            'upload',
-        );
-        await loadLicense();
-        try {
-            const res = await app.inject({ method: 'POST', url: `/api/workflows/${wf.id}/runs`, payload: { item_id: 'ATL-1' } });
-            expect(res.statusCode).toBe(403);
-        } finally {
-            await testDb.updateTable('org_settings').set({ license: null }).execute();
-            await loadLicense();
-        }
     });
 
     it.each([

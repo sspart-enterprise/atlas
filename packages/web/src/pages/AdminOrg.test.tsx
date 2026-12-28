@@ -74,11 +74,10 @@ describe('AdminOrg (Admin → Org settings)', () => {
         expect(screen.getByLabelText(/Organisation name/)).toHaveValue('Other');
     });
 
-    it('does not offer licence or SSO fields', async () => {
+    it('does not offer SSO fields', async () => {
         renderOrg();
         await screen.findByLabelText(/Organisation name/);
         expect(screen.queryByLabelText(/Issuer/)).toBeNull();
-        expect(screen.queryByLabelText(/licen[cs]e/i)).toBeNull();
     });
 
     it('is Not found for a member, never a greyed-out page', async () => {

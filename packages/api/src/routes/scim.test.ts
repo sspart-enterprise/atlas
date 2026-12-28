@@ -5,9 +5,7 @@ import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { createTestUser, runAs, TEST_ORIGIN } from '../../tests/_auth.js';
 import { insertAgent } from '../../tests/_items.js';
-import { testLicense } from '../../tests/_license.js';
 import { ENTRA, OKTA } from '../../tests/_scim-requests.js';
-import { installLicense, loadLicense } from '../services/license.js';
 import { mintRunToken, mintSessionToken } from '../services/run-token.js';
 import { provisionSsoUser } from '../services/sso-provision.js';
 import { scimTokenByToken } from '../services/scim-tokens.js';
@@ -15,21 +13,12 @@ import { teamsService } from '../services/teams.js';
 import { createUser } from '../services/users.js';
 import { buildApp } from '../server.js';
 
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
-
 // Wave 7 Tasks 7–9 and the final fix wave: SCIM tokens, Users and Groups, as
 // Okta and Entra drive them (ADR 0044).
 
 let app: FastifyInstance;
 let admin: { id: string; cookie: string };
 let secret: string;
-
-async function seats(n: number): Promise<void> {
-    await installLicense(testLicense({ seats: n }), { user_id: null, ip: null }, 'upload');
-    await loadLicense();
-}
 
 const asAdmin = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, cookie = admin.cookie) =>
     app.inject({ method, url, ...(payload ? { payload } : {}), headers: { cookie, origin: TEST_ORIGIN } });
@@ -60,7 +49,6 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
-    await seats(10);
     const a = await createTestUser({ org_role: 'admin', email: 'root@example.com' });
     // A break-glass admin, so SCIM's deactivations are never "the last admin".
     await testDb.updateTable('users').set({ password_hash: 'x' }).where('id', '=', a.user.id).execute();
@@ -241,7 +229,7 @@ describe('SCIM Users (Task 8)', () => {
         expect((await scim('GET', `/Users?filter=${encodeURIComponent('title eq "x"')}`)).json()).toMatchObject({ status: '400', scimType: 'invalidFilter' });
     });
 
-    it('d) Entra deactivate ends access at once: session, runner, run and terminal tokens; seat freed; audited as SCIM', async () => {
+    it('d) Entra deactivate ends access at once: session, runner, run and terminal tokens; audited as SCIM', async () => {
         const id = (await scim('POST', '/Users', ENTRA.createUser())).json().id as string;
         const { createSession } = await import('../services/sessions.js');
         const { token } = await createSession(id, { ip: null, user_agent: null });
@@ -289,17 +277,12 @@ describe('SCIM Users (Task 8)', () => {
         expect((await scim('GET', `/Users/${id}`)).json().active).toBe(false);
     });
 
-    it('f) a deactivated person is refused by SAML; reactivation without a seat is 409 (no scimType)', async () => {
+    it('f) a deactivated person is refused by SAML; SCIM reactivates them', async () => {
         const id = (await scim('POST', '/Users', OKTA.createUser())).json().id as string;
         await scim('DELETE', `/Users/${id}`);
         await expect(provisionSsoUser({ protocol: 'saml', subject: 's ada', email: 'ada@example.com', name: null, groups: null }, { adminGroup: null, allowedDomains: ['example.com'] })).rejects.toMatchObject({
             code: 'deactivated',
         });
-        await seats(1);
-        const res = await scim('PATCH', `/Users/${id}`, OKTA.reactivate());
-        expect(res.statusCode).toBe(409);
-        expect(res.json()).not.toHaveProperty('scimType');
-        await seats(10);
         expect((await scim('PATCH', `/Users/${id}`, OKTA.reactivate())).json().active).toBe(true);
     });
 
@@ -343,7 +326,7 @@ describe('SCIM Users (Task 8)', () => {
         expect((await scim('GET', '/Users/nope')).json()).toMatchObject({ status: '404' });
     });
 
-    it('k) a SCIM-created person signing in by SAML is linked by email: same id, no second seat', async () => {
+    it('k) a SCIM-created person signing in by SAML is linked by email: same id, no second account', async () => {
         const id = (await scim('POST', '/Users', OKTA.createUser())).json().id as string;
         const before = await activeUsers();
         const { user } = await provisionSsoUser({ protocol: 'saml', subject: 's ada', email: 'ada@example.com', name: null, groups: null }, { adminGroup: null, allowedDomains: ['example.com'] });
@@ -370,7 +353,7 @@ describe('SCIM Users (Task 8)', () => {
         expect(racing.map((r) => r.statusCode).sort()).toEqual([201, 409]);
     });
 
-    it('an unchanged PUT writes no audit row; a profile change writes { changed }; POST active:false creates then frees the seat', async () => {
+    it('an unchanged PUT writes no audit row; a profile change writes { changed }; POST active:false creates then deactivates', async () => {
         const id = (await scim('POST', '/Users', OKTA.createUser())).json().id as string;
         expect((await scim('PUT', `/Users/${id}`, OKTA.replaceUser())).statusCode).toBe(200);
         expect(await audits('user.update')).toEqual([]);
@@ -386,12 +369,6 @@ describe('SCIM Users (Task 8)', () => {
         const put = await scim('PUT', `/Users/${id}`, OKTA.replaceUser('ada@example.com', 'Ada', 'King', false));
         expect(put.json()).toMatchObject({ active: false, displayName: 'Ada King' });
         expect((await audits('user.update')).at(-1)?.detail).toMatchObject({ changed: ['display_name'] });
-        // A seat-less create is a 409.
-        await seats(2);
-        expect((await scim('POST', '/Users', OKTA.createUser('cy@example.com'))).statusCode).toBe(201);
-        const full = await scim('POST', '/Users', OKTA.createUser('dee@example.com'));
-        expect(full.statusCode).toBe(409);
-        expect(full.json().detail).toBe('No seat available: deactivate someone or add seats to the licence');
     });
 
     it('PATCH removing externalId clears it; a userName change to a free name is stored', async () => {
@@ -412,14 +389,13 @@ describe('SCIM Users (Task 8)', () => {
         expect((await scim('GET', `/Users?${ENTRA.findUser()}`)).json().Resources.map((r: { id: string }) => r.id)).toEqual([user.id]);
     });
 
-    it('M5) adoption with active:false deactivates; an adopted deactivated person with active:true and no seat is 409', async () => {
+    it('M5) adoption with active:false deactivates; an adopted deactivated person with active:true is reactivated', async () => {
         const { user } = await provisionSsoUser({ protocol: 'saml', subject: 's ada', email: 'ada@example.com', name: 'Ada', groups: null }, { adminGroup: null, allowedDomains: ['example.com'] });
         const off = await scim('POST', '/Users', { ...ENTRA.createUser(), active: false });
         expect(off.json()).toMatchObject({ id: user.id, active: false });
         await testDb.updateTable('users').set({ scim_user_name: null }).where('id', '=', user.id).execute();
-        await seats(1);
         const on = await scim('POST', '/Users', ENTRA.createUser());
-        expect(on.statusCode).toBe(409);
+        expect(on.json()).toMatchObject({ id: user.id, active: true });
     });
 
     it('M5) still 409 uniqueness: a password account, an already-linked user, a userName equal to another unlinked email', async () => {

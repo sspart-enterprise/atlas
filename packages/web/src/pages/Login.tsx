@@ -12,7 +12,6 @@ import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
     deactivated: 'Your account is deactivated. Contact your Atlas admin.',
-    no_seat: 'No seat available. Your Atlas admin can free one in Admin → Users or add seats in Admin → Licence.',
     sso_failed: 'Single sign-on failed. Try again. If it keeps failing, your Atlas admin can sign in with the break-glass account and check Admin → SSO; the server log line starting [oidc] or [saml] has the reason.',
     oidc_failed: 'Single sign-on failed. Try again. If it keeps failing, your Atlas admin can sign in with the break-glass account and check Admin → SSO; the server log line starting [oidc] or [saml] has the reason.',
 };

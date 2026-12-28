@@ -88,7 +88,6 @@ This folder is the **single source of truth for application behavior** — what 
 - [`pages/36-fleet-performance.md`](pages/36-fleet-performance.md) — `/agents/performance`
 - [`pages/37-setup.md`](pages/37-setup.md) — `/setup`
 - [`pages/38-login.md`](pages/38-login.md) — `/login`
-- [`pages/39-admin-license.md`](pages/39-admin-license.md) — `/admin/license`
 - [`pages/40-admin-users.md`](pages/40-admin-users.md) — `/admin/users`
 - [`pages/46-admin-teams.md`](pages/46-admin-teams.md) — `/admin/teams`
 - [`pages/41-admin-audit.md`](pages/41-admin-audit.md) — `/admin/audit`

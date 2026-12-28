@@ -66,7 +66,6 @@ import type {
     ProjectRole,
     UserStatus,
     ISetupStatus,
-    ILicenseStatus,
     IAuthConfig,
     IComment,
     INotification,
@@ -270,8 +269,6 @@ export interface SetupInput {
         allowed_domains: string[];
         admin_group: string;
     };
-    /** The signed licence token; omitted = install unlicensed (one seat). */
-    license?: string;
 }
 
 /** GET /api/about — the server build. Local, not in @atlas/shared: only the About page reads it. */
@@ -694,12 +691,6 @@ export const api = {
             ),
         remove: (projectId: string, userId: string) =>
             del(`/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`),
-    },
-
-    license: {
-        status: () => get<ILicenseStatus>('/license'),
-        upload: (license: string) => put<ILicenseStatus>('/admin/license', { license }),
-        usageReportUrl: () => apiUrl('/admin/license/usage-report'),
     },
 
     about: () => get<IAbout>('/about'),

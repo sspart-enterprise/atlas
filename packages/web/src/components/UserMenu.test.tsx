@@ -21,7 +21,6 @@ function renderMenu(org_role: 'admin' | 'member' = 'admin') {
             <Route path="/" element={<UserMenu />} />
             <Route path="/login" element={<div>login page</div>} />
             <Route path="/settings" element={<div>settings page</div>} />
-            <Route path="/admin/license" element={<div>license page</div>} />
         </Routes>,
         { initialEntries: ['/'] }
     );
@@ -56,21 +55,5 @@ describe('UserMenu', () => {
         await user.click(await screen.findByRole('button', { name: /Ada Lovelace/ }));
         await user.click(screen.getByRole('menuitem', { name: 'Preferences' }));
         expect(await screen.findByText('settings page')).toBeInTheDocument();
-    });
-
-    // Admin → License moved to the sidenav's Admin section (P2).
-    it('has no License entry, even for org admins', async () => {
-        renderMenu();
-        const user = userEvent.setup();
-        await user.click(await screen.findByRole('button', { name: /Ada Lovelace/ }));
-        expect(screen.queryByRole('menuitem', { name: 'License' })).toBeNull();
-    });
-
-    it('hides License from members', async () => {
-        renderMenu('member');
-        const user = userEvent.setup();
-        await user.click(await screen.findByRole('button', { name: /Ada Lovelace/ }));
-        expect(screen.getByRole('menuitem', { name: 'Preferences' })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: 'License' })).toBeNull();
     });
 });

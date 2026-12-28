@@ -1,18 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { adminRunAs, runnerBearer, scimBearer } from '../../tests/_bearers.js';
 import { TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSession } from '../../tests/_auth.js';
-import { testLicense } from '../../tests/_license.js';
-import { installLicense, loadLicense } from '../services/license.js';
 
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
-
-// Admin → Users & seats, Admin → Audit log, Project → Members;
-// seats; audit of user and membership changes.
+// Admin → Users, Admin → Audit log, Project → Members;
+// audit of user and membership changes.
 
 let app: FastifyInstance;
 
@@ -22,24 +16,17 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
-    await loadLicense();
 });
 afterAll(async () => {
     await app.close();
     await closeTestDb();
 });
 
-async function licensed(seats: number) {
-    await ensureTestSession('admin');
-    await installLicense(testLicense({ seats }), { user_id: TEST_USER_ID.admin, ip: null }, 'upload');
-    await loadLicense();
-}
-
 const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).execute();
 
 describe('Admin → Users', () => {
-    it('creates a local user when a seat is free, and audits it without the password', async () => {
-        await licensed(5);
+    it('creates a local user, and audits it without the password', async () => {
+        await ensureTestSession('admin');
         const res = await app.inject({
             method: 'POST',
             url: '/api/admin/users',
@@ -53,7 +40,7 @@ describe('Admin → Users', () => {
     });
 
     it('refuses a second user with the same email, whatever its case, and 404s an unknown user', async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         const payload = { email: 'twin@x.io', display_name: 'Twin', org_role: 'member', password: 'a-long-password-1' };
         expect((await app.inject({ method: 'POST', url: '/api/admin/users', payload })).statusCode).toBe(201);
         const again = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { ...payload, email: 'Twin@X.io' } });
@@ -63,30 +50,22 @@ describe('Admin → Users', () => {
         expect(missing.statusCode).toBe(404);
     });
 
-    it('refuses a new user when every seat is taken (unlicensed = one seat)', async () => {
+    it('deactivates a user: sessions end, an admin can reactivate them', async () => {
         await ensureTestSession('admin');
-        const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'n@x.io', display_name: 'N' } });
-        expect(res.statusCode).toBe(409);
-        expect(res.json().error).toMatch(/No seat available/);
-    });
-
-    it('deactivates a user: sessions end, the seat frees, reactivation needs a seat again', async () => {
-        await licensed(2);
         const bob = await createTestUser();
         const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${bob.user.id}`, payload: { status: 'deactivated' } });
         expect(res.statusCode).toBe(200);
         expect(await testDb.selectFrom('sessions').select('id_hash').where('user_id', '=', bob.user.id).execute()).toEqual([]);
         const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: bob.cookie } });
         expect(me.statusCode).toBe(401);
-        await createTestUser();
         const back = await app.inject({ method: 'PATCH', url: `/api/admin/users/${bob.user.id}`, payload: { status: 'active' } });
-        expect(back.statusCode).toBe(409);
+        expect(back.json()).toMatchObject({ status: 'active' });
         const [row] = await audits('user.update');
         expect(row?.detail).toMatchObject({ status: { from: 'active', to: 'deactivated' } });
     });
 
     it("sets a local account's password: the old one stops working, their sessions end, it is audited without the value", async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         const made = await app.inject({
             method: 'POST',
             url: '/api/admin/users',
@@ -110,7 +89,7 @@ describe('Admin → Users', () => {
     });
 
     it('a password an admin set must be changed first: the API refuses everything else until then', async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         const made = await app.inject({
             method: 'POST',
             url: '/api/admin/users',
@@ -160,7 +139,7 @@ describe('Admin → Users', () => {
     });
 
     it("refuses a password on an SSO account, and from an admin's run token", async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         const sso = await createTestUser();
         const res = await app.inject({ method: 'PATCH', url: `/api/admin/users/${sso.user.id}`, payload: { password: 'a-long-password-1' } });
         expect(res.statusCode).toBe(409);
@@ -178,7 +157,7 @@ describe('Admin → Users', () => {
     });
 
     it('ten wrong current passwords lock the change out, even with the right one, like a sign-in', async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'tony@x.io', display_name: 'Tony', password: 'admin-typed-pass-1' } });
         const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'tony@x.io', password: 'admin-typed-pass-1' } });
         const cookie = String(login.headers['set-cookie']).split(';')[0] ?? '';
@@ -192,7 +171,7 @@ describe('Admin → Users', () => {
     });
 
     it('an SSO account has no password of its own to change', async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         const sso = await createTestUser();
         const res = await app.inject({
             method: 'POST',
@@ -207,7 +186,7 @@ describe('Admin → Users', () => {
     });
 
     it("an admin's run token cannot add a person", async () => {
-        await licensed(5);
+        await ensureTestSession('admin');
         await insertAgent({ id: 'agent-x' });
         const res = await app.inject({ method: 'POST', url: '/api/admin/users', payload: { email: 'run@x.io', display_name: 'R' }, headers: await adminRunAs('agent-x') });
         expect(res.statusCode).toBe(403);

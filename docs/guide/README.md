@@ -42,7 +42,7 @@ and the whole page — taken from real agent runs against a small sample project
 
 > **Deploying Atlas Enterprise for a team?** Use the server image and the on-prem kit instead:
 > **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
-> licence, connecting runners, upgrades and backups). The steps below run Atlas from a source
+> connecting runners, upgrades and backups). The steps below run Atlas from a source
 > checkout for development. Running a customer pilot? Follow the **[pilot checklist](pilot-checklist.md)**.
 >
 > **Evaluating Atlas?** [Evaluate in 15 minutes](install.md#evaluate-in-15-minutes) goes from the trial
@@ -88,9 +88,8 @@ Code. Every marketplace agent defaults to the `claude` CLI.
 ## 2. First boot and signing in
 
 A fresh install has no users. The server prints a one-time **setup token** to its log; open `/setup`,
-enter it, and create the break-glass admin account (email + password), skip or fill in single sign-on
-(OIDC), and set the organisation name and scheduling time zone. The licence step is a placeholder until
-licensing ships.
+enter it, and create the break-glass admin account (email + password), and set the organisation
+name and scheduling time zone. Single sign-on is set up afterwards in Admin → SSO.
 
 ![Sign in](images/doc-01-sign-in.png)
 

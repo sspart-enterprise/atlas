@@ -80,7 +80,7 @@ test('a member works down the checklist and it goes away when done', async ({ br
 test('an admin sees the organisation steps, hides the card, and Settings → Help restores it', async ({ page }) => {
     await goto(page, '/');
     await expect(card(page).getByText('Your organisation')).toBeVisible();
-    for (const step of ['Turn on single sign-on', 'Add your licence']) await expect(card(page).getByRole('heading', { name: step })).toBeVisible();
+    for (const step of ['Turn on single sign-on', 'Add a git credential']) await expect(card(page).getByRole('heading', { name: step })).toBeVisible();
     await card(page).getByRole('button', { name: 'Hide the Get started checklist' }).click();
     await expect(card(page)).toHaveCount(0);
     await page.reload();

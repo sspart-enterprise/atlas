@@ -21,7 +21,7 @@ vi.mock('../projects/NewProjectModal.js', () => ({
 
 const BASE = 'http://localhost:3000/api';
 const MEMBER_STEPS: OnboardingStepId[] = ['runner', 'cli', 'project', 'first_pr'];
-const ADMIN_STEPS: OnboardingStepId[] = [...MEMBER_STEPS, 'sso', 'license', 'git_credential'];
+const ADMIN_STEPS: OnboardingStepId[] = [...MEMBER_STEPS, 'sso', 'git_credential'];
 
 function status(ids: OnboardingStepId[], done: OnboardingStepId[] = [], over: Partial<IOnboardingStatus> = {}): IOnboardingStatus {
     return {
@@ -71,16 +71,15 @@ describe('GetStartedCard (W11 Task 13)', () => {
         expect(c.getByText('1 of 4 done')).toBeInTheDocument();
     });
 
-    it('an admin sees seven steps, the org three under "Your organisation"', async () => {
+    it('an admin sees six steps, the org two under "Your organisation"', async () => {
         renderCard('admin', status(ADMIN_STEPS, ['runner', 'project']));
         const c = await card();
         expect(c.getByRole('heading', { name: 'Your organisation' })).toBeInTheDocument();
-        expect(c.getByText('2 of 7 done')).toBeInTheDocument();
+        expect(c.getByText('2 of 6 done')).toBeInTheDocument();
         // A done step keeps its title but drops its action.
         expect(c.getByRole('heading', { name: 'Add your first project' })).toBeInTheDocument();
         expect(c.queryByRole('button', { name: 'New project' })).toBeNull();
         expect(c.getByRole('link', { name: 'Admin → SSO' })).toHaveAttribute('href', '/admin/sso');
-        expect(c.getByRole('link', { name: 'Admin → Licence' })).toHaveAttribute('href', '/admin/license');
         expect(c.getByRole('link', { name: 'Service credentials' })).toHaveAttribute('href', '/admin/credentials');
     });
 
