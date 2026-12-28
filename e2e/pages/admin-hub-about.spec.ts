@@ -48,7 +48,7 @@ test.describe('Admin hub and About', () => {
         await expect(page.getByText(latest ?? '', { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspartorg/atlas/releases/tag/v3.0.0'
+            'https://github.com/sspart-enterprise/atlas/releases/tag/v3.0.0'
         );
     });
 });
