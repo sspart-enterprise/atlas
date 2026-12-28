@@ -5,10 +5,6 @@ import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import DialogContentText from '@mui/material/DialogContentText';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import Divider from '@mui/material/Divider';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -32,14 +28,14 @@ import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartDialog, SspartRowMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -533,88 +529,36 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
 }
 
 function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActions }) {
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const s = reminder.status;
     const live = s === 'active' || s === 'paused';
     // A completed reminder is a finished one-shot: snooze revives it.
     const canSnooze = live || s === 'completed';
-    const run = (fn: () => void) => () => {
-        setAnchor(null);
-        fn();
-    };
-    const items = [
-        live && (
-            <MenuItem key="edit" onClick={run(() => actions.onEdit(reminder))}>
-                <ListItemIcon>
-                    <SspartIcon name='edit' size={20} />
-                </ListItemIcon>
-                Edit
-            </MenuItem>
-        ),
-        s === 'active' && (
-            <MenuItem key="pause" onClick={run(() => actions.onPause(reminder, true))}>
-                <ListItemIcon>
-                    <SspartIcon name='pause' size={20} />
-                </ListItemIcon>
-                Pause
-            </MenuItem>
-        ),
-        s === 'paused' && (
-            <MenuItem key="resume" onClick={run(() => actions.onPause(reminder, false))}>
-                <ListItemIcon>
-                    <SspartIcon name='play' size={20} />
-                </ListItemIcon>
-                Resume
-            </MenuItem>
-        ),
-        ...(canSnooze
-            ? snoozeOptions(actions.timeZone).map((o) => (
-                  <MenuItem key={o.label} onClick={run(() => actions.onSnooze(reminder, o.minutes))}>
-                      <ListItemIcon>
-                          <SspartIcon name='clock' size={20} />
-                      </ListItemIcon>
-                      {o.label}
-                  </MenuItem>
-              ))
+    const items: SspartMenuItem[] = [
+        ...(live ? [{ label: 'Edit', icon: 'edit' as const, onClick: () => actions.onEdit(reminder) }] : []),
+        ...(s === 'active'
+            ? [{ label: 'Pause', icon: 'pause' as const, onClick: () => actions.onPause(reminder, true) }]
             : []),
-        live && <Divider key="div" />,
-        live && (
-            <MenuItem key="cancel-reminder" onClick={run(() => actions.onCancel(reminder))} sx={{ color: COLOR.error.fg }}>
-                <ListItemIcon sx={{ color: 'inherit' }}>
-                    <SspartIcon name='x-circle' size={20} />
-                </ListItemIcon>
-                Cancel reminder
-            </MenuItem>
-        ),
-        !live && (
-            <MenuItem key="delete" onClick={run(() => actions.onDelete(reminder))} sx={{ color: COLOR.error.fg }}>
-                <ListItemIcon sx={{ color: 'inherit' }}>
-                    <SspartIcon name='trash' size={20} />
-                </ListItemIcon>
-                Delete
-            </MenuItem>
-        ),
-    ].filter(Boolean);
-    return (
-        <>
-            <SspartIconButton
-                icon='more'
-                label={`Actions for ${reminder.label}`}
-                size="small"
-                aria-haspopup="menu"
-                onClick={(e) => setAnchor(e.currentTarget)} />
-            <Menu
-                anchorEl={anchor}
-                open={anchor !== null}
-                onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                slotProps={{ list: { dense: true } }}
-            >
-                {items}
-            </Menu>
-        </>
-    );
+        ...(s === 'paused'
+            ? [{ label: 'Resume', icon: 'play' as const, onClick: () => actions.onPause(reminder, false) }]
+            : []),
+        ...(canSnooze
+            ? snoozeOptions(actions.timeZone).map((o) => ({
+                  label: o.label,
+                  icon: 'clock' as const,
+                  onClick: () => actions.onSnooze(reminder, o.minutes),
+              }))
+            : []),
+        live
+            ? {
+                  label: 'Cancel reminder',
+                  icon: 'x-circle',
+                  tone: 'error',
+                  divider: true,
+                  onClick: () => actions.onCancel(reminder),
+              }
+            : { label: 'Delete', icon: 'trash', tone: 'error', onClick: () => actions.onDelete(reminder) },
+    ];
+    return <SspartRowMenu label={`Actions for ${reminder.label}`} items={items} />;
 }
 
 /** What the Owner needs to know about when: next fire for live rows, when it ended for history. */

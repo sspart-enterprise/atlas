@@ -43,11 +43,11 @@ describe('TaskOwnerRow', () => {
             <TaskOwnerRow projectId="p1" ownerUserId="u-admin" onChange={onChange} />
         );
         await userEvent.click(await screen.findByRole('button', { name: /Task owner.*Ada Admin/ }));
-        expect(await screen.findByRole('menuitem', { name: /Ann Member/ })).toBeInTheDocument();
-        expect(screen.getByRole('menuitem', { name: /Ada Admin/ })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: /Val Viewer/ })).toBeNull();
-        expect(screen.queryByRole('menuitem', { name: /Otto Outsider/ })).toBeNull();
-        await userEvent.click(screen.getByRole('menuitem', { name: /Ann Member/ }));
+        expect(await screen.findByRole('menuitemradio', { name: /Ann Member/ })).toBeInTheDocument();
+        expect(screen.getByRole('menuitemradio', { name: /Ada Admin/ })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitemradio', { name: /Val Viewer/ })).toBeNull();
+        expect(screen.queryByRole('menuitemradio', { name: /Otto Outsider/ })).toBeNull();
+        await userEvent.click(screen.getByRole('menuitemradio', { name: /Ann Member/ }));
         await waitFor(() => expect(onChange).toHaveBeenCalledWith('u-ann'));
     });
 

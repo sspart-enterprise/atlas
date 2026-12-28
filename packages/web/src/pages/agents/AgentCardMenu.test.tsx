@@ -6,10 +6,9 @@ import { AgentCardMenu } from './AgentCardMenu.js';
 import { iconsNamed } from '../../test-utils/icons.js';
 
 describe('AgentCardMenu', () => {
-    it('renders a trigger icon', () => {
-        renderWithProviders(<AgentCardMenu actions={{}} />);
-        // The trigger box contains the more_vert span; there should be a clickable element
-        expect(iconsNamed('more')[0]!).toBeTruthy();
+    it('renders nothing when there is nothing to do', () => {
+        const { container } = renderWithProviders(<AgentCardMenu actions={{}} />);
+        expect(container).toBeEmptyDOMElement();
     });
 
     it('clicking trigger opens the menu', async () => {
@@ -47,7 +46,7 @@ describe('AgentCardMenu', () => {
     });
 
     it('does not show Open when onOpen is not provided', async () => {
-        renderWithProviders(<AgentCardMenu actions={{}} />);
+        renderWithProviders(<AgentCardMenu actions={{ onEdit: vi.fn() }} />);
         await userEvent.click(iconsNamed('more')[0]!);
         expect(screen.queryByText('Open')).toBeNull();
     });
@@ -119,17 +118,5 @@ describe('AgentCardMenu', () => {
         await userEvent.click(iconsNamed('more')[0]!);
         await userEvent.click(screen.getByText('Edit'));
         expect(onEdit).toHaveBeenCalledTimes(1);
-    });
-
-    it('clicking Duplicate when onDuplicate is undefined does not throw (run(undefined) fn?.() branch)', async () => {
-        // Actions without onDuplicate — run(undefined) fires fn?.() where fn is undefined
-        renderWithProviders(<AgentCardMenu actions={{}} />);
-        await userEvent.click(iconsNamed('more')[0]!);
-        // Menu must be open (Duplicate item is always rendered even without handler)
-        const dupItem = screen.queryByText('Duplicate');
-        if (dupItem) {
-            await userEvent.click(dupItem);
-            // No crash — fn?.() is a no-op
-        }
     });
 });

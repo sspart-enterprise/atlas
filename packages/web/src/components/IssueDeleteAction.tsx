@@ -2,9 +2,8 @@ import { Suspense, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
-import { RowActionMenu } from './RowActionMenu.js';
+import { SspartRowMenu } from '@sspart/ui/overlays';
 
-import { SspartIcon } from '@sspart/ui/icon';
 
 // The Task / Sub-task kebab. Its confirm modal loads when Delete is chosen,
 // keeping it off the detail pages' first visit.
@@ -44,32 +43,26 @@ export function IssueDeleteAction({
 
     return (
         <>
-            <RowActionMenu
-                ariaLabel={`${labels.singular} actions`}
+            <SspartRowMenu
+                label={`${labels.singular} actions`}
                 items={[
-                    onExport
-                        ? {
+                    ...(onExport ? [{
                               label: 'Export transcripts',
-                              icon: <SspartIcon name='download' size={20} />,
+                              icon: 'download' as const,
                               onClick: onExport,
-                          }
-                        : false,
-                    onClone
-                        ? {
+                    }] : []),
+                    ...(onClone ? [{
                               label: 'Clone item…',
-                              icon: <SspartIcon name='copy' size={20} />,
+                              icon: 'copy' as const,
                               onClick: onClone,
-                          }
-                        : false,
-                    onDelete
-                        ? {
+                    }] : []),
+                    ...(onDelete ? [{
                               label: `Delete this ${labels.lower}…`,
-                              icon: <SspartIcon name='trash' size={20} />,
+                              icon: 'trash' as const,
                               onClick: () => setOpen(true),
-                              danger: true,
-                              dividerAbove: Boolean(onClone || onExport),
-                          }
-                        : false,
+                              tone: 'error' as const,
+                              divider: Boolean(onClone || onExport),
+                    }] : []),
                 ]}
             />
             {open && (

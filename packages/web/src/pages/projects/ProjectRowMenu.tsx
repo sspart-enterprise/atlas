@@ -1,6 +1,5 @@
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartRowMenu } from '@sspart/ui/overlays';
 import { useProjectRole } from '../../hooks/useTeam.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     projectId: string;
@@ -16,14 +15,14 @@ export function ProjectRowMenu({ projectId, onDelete }: Props) {
     const { canAdmin } = useProjectRole(projectId);
     if (!canAdmin) return null;
     return (
-        <RowActionMenu
-            ariaLabel="Project actions"
+        <SspartRowMenu
+            label="Project actions"
             items={[
                 {
                     label: 'Delete project…',
-                    icon: <SspartIcon name='trash' size={20} />,
+                    icon: 'trash',
                     onClick: onDelete,
-                    danger: true,
+                    tone: 'error',
                 },
             ]}
         />

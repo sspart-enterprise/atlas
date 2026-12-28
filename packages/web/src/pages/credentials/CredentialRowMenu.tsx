@@ -1,6 +1,5 @@
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartRowMenu } from '@sspart/ui/overlays';
 
-import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     onEdit: () => void;
@@ -9,16 +8,16 @@ interface Props {
 
 export function CredentialRowMenu({ onEdit, onDelete }: Props) {
     return (
-        <RowActionMenu
-            ariaLabel="Credential actions"
+        <SspartRowMenu
+            label="Credential actions"
             items={[
-                { label: 'Edit', icon: <SspartIcon name='edit' size={20} />, onClick: onEdit },
+                { label: 'Edit', icon: 'edit', onClick: onEdit },
                 {
                     label: 'Delete credential…',
-                    icon: <SspartIcon name='trash' size={20} />,
+                    icon: 'trash',
                     onClick: onDelete,
-                    danger: true,
-                    dividerAbove: true,
+                    tone: 'error',
+                    divider: true,
                 },
             ]}
         />

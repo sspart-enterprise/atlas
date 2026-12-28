@@ -12,9 +12,9 @@ import {
     ConversationCard,
     ActivityLogCard,
     RelatedItemsCard,
-    type AddRelatedMenuOption,
     type ParentLink,
 } from '../components/index.js';
+import type { SspartMenuItem } from '@sspart/ui/overlays';
 import { TestItemTag } from '../components/TestItemTag.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import {
@@ -33,7 +33,6 @@ import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { api } from '../api/api.js';
 import type { ISubTask } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
@@ -172,15 +171,15 @@ export function SubTaskDetail() {
         navigate(`/sub-tasks/${created.id}`);
     }
 
-    const addOptions: AddRelatedMenuOption[] = [
+    const addOptions: SspartMenuItem[] = [
         {
             label: 'Link an item',
-            icon: <SspartIcon name='link' size={16} />,
+            icon: 'link',
             onClick: () => setPickerMode('relates_to'),
         },
         {
             label: 'Add dependency',
-            icon: <SspartIcon name='block' size={16} />,
+            icon: 'block',
             onClick: () => setPickerMode('depends_on'),
         },
     ];

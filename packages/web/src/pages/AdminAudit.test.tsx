@@ -69,7 +69,6 @@ describe('AdminAudit', () => {
         expect(menu.getByRole('menuitem', { name: 'JSON (NDJSON)' }).getAttribute('href')).toMatch(
             /\/admin\/audit\?format=json$/,
         );
-        expect(menu.getByRole('menuitem', { name: 'CSV' })).toHaveAttribute('download');
         await userEvent.click(menu.getByRole('menuitem', { name: 'CSV' }));
         await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 

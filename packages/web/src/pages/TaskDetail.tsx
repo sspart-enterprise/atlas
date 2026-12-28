@@ -14,9 +14,9 @@ import {
     ActivityLogCard,
     RelatedItemsCard,
     WorkItemTable,
-    type AddRelatedMenuOption,
     type WorkItemTableRow,
 } from '../components/index.js';
+import type { SspartMenuItem } from '@sspart/ui/overlays';
 import { TestItemTag } from '../components/TestItemTag.js';
 import { LabelsFormField } from '../components/LabelsFormField.js';
 import { TaskOwnerRow } from '../components/TaskOwnerRow.js';
@@ -44,7 +44,6 @@ import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
@@ -250,15 +249,15 @@ export function TaskDetail() {
     const ownerAccent = owner?.accent_color ?? currentUser?.accent_color ?? COLOR.text.primary;
     const labelSuggestions = projectLabels?.labels ?? [];
 
-    const addOptions: AddRelatedMenuOption[] = [
+    const addOptions: SspartMenuItem[] = [
         {
             label: 'Link an item',
-            icon: <SspartIcon name='link' size={16} />,
+            icon: 'link',
             onClick: () => setPickerMode('relates_to'),
         },
         {
             label: 'Add dependency',
-            icon: <SspartIcon name='block' size={16} />,
+            icon: 'block',
             onClick: () => setPickerMode('depends_on'),
         },
     ];

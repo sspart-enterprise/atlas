@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -23,6 +22,7 @@ import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartMenu } from '@sspart/ui/overlays';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -108,7 +108,6 @@ export function AdminAudit() {
     const [action, setAction] = useState('');
     const [fromDay, setFromDay] = useState('');
     const [toDay, setToDay] = useState('');
-    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
     const filter = useMemo(
         () => ({ ...(action ? { action } : {}), ...dayRange(fromDay, toDay) }),
         [action, fromDay, toDay],
@@ -172,34 +171,26 @@ export function AdminAudit() {
                     helperText={badRange ? 'To is before From' : undefined}
                     slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
                 />
-                <SspartButton
-                    tone='neutral'
-                    variant='outline'
-                    disabled={badRange}
-                    aria-haspopup="menu"
-                    aria-expanded={menuAnchor ? true : undefined}
-                    onClick={(e) => setMenuAnchor(e.currentTarget)}
-                    icon='download'>
-                    Download
-                </SspartButton>
-                <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-                    <MenuItem
-                        component="a"
-                        href={api.admin.auditExportUrl('csv', filter)}
-                        download
-                        onClick={() => setMenuAnchor(null)}
-                    >
-                        CSV
-                    </MenuItem>
-                    <MenuItem
-                        component="a"
-                        href={api.admin.auditExportUrl('json', filter)}
-                        download
-                        onClick={() => setMenuAnchor(null)}
-                    >
-                        JSON (NDJSON)
-                    </MenuItem>
-                </Menu>
+                <SspartMenu
+                    align="left"
+                    items={[
+                        { label: 'CSV', href: api.admin.auditExportUrl('csv', filter) },
+                        { label: 'JSON (NDJSON)', href: api.admin.auditExportUrl('json', filter) },
+                    ]}
+                    trigger={(open, expanded) => (
+                        <SspartButton
+                            tone="neutral"
+                            variant="outline"
+                            icon="download"
+                            disabled={badRange}
+                            aria-haspopup="menu"
+                            aria-expanded={expanded}
+                            onClick={open}
+                        >
+                            Download
+                        </SspartButton>
+                    )}
+                />
             </Box>
             {badRange ? (
                 <Typography role="alert" sx={{ fontSize: 13, color: COLOR.text.secondary }}>

@@ -1,96 +1,29 @@
-import { useState, type ReactNode } from 'react';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import { COLOR } from '../theme/colors.js';
 import { SspartIconButton } from '@sspart/ui/button';
-
-export interface AddRelatedMenuOption {
-    label: string;
-    onClick: () => void;
-    icon?: ReactNode | undefined;
-    disabled?: boolean | undefined;
-}
+import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 interface Props {
-    options: AddRelatedMenuOption[];
-    /** aria-label / tooltip for the trigger button. */
+    options: SspartMenuItem[];
     label?: string;
 }
 
-/**
- * Jira-style `+` button rendered next to an issue title. Opens a popup
- * menu of "Link an item / Add dependency" style actions — what's offered depends on the issue type and is
- * decided by the parent page.
- *
- * Rendering nothing (returning null) is the caller's job — if `options`
- * is empty the menu still renders a disabled trigger, so callers should
- * gate on `options.length > 0` before passing it in.
- */
+/** The `+` beside an issue title: "Link an item", "Add dependency". */
 export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const open = Boolean(anchor);
-
     if (options.length === 0) return null;
-
-    function handleClose() {
-        setAnchor(null);
-    }
-
     return (
-        <>
-            <SspartIconButton
-                icon='plus'
-                label={label}
-                variant='outline'
-                onClick={(e) => setAnchor(e.currentTarget)}
-                size="small" />
-            <Menu
-                anchorEl={anchor}
-                open={open}
-                onClose={handleClose}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            mt: 0.25,
-                            minWidth: 200,
-                            borderRadius: '10px',
-                            border: `1px solid ${COLOR.border.base}`,
-                            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
-                        },
-                    },
-                }}
-            >
-                {options.map((opt) => (
-                    <MenuItem
-                        key={opt.label}
-                        disabled={opt.disabled === true}
-                        onClick={() => {
-                            handleClose();
-                            opt.onClick();
-                        }}
-                        sx={{ fontSize: 13, py: 0.625 }}
-                    >
-                        {opt.icon !== undefined && (
-                            <ListItemIcon sx={{ minWidth: '28px !important' }}>
-                                {opt.icon}
-                            </ListItemIcon>
-                        )}
-                        <ListItemText
-                            slotProps={{
-                                primary: {
-                                    sx: { fontSize: 13, color: COLOR.text.primary },
-                                },
-                            }}
-                        >
-                            {opt.label}
-                        </ListItemText>
-                    </MenuItem>
-                ))}
-            </Menu>
-        </>
+        <SspartMenu
+            items={options}
+            align="left"
+            trigger={(open, expanded) => (
+                <SspartIconButton
+                    icon="plus"
+                    label={label}
+                    variant="outline"
+                    size="small"
+                    aria-haspopup="menu"
+                    aria-expanded={expanded}
+                    onClick={open}
+                />
+            )}
+        />
     );
 }

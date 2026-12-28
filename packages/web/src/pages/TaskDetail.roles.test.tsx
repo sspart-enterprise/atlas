@@ -148,7 +148,7 @@ describe('Task detail by project role', () => {
         );
         render('/tasks/T1');
         await userEvent.click(await screen.findByRole('button', { name: /^Task owner.*Bo Boss/ }));
-        await userEvent.click(await screen.findByRole('menuitem', { name: 'Mia Me' }));
+        await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Mia Me' }));
         await waitFor(() => expect(sent).toEqual({ owner_user_id: 'u-me' }));
         expect(screen.getByRole('button', { name: 'Edit comment' })).toBeInTheDocument();
     });

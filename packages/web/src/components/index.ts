@@ -18,7 +18,6 @@ export { KpiTile } from './KpiTile.js';
 export { ConversationCard, ActivityLogCard } from './ActivityCard.js';
 export { RelatedItemsCard } from './RelatedItemsCard.js';
 export { AddRelatedMenu } from './AddRelatedMenu.js';
-export type { AddRelatedMenuOption } from './AddRelatedMenu.js';
 export { ModelSelect } from './ModelSelect.js';
 export { WorkItemKanban } from './WorkItemKanban.js';
 export type { KanbanItem } from './WorkItemKanban.js';

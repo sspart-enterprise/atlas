@@ -35,9 +35,8 @@ import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
@@ -45,7 +44,6 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartDialog } from '@sspart/ui/overlays';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -246,16 +244,16 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                         )}
                     </Box>
                     {canAdmin && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for Asana source ${s.id}`}
+                        <SspartRowMenu
+                            label={`Actions for Asana source ${s.id}`}
                             items={[
-                                { label: 'Edit', icon: <SspartIcon name='edit' size={20} />, onClick: () => setEditing(s) },
+                                { label: 'Edit', icon: 'edit', onClick: () => setEditing(s) },
                                 {
                                     label: 'Delete',
-                                    icon: <SspartIcon name='trash' size={20} />,
+                                    icon: 'trash',
                                     onClick: () => setRemoving(s),
-                                    danger: true,
-                                    dividerAbove: true,
+                                    tone: 'error',
+                                    divider: true,
                                 },
                             ]}
                         />

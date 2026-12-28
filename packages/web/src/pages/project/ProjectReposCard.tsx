@@ -18,7 +18,7 @@ import { useSettings } from '../../hooks/useSettings.js';
 import { COLOR } from '../../theme/colors.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { RowActionMenu } from '../../components/RowActionMenu.js';
+import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
@@ -36,7 +36,6 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -220,14 +219,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
                         )}
                     </Box>
                     {canWrite && (
-                        <RowActionMenu
-                            ariaLabel={`Actions for ${repo.name}`}
+                        <SspartRowMenu
+                            label={`Actions for ${repo.name}`}
                             items={[
                                 ...(canAdmin
                                     ? [
                                           {
                                               label: 'Edit',
-                                              icon: <SspartIcon name='edit' size={20} />,
+                                              icon: 'edit' as const,
                                               onClick: () => setEditing(repo),
                                           },
                                           // A linked repo has no server clone to pull into.
@@ -235,7 +234,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                               ? [
                                                     {
                                                         label: 'Pull from remote…',
-                                                        icon: <SspartIcon name='refresh' size={20} />,
+                                                        icon: 'refresh' as const,
                                                         onClick: () => setRecloning(repo),
                                                     },
                                                 ]
@@ -244,17 +243,17 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                     : []),
                                 {
                                     label: 'Open folder',
-                                    icon: <SspartIcon name='folder-open' size={20} />,
+                                    icon: 'folder-open' as const,
                                     onClick: () => void openFolder(repo),
                                 },
                                 ...(canAdmin
                                     ? [
                                           {
                                               label: 'Remove',
-                                              icon: <SspartIcon name='trash' size={20} />,
+                                              icon: 'trash' as const,
                                               onClick: () => setRemoving(repo),
-                                              danger: true,
-                                              dividerAbove: true,
+                                              tone: 'error' as const,
+                                              divider: true,
                                           },
                                       ]
                                     : []),
