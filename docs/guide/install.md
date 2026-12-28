@@ -517,8 +517,9 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 If the `atlas-data` volume predates the non-root image, fix its ownership once: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm -u root atlas chown -R node:node /home/node/.atlas`.
 
 Migrations run when the container starts. They only go forward: **take a backup first** (below);
-restoring it is the rollback. **Upgrading from v3 to v4 cannot be undone without that backup:** an older
-version cannot read secrets or verify passwords saved by v4. `scripts/docker-drill.sh` in the repository rehearses install,
+restoring it is the rollback. **Upgrading to v4 cannot be undone without that backup:** an older
+version cannot read secrets or verify passwords saved by v4. A database created before 10 December 2026,
+which includes the v3.0.0 release, cannot be upgraded: v4 refuses it and changes nothing. Start a new one. `scripts/docker-drill.sh` in the repository rehearses install,
 upgrade, backup/restore and restarts on a throwaway stack if you want to try a release first. After the upgrade, everyone re-runs the `npm i -g …` line from My
 runners so their runner matches the server. When a release raises the runner protocol, an old runner
 is refused until it is reinstalled ("Update your runner: this server speaks runner protocol …"), so
