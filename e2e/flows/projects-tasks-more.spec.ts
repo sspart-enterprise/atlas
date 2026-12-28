@@ -46,7 +46,7 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(async ({ request }) => cleanup(request));
 
-const rows = (page: Page) => page.locator('main [role="button"]').filter({ has: page.locator('text=/^MOR-\\d+$/') });
+const rows = (page: Page) => page.locator('main [role="row"]').filter({ has: page.locator('text=/^MOR-\\d+$/') });
 
 test.describe('/tasks loading and failures', () => {
     test('skeleton rows show while the Tasks request is in flight, never the empty state', async ({ page }) => {
@@ -85,7 +85,7 @@ test.describe('/tasks loading and failures', () => {
         await expect(page.getByText('No projects yet')).toHaveCount(0);
         fail = false;
         await page.getByRole('button', { name: 'Retry' }).click();
-        await expect(page.getByRole('button', { name: /Marten task/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /Marten task/ })).toBeVisible();
     });
 });
 
