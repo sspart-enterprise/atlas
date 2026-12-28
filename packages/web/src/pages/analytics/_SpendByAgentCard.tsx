@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
 import { LABEL_COLORS, type LabelColorKey } from '../../theme/tokens.js';
-import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { useSspartMode } from '@sspart/ui/theme';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, MONO } from './_chrome.js';
+import { Card, ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
 import { SspartText } from '@sspart/ui/layout';
 
 interface AgentRow {
@@ -76,48 +75,21 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                 <Box
                     sx={{
                         position: 'relative',
-                        width: 200,
+                        width: 240,
                         height: 200,
                         flexShrink: 0,
                         alignSelf: { xs: 'center', sm: 'auto' },
                     }}
                 >
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={byAgent.slice(0, 8).map((a) => ({
-                                    name: a.agent_name,
-                                    value: a.total_cost_usd,
-                                }))}
-                                dataKey="value"
-                                innerRadius={62}
-                                outerRadius={92}
-                                paddingAngle={2}
-                                strokeWidth={0}
-                                isAnimationActive
-                                animationDuration={900}
-                            >
-                                {byAgent.slice(0, 8).map((_, i) => (
-                                    <Cell
-                                        key={i}
-                                        fill={
-                                            AGENT_RING[i % AGENT_RING.length] ??
-                                            COLOR.brand.fg
-                                        }
-                                    />
-                                ))}
-                            </Pie>
-                            <Tooltip
-                                formatter={(v: unknown) => `$${Number(v).toFixed(4)}`}
-                                contentStyle={{
-                                    fontSize: 12,
-                                    borderRadius: '10px',
-                                    border: `1px solid ${COLOR.border.base}`,
-                                    fontFamily: MONO,
-                                }}
-                            />
-                        </PieChart>
-                    </ResponsiveContainer>
+                    <SspartChart
+                        kind="donut"
+                        label="Cost share by agent"
+                        labels={byAgent.slice(0, 8).map((a) => a.agent_name)}
+                        series={[{ label: 'Cost', data: byAgent.slice(0, 8).map((a) => a.total_cost_usd), colors: AGENT_RING }]}
+                        legend={false}
+                        format={formatCostUsd}
+                        height={200}
+                    />
                     <Box
                         sx={{
                             position: 'absolute',

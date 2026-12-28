@@ -5,7 +5,8 @@ import Box from '@mui/material/Box';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
+import { useSeriesColors } from './analytics/_charts.js';
 import type { IssueType } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -54,6 +55,7 @@ function fmtRelativeOrDash(iso: string | null): string {
 }
 
 export function AnalyticsTask() {
+    const colors = useSeriesColors();
     const { taskId } = useParams<{ taskId: string }>();
     const safeTaskId = taskId ?? '';
     useSetPageTitle('Task cost');
@@ -184,48 +186,14 @@ export function AnalyticsTask() {
                             alignItems: 'center',
                         }}
                     >
-                        <Box sx={{ height: 240 }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={byKindPie}
-                                        dataKey="total_cost_usd"
-                                        nameKey="type"
-                                        innerRadius={56}
-                                        outerRadius={92}
-                                        paddingAngle={2}
-                                        strokeWidth={0}
-                                    >
-                                        {byKindPie.map((k) => (
-                                            <Cell
-                                                key={k.type}
-                                                fill={
-                                                    ITEM_TYPE_COLORS[k.type as Kind] ??
-                                                    COLOR.text.secondary
-                                                }
-                                            />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip
-                                        formatter={(
-                                            value: unknown,
-                                            _n: unknown,
-                                            p: { payload?: { type?: string } }
-                                        ): [string, string] => [
-                                            formatCostUsd(Number(value ?? 0)),
-                                            (p.payload?.type &&
-                                                ITEM_TYPE_LABEL[p.payload.type as Kind]) ||
-                                                p.payload?.type ||
-                                                '',
-                                        ]}
-                                    />
-                                    <Legend
-                                        verticalAlign="bottom"
-                                        formatter={(t) => ITEM_TYPE_LABEL[t as Kind] ?? t}
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </Box>
+                        <SspartChart
+                            kind="donut"
+                            label="Cost by item type"
+                            labels={byKindPie.map((k) => ITEM_TYPE_LABEL[k.type as Kind] ?? k.type)}
+                            series={[{ label: 'Cost', data: byKindPie.map((k) => k.total_cost_usd), colors: byKindPie.map((k) => (k.type === 'task' ? colors.task : colors.subTask)) }]}
+                            format={formatCostUsd}
+                            height={240}
+                        />
                         <Box
                             sx={{
                                 display: 'grid',

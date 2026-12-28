@@ -1,6 +1,4 @@
-import Box from '@mui/material/Box';
-import { Line, LineChart } from 'recharts';
-import { COLOR } from '../theme/colors.js';
+import { Sparkline } from '../pages/analytics/_chrome.js';
 import { SspartText } from '@sspart/ui/layout';
 
 interface TrendSparklineProps {
@@ -8,22 +6,15 @@ interface TrendSparklineProps {
     values: Array<number | null>;
     /** Read out in full to a screen reader, since the line itself says nothing. */
     label: string;
-    color?: string;
     width?: number;
     height?: number;
 }
 
-// A fixed-size recharts line rather than a `ResponsiveContainer`: a sparkline
-// sits in a table cell or beside a number and never needs to reflow, and a
-// fixed size renders in jsdom without the resize-observer mocks the Analytics
-// charts need.
-//
 // One point is not a trend. Below two weeks the component says so in words
 // instead of drawing a dot that reads as a flat line.
 export function TrendSparkline({
     values,
     label,
-    color = COLOR.brand.fg,
     width = 96,
     height = 24,
 }: TrendSparklineProps) {
@@ -36,10 +27,6 @@ export function TrendSparkline({
         );
     }
     return (
-        <Box role="img" aria-label={summary} sx={{ width, height, lineHeight: 0 }}>
-            <LineChart width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-                <Line type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-            </LineChart>
-        </Box>
+        <Sparkline series={values} label={summary} width={width} height={height} />
     );
 }

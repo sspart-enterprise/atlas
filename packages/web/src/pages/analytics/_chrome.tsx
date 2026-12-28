@@ -4,7 +4,7 @@ import type { AnalyticsWindow, IAnalyticsTrend, IssueType } from '@atlas/shared'
 import { CHART_PALETTE } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
+import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTooltip } from '@sspart/ui/feedback';
@@ -269,21 +269,28 @@ export function Delta({
     );
 }
 
-const SPARK_W = 72;
-const SPARK_H = 22;
-
 /**
  * One series as a thin line, no axes: the shape of the window at a glance.
  * A bucket with nothing to measure (null) breaks the line rather than
  * pretending to be zero. The label carries the numbers for screen readers.
  */
-export function Sparkline({ series, label }: { series: Array<number | null>; label: string }) {
+export function Sparkline({
+    series,
+    label,
+    width = 72,
+    height = 22,
+}: {
+    series: Array<number | null>;
+    label: string;
+    width?: number;
+    height?: number;
+}) {
     const points = series.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v !== null);
     if (points.length < 2) return null;
     const min = Math.min(...points.map((p) => p.v));
     const max = Math.max(...points.map((p) => p.v));
-    const x = (i: number) => (series.length === 1 ? 0 : (i / (series.length - 1)) * SPARK_W);
-    const y = (v: number) => (max === min ? SPARK_H / 2 : SPARK_H - 2 - ((v - min) / (max - min)) * (SPARK_H - 4));
+    const x = (i: number) => (series.length === 1 ? 0 : (i / (series.length - 1)) * width);
+    const y = (v: number) => (max === min ? height / 2 : height - 2 - ((v - min) / (max - min)) * (height - 4));
     let d = '';
     series.forEach((v, i) => {
         if (v === null) return;
@@ -295,8 +302,8 @@ export function Sparkline({ series, label }: { series: Array<number | null>; lab
             component="svg"
             role="img"
             aria-label={label}
-            viewBox={`-2 -2 ${SPARK_W + 4} ${SPARK_H + 4}`}
-            sx={{ width: SPARK_W, height: SPARK_H, flexShrink: 0, display: 'block' }}
+            viewBox={`-2 -2 ${width + 4} ${height + 4}`}
+            sx={{ width, height, flexShrink: 0, display: 'block' }}
         >
             <title>{label}</title>
             <path d={d.trim()} fill="none" stroke={COLOR.brand.mark} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
@@ -456,22 +463,6 @@ export function TileGrid({ cols, children }: { cols: number; children: ReactNode
     );
 }
 
-export const TOOLTIP_STYLE = {
-    contentStyle: {
-        fontSize: 12,
-        background: COLOR.bg.elevated,
-        borderRadius: '10px',
-        border: `1px solid ${COLOR.border.base}`,
-        boxShadow: 'var(--ss-shadow-md)',
-        color: COLOR.text.primary,
-    },
-    labelStyle: { fontWeight: 600, color: COLOR.text.primary },
-    itemStyle: { color: COLOR.text.primary },
-    cursor: { fill: 'rgba(127,127,127,.10)' },
-} as const;
-
-export const AXIS_TICK = { fontSize: 11, fill: COLOR.text.secondary, fontFamily: MONO };
-
 export const WINDOW_LABEL: Record<AnalyticsWindow, string> = {
     '7d': '7 days',
     '30d': '30 days',
@@ -589,27 +580,3 @@ export function CardGrid({ children }: { children: ReactNode }) {
         </Box>
     );
 }
-
-/** Recharts legend labels in ink, not the series colour; the swatch carries identity. */
-export const LEGEND_PROPS = {
-    iconType: 'circle' as const,
-    iconSize: 8,
-    wrapperStyle: { fontSize: 12 },
-    formatter: (value: string) => (
-        <Box component="span" sx={{ color: COLOR.text.secondary }}>
-            {value}
-        </Box>
-    ),
-};
-
-// Axis and tooltip formatters, named so every chart shares (and tests) one copy.
-// Compact so a fixed-width axis never clips: $950, $1.2k, $15k.
-export const usdTick = (v: number) =>
-    Math.abs(v) >= 1000 ? `$${Number((v / 1000).toFixed(v >= 10_000 ? 0 : 1))}k` : `$${v}`;
-export const hourTick = (v: number) => `${v}h`;
-export const tokenTick = (v: number) => formatTokenCount(v);
-export const usdTooltip = (v: unknown) => formatCostUsd(Number(v));
-export const tokenTooltip = (v: unknown) => formatTokenCount(Number(v));
-export const hoursTooltip = (v: unknown) => formatSpan(Number(v) * 3600);
-/** A link inside a clickable row: follow the link, not the row. */
-export const stopRowClick = (e: { stopPropagation: () => void }) => e.stopPropagation();

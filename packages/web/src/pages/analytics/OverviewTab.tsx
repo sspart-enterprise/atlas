@@ -1,30 +1,11 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow } from '@atlas/shared';
 import { useAnalyticsDelivery, useAnalyticsSpend, useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
-import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
-import {
-    AXIS_TICK,
-    bucketLabel,
-    Card,
-    CHART_COLORS,
-    ChartTitle,
-    FORMAT,
-    formatRate,
-    Hero,
-    mondayOf,
-    StatTile,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    trendFor,
-    usdTick,
-    usdTooltip,
-} from './_chrome.js';
+import { bucketLabel, Card, ChartTitle, FORMAT, formatRate, Hero, mondayOf, StatTile, TabSkeleton, TileGrid, trendFor } from './_chrome.js';
+import { BucketBars, wholeTick } from './_charts.js';
 import { pickInsight, totalSpend } from './_insight.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartText } from '@sspart/ui/layout';
@@ -135,15 +116,13 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                         sx={{
                             mb: 0.25
                         }}>Tasks shipped</SspartText>
-                    <ResponsiveContainer width="100%" height={150}>
-                        <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
-                            <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                            <XAxis dataKey="label" hide />
-                            <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} />
-                            <Tooltip {...TOOLTIP_STYLE} />
-                            <Bar dataKey="tasks" name="Tasks shipped" fill={CHART_COLORS.task} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                        </BarChart>
-                    </ResponsiveContainer>
+                    <BucketBars
+                        label={`Tasks shipped per ${unit}`}
+                        rows={series}
+                        series={[{ key: 'tasks', name: 'Tasks shipped', color: 'task' }]}
+                        format={wholeTick}
+                        height={150}
+                    />
                 </Box>
                 <Box sx={{ mt: 1 }}>
                     <SspartText
@@ -154,17 +133,16 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                         sx={{
                             mb: 0.25
                         }}>Spend</SspartText>
-                    <ResponsiveContainer width="100%" height={190}>
-                        <BarChart data={series} syncId="overview" margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
-                            <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                            <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                            <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={usdTick} />
-                            <Tooltip {...TOOLTIP_STYLE} formatter={usdTooltip} />
-                            <Legend {...LEGEND_PROPS} />
-                            <Bar dataKey="agentic" name="Agent runs" stackId="s" fill={CHART_COLORS.cost} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
-                            <Bar dataKey="terminal" name="Terminal sessions" stackId="s" fill={CHART_COLORS.terminal} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                        </BarChart>
-                    </ResponsiveContainer>
+                    <BucketBars
+                        label={`Spend per ${unit}`}
+                        rows={series}
+                        series={[
+                            { key: 'agentic', name: 'Agent runs', color: 'cost' },
+                            { key: 'terminal', name: 'Terminal sessions', color: 'terminal' },
+                        ]}
+                        format={formatCostUsd}
+                        height={190}
+                    />
                 </Box>
             </Card>
         </Box>

@@ -127,7 +127,7 @@ describe('Spend — cost efficiency', () => {
         expect(within(quick).getAllByText('—')).toHaveLength(2);
         const byModel = screen.getByRole('table', { name: 'Cost per PR and Task by model' });
         expect(within(byModel).getByText('claude-opus-5-5 · claude')).toBeInTheDocument();
-        expect(screen.getByText('Cache savings per day')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Cache savings per day' })).toBeInTheDocument();
         expect(screen.getAllByText(/vs the same days last month/)).toHaveLength(4);
     });
 

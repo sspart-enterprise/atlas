@@ -623,7 +623,7 @@ describe('AnalyticsProject page', () => {
         renderAt('/analytics/project/p1');
         await waitFor(() => {
             // The unknown type must render as its raw string since no label maps to it
-            expect(screen.getByText('unknown_custom')).toBeInTheDocument();
+            expect(screen.getAllByText('unknown_custom').length).toBeGreaterThan(1);
         });
         // The singular "item" branch (item_count === 1)
         const items = screen.getAllByText(/\b1 item\b/);

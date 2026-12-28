@@ -1,13 +1,14 @@
 import Box from '@mui/material/Box';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { AnalyticsWindow, IAnalyticsWorkflows } from '@atlas/shared';
-import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
 import { useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import { FirstAttempt, OUTCOMES } from '../agents/PerformanceTabContent.js';
-import { AXIS_TICK, BarList, bucketLabel, Card, CHART_COLORS, FORMAT, TOOLTIP_STYLE, trendFor, usdTick, CardGrid, ChartEmpty, ChartTitle, formatRate, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { BarList, bucketLabel, Card, FORMAT, trendFor, CardGrid, ChartEmpty, ChartTitle, formatRate, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { useSeriesColors } from './_charts.js';
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
@@ -17,21 +18,12 @@ import { SspartText } from '@sspart/ui/layout';
 const pctTick = (v: number) => `${v}%`;
 
 /** The hovered agent: its name and both coordinates, in words. */
-function AgentDotTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: { name: string; cost: number; applied: number; steps: number } }> }) {
-    const p = active ? payload?.[0]?.payload : undefined;
-    if (!p) return null;
-    return (
-        <Box sx={{ ...TOOLTIP_STYLE.contentStyle, px: 0.75, py: 0.5 }}>
-            <SspartText variant='caption' weight={600} as='p'>{p.name}</SspartText>
-            <SspartText variant='caption' tone='secondary' as='p'>
-                {formatCostUsd(p.cost)} a step · {p.applied}% applied first time · {p.steps} steps
-            </SspartText>
-        </Box>
-    );
-}
+const agentLines = (a: { name: string; cost: number; applied: number; steps: number } | undefined) =>
+    a ? [a.name, `${formatCostUsd(a.cost)} a step · ${a.applied}% applied first time · ${a.steps} steps`] : [];
 
 export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const { data: w, error } = useAnalyticsWorkflows(window);
+    const colors = useSeriesColors();
     const navigate = useNavigate();
     if (error) return <SspartAlert tone="error">Could not load workflow analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!w) return <TabSkeleton />;
@@ -166,15 +158,19 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                     {scatter.length === 0 ? (
                         <ChartEmpty label="No agent steps in this window" sub="Each agent that takes a workflow step appears here." />
                     ) : (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <ScatterChart margin={{ top: 8, right: 16, left: -8, bottom: 8 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} />
-                                <XAxis type="number" dataKey="cost" name="Cost per step" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} tickFormatter={usdTick} />
-                                <YAxis type="number" dataKey="applied" name="Applied first time" domain={[0, 100]} tick={AXIS_TICK} axisLine={false} tickLine={false} width={44} tickFormatter={pctTick} />
-                                <ChartTooltip {...TOOLTIP_STYLE} cursor={{ stroke: CHART_COLORS.rail }} content={<AgentDotTooltip />} />
-                                <Scatter data={scatter} name="Agents" fill={CHART_COLORS.cost} stroke={COLOR.bg.elevated} strokeWidth={2} />
-                            </ScatterChart>
-                        </ResponsiveContainer>
+                        <SspartChart
+                            kind="bubble"
+                            label="Agents: cost per step and share applied first time"
+                            labels={[]}
+                            // A series each, so the chart's own data table names every agent.
+                            series={scatter.map((a) => ({ label: a.name, data: [], points: [{ x: a.cost, y: a.applied }], color: colors.cost }))}
+                            legend={false}
+                            format={pctTick}
+                            xAxis={{ min: 0, format: formatCostUsd }}
+                            yAxis={{ min: 0, max: 100 }}
+                            tooltipLines={(_, i) => agentLines(scatter[i])}
+                            height={240}
+                        />
                     )}
                 </Card>
             </CardGrid>

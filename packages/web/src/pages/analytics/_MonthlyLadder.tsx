@@ -1,17 +1,7 @@
-import {
-    Bar,
-    Cell,
-    CartesianGrid,
-    ComposedChart,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
-import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, LEGEND_PROPS, MONO, usdTooltip } from './_chrome.js';
+import { SspartChart } from '@sspart/ui/chart';
+import { formatCostUsd } from '../../utils/formatCost.js';
+import { Card, ChartEmpty, ChartTitle } from './_chrome.js';
+import { useSeriesColors } from './_charts.js';
 
 interface MomRow {
     month: string;
@@ -26,6 +16,9 @@ interface MomRow {
 }
 
 export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
+    const colors = useSeriesColors();
+    // The month still running is solid; the finished ones step back.
+    const faded = (hex: string) => momData.map((_, i) => (i === momData.length - 1 ? hex : `${hex}80`));
     const hasData = momData.some((m) => m.cost > 0 || m.terminalCost > 0 || m.runs > 0);
     if (!hasData) {
         return (
@@ -47,120 +40,17 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                 title="Trailing 12 months"
                 sub="Agent-run cost stacked under terminal-session cost per calendar month, whatever window is picked above. The current month is solid; earlier months are faded."
             />
-            <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart data={momData} margin={{ top: 4, right: 16, left: -8, bottom: 0 }}>
-                    <defs>
-                        <linearGradient id="momCostBar" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={CHART_COLORS.cost} stopOpacity={0.55} />
-                            <stop offset="100%" stopColor={CHART_COLORS.cost} stopOpacity={0.32} />
-                        </linearGradient>
-                        <linearGradient id="momCostBarCurrent" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={CHART_COLORS.cost} stopOpacity={1} />
-                            <stop offset="100%" stopColor={CHART_COLORS.cost} stopOpacity={0.78} />
-                        </linearGradient>
-                        <linearGradient id="momTermBar" x1="0" y1="0" x2="0" y2="1">
-                            <stop
-                                offset="0%"
-                                stopColor={CHART_COLORS.terminal}
-                                stopOpacity={0.55}
-                            />
-                            <stop
-                                offset="100%"
-                                stopColor={CHART_COLORS.terminal}
-                                stopOpacity={0.32}
-                            />
-                        </linearGradient>
-                        <linearGradient id="momTermBarCurrent" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={CHART_COLORS.terminal} stopOpacity={1} />
-                            <stop
-                                offset="100%"
-                                stopColor={CHART_COLORS.terminal}
-                                stopOpacity={0.78}
-                            />
-                        </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                        strokeDasharray="2 5"
-                        stroke={CHART_COLORS.grid}
-                        vertical={false}
-                    />
-                    <XAxis
-                        dataKey="month"
-                        tick={{
-                            fontSize: 11,
-                            fill: COLOR.text.secondary,
-                            fontFamily: MONO,
-                            fontWeight: 600,
-                        }}
-                        axisLine={{ stroke: CHART_COLORS.rail }}
-                        tickLine={false}
-                    />
-                    <YAxis
-                        yAxisId="cost"
-                        tick={{ fontSize: 11, fill: COLOR.text.secondary, fontFamily: MONO }}
-                        tickFormatter={(v: number) => `$${v.toFixed(0)}`}
-                        width={64}
-                        axisLine={false}
-                        tickLine={false}
-                    />
-                    <Tooltip
-                        cursor={{ fill: 'rgba(127,127,127,.10)' }}
-                        formatter={usdTooltip}
-                        contentStyle={{
-                            fontSize: 12,
-                            borderRadius: '10px',
-                            border: `1px solid ${COLOR.border.base}`,
-                            boxShadow: 'var(--ss-shadow-md)',
-                            background: COLOR.bg.elevated,
-                            color: COLOR.text.primary,
-                            fontFamily: MONO,
-                        }}
-                        labelStyle={{ fontFamily: font.family, fontWeight: 600 }}
-                    />
-                    <Legend {...LEGEND_PROPS} />
-                    <Bar
-                        yAxisId="cost"
-                        dataKey="cost"
-                        name="Agentic cost"
-                        stackId="cost"
-                        fill={CHART_COLORS.cost}
-                        isAnimationActive
-                        animationDuration={900}
-                    >
-                        {momData.map((m, idx) => (
-                            <Cell
-                                key={`a:${m.key}`}
-                                fill={
-                                    idx === momData.length - 1
-                                        ? 'url(#momCostBarCurrent)'
-                                        : 'url(#momCostBar)'
-                                }
-                            />
-                        ))}
-                    </Bar>
-                    <Bar
-                        yAxisId="cost"
-                        dataKey="terminalCost"
-                        name="Terminal cost"
-                        stackId="cost"
-                        fill={CHART_COLORS.terminal}
-                        radius={[6, 6, 0, 0]}
-                        isAnimationActive
-                        animationDuration={900}
-                    >
-                        {momData.map((m, idx) => (
-                            <Cell
-                                key={`t:${m.key}`}
-                                fill={
-                                    idx === momData.length - 1
-                                        ? 'url(#momTermBarCurrent)'
-                                        : 'url(#momTermBar)'
-                                }
-                            />
-                        ))}
-                    </Bar>
-                </ComposedChart>
-            </ResponsiveContainer>
+            <SspartChart
+                kind="stacked-bar"
+                label="Spend per calendar month"
+                labels={momData.map((m) => m.month)}
+                series={[
+                    { label: 'Agentic cost', data: momData.map((m) => m.cost), color: colors.cost, colors: faded(colors.cost) },
+                    { label: 'Terminal cost', data: momData.map((m) => m.terminalCost), color: colors.terminal, colors: faded(colors.terminal) },
+                ]}
+                format={formatCostUsd}
+                height={300}
+            />
         </Card>
     );
 }

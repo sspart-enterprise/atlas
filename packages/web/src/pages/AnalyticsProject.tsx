@@ -5,7 +5,8 @@ import Box from '@mui/material/Box';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
+import { useSeriesColors } from './analytics/_charts.js';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { CHART_PALETTE } from '../theme/tokens.js';
@@ -54,6 +55,7 @@ function fmtRelativeOrDash(iso: string | null): string {
 }
 
 export function AnalyticsProject() {
+    const colors = useSeriesColors();
     const { projectId } = useParams<{ projectId: string }>();
     const safeProjectId = projectId ?? '';
     useSetPageTitle('Project cost');
@@ -199,53 +201,14 @@ export function AnalyticsProject() {
                             alignItems: 'center',
                         }}
                     >
-                        <Box sx={{ height: 240 }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={byKindPie}
-                                        dataKey="total_cost_usd"
-                                        nameKey="type"
-                                        innerRadius={56}
-                                        outerRadius={92}
-                                        paddingAngle={2}
-                                        strokeWidth={0}
-                                    >
-                                        {byKindPie.map((k) => (
-                                            <Cell
-                                                key={k.type}
-                                                fill={
-                                                    ITEM_TYPE_COLORS[
-                                                        k.type as keyof typeof ITEM_TYPE_COLORS
-                                                    ] ?? COLOR.text.secondary
-                                                }
-                                            />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip
-                                        formatter={(
-                                            value: unknown,
-                                            _name: unknown,
-                                            p: { payload?: { type?: string } }
-                                        ): [string, string] => [
-                                            formatCostUsd(Number(value ?? 0)),
-                                            (p.payload?.type &&
-                                                ITEM_TYPE_LABEL[
-                                                    p.payload.type as keyof typeof ITEM_TYPE_LABEL
-                                                ]) ||
-                                                p.payload?.type ||
-                                                '',
-                                        ]}
-                                    />
-                                    <Legend
-                                        verticalAlign="bottom"
-                                        formatter={(t) =>
-                                            ITEM_TYPE_LABEL[t as keyof typeof ITEM_TYPE_LABEL] ?? t
-                                        }
-                                    />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </Box>
+                        <SspartChart
+                            kind="donut"
+                            label="Cost by item type"
+                            labels={byKindPie.map((k) => ITEM_TYPE_LABEL[k.type as keyof typeof ITEM_TYPE_LABEL] ?? k.type)}
+                            series={[{ label: 'Cost', data: byKindPie.map((k) => k.total_cost_usd), colors: byKindPie.map((k) => (k.type === 'task' ? colors.task : colors.subTask)) }]}
+                            format={formatCostUsd}
+                            height={240}
+                        />
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                             {byKindPie.map((k) => (
                                 <Box

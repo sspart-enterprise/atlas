@@ -21,7 +21,7 @@ import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartText, SspartStack } from '@sspart/ui/layout';
 
-// Lazy: the usage chart pulls in recharts, which the settings form does not need.
+// Lazy: the usage chart pulls in chart.js, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
 const SlackAppSection = lazyNamed(
     () => import('./assistant/SlackAppSection.js'),

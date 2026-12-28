@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import {
-    BarList, bucketLabel, Delta, formatRate, Hero, hoursTooltip, hourTick, LEGEND_PROPS, mondayOf, previousLabel,
-    StatTile, stopRowClick, tokenTick, tokenTooltip, usdTick, usdTooltip,
+    BarList, bucketLabel, Delta, formatRate, Hero, mondayOf, previousLabel,
+    StatTile,
 } from './_chrome.js';
 
 describe('analytics chrome helpers', () => {
@@ -56,22 +56,5 @@ describe('analytics chrome helpers', () => {
     it('Hero takes a non-h1 title so a page keeps one h1', () => {
         renderWithProviders(<Hero breadcrumb={null} title="Insight" titleComponent="h2" />);
         expect(screen.getByRole('heading', { level: 2, name: 'Insight' })).toBeInTheDocument();
-    });
-
-    it('chart formatters print units the way the tiles do', () => {
-        expect(usdTick(12)).toBe('$12');
-        expect(usdTick(950)).toBe('$950');
-        expect(usdTick(1200)).toBe('$1.2k');
-        expect(usdTick(1000)).toBe('$1k');
-        expect(usdTick(15_000)).toBe('$15k');
-        expect(hourTick(4)).toBe('4h');
-        expect(tokenTick(1_500_000)).toBe(tokenTooltip('1500000'));
-        expect(usdTooltip('2.5')).toBe('$2.50');
-        expect(hoursTooltip(1.5)).toBe('1.5h');
-        let stopped = false;
-        stopRowClick({ stopPropagation: () => (stopped = true) });
-        expect(stopped).toBe(true);
-        renderWithProviders(<>{LEGEND_PROPS.formatter('Agent runs')}</>);
-        expect(screen.getByText('Agent runs')).toBeInTheDocument();
     });
 });

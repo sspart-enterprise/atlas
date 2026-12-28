@@ -156,22 +156,23 @@ export const LABEL_COLORS = {
 export type LabelColorKey = keyof typeof LABEL_COLORS;
 
 /** Chart series by what they stand for, so a colour means one thing on every chart. */
-const [spend, output, terminal, task, input, , cached, jira] = COLOR.chart as [
-    string, string, string, string, string, string, string, string,
-];
+export const seriesColors = ([cost = '', output = '', terminal = '', task = '', input = '', , cached = '', jira = '']: readonly string[]) => ({
+    cost,
+    output,
+    terminal,
+    task,
+    input,
+    cached,
+    jira,
+    subTask: cached,
+    runs: cached,
+});
+const series = seriesColors(COLOR.chart);
 const soft = (c: string) => `color-mix(in srgb, ${c} 18%, transparent)`;
 export const CHART_PALETTE = {
-    cost: spend,
-    costSoft: soft(spend),
-    terminal,
-    terminalSoft: soft(terminal),
-    task,
-    subTask: cached,
-    jira,
-    input,
-    output,
-    cached,
-    runs: cached,
+    ...series,
+    costSoft: soft(series.cost),
+    terminalSoft: soft(series.terminal),
     grid: COLOR.border.base,
     rail: COLOR.border.control,
 } as const;

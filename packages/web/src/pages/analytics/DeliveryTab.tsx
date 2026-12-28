@@ -1,17 +1,6 @@
 import Box from '@mui/material/Box';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Legend,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { SspartChart } from '@sspart/ui/chart';
 import type { AnalyticsWindow, IAnalyticsDelivery, IssuePriority } from '@atlas/shared';
 import { getStatusLabel } from '@atlas/shared';
 import { useAnalyticsDelivery } from '../../hooks/useAnalytics.js';
@@ -19,13 +8,16 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatSpan } from '../../utils/time.js';
-import { AXIS_TICK, BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid, TOOLTIP_STYLE, LEGEND_PROPS, hourTick, hoursTooltip } from './_chrome.js';
+import { BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { BucketBars, useSeriesColors, wholeTick } from './_charts.js';
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
 import { SspartText } from '@sspart/ui/layout';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
+
+const hours = (v: number) => `${v}h`;
 
 const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
@@ -143,6 +135,7 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
 
 export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const { data: d, error } = useAnalyticsDelivery(window);
+    const colors = useSeriesColors();
     const navigate = useNavigate();
     if (error) return <SspartAlert tone="error">Could not load delivery analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!d) return <TabSkeleton />;
@@ -169,17 +162,15 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                         sub="Items whose first move into Done falls in each bucket, stacked by kind."
                     />
                     {anyShipped ? (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <BarChart data={tp} margin={{ top: 4, right: 16, left: -18, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
-                                <Tooltip {...TOOLTIP_STYLE} />
-                                <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="tasks" name="Tasks" stackId="k" fill={CHART_COLORS.task} stroke={COLOR.bg.elevated} strokeWidth={1} maxBarSize={22} />
-                                <Bar dataKey="sub_tasks" name="Sub-tasks" stackId="k" fill={CHART_COLORS.subTask} stroke={COLOR.bg.elevated} strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label={`Throughput per ${unit}`}
+                            rows={tp}
+                            series={[
+                                { key: 'tasks', name: 'Tasks', color: 'task' },
+                                { key: 'sub_tasks', name: 'Sub-tasks', color: 'subTask' },
+                            ]}
+                            format={wholeTick}
+                        />
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="A Task counts here the first time it moves into Done." />
                     )}
@@ -191,15 +182,15 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                         sub={`Median hours from first In progress to Done for the Tasks shipped in each ${unit}. Gaps are ${unit}s with nothing shipped.`}
                     />
                     {d.cycle_time.count > 0 ? (
-                        <ResponsiveContainer width="100%" height={240}>
-                            <LineChart data={tp} margin={{ top: 8, right: 20, left: -10, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} minTickGap={16} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={48} tickFormatter={hourTick} />
-                                <Tooltip {...TOOLTIP_STYLE} cursor={{ stroke: CHART_COLORS.rail }} formatter={hoursTooltip} />
-                                <Line type="linear" dataKey="cycle_h" name="Median cycle time" stroke={CHART_COLORS.task} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: COLOR.bg.elevated, fill: CHART_COLORS.task }} activeDot={{ r: 6, strokeWidth: 2, stroke: COLOR.bg.elevated, fill: CHART_COLORS.task }} connectNulls={false} />
-                            </LineChart>
-                        </ResponsiveContainer>
+                        <SspartChart
+                            kind="line"
+                            label={`Median cycle time per ${unit}`}
+                            labels={tp.map((b) => b.label)}
+                            series={[{ label: 'Median cycle time', data: tp.map((b) => b.cycle_h), color: colors.task }]}
+                            format={hours}
+                            tooltipLines={(i) => `Median cycle time: ${formatSpan((tp[i]?.cycle_h ?? 0) * 3600)}`}
+                            height={240}
+                        />
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="A cycle time needs a Task that moved into In progress and then into Done in this window." />
                     )}
@@ -211,15 +202,12 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                         sub="How many shipped Tasks took each span from first In progress to Done. A long right tail is where the slow work hides."
                     />
                     {d.cycle_time.count > 0 ? (
-                        <ResponsiveContainer width="100%" height={220}>
-                            <BarChart data={d.cycle_histogram} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-                                <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: CHART_COLORS.rail }} tickLine={false} interval={0} />
-                                <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={40} />
-                                <Tooltip {...TOOLTIP_STYLE} />
-                                <Bar dataKey="count" name="Tasks" fill={CHART_COLORS.task} radius={[4, 4, 0, 0]} maxBarSize={36} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                        <BucketBars
+                            label="Tasks by cycle time"
+                            rows={d.cycle_histogram}
+                            series={[{ key: 'count', name: 'Tasks', color: 'task' }]}
+                            format={wholeTick}
+                        />
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="Ship a Task through In progress and its cycle time lands here." />
                     )}

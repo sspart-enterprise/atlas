@@ -164,6 +164,9 @@ Object.defineProperty(window, 'matchMedia', {
     })),
 });
 
+// No canvas either: charts are checked through their data table.
+HTMLCanvasElement.prototype.getContext = () => null;
+
 // `IntersectionObserver` / `ResizeObserver` aren't in jsdom either; some MUI
 // components (e.g. AutoSizer-style ones) reference them at module load.
 class NoopObserver {

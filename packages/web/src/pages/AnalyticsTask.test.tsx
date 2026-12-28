@@ -1,48 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import React from 'react';
-import type * as Recharts from 'recharts';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { AnalyticsTask } from './AnalyticsTask.js';
-
-// Capture formatter props from Recharts Tooltip and Legend so we can invoke
-// them directly and hit the inline arrow-function branches.
-// vi.hoisted ensures the captured refs exist before vi.mock runs.
-const { capturedFormatters } = vi.hoisted(() => ({
-    capturedFormatters: {
-        tooltip: null as ((...args: unknown[]) => unknown) | null,
-        legend: null as ((...args: unknown[]) => unknown) | null,
-    },
-}));
-
-vi.mock('recharts', async (importOriginal) => {
-    const actual = await importOriginal<typeof Recharts>();
-    return {
-        ...actual,
-        // ResponsiveContainer with 0 size in jsdom never mounts PieChart children;
-        // replace it with a simple pass-through so child components get mounted.
-        ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
-            React.createElement('div', { 'data-testid': 'recharts-container' }, children),
-        // PieChart in jsdom also skips rendering children at 0 dimensions;
-        // replace it with a simple pass-through so Tooltip/Legend props are read.
-        PieChart: ({ children }: { children: React.ReactNode }) =>
-            React.createElement('div', { 'data-testid': 'recharts-piechart' }, children),
-        // Pie and Cell don't need to render anything in tests
-        Pie: () => null,
-        Cell: () => null,
-        Tooltip: ({ formatter }: { formatter?: (...args: unknown[]) => unknown }) => {
-            if (formatter) capturedFormatters.tooltip = formatter;
-            return null;
-        },
-        Legend: ({ formatter }: { formatter?: (...args: unknown[]) => unknown }) => {
-            if (formatter) capturedFormatters.legend = formatter;
-            return null;
-        },
-    };
-});
 
 const BASE = 'http://localhost:3000/api';
 
@@ -706,64 +668,17 @@ describe('AnalyticsTask page', () => {
         expect(document.body).toBeTruthy();
     });
 
-    // ── L240 Tooltip formatter: invoke the captured formatter directly ──
-    it('Tooltip formatter returns formatted cost and resolved label for known type', async () => {
-        capturedFormatters.tooltip = null;
+    it('labels slices by item type, falling back to the raw type', async () => {
         server.use(
-            http.get(`${BASE}/analytics/task/ATL-1`, () => HttpResponse.json(populatedTask)),
-            http.get(`${BASE}/analytics/task/ATL-1/children`, () =>
-                HttpResponse.json(populatedChildren)
-            )
+            http.get(`${BASE}/analytics/task/ATL-1`, () =>
+                HttpResponse.json({ ...populatedTask, byKind: [...populatedTask.byKind, { type: 'mystery_kind', total_cost_usd: 1, item_count: 1, run_count: 1 }] })
+            ),
+            http.get(`${BASE}/analytics/task/ATL-1/children`, () => HttpResponse.json(populatedChildren))
         );
         renderAt('/analytics/task/ATL-1');
-        await waitFor(() => expect(screen.getByText('Task One')).toBeInTheDocument());
-
-        expect(capturedFormatters.tooltip).not.toBeNull();
-        const fmt = capturedFormatters.tooltip!;
-
-        // Known type: payload.type = 'sub_task'
-        const result = fmt(1.5, undefined, { payload: { type: 'sub_task' } }) as [string, string];
-        expect(Array.isArray(result)).toBe(true);
-        expect(result[0]).toContain('1'); // formatted cost string contains '1'
-        expect(result[1]).toBe('Sub-task'); // ITEM_TYPE_LABEL['sub_task']
-
-        // Unknown type: payload.type = 'custom_type' (not in ITEM_TYPE_LABEL → raw)
-        const resultUnknown = fmt(0.5, undefined, {
-            payload: { type: 'custom_type' },
-        }) as [string, string];
-        expect(resultUnknown[1]).toBe('custom_type');
-
-        // No type in payload → empty string label (both branches false → '')
-        const resultNoType = fmt(0, undefined, { payload: {} }) as [string, string];
-        expect(resultNoType[1]).toBe('');
-
-        // value is null → formatCostUsd(0)
-        const resultNoValue = fmt(null, undefined, { payload: { type: 'task' } }) as [
-            string,
-            string,
-        ];
-        expect(resultNoValue[1]).toBe('Task');
-    });
-
-    // ── L256 Legend formatter: invoke the captured formatter directly ──
-    it('Legend formatter returns ITEM_TYPE_LABEL for known types and raw string for unknown', async () => {
-        capturedFormatters.legend = null;
-        server.use(
-            http.get(`${BASE}/analytics/task/ATL-1`, () => HttpResponse.json(populatedTask)),
-            http.get(`${BASE}/analytics/task/ATL-1/children`, () =>
-                HttpResponse.json(populatedChildren)
-            )
-        );
-        renderAt('/analytics/task/ATL-1');
-        await waitFor(() => expect(screen.getByText('Task One')).toBeInTheDocument());
-
-        expect(capturedFormatters.legend).not.toBeNull();
-        const fmt = capturedFormatters.legend!;
-
-        // Known kinds
-        expect(fmt('sub_task')).toBe('Sub-task');
-        expect(fmt('task')).toBe('Task');
-        // Unknown kind → returns raw string (the ?? t branch)
-        expect(fmt('mystery_kind')).toBe('mystery_kind');
+        const table = await screen.findByRole('table', { name: 'Cost by item type' });
+        const slices = within(table).getAllByRole('rowheader').map((h) => h.textContent);
+        expect(slices).toContain('Sub-task');
+        expect(slices).toContain('mystery_kind');
     });
 });

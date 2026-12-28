@@ -89,7 +89,7 @@ async function overflow(page: Page) {
     return page.evaluate(() => {
         const doc = document.documentElement;
         // A region that scrolls on purpose (tables, pill rows, tab bars) is fine; the page itself never.
-        const scrolls = (e: Element) => !!e.closest('[role="region"], [role="tablist"], [role="group"], .MuiTabs-scroller, .recharts-wrapper');
+        const scrolls = (e: Element) => !!e.closest('[role="region"], [role="tablist"], [role="group"], .MuiTabs-scroller');
         const offenders = [...document.body.querySelectorAll('*')]
             // MUI's switch input is a transparent 300%-wide hit area inside its track.
             .filter((e) => !scrolls(e) && getComputedStyle(e).opacity !== '0' && e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 1)
