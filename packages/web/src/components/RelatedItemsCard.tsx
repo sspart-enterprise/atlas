@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import { useNavigate } from 'react-router-dom';
+import type { SspartRowAction } from '@sspart/ui/table';
 import type {
     ExternalCiState,
     ExternalPrState,
@@ -21,8 +21,6 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-import { relativeTime } from '../utils/time.js';
-import { itemPath } from '../utils/itemPath.js';
 import type { AgentSummary } from '../api/types.js';
 
 import { safeHref } from '../utils/safeHref.js';
@@ -102,7 +100,6 @@ export function RelatedItemsCard({
     ownerName: pageOwnerName,
     ownerAccent: pageOwnerAccent,
 }: Props) {
-    const navigate = useNavigate();
     // Only fetch links/agents when the parent did not pre-supply them.
     const { data: fetchedLinks = [] } = useIssueLinks(issueType, issueId, {
         enabled: !propLinks,
@@ -214,14 +211,14 @@ export function RelatedItemsCard({
     }, [links]);
 
     function unlinkRow(relation: 'relates_to' | 'depends_on' | 'tested_by') {
-        if (!onOpenPicker) return () => null;
-        return (row: WorkItemTableRow) => {
+        if (!onOpenPicker) return undefined;
+        return (row: WorkItemTableRow): SspartRowAction[] => {
             const linkId = linkIdByKey.get(`${relation}:${row.kind}:${row.id}`);
             // Defensive guard: rows are always derived 1:1 from the same `links`
             // array that populates linkIdByKey (same relation/type/item_id key
             // shape), so a row without a matching entry cannot occur in practice.
             /* v8 ignore next */
-            if (linkId == null) return null;
+            if (linkId == null) return [];
             const handleUnlink = async () => {
                 try {
                     await deleteLink.mutateAsync(linkId);
@@ -241,14 +238,7 @@ export function RelatedItemsCard({
                     });
                 }
             };
-            return (
-                <SspartIconButton
-                    icon='unlink'
-                    label={`Unlink ${row.shortId}`}
-                    tone='error'
-                    size="small"
-                    onClick={() => void handleUnlink()} />
-            );
+            return [{ label: 'Unlink', icon: 'unlink', onClick: () => void handleUnlink() }];
         };
     }
 
@@ -329,10 +319,8 @@ export function RelatedItemsCard({
                 agentsById={agentsById}
                 ownerName={ownerName}
                 ownerAccent={ownerAccent}
-                formatRelative={relativeTime}
-                onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
                 headerRight={allowAddTestLink ? addTestLinkButton : undefined}
-                rowAction={unlinkRow('tested_by')}
+                rowActions={unlinkRow('tested_by')}
                 hideWhenEmpty
             />
         );
@@ -541,10 +529,8 @@ export function RelatedItemsCard({
                 agentsById={agentsById}
                 ownerName={ownerName}
                 ownerAccent={ownerAccent}
-                formatRelative={relativeTime}
-                onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
                 headerRight={addDependencyButton}
-                rowAction={unlinkRow('depends_on')}
+                rowActions={unlinkRow('depends_on')}
                 hideWhenEmpty
             />
 
@@ -563,10 +549,8 @@ export function RelatedItemsCard({
                         agentsById={agentsById}
                         ownerName={ownerName}
                         ownerAccent={ownerAccent}
-                        formatRelative={relativeTime}
-                        onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
                         headerRight={addRelatedButton}
-                        rowAction={unlinkRow('relates_to')}
+                        rowActions={unlinkRow('relates_to')}
                         hideWhenEmpty
                     />
                 </Box>
@@ -577,10 +561,8 @@ export function RelatedItemsCard({
                     agentsById={agentsById}
                     ownerName={ownerName}
                     ownerAccent={ownerAccent}
-                    formatRelative={relativeTime}
-                    onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
                     headerRight={addRelatedButton}
-                    rowAction={unlinkRow('relates_to')}
+                    rowActions={unlinkRow('relates_to')}
                     hideWhenEmpty
                 />
             )}

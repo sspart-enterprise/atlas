@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/index.js';
@@ -13,7 +13,6 @@ import { DraftGuardProvider } from './hooks/useDraftGuard.js';
 import { AuthGate } from './components/AuthGate.js';
 import { useCurrentUser } from './hooks/useAuth.js';
 import { useSSE } from './hooks/useSSE.js';
-import { ShellScrollContext } from './hooks/shellScrollContext.js';
 
 // Route components are code-split: each page lands in its own chunk and is
 // fetched on first navigation. See `utils/lazyNamed.ts` for why the helper
@@ -127,7 +126,6 @@ function Shell() {
     const [shortcutsOpen, setShortcutsOpen] = useState<boolean | null>(null);
     const location = useLocation();
     // The one element that scrolls. Long lists virtualise against it.
-    const scrollRef = useRef<HTMLElement | null>(null);
     useGlobalShortcuts({ onOpenShortcuts: () => setShortcutsOpen(true) });
 
     // Register the service worker once per mount. Silent failure is
@@ -143,12 +141,10 @@ function Shell() {
 
     return (
         <PageTitleProvider>
-            <AppShell mainRef={scrollRef} onShortcutsOpen={() => setShortcutsOpen(true)}>
-                <ShellScrollContext.Provider value={scrollRef}>
-                    <Suspense key={location.pathname} fallback={<BrandedFallback />}>
-                        <Outlet />
-                    </Suspense>
-                </ShellScrollContext.Provider>
+            <AppShell onShortcutsOpen={() => setShortcutsOpen(true)}>
+                <Suspense key={location.pathname} fallback={<BrandedFallback />}>
+                    <Outlet />
+                </Suspense>
                 <NavigationCurtain />
             </AppShell>
             {shortcutsOpen !== null && (
