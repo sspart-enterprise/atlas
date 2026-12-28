@@ -1,24 +1,67 @@
-name: Build
+name: Checks
 
 on:
+  pull_request:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# GitHub-hosted runners only: a pull request from a fork runs its own code here.
 jobs:
-  build:
-    runs-on: ${{ contains(vars.SSPART_RUNS_ON, 'self-hosted') && fromJSON(vars.SSPART_RUNS_ON) || 'ubuntu-latest' }}
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          version: 11
-
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.5.1
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
+      - &install
+        run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm lint:knip
+      - run: pnpm lint:secrets
+      - run: pnpm build
+      - run: pnpm -F @atlas/web bundle:check
 
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm -r build
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [api, web, 'shared mcp runner']
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: atlas
+          POSTGRES_DB: atlas
+        ports: ['5500:5432']
+        options: --health-cmd "pg_isready -U atlas" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - name: Tests with coverage
+        env:
+          PACKAGES: ${{ matrix.package }}
+        run: for p in $PACKAGES; do pnpm -F "@atlas/$p" test:coverage || exit 1; done

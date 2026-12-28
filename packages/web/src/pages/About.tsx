@@ -148,7 +148,7 @@ export function About() {
                     <FactRow label="Source code">
                         <ExternalLink href={REPO_URL}>github.com/sspart-enterprise/atlas</ExternalLink>
                         <SspartText variant='caption' tone='secondary' as='p' sx={{ mt: 0.25 }}>
-                            Atlas is free software under the GNU AGPL, version 3.
+                            Atlas is free software under the GNU AGPL, version 3. It comes with no warranty.
                         </SspartText>
                     </FactRow>
                 </Box>

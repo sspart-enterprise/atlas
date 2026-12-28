@@ -40,10 +40,10 @@ and the whole page — taken from real agent runs against a small sample project
 
 ## 1. Install and first boot
 
-> **Deploying Atlas Enterprise for a team?** Use the server image and the on-prem kit instead:
-> **[Installing Atlas Enterprise](install.md)** (Docker Compose, first boot setup token, SSO,
+> **Deploying Atlas for a team?** Use the server image and the on-prem kit instead:
+> **[Installing Atlas](install.md)** (Docker Compose, first boot setup token, SSO,
 > connecting runners, upgrades and backups). The steps below run Atlas from a source
-> checkout for development. Running a customer pilot? Follow the **[pilot checklist](pilot-checklist.md)**.
+> checkout for development. Piloting Atlas at your company? Follow the **[pilot checklist](pilot-checklist.md)**.
 >
 > **Evaluating Atlas?** [Evaluate in 15 minutes](install.md#evaluate-in-15-minutes) goes from the trial
 > stack to a real runner to your first PR, and [How Atlas compares](comparison.md) sets it beside
@@ -706,9 +706,7 @@ choice is stored in this browser only.
   client can forge — so the token only matters to the MCP shim and to any script you write against the
   API. Setting `ATLAS_MCP_TOKEN_OPEN=1` disables the gate entirely; only test and screenshot stacks should
   do that.
-- `ATLAS_LAN_ACCESS` is `false` by default, and the MCP listener binds loopback only. Changing either
-  widens what can reach the API.
-- Atlas is single-owner by design. There are no accounts, roles or audit trails beyond the activity log.
+- The MCP listener binds loopback only. Changing that widens what can reach the API.
 
 ## Appendix — regenerating these screenshots
 

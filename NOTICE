@@ -1,4 +1,46 @@
 Atlas
-Copyright 2026 Sspart Enterprise Private Limited. All rights reserved.
+Copyright (C) 2026 Sspart Enterprise Private Limited
 
-Atlas is commercial software. See LICENSE.
+Atlas is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3, as published by the
+Free Software Foundation. It comes with no warranty. The full text is in the
+LICENSE file and at https://www.gnu.org/licenses/agpl-3.0.html.
+
+If you run a modified version of Atlas that people use over a network, section
+13 of the License requires you to offer them its complete source code.
+
+
+ADDITIONAL TERMS UNDER SECTION 7 OF THE LICENSE
+
+1. Attribution (section 7(b)). You must preserve these author attributions,
+   in Atlas and in works based on it:
+
+   a. this NOTICE file and the copyright notices in the source code; and
+   b. where the work has an interactive user interface, the attribution
+      "by SSPART", with the SSPART logo and a working link to
+      https://sspart-enterprise.com, in the Appropriate Legal Notices the work
+      displays. In Atlas these are the sidebar, the sign-in page and the
+      About page.
+
+   You may restyle or move an attribution, as long as it stays legible and
+   easy to find.
+
+2. Origin (section 7(c)). Do not misrepresent the origin of Atlas. Mark
+   modified versions in a reasonable way as different from the original.
+
+3. Names and logos (section 7(e)). The License grants no rights in the names
+   "SSPART" and "Atlas" or in their logos, except to describe where the work
+   comes from and to show the attribution required by term 1. Do not suggest
+   that SSPART endorses or supports your version.
+
+
+EARLIER VERSIONS
+
+Early versions of Atlas were published under the Apache License 2.0. They stay
+available under that licence. This notice covers the version it comes with.
+
+
+THIRD-PARTY SOFTWARE
+
+Atlas includes and depends on work by others, under their own licences. See
+THIRD_PARTY_NOTICES.md.

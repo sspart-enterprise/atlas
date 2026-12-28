@@ -1,6 +1,6 @@
-# Installing Atlas Enterprise (on-prem)
+# Installing Atlas (on-prem)
 
-Atlas Enterprise is one server per organisation: a Docker image with the API and the web app on one
+Atlas is one server per organisation: a Docker image with the API and the web app on one
 origin, plus Postgres. The AI agents and git never run on the server. Each person runs
 **`atlas-runner`** on their own machine, and it runs their Tasks with their own git, `gh` (or `glab` for GitLab) and
 Claude Code / Copilot logins.

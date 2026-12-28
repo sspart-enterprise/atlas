@@ -1,7 +1,7 @@
 {
   "name": "@atlas/shared",
   "version": "3.0.0",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "author": "Sspart Enterprise Private Limited",
   "private": true,
   "type": "module",

@@ -7,7 +7,7 @@
 
 A runner runs jobs with the machine's own logins and tools, but Atlas could not say what a machine had beyond the AI CLIs, `git`, `gh` and `glab`. A project that builds with Java or .NET was dispatched to any runner and failed in its setup script. Machine-only settings (`JAVA_HOME`, `HTTPS_PROXY`, a private registry token) had to live in the user's shell profile, which a runner started by systemd or a login item may not read.
 
-This is Atlas's selling point (`docs/superpowers/specs/2026-11-11-enterprise-ii-campaign.md`, Context): the AI CLIs run on runners the customer controls, with the customer's own logins. Real development needs machine setup (toolchains, SDKs, a VPN, licensed tools, local services) that a shared cloud environment cannot change safely; a runner the customer owns can. Wave 11 item 2 makes that visible and usable: a page per runner showing what the machine has, toolchain probing and required tools, a per-runner env file whose values stay on the machine, owner-edited labels, and a way to test a setup script on your own runner.
+This is Atlas's selling point : the AI CLIs run on runners the customer controls, with the customer's own logins. Real development needs machine setup (toolchains, SDKs, a VPN, licensed tools, local services) that a shared cloud environment cannot change safely; a runner the customer owns can. Wave 11 item 2 makes that visible and usable: a page per runner showing what the machine has, toolchain probing and required tools, a per-runner env file whose values stay on the machine, owner-edited labels, and a way to test a setup script on your own runner.
 
 ## Decisions in brief
 

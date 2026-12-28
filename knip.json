@@ -4,7 +4,6 @@
         "packages/api": {
             "entry": [
                 "src/scripts/*.ts",
-                "src/db/migrations/*.ts",
                 "vitest.powershell.config.ts",
                 "tests/runner-e2e/*.e2e.ts",
                 "tests/load/*.load.ts",

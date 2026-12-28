@@ -31,8 +31,18 @@ registry token) stay in its own env file and never reach the server.
 
 ---
 
+## Contributing
+
+Bug reports, fixes and ideas are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+
 ## License
 
-Atlas is commercial software from Sspart Enterprise Private Limited. See [LICENSE](LICENSE); licensing enquiries go to sspart.org@gmail.com.
+Atlas is free and open source under the [GNU AGPL v3.0](LICENSE). There is no paid edition, no licence key and no limit on people.
 
-The free edition, **Atlas Open** (one agent per Task, no workflows), is open source under the AGPL-3.0 at [sspartorg/atlas-open](https://github.com/sspartorg/atlas-open).
+- **Use it** for anything, including at work.
+- **Change it and share it.** If people use your changed version over a network, offer them its source.
+- **Keep the credit.** The "by SSPART" attribution stays, as [NOTICE](NOTICE) sets out. The SSPART and Atlas names and logos are not part of the licence.
+
+Third-party software: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+© 2026 Sspart Enterprise Private Limited

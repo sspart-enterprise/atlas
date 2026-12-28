@@ -1,4 +1,4 @@
-# Atlas Enterprise with two API replicas behind Caddy, on one Postgres.
+# Atlas with two API replicas behind Caddy, on one Postgres.
 # A complete file, not an override of docker-compose.yml (ADR 0041).
 #
 #   cp deploy/.env.example deploy/.env      # then fill in the blanks

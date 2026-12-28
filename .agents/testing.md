@@ -130,7 +130,7 @@ now local-only.
 
 | Workflow | Trigger | What it runs |
 |---|---|---|
-| `.github/workflows/build.yml` | push (main) · PR | `pnpm -r build` |
+| `.github/workflows/build.yml` | push (main) · PR | types, lint, knip, secret scan, build, bundle budget; tests with coverage for `api`, `web`, and `shared` + `mcp` + `runner` |
 
 The Build check is not a *required* status check — `main`'s protection has none configured.
 
