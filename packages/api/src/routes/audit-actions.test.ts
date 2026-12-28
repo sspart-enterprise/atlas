@@ -1,12 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { buildTestApp, ensureTestSession, TEST_USER_ID } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../../tests/_items.js';
 
 // Every write the audit page promises (`.agents/pages/41-admin-audit.md`)
 // leaves one `audit_log` row, credited to the caller, never carrying a body.
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
     if (app) await app.close();

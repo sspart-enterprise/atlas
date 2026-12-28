@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import type { IWorkflowQueue } from '@atlas/shared';
 
 vi.mock('../routes/events.js', () => ({
@@ -13,7 +13,7 @@ import { insertAgent, insertItem, insertProject, insertProjectRepo } from '../..
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 
-let app: FastifyInstance;
+let app: App;
 
 const EMPTY_GRAPH = JSON.stringify({ nodes: [], edges: [] });
 

@@ -2,7 +2,7 @@ import { runSpendCols, visibleProjectIds, visibleWhere, workScope, workWhere } f
 import { z } from 'zod';
 import { auditFrom } from '../services/audit.js';
 import { runTranscript, safeFileName } from '../services/transcript-search.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { randomUUID } from 'crypto';
 import { sql } from 'kysely';
 import { spawnAgentRun, runOutputRegistry, cancelRun } from '../services/agent-runner.js';
@@ -42,7 +42,7 @@ const RunBodySchema = z.object({
     project_id: z.string().nullish(),
 });
 
-export async function runRoutes(app: FastifyInstance) {
+export async function runRoutes(app: App) {
     // ADR 0014 — an ad-hoc run of one agent against the project (or nothing),
     // e.g. a quick check of a scout's prompt. Work on an item always goes
     // through a workflow: that is what provisions the worktree, routes the

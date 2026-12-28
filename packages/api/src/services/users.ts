@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import { sql, type Kysely, type Selectable, type Transaction, type Updateable } from 'kysely';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -96,7 +96,7 @@ export async function listUsers(opts: { activeOnly: boolean }): Promise<UserRow[
  * verified email.
  */
 export async function adminCreateUser(
-    req: FastifyRequest,
+    req: Req,
     input: { email: string; display_name: string; org_role: OrgRole; password?: string | undefined },
 ): Promise<UserRow> {
     if (await findUserByEmail(input.email)) throw new ApiError('conflict', 'A user with that email already exists', 409);
@@ -151,7 +151,7 @@ async function assertManagerFits(trx: Executor, userId: string, managerId: strin
  * locks itself out. `actor` is null for SCIM, which acts for no one.
  */
 export async function adminUpdateUser(
-    req: FastifyRequest,
+    req: Req,
     actor: UserRow | null,
     id: string,
     patch: {

@@ -1,6 +1,6 @@
 // Authz helper: subjects for each principal kind, visible projects,
 // the scope helpers, and the preHandler's fail-closed edges.
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
@@ -22,10 +22,10 @@ import {
 } from './authz.js';
 import type { IRunClaims } from './principal.js';
 
-const rq = (principal: unknown) => ({ principal }) as unknown as FastifyRequest;
+const rq = (principal: unknown) => ({ principal }) as unknown as Req;
 const runP = (over: Partial<IRunClaims>) => rq({ kind: 'run', run: { run_id: 'r', agent_id: 'a', user_id: null, project_id: null, exp: 0, ...over } });
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ as: 'anonymous' });

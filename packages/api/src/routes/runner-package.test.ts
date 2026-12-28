@@ -1,11 +1,11 @@
 import { gunzipSync } from 'node:zlib';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb } from '../../tests/_pg-db.js';
 import { ATLAS_VERSION } from '../config.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ as: 'anonymous' });

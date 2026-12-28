@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -12,7 +12,7 @@ import { TEST_ORIGIN, buildTestApp, createTestUser } from '../../tests/_auth.js'
 import { truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 import { saveScorecard, type SaveScorecardInput } from '../services/eval-scorecards.js';
 
-let app: FastifyInstance;
+let app: App;
 let id: string;
 
 const agent = (agent_id: string, steps: number) => ({

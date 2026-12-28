@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { readProcessStats } from '../services/process-stats.js';
 import { readStats } from '../services/perf-stats.js';
 
@@ -14,7 +14,7 @@ import { readStats } from '../services/perf-stats.js';
 // dev-time waterfall the UI can render on a debug tab. Prod should
 // scrape the `atlas:perf:request` structured log stream instead.
 
-export async function perfRoutes(app: FastifyInstance) {
+export async function perfRoutes(app: App) {
     app.get('/api/_perf/routes', async (_req, reply) => {
         return reply.send(readStats());
     });

@@ -24,6 +24,7 @@ import { busBroadcast, onBus, startBus, stopBus } from './services/replica-bus.j
 import { closeAllStreams, registerSseBus } from './services/sse-streams.js';
 import { closeRunnerSockets, registerRunnerBus } from './services/runner-rpc.js';
 import { closeAllViewers, registerTerminalBus } from './services/terminal-relay.js';
+import { assertRoutesClassified } from './services/authz.js';
 import { registerStaticWeb } from './plugins/static-web.js';
 import { backgroundWorkSettled } from './services/workflow-engine.js';
 
@@ -175,6 +176,7 @@ async function main(): Promise<void> {
     // Use buildApp's default logger config (stdout + persistent log file via
     // Pino multi-target transport). Tests pass `logger: false` and bypass it.
     const server = await buildApp();
+    assertRoutesClassified(server);
     // In the server image the API also serves the built web bundle.
     if (await registerStaticWeb(server)) server.log.info('[web] serving packages/web/dist on the API origin');
     // One-minute tick: stuck-run watchdog, reminders, token refresh, the
@@ -225,7 +227,7 @@ async function main(): Promise<void> {
     // ATLAS_BIND_HOST=0.0.0.0 in the container; loopback otherwise.
     const HOST = process.env['ATLAS_BIND_HOST'] ?? '127.0.0.1';
 
-    // Graceful shutdown: stop the scheduler poller and close Fastify before
+    // Graceful shutdown: stop the scheduler poller and close the server before
     // exit so SIGINT/SIGTERM doesn't leak the per-minute timer or leave the
     // PG pool draining mid-tick. Idempotent — both signals route here.
     let mcpHost: IMcpHostHandle | null = null;

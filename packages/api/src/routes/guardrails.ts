@@ -1,10 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom } from '../services/audit.js';
 import { CreateGuardrailRuleSchema, UpdateGuardrailRuleSchema } from '@atlas/shared';
 import { guardrailsService } from '../services/guardrails.js';
 import { getOrgSettings } from '../services/org-settings.js';
 
-export async function guardrailsRoutes(app: FastifyInstance) {
+export async function guardrailsRoutes(app: App) {
     app.get('/api/guardrails', async (_req, reply) => {
         const [rules, settings] = await Promise.all([
             guardrailsService.list(),

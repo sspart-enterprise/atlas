@@ -17,14 +17,11 @@ overrides:
   # plain caret override is safe - there is no other major to strand.
   # Re-derive after a dependency bump with `pnpm audit --json`; drop an entry
   # once the direct dependency ships a patched range on its own.
-  '@fastify/static': '^11.0.0'
   '@hono/node-server': '^2.1.3'
   '@vitest/mocker': '^4.1.12'
   body-parser: '^2.4.0'
   brace-expansion: '^5.0.9'
   fast-uri: '^3.1.9'
-  fastify: '^5.12.6'
-  find-my-way: '^9.6.1'
   hono: '^4.13.16'
   ip-address: '^10.7.4'
   js-yaml: '^4.3.2'
@@ -35,7 +32,6 @@ overrides:
   smol-toml: '^1.8.1'
   undici: '^7.30.1'
   vitest: '^4.1.12'
-  '@fastify/busboy': '^3.2.2'
   cross-spawn: '^7.1.0'
   glob: '^14.0.6'
   minimatch: '^11.0.1'
@@ -43,5 +39,6 @@ overrides:
   source-map-js: '^1.2.2'
   zod: '^4.6.6'
 minimumReleaseAgeExclude:
-  - '@sspart/core@0.27.0'
-  - '@sspart/ui@0.27.0'
+  - '@sspart/core@0.27.0 || 0.27.1'
+  - '@sspart/server@0.27.1'
+  - '@sspart/ui@0.27.0 || 0.27.1'

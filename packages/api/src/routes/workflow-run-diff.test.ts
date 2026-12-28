@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { insertItem, insertProject, insertProjectRepo } from '../../tests/_items
 const exec = promisify(execFile);
 const BRANCH = 'atlas/wf/ATL-1';
 const SLUG = 'atlas__wf__ATL-1';
-let app: FastifyInstance;
+let app: App;
 let root: string;
 
 async function git(cwd: string, args: string[]): Promise<string> {

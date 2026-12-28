@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { App, Reply } from '../http/app.js';
 import { CreateGithubIssueSourceSchema, UpdateGithubIssueSourceSchema } from '@atlas/shared';
 import { githubIssuesSync } from '../services/github-issues-sync.js';
 import type { createIssueBridge } from '../services/issue-bridge.js';
@@ -9,8 +9,8 @@ import { projectsService } from '../services/projects.js';
 // (Wave 6a) on the same bodies with `gitlab` in the path. Each syncs with its
 // repo's own credential; no route here ever returns a token.
 export function issueSourceRoutes(kind: 'github' | 'gitlab', bridge: ReturnType<typeof createIssueBridge>) {
-    return async function routes(app: FastifyInstance) {
-        async function projectExists(projectId: string, reply: FastifyReply): Promise<boolean> {
+    return async function routes(app: App) {
+        async function projectExists(projectId: string, reply: Reply): Promise<boolean> {
             if (await projectsService.get(projectId)) return true;
             await reply.status(404).send({ error: 'Project not found', kind: 'not_found' });
             return false;

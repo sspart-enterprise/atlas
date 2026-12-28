@@ -1,6 +1,6 @@
 import { requireProjectRole, viewerOf, visibleProjectIds, workScope } from '../services/authz.js';
 import { runsForViewer as hintsForViewer } from '../services/failure-hint-context.js';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import type { IWorkflowRunDetail, IWorkflowRunSummary } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
 import { z } from 'zod';
@@ -49,7 +49,7 @@ function parseBody<T>(schema: { safeParse: (v: unknown) => { success: true; data
 }
 
 // Only a person in person: an agent run must not become who a schedule acts for.
-function personOf(req: FastifyRequest): string | null {
+function personOf(req: Req): string | null {
     return req.principal?.kind === 'user' ? req.principal.user.id : null;
 }
 
@@ -82,7 +82,7 @@ function mapDiffError(err: unknown): never {
     throw err;
 }
 
-function sendZip(reply: FastifyReply, zip: { filename: string; data: Buffer }) {
+function sendZip(reply: Reply, zip: { filename: string; data: Buffer }) {
     return reply
         .header('Content-Type', 'application/zip')
         .header('Content-Disposition', `attachment; filename="${zip.filename}"`)
@@ -108,16 +108,16 @@ const WorkflowTestBodySchema = z
     .strict();
 
 /** F16/F17: park hints as this viewer may read them (`runsForViewer`). */
-async function runsForViewer<T extends IWorkflowRunSummary>(req: FastifyRequest, runs: T[]): Promise<T[]> {
+async function runsForViewer<T extends IWorkflowRunSummary>(req: Req, runs: T[]): Promise<T[]> {
     return hintsForViewer(runs, await viewerOf(req));
 }
 
-async function runForViewerOrNull(req: FastifyRequest, id: string): Promise<IWorkflowRunDetail | null> {
+async function runForViewerOrNull(req: Req, id: string): Promise<IWorkflowRunDetail | null> {
     const run = await workflowsService.getRun(id);
     return run && (await hintsForViewer([run], await viewerOf(req)))[0]!;
 }
 
-export async function workflowsRoutes(app: FastifyInstance) {
+export async function workflowsRoutes(app: App) {
     app.get('/api/workflows', async (req, reply) => {
         const { project_id } = req.query as { project_id?: string };
         return reply.send(await workflowsService.list(project_id, await visibleProjectIds(req)));
@@ -143,13 +143,10 @@ export async function workflowsRoutes(app: FastifyInstance) {
         let data: Buffer;
         let projectId = query.project_id;
         if ((req.headers['content-type'] ?? '').includes('multipart/form-data')) {
-            const part = await (req as unknown as {
-                file: () => Promise<{ toBuffer: () => Promise<Buffer>; fields?: Record<string, unknown> } | null>;
-            }).file();
+            const part = await req.file();
             if (!part) throw new ApiError('validation_error', 'No file uploaded', 400);
             data = await part.toBuffer();
-            // Only fields sent before the file part are visible here.
-            projectId = (part.fields?.['project_id'] as { value?: string } | undefined)?.value || projectId;
+            projectId = part.fields['project_id'] || projectId;
         } else if (req.body instanceof Buffer) {
             data = req.body;
         } else {

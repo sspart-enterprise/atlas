@@ -16,7 +16,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, Socket, type AddressInfo, type Server } from 'node:net';
 import { join } from 'node:path';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../src/http/app.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ActionResult, type ICommandRunResult, type ICheckoutPrepareResult, type IGitOpResult, type ILocalRpcResult, type IPromptOneshotResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
@@ -51,7 +51,7 @@ import {
 const savedTimings = { ...runnerTimings };
 const savedEnv = { ...process.env };
 
-let app: FastifyInstance;
+let app: App;
 let port = 0;
 let url = '';
 

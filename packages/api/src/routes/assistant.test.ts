@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { AIMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -30,7 +30,7 @@ class Fixed extends BaseChatModel {
     }
 }
 
-let app: FastifyInstance;
+let app: App;
 const ADMIN = TEST_USER_ID.admin;
 const KEY = { provider: 'anthropic', model: 'claude-sonnet-5-5', api_key: 'sk-ant-test' };
 

@@ -1,5 +1,5 @@
 import { itemWorkCols, scopeProjects, visibleProjectIds, workScope, workWhere } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { sql } from 'kysely';
 import { db } from '../db/kysely-client.js';
 
@@ -11,7 +11,7 @@ import { db } from '../db/kysely-client.js';
 //
 // Read-only; the web client calls this directly to populate autocompletes.
 
-export async function labelsRoutes(app: FastifyInstance): Promise<void> {
+export async function labelsRoutes(app: App): Promise<void> {
     app.get('/api/labels', async (req, reply) => {
         const q = req.query as { project_id?: string };
         let query = db

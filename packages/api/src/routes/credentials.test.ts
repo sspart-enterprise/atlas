@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -22,7 +22,7 @@ import { insertProject } from '../../tests/_items.js';
 import { credentialsService } from '../services/credentials.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeEach(async () => {
     await truncateAll();

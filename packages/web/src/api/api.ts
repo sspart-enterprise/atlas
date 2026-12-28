@@ -186,7 +186,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
         ...(init?.headers as Record<string, string> | undefined),
     };
-    // Only set Content-Type when there's a body — Fastify 5 rejects a JSON
+    // Only set Content-Type when there's a body — the API may reject a JSON
     // content-type without a body (FST_ERR_CTP_EMPTY_JSON_BODY). FormData
     // is left untyped so the browser supplies the multipart boundary.
     const isForm = typeof FormData !== 'undefined' && init?.body instanceof FormData;

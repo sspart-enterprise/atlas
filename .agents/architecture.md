@@ -9,7 +9,7 @@ Atlas Enterprise is a multi-user web app for running AI-agent workflows against 
                          │ HTTP :8080
                          ▼
           ┌──────── atlas container (root Dockerfile, non-root `node`) ────────┐
-          │  Fastify API + static web bundle on ONE origin (plugins/static-web)│
+          │  Express API + static web bundle on ONE origin (plugins/static-web)│
           │  engine · dispatch · SSE · runner gateway (WS /api/runners/connect)│
           │  GET /runner/atlas-runner.tgz (the runner package, its version)    │
           └───────────────┬────────────────────────────────▲──────────────────┘
@@ -47,7 +47,7 @@ The sections below on dev stacks and the process model describe a **source check
                       â”‚                                â”‚
    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
    â”‚           @atlas/api            â”‚     â”‚         @atlas/web         â”‚
-   â”‚  Fastify Â· Kysely + pg Â·         â”‚ â”€â”€â–¶ â”‚  React Â· MUI Â· React Router â”‚
+   â”‚  Express Â· Kysely + pg Â·         â”‚ â”€â”€â–¶ â”‚  React Â· MUI Â· React Router â”‚
    â”‚  Knex (migrations) Â·             â”‚HTTP â”‚  TanStack Query Â· Vite      â”‚
    â”‚  Croner Â· child_process Â· zod    â”‚ SSE â”‚  (no DB, no fs access)      â”‚
    â”‚  + SSE                           â”‚     â”‚                             â”‚
@@ -86,7 +86,7 @@ the ports / container swapped.
 â”‚                      Owner's machine (single process tree)             â”‚
 â”‚                                                                        â”‚
 â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
-â”‚  â”‚   Vite dev server    â”‚         â”‚     Fastify API server         â”‚   â”‚
+â”‚  â”‚   Vite dev server    â”‚         â”‚     Express API server         â”‚   â”‚
 â”‚  â”‚   (Port 4000 dev /   â”‚         â”‚     (Port 4001 dev /           â”‚   â”‚
 â”‚  â”‚    5000 prod)        â”‚         â”‚      5001 prod)                â”‚   â”‚
 â”‚  â”‚   serves @atlas/web â”‚ â—€â”€HTTPâ”€â–¶â”‚                                â”‚   â”‚
@@ -136,7 +136,7 @@ Every spawn point in the process model is a cross-platform binary:
 - **Break-glass login.** `POST /api/auth/login` (scrypt). Only for users with a `password_hash`; `org_settings.local_login_enabled` can turn it off once SSO works.
 - **OIDC.** `GET /api/auth/oidc/start` → IdP (code + PKCE) → `GET /api/auth/oidc/callback` → JIT user + session → `/`. Flow state lives in a signed, 10-minute HttpOnly cookie, so the server stays stateless across the redirect.
 - **SAML 2.0** (Wave 7, ADR 0043), when `org_settings.sso_protocol = 'saml'` (one protocol at a time; the OIDC routes then refuse with `sso_failed`). `GET /api/auth/saml/start` → IdP (AuthnRequest, HTTP-Redirect) → the IdP's page POSTs to `POST /api/auth/saml/acs` → JIT user + session → 303 `/`. The ACS POST comes from the IdP's origin, so it skips the Origin check (`ORIGINLESS_ROUTES`); the request ID is bound to the browser by the `atlas_saml` cookie (`SameSite=None`, because the POST is cross-site) and stored in Postgres (`saml_requests`), with the replay cache in `saml_assertion_ids`, so any replica can take the POST.
-- **Client address.** TLS ends at the customer's ingress, so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Fastify `trustProxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
+- **Client address.** TLS ends at the customer's ingress, so `req.ip` is the proxy unless `ATLAS_TRUST_PROXY` (`true`, or a comma list of proxy addresses / CIDRs → Express `trust proxy`) says to believe `X-Forwarded-For`. The audit log and the login throttle use `req.ip`.
 - **Sessions.** `sessions` rows keyed by sha256(token); cookie `atlas_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h idle / 7 d max. Logout deletes the row. Every step above writes `audit_log`.
 
 ### Budgets
@@ -199,7 +199,7 @@ api.tasks.transition(id, status)         â† packages/web/src/api/api.ts
         â–¼  fetch(PATCH /api/tasks/:id/status)
         â”‚
         â–¼
-Fastify route handler                       â† packages/api/src/routes/tasks.ts
+Express route handler                       â† packages/api/src/routes/tasks.ts
         â”‚
         â–¼
 Zod schema parse (from @atlas/shared)
@@ -475,7 +475,7 @@ The one AI call that does not go through a CLI. `services/assistant/`:
 
 ## Subprocess lifecycle
 
-All long-running work runs in spawned subprocesses, never inline in the request handler. Inline execution would block the Fastify worker and lose the granular stdout/stderr the SSE stream relies on for progress feedback.
+All long-running work runs in spawned subprocesses, never inline in the request handler. Inline execution would block the event loop and lose the granular stdout/stderr the SSE stream relies on for progress feedback.
 
 | Runner | Spawns | Inputs | Outputs |
 |---|---|---|---|

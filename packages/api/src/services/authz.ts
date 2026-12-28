@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { RequestHandler } from 'express';
+import type { App, Req } from '../http/app.js';
 import { sql, type RawBuilder, type SelectQueryBuilder } from 'kysely';
 import type { ProjectRole } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
@@ -22,9 +23,9 @@ export interface ISubject {
     run: IRunClaims | null;
 }
 
-const subjects = new WeakMap<FastifyRequest, Promise<ISubject>>();
+const subjects = new WeakMap<Req, Promise<ISubject>>();
 
-async function loadSubject(req: FastifyRequest): Promise<ISubject> {
+async function loadSubject(req: Req): Promise<ISubject> {
     const p = req.principal;
     // A runner token opens the gateway and nothing else.
     if (p?.kind === 'runner') throw new ApiError('forbidden', 'A runner token only opens the runner gateway', 403);
@@ -44,7 +45,7 @@ async function loadSubject(req: FastifyRequest): Promise<ISubject> {
     throw new ApiError('unauthorized', 'Sign in required', 401);
 }
 
-function subjectOf(req: FastifyRequest): Promise<ISubject> {
+function subjectOf(req: Req): Promise<ISubject> {
     let s = subjects.get(req);
     if (!s) {
         s = loadSubject(req);
@@ -73,27 +74,27 @@ async function projectRole(subject: ISubject, projectId: string): Promise<Projec
 }
 
 /** No role → 404 (a non-member cannot learn the project exists); too low → 403. */
-export async function requireProjectRole(req: FastifyRequest, projectId: string, min: ProjectRole): Promise<ProjectRole> {
+export async function requireProjectRole(req: Req, projectId: string, min: ProjectRole): Promise<ProjectRole> {
     const role = await projectRole(await subjectOf(req), projectId);
     if (!role) throw new ApiError('not_found', 'Not found', 404);
     if (RANK[role] < RANK[min]) throw new ApiError('forbidden', `Needs the project ${min} role`, 403);
     return role;
 }
 
-async function requireOrgAdminSubject(req: FastifyRequest): Promise<ISubject> {
+async function requireOrgAdminSubject(req: Req): Promise<ISubject> {
     const s = await subjectOf(req);
     if (!s.orgAdmin) throw new ApiError('forbidden', 'Org admins only', 403);
     return s;
 }
 
 /** Who is looking, for copy that differs per viewer (failure hints) and handler gates; a run is never an org admin here. */
-export async function viewerOf(req: FastifyRequest): Promise<{ id: string | null; orgAdmin: boolean }> {
+export async function viewerOf(req: Req): Promise<{ id: string | null; orgAdmin: boolean }> {
     const s = await subjectOf(req);
     return { id: s.userId, orgAdmin: s.orgAdmin && !s.run };
 }
 
 /** Project ids the request may read; null = every project (an org admin outside a run). */
-export async function visibleProjectIds(req: FastifyRequest): Promise<string[] | null> {
+export async function visibleProjectIds(req: Req): Promise<string[] | null> {
     const s = await subjectOf(req);
     if (s.run?.project_id) return (await projectRole(s, s.run.project_id)) ? [s.run.project_id] : [];
     if (s.orgAdmin || (s.run && !s.userId)) return null;
@@ -129,16 +130,16 @@ export async function workProjectIds(userId: string): Promise<string[]> {
     return rows.map((r) => r.project_id);
 }
 
-const scopes = new WeakMap<FastifyRequest, Promise<IWorkScope | null>>();
+const scopes = new WeakMap<Req, Promise<IWorkScope | null>>();
 
-async function loadWorkScope(req: FastifyRequest): Promise<IWorkScope | null> {
+async function loadWorkScope(req: Req): Promise<IWorkScope | null> {
     const s = await subjectOf(req);
     if (s.orgAdmin || (s.run && !s.userId)) return null;
     if (!s.userId) return { userId: null, projectIds: [] };
     return { userId: s.userId, projectIds: await workProjectIds(s.userId) };
 }
 
-export function workScope(req: FastifyRequest): Promise<IWorkScope | null> {
+export function workScope(req: Req): Promise<IWorkScope | null> {
     let w = scopes.get(req);
     if (!w) {
         w = loadWorkScope(req);
@@ -211,7 +212,7 @@ export function inWorkScope(scope: IWorkScope | null, t: IWorkTarget): boolean {
 }
 
 /** Someone else's item or run is 404 to a member outside its work scope: they cannot learn it exists. */
-export async function assertInWorkScope(req: FastifyRequest, t: IWorkTarget): Promise<void> {
+export async function assertInWorkScope(req: Req, t: IWorkTarget): Promise<void> {
     if (!inWorkScope(await workScope(req), t)) throw new ApiError('not_found', 'Not found', 404);
 }
 
@@ -261,7 +262,7 @@ export function currentUserId(): string | null {
 
 // ── The route table, applied to every request ────────────────────────────────
 
-async function applyProjectRule(req: FastifyRequest, rule: IProjectRule): Promise<void> {
+async function applyProjectRule(req: Req, rule: IProjectRule): Promise<void> {
     const projectId = await rule.project(req);
     // The target does not exist: the handler answers its own 404.
     if (projectId === undefined) return;
@@ -278,12 +279,12 @@ async function applyProjectRule(req: FastifyRequest, rule: IProjectRule): Promis
     if (rule.check) await rule.check(req, role, await subjectOf(req));
 }
 
-async function scopeTarget(req: FastifyRequest, target: NonNullable<IProjectRule['scope']>): Promise<void> {
+async function scopeTarget(req: Req, target: NonNullable<IProjectRule['scope']>): Promise<void> {
     const t = await target(req);
     if (t) await assertInWorkScope(req, t);
 }
 
-async function applyRule(req: FastifyRequest, rule: RouteRule): Promise<void> {
+async function applyRule(req: Req, rule: RouteRule): Promise<void> {
     if ((rule === 'scim') !== (req.principal?.kind === 'scim')) {
         throw new ApiError('forbidden', rule === 'scim' ? 'A SCIM token is required' : 'A SCIM token only opens /api/scim/v2', 403);
     }
@@ -313,12 +314,9 @@ export function ruleFor(method: string, url: string): RouteRule | undefined {
     return ROUTE_RULES[`${method} ${url}`];
 }
 
-export function registerAuthz(app: FastifyInstance): void {
-    app.addHook('onRequest', (req, _reply, done) => {
-        context.run({ userId: null, done: false }, done);
-    });
-    app.addHook('preHandler', async (req) => {
-        const route = req.routeOptions.url;
+export function registerAuthz(app: App): void {
+    app.preHandler(async (req) => {
+        const route = (req.route as { path: string } | undefined)?.path;
         if (!route || !isGatedPath(route) || !req.principal) return;
         const store = context.getStore();
         if (store) {
@@ -330,10 +328,19 @@ export function registerAuthz(app: FastifyInstance): void {
         if (!rule) throw new ApiError('forbidden', 'This route has no access rule', 403);
         if (rule !== 'public') await applyRule(req, rule);
     });
-    app.addHook('onResponse', async () => {
-        const store = context.getStore();
-        if (store) store.done = true;
-    });
+}
+
+/** The acting person of one request (`currentUserId`), until its response is sent. */
+export const requestContext: RequestHandler = (_req, res, next) => {
+    const store = { userId: null, done: false };
+    res.once('finish', () => (store.done = true));
+    context.run(store, next);
+};
+
+/** Boot check: a gated route nobody classified stops the server (at request time it is a 403). */
+export function assertRoutesClassified(app: App): void {
+    const missing = app.routes.filter((r) => isGatedPath(r.url) && !ruleFor(r.method, r.url));
+    if (missing.length) throw new Error(`No access rule in services/authz-routes.ts for ${missing.map((r) => `${r.method} ${r.url}`).join(', ')}`);
 }
 
 /** Drop rows outside `ids` (from `visibleProjectIds`). A row with no project is org-level: kept only with `orphans`. */

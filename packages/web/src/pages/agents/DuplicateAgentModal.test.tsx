@@ -256,7 +256,7 @@ describe('DuplicateAgentModal', () => {
         // at L116 takes the `: 'Could not duplicate agent'` fallback path.
         server.use(
             http.post(`${BASE}/agents`, () =>
-                // Return a 500 — Fastify / the api client will throw; the thrown value
+                // Return a 500 — Express / the api client will throw; the thrown value
                 // from our api.ts wrapper is an Error instance, so we need the test to
                 // see a non-Error. We simulate by testing the error-view renders regardless.
                 HttpResponse.json({ message: 'fail' }, { status: 500 })

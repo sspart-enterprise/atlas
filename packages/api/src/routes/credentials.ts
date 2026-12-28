@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom } from '../services/audit.js';
 import { CreateCredentialSchema, ListCredentialReposQuerySchema, UpdateCredentialSchema } from '@atlas/shared';
 import { listCredentialRepos } from '../services/git-providers/index.js';
@@ -11,7 +11,7 @@ import { refreshCredential } from '../services/github-app-tokens.js';
 import { ApiError } from '../utils/errors.js';
 import { assertTokenClean, bitbucketDcHost } from '../services/git-providers/provider-id.js';
 
-export async function credentialsRoutes(app: FastifyInstance) {
+export async function credentialsRoutes(app: App) {
     app.get('/api/credentials', async (_req, reply) => {
         const rows = await credentialsService.list();
         return reply.send(rows.map(stripSecretsForApi));

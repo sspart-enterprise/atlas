@@ -1,7 +1,7 @@
 import type { ApiErrorBody, ApiErrorKind } from '@atlas/shared';
 
 /**
- * W4 — Typed throwable that the Fastify setErrorHandler maps to a status +
+ * W4 — Typed throwable that `errorHandler` in server.ts maps to a status +
  * `ApiErrorBody` JSON response. Route + service code throws this instead of
  * `reply.status(n).send({ error })` so the wire envelope ships a machine
  * code (`kind`) the web client can switch on without parsing English copy.

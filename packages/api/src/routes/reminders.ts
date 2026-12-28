@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { z } from 'zod';
 import {
     SetReminderSchema,
@@ -19,7 +19,7 @@ import { ApiError } from '../utils/errors.js';
  * rights, so only the person (or the assistant they are talking to) may set
  * one up; an agent in a run, steered by whatever it read, may not.
  */
-function assertMayAskAssistant(req: FastifyRequest): void {
+function assertMayAskAssistant(req: Req): void {
     const p = req.principal;
     if (p?.kind === 'run' && p.run.via !== 'assistant') {
         throw new ApiError('forbidden', 'Only you or the Atlas Assistant can schedule requests to the assistant', 403);
@@ -40,16 +40,16 @@ const ListQuerySchema = z.object({
     offset: z.coerce.number().int().min(0).optional(),
 });
 
-export async function remindersRoutes(app: FastifyInstance): Promise<void> {
+export async function remindersRoutes(app: App): Promise<void> {
     // Reminders are personal: another user's reminder is a 404 on
-    // every /:id route. Scoped to this plugin's routes only.
-    app.addHook('preHandler', async (req, reply) => {
+    // every /:id route. Scoped to these routes only.
+    app.preHandler(async (req, reply) => {
         const raw = (req.params as { id?: string }).id;
         if (raw === undefined || !Number.isFinite(Number(raw))) return;
         if (!(await remindersService.isOwnedBy(Number(raw), await actingUserId(req)))) {
             return reply.status(404).send({ error: 'reminder not found', kind: 'not_found' });
         }
-    });
+    }, '/api/reminders');
 
     // `status` takes a comma list (`active,paused`); `limit` / `offset` page it.
     // With no filter the list returns every row sorted by next_fire_at.

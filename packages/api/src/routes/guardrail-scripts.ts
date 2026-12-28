@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { CreateGuardrailScriptSchema, UpdateGuardrailScriptSchema } from '@atlas/shared';
 import {
     guardrailScriptsService,
@@ -8,7 +8,7 @@ import {
 // Phase 1.5b — Org-wide guardrail SCRIPTS routes. Mirrors the shape
 // of guardrails-routes.ts but for the independent scripts table.
 
-export async function guardrailScriptsRoutes(app: FastifyInstance) {
+export async function guardrailScriptsRoutes(app: App) {
     app.get('/api/guardrail-scripts', async (_req, reply) => {
         return reply.send(await guardrailScriptsService.list());
     });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
 import { insertAgent, insertItem } from '../../tests/_items.js';
@@ -13,7 +13,7 @@ import { ROUTE_RULES } from '../services/authz-routes.js';
 // flow needs. The list is the live route table, so a route added later
 // cannot skip the gate by being forgotten here.
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildApp({ logger: false });

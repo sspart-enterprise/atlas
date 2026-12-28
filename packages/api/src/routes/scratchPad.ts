@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { CreateScratchPadSchema, UpdateScratchPadSchema } from '@atlas/shared';
 import { actingUserId } from '../services/principal.js';
 import { scratchPadService } from '../services/scratch-pad.js';
@@ -8,15 +8,15 @@ import { scratchPadService } from '../services/scratch-pad.js';
 // delete. The page autosaves on a 5s tick while open, so PATCH is the hot
 // path; a SQL UPDATE with a `RETURNING *` keeps the round-trip honest.
 
-export async function scratchPadRoutes(app: FastifyInstance): Promise<void> {
+export async function scratchPadRoutes(app: App): Promise<void> {
     // Tiles are personal: another user's tile is a 404.
-    app.addHook('preHandler', async (req, reply) => {
+    app.preHandler(async (req, reply) => {
         const id = (req.params as { id?: string }).id;
         if (id === undefined) return;
         if (!(await scratchPadService.isOwnedBy(id, await actingUserId(req)))) {
             return reply.status(404).send({ error: 'scratch pad tile not found', kind: 'not_found' });
         }
-    });
+    }, '/api/scratch-pad');
 
     app.get('/api/scratch-pad', async (req) => scratchPadService.list(await actingUserId(req)));
 

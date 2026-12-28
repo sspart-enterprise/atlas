@@ -50,7 +50,7 @@ describe('ATLAS_TRUST_PROXY', () => {
 });
 
 describe('resolveTrustProxy', () => {
-    it('maps the env value onto Fastify trustProxy', async () => {
+    it('maps the env value onto Express trust proxy', async () => {
         const { resolveTrustProxy } = await import('../server.js');
         expect(resolveTrustProxy(undefined)).toBe(false);
         expect(resolveTrustProxy('false')).toBe(false);

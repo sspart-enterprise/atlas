@@ -1,6 +1,6 @@
 // Principal hook helpers: who a write is attributed to, the guards,
 // and the path/origin edges of the hook.
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { App, Req } from '../http/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -8,10 +8,10 @@ import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { actingUserId, listRoutes, principalAgentId, publicOrigin, requireOrgAdmin, requireUser, type IRunClaims } from './principal.js';
 import type { UserRow } from './users.js';
 
-const rq = (principal: unknown) => ({ principal }) as unknown as FastifyRequest;
+const rq = (principal: unknown) => ({ principal }) as unknown as Req;
 const runReq = (over: Partial<IRunClaims>) => rq({ kind: 'run', run: { run_id: 'r1', agent_id: 'agent-coder', user_id: null, project_id: null, exp: 0, ...over } });
 
-let app: FastifyInstance;
+let app: App;
 beforeAll(async () => {
     app = await buildTestApp({ as: 'anonymous' });
 });
@@ -41,7 +41,7 @@ describe('guards', () => {
     });
 
     it('listRoutes of an app built without the hook is empty; publicOrigin falls back to localhost', () => {
-        expect(listRoutes({} as FastifyInstance)).toEqual([]);
+        expect(listRoutes({} as App)).toEqual([]);
         const saved = process.env['ATLAS_PUBLIC_URL'];
         delete process.env['ATLAS_PUBLIC_URL'];
         try {

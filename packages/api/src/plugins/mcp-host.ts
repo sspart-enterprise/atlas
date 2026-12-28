@@ -24,7 +24,7 @@ import {
     MCP_HTTP_PATH,
     type IMcpListener,
 } from '@atlas/mcp/http-listener';
-import type { FastifyBaseLogger } from 'fastify';
+import type { Logger } from '../http/app.js';
 
 const MCP_HOST_PORT = Number(process.env['ATLAS_MCP_PORT']) || MCP_HTTP_DEFAULT_PORT;
 
@@ -33,7 +33,7 @@ export const ATLAS_MCP_URL = `http://${MCP_HTTP_BIND}:${MCP_HOST_PORT}${MCP_HTTP
 
 export interface IStartMcpHostOptions {
     apiBase: string;
-    log: FastifyBaseLogger;
+    log: Logger;
     port?: number;
     host?: string;
 }

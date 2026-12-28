@@ -20,7 +20,7 @@ export default defineConfig({
             DATABASE_URL:
                 process.env['TEST_DATABASE_URL'] ??
                 'postgres://atlas:atlas@localhost:5500/atlas_test',
-            // Silence Fastify pino during tests.
+            // Silence the app logger during tests.
             ATLAS_LOG_LEVEL: 'error',
             ATLAS_TEST_WORKERS: String(workers),
             // A fixed, obviously-fake deployment key (32 ASCII bytes) and the

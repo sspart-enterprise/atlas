@@ -1,5 +1,5 @@
 import { visibleProjectIds, workScope } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { searchItems } from '../services/items.js';
 import { searchTranscripts } from '../services/transcript-search.js';
 import { ISSUE_TYPES } from '@atlas/shared';
@@ -77,7 +77,7 @@ function updatedRangeBounds(range: string | undefined): {
 // assignee, project, updated_at, plus the rank for sort ordering) so
 // the client no longer has to fetch every entity kind separately and
 // filter in memory.
-export async function searchRoutes(app: FastifyInstance) {
+export async function searchRoutes(app: App) {
     app.get('/api/search', async (req, reply) => {
         const params = req.query as SearchQuery;
         const q = params.q?.trim() ?? '';

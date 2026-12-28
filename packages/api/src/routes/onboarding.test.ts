@@ -2,7 +2,7 @@
 // rule, F8 (a signed-in person only), F18 (booleans only, never a shared runner's id or name) and
 // quick_workflow_id from visible projects only.
 import { createHash } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IOnboardingStatus } from '@atlas/shared';
 
@@ -13,7 +13,7 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 import { hashRunnerToken } from '../services/runners.js';
 
-let app: FastifyInstance;
+let app: App;
 let member: { id: string; cookie: string };
 let admin: { id: string; cookie: string };
 

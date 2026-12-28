@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { sql } from 'kysely';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { TEST_ORIGIN, createTestUser, runAs } from '../../tests/_auth.js';
@@ -12,7 +12,7 @@ import { insertAgent } from '../../tests/_items.js';
 import { makeKeyPair, makeSamlIdp } from '../../tests/_mock-saml.js';
 import { samlCertInfo } from '../services/saml-metadata.js';
 
-let app: FastifyInstance;
+let app: App;
 const PASSWORD = 'correct horse battery';
 
 beforeAll(async () => {
@@ -277,7 +277,7 @@ describe('PUT /api/admin/sso with SAML (Wave 7 Task 6)', () => {
     const idp = makeSamlIdp();
     const samlBody = { protocol: 'saml', allowed_domains: ['Example.com'], admin_group: 'atlas-admins' };
     const oidcBody = { issuer: 'https://login.example.com', client_id: 'atlas', allowed_domains: ['example.com'], admin_group: 'atlas-admins' };
-    let put: (payload: object) => ReturnType<FastifyInstance['inject']>;
+    let put: (payload: object) => ReturnType<App['inject']>;
     beforeEach(async () => {
         const { cookie } = await createTestUser({ org_role: 'admin' });
         put = (payload) => app.inject({ method: 'PUT', url: '/api/admin/sso', payload, headers: { cookie, origin: TEST_ORIGIN } });

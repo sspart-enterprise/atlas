@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { marketplaceService } from '../services/marketplace.js';
 
 vi.mock('../routes/events.js', () => ({
@@ -12,7 +12,7 @@ vi.mock('../routes/events.js', () => ({
 import { buildTestApp } from '../../tests/_auth.js';
 import { truncateAll, closeTestDb, testDb } from '../../tests/_pg-db.js';
 
-let app: FastifyInstance;
+let app: App;
 
 const CATALOG_AGENT_ID = 'test-catalog-coder';
 const CLI_ID = 'test-cli-claude-claude-opus-4-7-mkt';

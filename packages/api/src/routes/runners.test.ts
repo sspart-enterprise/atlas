@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IRunner, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
 import { createHash } from 'node:crypto';
@@ -10,7 +10,7 @@ import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { DEVICE_CODE_TTL_MS, hashRunnerToken, runnerByToken } from '../services/runners.js';
 import { replicaState, setReplicaState } from '../services/replica.js';
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ as: 'anonymous' });

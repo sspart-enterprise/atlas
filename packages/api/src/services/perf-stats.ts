@@ -1,14 +1,14 @@
 // W4 — in-memory per-route timing registry.
 //
-// The Fastify onResponse hook in `server.ts` (`installPerfHook`) calls
+// `perfTimings` in `server.ts` calls
 // `recordTiming(routeTemplate, method, statusCode, durationMs)` for
 // every request. We keep a bounded ring buffer per route+method so we
 // can serve p50 / p95 / p99 stats from `GET /api/_perf/routes` without
 // pulling logs.
 //
 // Route templates (e.g. `/api/tasks/:id`) are used as the aggregation
-// key, not the concrete URL — the Fastify router surfaces this on
-// `req.routeOptions.url` at onResponse time. When it isn't available
+// key, not the concrete URL — the router surfaces this on
+// `(req.route as { path: string } | undefined)?.path` at onResponse time. When it isn't available
 // (404, static assets), we fall back to `<UNKNOWN>` so the registry
 // stays finite even under adversarial URLs.
 //

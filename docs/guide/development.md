@@ -401,7 +401,7 @@ be a one-liner.
 2. **`pnpm db:wait`** — polls until Postgres accepts a connection (≤60 s).
 3. **`pnpm db:migrate`** — applies Knex migrations from
    `packages/api/src/db/migrations/`.
-4. **`pnpm --parallel -r dev`** — starts the API (Fastify on `:4001`) and
+4. **`pnpm --parallel -r dev`** — starts the API (Express on `:4001`) and
    the web UI (Vite on `:4000`) in parallel.
 
 All four steps are pure Node — no PowerShell, no shell-specific syntax. The
@@ -635,7 +635,7 @@ screenshots.
 
 ```
 packages/shared/   — types, status machine, Zod schemas (zero runtime deps)
-packages/api/      — Fastify API + Kysely + Postgres
+packages/api/      — Express API + Kysely + Postgres
 packages/web/      — React UI + MUI + TanStack Query
 packages/mcp/      — Model Context Protocol server
 packages/runner/   — atlas-runner: runs jobs on a user's machine

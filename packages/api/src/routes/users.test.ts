@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertProject } from '../../tests/_items.js';
 import { adminRunAs, runnerBearer, scimBearer } from '../../tests/_bearers.js';
@@ -8,7 +8,7 @@ import { TEST_USER_ID, addMember, buildTestApp, createTestUser, ensureTestSessio
 // Admin → Users, Admin → Audit log, Project → Members;
 // audit of user and membership changes.
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ logger: false });

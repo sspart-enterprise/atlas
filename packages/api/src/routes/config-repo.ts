@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { z } from 'zod';
 import { UpdateConfigRepoSchema } from '@atlas/shared';
 import { backupNow, getConfigRepo, restoreNow, updateConfigRepo } from '../services/config-repo.js';
@@ -6,7 +6,7 @@ import { requireOrgAdmin } from '../services/principal.js';
 
 // Admin → Config repo (ADR 0056): back the server's configuration up to a git
 // repo, and restore it from there on a new server.
-export async function configRepoRoutes(app: FastifyInstance) {
+export async function configRepoRoutes(app: App) {
     app.get('/api/admin/config-repo', async (req, reply) => {
         requireOrgAdmin(req);
         return reply.send(await getConfigRepo());

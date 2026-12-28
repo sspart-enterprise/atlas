@@ -1,17 +1,15 @@
 // A WebSocket upgrade the principal or authz hook refuses (401/403) is answered
-// on the raw upgrade socket. @fastify/websocket only destroys that socket when
-// its own onRequest hook flagged the request, and ours run first, so the
-// socket used to stay open on the server forever (CLOSE_WAIT once the client
-// left): a leak per refused upgrade — a revoked runner retried every 30 s —
-// and `app.close()` never returned. Found by tests/runner-e2e.
+// on the raw upgrade socket, which nothing but http/app.ts closes. Left open it
+// is a leak per refused upgrade (a revoked runner retried every 30 s) and
+// `app.close()` never returns. Found by tests/runner-e2e.
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from './http/app.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './server.js';
 import { closeTestDb } from '../tests/_pg-db.js';
 
-let app: FastifyInstance;
+let app: App;
 let port = 0;
 
 beforeAll(async () => {

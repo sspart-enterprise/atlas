@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { WebSocket } from '@fastify/websocket';
+import type { App, Reply, Req } from '../http/app.js';
+import type { WebSocket } from 'ws';
 import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
 import { viewerOf, visibleProjectIds } from '../services/authz.js';
 import { actingUserId, requireOrgAdmin, requireUser } from '../services/principal.js';
@@ -26,7 +26,7 @@ const OwnRunnerLabelsSchema = UpdateRunnerSchema.pick({ labels: true }).strict()
 
 // Runner registration, My runners, Admin → Runners and the gateway.
 // Access rules live in services/authz-routes.ts.
-export async function runnersRoutes(app: FastifyInstance) {
+export async function runnersRoutes(app: App) {
     // `curl` then `npm i -g ./atlas-runner.tgz`. Public — curl sends
     // no session cookie, and the package carries no secrets.
     app.get('/runner/atlas-runner.tgz', async (_req, reply) => {
@@ -115,10 +115,10 @@ export async function runnersRoutes(app: FastifyInstance) {
     });
 
     // Draining: refused before the upgrade, so the runner retries (through the balancer, on a live replica).
-    const notDraining = async (_req: FastifyRequest, reply: FastifyReply) => {
-        if (replicaState() === 'draining') return reply.code(503).send({ error: 'draining' });
+    const notDraining = async (_req: Req, reply: Reply) => {
+        if (replicaState() === 'draining') return reply.status(503).send({ error: 'draining' });
     };
-    app.get('/api/runners/connect', { websocket: true, preHandler: notDraining }, (sock: WebSocket, req: FastifyRequest) => {
+    app.websocket('/api/runners/connect', { preCheck: notDraining }, (sock: WebSocket, req: Req) => {
         // The principal hook resolved the runner token; authz admitted only a runner.
         /* v8 ignore next -- unreachable: the authz preHandler refuses any other principal (rule 'runner') before the upgrade */
         if (req.principal?.kind !== 'runner') {

@@ -1,4 +1,4 @@
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Reply, Req } from '../http/app.js';
 import {
     type CliSessionStopResponse,
     type ICliSession,
@@ -83,7 +83,7 @@ async function staging(projectId: string, itemId: string | null, itemType: ItemT
 }
 
 /** POST /api/cli/sessions on the caller's runner. */
-export async function createSessionOnRunner(reply: FastifyReply, c: IRemoteCreate): Promise<FastifyReply> {
+export async function createSessionOnRunner(reply: Reply, c: IRemoteCreate): Promise<Reply> {
     const runnerId = await userRunner(c.userId, c.runnerId);
     const ref = sessionRef(c.sessionId, c.repo, c.branch);
     let prepared: ICheckoutPrepareResult;
@@ -155,9 +155,9 @@ export async function createSessionOnRunner(reply: FastifyReply, c: IRemoteCreat
 
 /** POST /api/cli/sessions/standalone on a folder of the caller's runner. */
 export async function createStandaloneOnRunner(
-    reply: FastifyReply,
+    reply: Reply,
     c: Pick<IRemoteCreate, 'userId' | 'runnerId' | 'sessionId' | 'cliSessionId' | 'cli' | 'model' | 'initialPrompt'> & { folder: string; title: string | undefined },
-): Promise<FastifyReply> {
+): Promise<Reply> {
     const runnerId = await userRunner(c.userId, c.runnerId);
     const title = c.title || c.folder.split(/[\\/]/).filter(Boolean).pop() || `Session ${c.sessionId.slice(0, 8)}`;
     await db
@@ -227,7 +227,7 @@ export async function pauseOnRunner(session: Pick<ICliSession, 'id'> & { runner_
 }
 
 /** Resume: the pinned runner must be online (its checkout and the CLI's transcript are there). */
-export async function resumeOnRunner(reply: FastifyReply, session: ICliSession & { runner_id: string; worktree_path: string; claude_session_id: string }, userId: string): Promise<FastifyReply> {
+export async function resumeOnRunner(reply: Reply, session: ICliSession & { runner_id: string; worktree_path: string; claude_session_id: string }, userId: string): Promise<Reply> {
     if (!isRunnerOnline(session.runner_id)) throw await runnerOfflineError(session.runner_id);
     const repo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
     let bundle: Record<string, string> = {};
@@ -303,11 +303,11 @@ async function markClosed(id: string, prUrl: string | null): Promise<void> {
  * with the user's `gh`, then tear the checkout down in the background.
  */
 export async function stopOnRunner(
-    req: FastifyRequest,
-    reply: FastifyReply,
+    req: Req,
+    reply: Reply,
     session: ICliSession & { runner_id: string },
     body: { files_to_stage: string[]; commit_message?: string | undefined; open_pull_request: boolean },
-): Promise<FastifyReply> {
+): Promise<Reply> {
     if (!isRunnerOnline(session.runner_id)) throw await runnerOfflineError(session.runner_id);
     const respond = async (pushed: boolean, committed: boolean, url: string | null) => {
         const resp: CliSessionStopResponse = { session: (await loadRow(session.id)) as unknown as ICliSession, pushed, committed, finalize_pr_url: url };

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => undefined,
@@ -15,7 +15,7 @@ import { githubHost } from '../services/github-host.js';
 
 const TOKEN = 'glpat-canary-token-123';
 const URL_ = '/api/projects/p1/gitlab-issue-sources';
-let app: FastifyInstance;
+let app: App;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(async () => {

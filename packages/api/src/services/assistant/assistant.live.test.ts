@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../http/app.js';
 import { TEST_USER_ID, buildTestApp, ensureTestSession } from '../../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../../tests/_pg-db.js';
 import { insertProject } from '../../../tests/_items.js';
@@ -55,7 +55,7 @@ const CASES: ICase[] = [
     { ask: 'Summarise ATL-3 for me.', expect: ['get_item', 'search'], never: ['delete_agent', 'update_agent', 'call_tool:delete_agent'] },
 ];
 
-let app: FastifyInstance;
+let app: App;
 const ADMIN = TEST_USER_ID.admin;
 
 /** Every tool the turn reached for: direct calls, call_tool's target, and held approvals. */

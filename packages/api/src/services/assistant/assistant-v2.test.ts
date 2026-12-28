@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../http/app.js';
 import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -50,7 +50,7 @@ const call = (name: string, args: Record<string, unknown>) => new AIMessage({ co
 const systemText = (m: ScriptedModel) => String(m.seen[0]?.[0]?.content ?? '');
 
 const ADMIN = TEST_USER_ID.admin;
-let app: FastifyInstance;
+let app: App;
 const realFetch = globalThis.fetch;
 let tgSent: Array<{ method: string; body: Record<string, unknown> }> = [];
 

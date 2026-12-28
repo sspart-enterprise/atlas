@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({
     eventsRoutes: async () => {
@@ -27,7 +27,7 @@ import { marketplaceService } from '../services/marketplace.js';
 import { agentsService, ModelNotInRegistryError } from '../services/agents.js';
 import { agentTestsService, AgentTestSuiteBusyError } from '../services/agent-tests.js';
 
-let app: FastifyInstance;
+let app: App;
 
 // Workstream #4 — `cli_models` is intentionally not in `truncateAll`'s
 // table list (production-style registry persistence). But `cli-models.test.ts`
@@ -727,7 +727,7 @@ describe('POST /api/agents — unexpected DB error is re-thrown (lines 64-65)', 
                 glyph: '',
             },
         });
-        // The duplicate-key DB error propagates → Fastify error handler returns 500
+        // The duplicate-key DB error propagates → error handler returns 500
         expect(res.statusCode).toBe(500);
     });
 });
@@ -772,7 +772,7 @@ describe('POST /api/agents/:id/prompt-versions/:version/revert — happy path', 
 
 describe('POST /api/agents/import — non-Buffer body', () => {
     it('returns 400 when content-type is application/json (no zip buffer)', async () => {
-        // Sending with content-type application/json — Fastify parses as JSON
+        // Sending with content-type application/json — Express parses as JSON
         // object, not a Buffer → hits the non-Buffer guard (lines 343-346).
         const res = await app.inject({
             method: 'POST',
@@ -788,7 +788,7 @@ describe('POST /api/agents/import — non-Buffer body', () => {
 
 describe('POST /api/agents/import — multipart/form-data (lines 331-339)', () => {
     it('returns 400 when multipart request has no file part', async () => {
-        // Fastify's multipart plugin is registered; inject a multipart request
+        // Inject a multipart request
         // with a text field but no file. req.file() returns null → line 335.
         // We craft a minimal multipart body manually.
         const boundary = '----FormBoundaryXYZ';

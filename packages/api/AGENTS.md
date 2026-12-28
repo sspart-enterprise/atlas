@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Fastify 5 HTTP server on port 4001 (dev) / 5001 (prod). Owns:
+Express 5 HTTP server on port 4001 (dev) / 5001 (prod). Owns:
 - PostgreSQL 16 database (docker compose service `atlas-postgres`, host port 5500; `atlas-postgres-prod` on 5510). Queries via Kysely, migrations via Knex. See `docs/adr/0001-postgres-migration.md` and `docs/adr/0003-kysely-knex-split.md`.
 - All REST API routes
 - Server-Sent Events (SSE) for agent status streaming
@@ -20,7 +20,7 @@ src/
 │   ├── kysely-client.ts → Exports the `db` singleton (Kysely + pg Pool, max 10, `SET jit = off` on each connection). Only file that opens connections.
 │   ├── migrations/     → Numbered Knex migrations (`001_baseline.sql` + `001_baseline.ts`, then `002_*.ts` …). Append only.
 │   └── seed.ts         → Syncs the on-disk marketplace catalog into `marketplace_agents`. NEVER writes to `agents` — install is marketplace-only (`docs/adr/0007`).
-├── routes/             → One file per resource. Register as Fastify plugins. No DB calls here.
+├── routes/             → One file per resource. Register on the `App` (`src/http/app.ts`). No DB calls here.
 │   ├── agents.ts      → GET/POST /api/agents, GET/PATCH/DELETE /api/agents/:id
 │   └── ...
 └── services/           → Business logic. DB calls live here, not in routes.
@@ -34,11 +34,11 @@ src/
 ## Route File Pattern
 
 ```typescript
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { CreateAgentSchema } from '@atlas/shared';
 import { agentService } from '../services/agents.js';
 
-export async function agentsRoutes(app: FastifyInstance) {
+export async function agentsRoutes(app: App) {
   app.get('/api/agents', async (_req, reply) => {
     return reply.send(agentService.getAll());
   });
@@ -49,6 +49,8 @@ export async function agentsRoutes(app: FastifyInstance) {
   });
 }
 ```
+
+Every route goes through `App` (`src/http/app.ts`), never a bare Express router: that is what runs the principal hook, the access rule and the body parser on it. A gated route with no rule in `services/authz-routes.ts` stops the server at boot (`assertRoutesClassified`). `reply` is Express's response: `redirect(status, url)`, and `status()`, not `code()`. The most specific route wins, whatever the order of declaration.
 
 ## DB Rules
 
@@ -83,7 +85,7 @@ The workflow engine (`services/workflow-engine.ts`) writes item status directly 
 
 - SSE endpoint: `GET /api/events`
 - Event format: `data: {"type":"agent_status","agentId":"...","runId":"...","status":"in_progress"}\n\n`
-- Use Fastify's raw response to write SSE — no buffering
+- Write SSE with `reply.writeHead` / `reply.write` — no buffering
 - Event types match `SSEEvent` interface in `@atlas/shared`
 
 ## Replicas (ADR 0041)
@@ -105,8 +107,8 @@ If push *fails*, cleanup is skipped so manual recovery is possible. A parked run
 ## What NOT to Do
 
 - No business logic in route handlers (only: validate → call service → return)
-- No CORS changes without checking `@fastify/cors` config in `server.ts`
+- No CORS changes without checking the `cors` call in `server.ts`
 - Never edit existing migration files — always add a new numbered one
 - Never return a stored secret from a list/get route. Plaintext leaves the server only through a dedicated reveal endpoint for signed-in users only, never a run token (`noRunToken` in `authz-routes.ts`), that logs `{tag:'secret_reveal'}` (`environment-secrets`, `projects/:id/env`, `projects/:id/repos/:repoId/env`, `credentials/:id/token`, `settings/external-notification/reveal-*`). A run token also cannot write setup scripts, secret values, SSO or teams (`noRunWrite`): a setup script naming `${variable.KEY}` is a read of that secret
 - A SCIM token (`scim` principal) opens `/api/scim/v2` and nothing else, like a runner token opens only the gateway: never give another rule a way to admit it, never resolve it as a person (`loadSubject` / `actingUserId` throw for it), and never log, audit or return a token or its hash
-- No `console.log` — use Fastify's logger: `app.log.info(...)`, `app.log.error(...)`
+- No `console.log` — use the app logger: `app.log.info(...)`, `app.log.error(...)`

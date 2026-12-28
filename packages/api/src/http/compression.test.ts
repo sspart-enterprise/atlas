@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import Fastify from 'fastify';
+import { createApp } from './app.js';
 import { Readable } from 'node:stream';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { registerCompression } from './compression.js';
 
 const big = { rows: Array.from({ length: 200 }, (_, i) => ({ id: i, title: `Task ${i}` })) };
 
 async function app() {
-    const a = Fastify();
-    registerCompression(a);
+    const a = createApp({ logger: false });
     a.get('/big', async () => big);
     a.get('/small', async () => ({ ok: true }));
     a.get('/stream', async (_req, reply) =>

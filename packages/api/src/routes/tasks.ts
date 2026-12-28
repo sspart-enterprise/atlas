@@ -1,5 +1,5 @@
 import { visibleProjectIds, workScope } from '../services/authz.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom } from '../services/audit.js';
 import { safeFileName, taskTranscriptZip } from '../services/transcript-search.js';
 import { DONE_LIST_CAP, tasksService } from '../services/tasks.js';
@@ -18,7 +18,7 @@ import type { IssueStatus } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { principalAgentId } from '../services/principal.js';
 
-export async function tasksRoutes(app: FastifyInstance) {
+export async function tasksRoutes(app: App) {
     app.get('/api/tasks', async (req, reply) => {
         const { project_id } = req.query as { project_id?: string };
         return reply.send(await tasksService.list(project_id, await visibleProjectIds(req), DONE_LIST_CAP, await workScope(req)));

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { TEST_ORIGIN } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 // On first boot with no users the server mints a one-time setup
 // token; /setup consumes it exactly once to create the break-glass admin.
 
-let app: FastifyInstance;
+let app: App;
 const silent = { warn: () => {} };
 
 beforeAll(async () => {

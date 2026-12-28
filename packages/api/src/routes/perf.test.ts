@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, beforeEach } from 'vitest';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { createApp, type App } from '../http/app.js';
 import { buildTestApp, ensureTestSession, runAs } from '../../tests/_auth.js';
 import { adminRunAs, runnerBearer, scimBearer } from '../../tests/_bearers.js';
 import { insertAgent } from '../../tests/_items.js';
@@ -11,7 +11,7 @@ describe('GET /api/_perf/routes', () => {
     beforeEach(() => reset());
 
     it('returns [] when no timings recorded', async () => {
-        const app = Fastify({ logger: false });
+        const app = createApp({ logger: false });
         await app.register(perfRoutes);
         const res = await app.inject({ method: 'GET', url: '/api/_perf/routes' });
         expect(res.statusCode).toBe(200);
@@ -23,7 +23,7 @@ describe('GET /api/_perf/routes', () => {
         recordTiming('GET', '/api/one', 200, 10);
         recordTiming('GET', '/api/one', 200, 20);
         recordTiming('GET', '/api/two', 200, 500);
-        const app = Fastify({ logger: false });
+        const app = createApp({ logger: false });
         await app.register(perfRoutes);
         const res = await app.inject({ method: 'GET', url: '/api/_perf/routes' });
         expect(res.statusCode).toBe(200);
@@ -34,7 +34,7 @@ describe('GET /api/_perf/routes', () => {
 });
 
 describe('GET /api/_perf/process (W9 T1)', () => {
-    let app: FastifyInstance;
+    let app: App;
     beforeAll(async () => {
         app = await buildTestApp({ logger: false });
         await app.ready();

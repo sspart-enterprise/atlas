@@ -16,12 +16,12 @@ vi.mock('../src/routes/events.js', () => ({
     broadcastSSE: vi.fn(),
 }));
 
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../src/http/app.js';
 import { buildTestApp } from './_auth.js';
 import { testDb, truncateAll, closeTestDb } from './_pg-db.js';
 import { seedFullTree } from './_items.js';
 
-let app: FastifyInstance;
+let app: App;
 
 async function countItems(typeOrParent: { type?: string; parent_id?: string; id?: string }): Promise<number> {
     let q = testDb.selectFrom('items').select(({ fn }) => fn.countAll<string>().as('n'));

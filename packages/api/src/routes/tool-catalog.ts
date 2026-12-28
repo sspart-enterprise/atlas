@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { db } from '../db/kysely-client.js';
 import type { IToolCatalogEntry, IToolCatalogGroup } from '@atlas/shared';
 
@@ -6,7 +6,7 @@ import type { IToolCatalogEntry, IToolCatalogGroup } from '@atlas/shared';
 // facing for discoverability; no enforcement attached (per-agent allowlists
 // were dropped 2026-05-27 along with the spawned-CLI --tools flag).
 
-export async function toolCatalogRoutes(app: FastifyInstance) {
+export async function toolCatalogRoutes(app: App) {
     app.get('/api/tool-catalog', async (_req, reply) => {
         const rows = (await db
             .selectFrom('tool_catalog')

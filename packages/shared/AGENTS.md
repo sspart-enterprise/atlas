@@ -53,5 +53,5 @@ src/
 ## What Is NOT Allowed Here
 - No imports from `@atlas/api` or `@atlas/web`
 - No `fetch`, no database calls, no side effects
-- No React, no Fastify, no MUI imports
+- No React, no Express, no MUI imports
 - Runtime dependencies limited to `zod` only

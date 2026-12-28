@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
-import Fastify, { type FastifyInstance } from 'fastify';
-import websocket from '@fastify/websocket';
+import { createApp, type App } from '../../http/app.js';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
@@ -38,8 +37,8 @@ const call = (name: string, args: Record<string, unknown>) => new AIMessage({ co
 
 const ADMIN = TEST_USER_ID.admin;
 const ADMIN_EMAIL = 'admin@atlas.test';
-let app: FastifyInstance;
-let slack: FastifyInstance;
+let app: App;
+let slack: App;
 let calls: Array<{ method: string; auth: string; body: Record<string, unknown> }> = [];
 let emails: Record<string, string | undefined> = {};
 let failAuth = false;
@@ -48,9 +47,8 @@ let acks: string[] = [];
 const log = { warn: vi.fn(), info: vi.fn() };
 
 beforeAll(async () => {
-    slack = Fastify();
-    await slack.register(websocket);
-    slack.get('/socket', { websocket: true }, (socket) => {
+    slack = createApp({ logger: false });
+    slack.websocket('/socket', {}, (socket) => {
         sockets.push(socket);
         socket.on('message', (raw: Buffer) => acks.push((JSON.parse(String(raw)) as { envelope_id: string }).envelope_id));
         socket.send(JSON.stringify({ type: 'hello' }));

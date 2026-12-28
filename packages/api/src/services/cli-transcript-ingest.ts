@@ -154,7 +154,7 @@ export async function ingestTranscript(
             if (code !== 'ENOENT') {
                 // EACCES / EISDIR / read errors get a single log line, no throw —
                 // the UI shows "transcript unavailable" rather than crashing.
-                // (Logging via console here because the service has no fastify
+                // (Logging via console here because the service has no app
                 // logger; callers can wrap if they want to attach context.)
                 // eslint-disable-next-line no-console
                 console.warn(

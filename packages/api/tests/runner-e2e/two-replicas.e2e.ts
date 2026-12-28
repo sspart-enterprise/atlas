@@ -7,7 +7,7 @@
 // Run: `pnpm -F @atlas/api test:runner-e2e`.
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../../src/http/app.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ICheckoutPrepareResult, ICommandRunResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
@@ -30,7 +30,7 @@ const savedEnv = { ...process.env };
 
 // ── replica A: this process ──────────────────────────────────────────────────
 
-let app: FastifyInstance;
+let app: App;
 let aPort = 0;
 let aUrl = '';
 

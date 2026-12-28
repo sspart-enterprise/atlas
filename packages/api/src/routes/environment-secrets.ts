@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { auditFrom, keyDiff } from '../services/audit.js';
 import { environmentSecretsService } from '../services/environment-secrets.js';
 
@@ -8,7 +8,7 @@ import { environmentSecretsService } from '../services/environment-secrets.js';
 // the substitution engine's identifier rule.
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
 
-export async function environmentSecretsRoutes(app: FastifyInstance) {
+export async function environmentSecretsRoutes(app: App) {
     // Batch-9 enterprise-secrets read model: metadata-only listing. The
     // plaintext value never crosses the wire on this route; the Owner
     // clicks per-row Reveal in the UI which hits GET

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { ZodError } from 'zod';
 import { ScimGroupSchema, ScimPatchSchema, ScimUserSchema } from '@atlas/shared';
 import { publicOrigin } from '../services/principal.js';
@@ -24,20 +24,20 @@ import {
 } from '../services/scim.js';
 import { ApiError } from '../utils/errors.js';
 
-// SCIM 2.0 (RFC 7643 / 7644), registered under the prefix `/api/scim/v2` so
-// this plugin's error and not-found handlers answer every path below it,
-// matched or not (F13). Only a SCIM token opens these routes (authz `'scim'`).
+// SCIM 2.0 (RFC 7643 / 7644), under `/api/scim/v2`: server.ts sends every
+// error and unknown path below it, matched or not, through the two SCIM-shaped
+// handlers here (F13). Only a SCIM token opens these routes (authz `'scim'`).
 
 const ERROR_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:Error';
 const LIST_SCHEMA = 'urn:ietf:params:scim:api:messages:2.0:ListResponse';
 const USER_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:User';
 const GROUP_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:Group';
 
-function send(reply: FastifyReply, status: number, body: unknown): FastifyReply {
+function send(reply: Reply, status: number, body: unknown): Reply {
     return reply.status(status).type('application/scim+json').send(body);
 }
 
-function scimError(reply: FastifyReply, status: number, detail: string, scimType?: string): FastifyReply {
+function scimError(reply: Reply, status: number, detail: string, scimType?: string): Reply {
     return send(reply, status, { schemas: [ERROR_SCHEMA], status: String(status), ...(scimType ? { scimType } : {}), detail });
 }
 
@@ -97,22 +97,22 @@ const SCHEMAS = [
     },
 ];
 
-export async function scimRoutes(app: FastifyInstance): Promise<void> {
-    app.addContentTypeParser('application/scim+json', { parseAs: 'string' }, app.getDefaultJsonParser('error', 'error'));
+export const SCIM_PREFIX = '/api/scim/v2';
 
-    app.setErrorHandler((err, req, reply) => {
-        if (err instanceof ZodError) return scimError(reply, 400, err.issues.map((i) => i.message).join('; '), 'invalidValue');
-        if (err instanceof ApiError) return scimError(reply, err.status, err.message, err instanceof ScimError ? err.scimType : undefined);
-        // Fastify's own (body parse, payload too large): a client error with its status.
-        const status = (err as { statusCode?: number }).statusCode;
-        if (status && status >= 400 && status < 500) return scimError(reply, status, (err as Error).message);
-        req.log.error({ err }, '[scim] unhandled error');
-        return scimError(reply, 500, 'Internal server error');
-    });
+export function scimErrorHandler(err: unknown, req: Req, reply: Reply): Reply {
+    if (err instanceof ZodError) return scimError(reply, 400, err.issues.map((i) => i.message).join('; '), 'invalidValue');
+    if (err instanceof ApiError) return scimError(reply, err.status, err.message, err instanceof ScimError ? err.scimType : undefined);
+    // Express's own (body parse, payload too large): a client error with its status.
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) return scimError(reply, status, (err as Error).message);
+    req.log.error({ err }, '[scim] unhandled error');
+    return scimError(reply, 500, 'Internal server error');
+}
 
-    app.setNotFoundHandler((_req, reply) => scimError(reply, 404, 'Not found'));
+export const scimNotFound = (reply: Reply): Reply => scimError(reply, 404, 'Not found');
 
-    app.get('/ServiceProviderConfig', async (_req, reply) =>
+export async function scimRoutes(app: App): Promise<void> {
+    app.get(`${SCIM_PREFIX}/ServiceProviderConfig`, async (_req, reply) =>
         send(reply, 200, {
             schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
             patch: { supported: true },
@@ -133,7 +133,7 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
         }),
     );
 
-    app.get('/ResourceTypes', async (_req, reply) => {
+    app.get(`${SCIM_PREFIX}/ResourceTypes`, async (_req, reply) => {
         const base = `${publicOrigin()}/api/scim/v2`;
         return send(
             reply,
@@ -152,7 +152,7 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
         );
     });
 
-    app.get('/Schemas', async (_req, reply) => {
+    app.get(`${SCIM_PREFIX}/Schemas`, async (_req, reply) => {
         const base = `${publicOrigin()}/api/scim/v2`;
         return send(
             reply,
@@ -168,7 +168,7 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
     });
 
     // Users. Paging is 1-based (RFC 7644 §3.4.2.4); `count` is capped at 200, as ServiceProviderConfig says.
-    app.get('/Users', async (req, reply) => {
+    app.get(`${SCIM_PREFIX}/Users`, async (req, reply) => {
         const q = req.query as Record<string, string | undefined>;
         const startIndex = Math.max(1, intParam(q['startIndex'], 1));
         const count = Math.min(200, Math.max(0, intParam(q['count'], 100)));
@@ -182,25 +182,25 @@ export async function scimRoutes(app: FastifyInstance): Promise<void> {
         });
     });
 
-    app.get('/Users/:id', async (req, reply) => send(reply, 200, toScimUser(await findScimUser((req.params as { id: string }).id))));
+    app.get(`${SCIM_PREFIX}/Users/:id`, async (req, reply) => send(reply, 200, toScimUser(await findScimUser((req.params as { id: string }).id))));
 
-    app.post('/Users', async (req, reply) => {
+    app.post(`${SCIM_PREFIX}/Users`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const user = toScimUser(await createScimUser(req, userChangeFromResource(ScimUserSchema.parse(req.body))));
         reply.header('location', (user['meta'] as { location: string }).location);
         return send(reply, 201, user);
     });
 
-    app.put('/Users/:id', async (req, reply) => {
+    app.put(`${SCIM_PREFIX}/Users/:id`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const change = userChangeFromResource(ScimUserSchema.parse(req.body));
         return send(reply, 200, toScimUser(await updateScimUser(req, (req.params as { id: string }).id, change, 'put')));
     });
 
-    app.patch('/Users/:id', async (req, reply) => {
+    app.patch(`${SCIM_PREFIX}/Users/:id`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const change = userChangeFromPatch(ScimPatchSchema.parse(req.body).Operations);
         return send(reply, 200, toScimUser(await updateScimUser(req, (req.params as { id: string }).id, change, 'patch')));
     });
 
-    app.delete('/Users/:id', async (req, reply) => {
+    app.delete(`${SCIM_PREFIX}/Users/:id`, async (req, reply) => {
         await deactivateScimUser(req, (req.params as { id: string }).id);
         return reply.status(204).send();
     });
@@ -215,8 +215,8 @@ async function groupOut(id: string, withMembers = true): Promise<Record<string, 
 
 const noMembers = (v: string | undefined) => (v ?? '').split(',').some((a) => a.trim().toLowerCase() === 'members');
 
-function groupRoutes(app: FastifyInstance): void {
-    app.get('/Groups', async (req, reply) => {
+function groupRoutes(app: App): void {
+    app.get(`${SCIM_PREFIX}/Groups`, async (req, reply) => {
         const q = req.query as Record<string, string | undefined>;
         const startIndex = Math.max(1, intParam(q['startIndex'], 1));
         const count = Math.min(200, Math.max(0, intParam(q['count'], 100)));
@@ -231,31 +231,31 @@ function groupRoutes(app: FastifyInstance): void {
         });
     });
 
-    app.get('/Groups/:id', async (req, reply) => {
+    app.get(`${SCIM_PREFIX}/Groups/:id`, async (req, reply) => {
         const q = req.query as Record<string, string | undefined>;
         return send(reply, 200, await groupOut((req.params as { id: string }).id, !noMembers(q['excludedAttributes'])));
     });
 
-    app.post('/Groups', async (req, reply) => {
+    app.post(`${SCIM_PREFIX}/Groups`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const team = await createScimGroup(req, groupChangeFromResource(ScimGroupSchema.parse(req.body)));
         const group = await groupOut(team.id);
         reply.header('location', (group['meta'] as { location: string }).location);
         return send(reply, 201, group);
     });
 
-    app.put('/Groups/:id', async (req, reply) => {
+    app.put(`${SCIM_PREFIX}/Groups/:id`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const { id } = req.params as { id: string };
         await updateScimGroup(req, id, groupChangeFromResource(ScimGroupSchema.parse(req.body)));
         return send(reply, 200, await groupOut(id));
     });
 
-    app.patch('/Groups/:id', async (req, reply) => {
+    app.patch(`${SCIM_PREFIX}/Groups/:id`, { jsonType: 'application/scim+json' }, async (req, reply) => {
         const { id } = req.params as { id: string };
         await updateScimGroup(req, id, groupChangeFromPatch(ScimPatchSchema.parse(req.body).Operations));
         return send(reply, 200, await groupOut(id));
     });
 
-    app.delete('/Groups/:id', async (req, reply) => {
+    app.delete(`${SCIM_PREFIX}/Groups/:id`, async (req, reply) => {
         await unlinkScimGroup(req, (req.params as { id: string }).id);
         return reply.status(204).send();
     });

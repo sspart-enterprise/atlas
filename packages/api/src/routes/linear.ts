@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { CreateLinearSourceSchema, SetLinearConnectionSchema, SetLinearUserQuerySchema, TestLinearUserQuerySchema, UpdateLinearSourceSchema } from '@atlas/shared';
 import { auditFrom } from '../services/audit.js';
 import { linearSync } from '../services/linear-sync.js';
@@ -7,8 +7,8 @@ import { projectsService } from '../services/projects.js';
 
 // Linear bridge (ADR 0046). The org's one key is write-only: no route returns
 // it, and its audit row says only whether it went from set to unset (F19).
-export async function linearRoutes(app: FastifyInstance) {
-    const auditKey = (req: FastifyRequest, from: boolean, to: boolean) =>
+export async function linearRoutes(app: App) {
+    const auditKey = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, {
             linear_api_key: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' },
         });
@@ -32,7 +32,7 @@ export async function linearRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    async function projectExists(projectId: string, reply: FastifyReply): Promise<boolean> {
+    async function projectExists(projectId: string, reply: Reply): Promise<boolean> {
         if (await projectsService.get(projectId)) return true;
         await reply.status(404).send({ error: 'Project not found', kind: 'not_found' });
         return false;

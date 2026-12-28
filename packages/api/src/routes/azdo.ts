@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { App, Reply, Req } from '../http/app.js';
 import { CreateAzdoSourceSchema, SetAzdoConnectionSchema, SetAzdoUserQuerySchema, TestAzdoUserQuerySchema, UpdateAzdoSourceSchema } from '@atlas/shared';
 import { z } from 'zod';
 import { auditFrom } from '../services/audit.js';
@@ -10,8 +10,8 @@ const PickerQuery = z.object({ azdo_project: z.string().min(1).max(100), types: 
 
 // Azure DevOps Boards bridge (ADR 0054). The org's one token is write-only: no
 // route returns it, and its audit row says only whether it went from set to unset.
-export async function azdoRoutes(app: FastifyInstance) {
-    const auditKey = (req: FastifyRequest, from: boolean, to: boolean) =>
+export async function azdoRoutes(app: App) {
+    const auditKey = (req: Req, from: boolean, to: boolean) =>
         auditFrom(req, 'org.update', { type: 'org_settings', id: '1' }, {
             azdo_token: { from: from ? 'set' : 'unset', to: to ? 'set' : 'unset' },
         });
@@ -35,7 +35,7 @@ export async function azdoRoutes(app: FastifyInstance) {
         return reply.status(204).send();
     });
 
-    async function projectExists(projectId: string, reply: FastifyReply): Promise<boolean> {
+    async function projectExists(projectId: string, reply: Reply): Promise<boolean> {
         if (await projectsService.get(projectId)) return true;
         await reply.status(404).send({ error: 'Project not found', kind: 'not_found' });
         return false;

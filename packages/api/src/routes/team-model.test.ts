@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
 import { TEST_ORIGIN, addMember, createTestUser, runAs } from '../../tests/_auth.js';
@@ -9,7 +9,7 @@ import { notificationsService } from '../services/notifications.js';
 // Tasks have a human owner, people are named on comments
 // and events, notifications are one row per recipient.
 
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildApp({ logger: false });

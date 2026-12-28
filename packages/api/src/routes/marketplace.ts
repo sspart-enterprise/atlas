@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { z } from 'zod';
 import {
     marketplaceService,
@@ -34,7 +34,7 @@ const InstallBodySchema = z.object({
     agent_id: z.string().min(1).max(120).optional(),
 });
 
-export async function marketplaceRoutes(app: FastifyInstance) {
+export async function marketplaceRoutes(app: App) {
     app.get('/api/marketplace/agents', async (req, reply) => {
         /* v8 ignore next */
         const query = SearchQuerySchema.parse(req.query ?? {});

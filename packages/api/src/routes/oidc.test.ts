@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { startMockIssuer, type IMockIssuer } from '../../tests/_mock-oidc.js';
 import { buildApp } from '../server.js';
@@ -12,7 +12,7 @@ import { appLog } from '../services/app-log.js';
 // OIDC authorization code + PKCE against a mock issuer, JIT
 // provisioning, allowed domains and admin-group mapping.
 
-let app: FastifyInstance;
+let app: App;
 let idp: IMockIssuer;
 
 beforeAll(async () => {

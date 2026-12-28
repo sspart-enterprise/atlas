@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_ORIGIN, buildTestApp, createTestUser } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -6,7 +6,7 @@ import { encrypt } from '../services/crypto.js';
 import { hashRunnerToken } from '../services/runners.js';
 
 // The runner-token routes the configure wizard calls (ADR 0057).
-let app: FastifyInstance;
+let app: App;
 
 beforeAll(async () => {
     app = await buildTestApp({ as: 'anonymous' });

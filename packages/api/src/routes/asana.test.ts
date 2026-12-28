@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as OAuthConnections from '../services/oauth-connections.js';
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 
 vi.mock('../routes/events.js', () => ({ eventsRoutes: async () => undefined, broadcastSSE: vi.fn() }));
 vi.mock('../services/oauth-connections.js', async (importOriginal) => ({
@@ -16,7 +16,7 @@ import { open } from '../services/user-preferences.js';
 
 // Asana routes (ADR 0053); the bridge itself is in services/asana-sync.test.ts.
 const TOKEN = 'asana_testtoken0000000000000000000001';
-let app: FastifyInstance;
+let app: App;
 let refuseToken: boolean;
 
 const fakeFetch = vi.fn(async (raw: string) => {

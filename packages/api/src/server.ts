@@ -1,15 +1,11 @@
 import path from 'node:path';
 import { setAppLog } from './services/app-log.js';
 import fs from 'node:fs';
+import type { RequestHandler } from 'express';
 import { fileURLToPath } from 'node:url';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
-import cors from '@fastify/cors';
-import helmet from '@fastify/helmet';
-import multipart from '@fastify/multipart';
-import rateLimit from '@fastify/rate-limit';
-import swagger from '@fastify/swagger';
-import swaggerUi from '@fastify/swagger-ui';
-import websocket from '@fastify/websocket';
+import { cors, memoryRateStore, securityHeaders } from '@sspart/server/middleware';
+import { mountDocs, toOpenApiPath } from '@sspart/server/openapi';
+import { createApp, type App, type Handler, type IAppOptions, type Reply, type Req } from './http/app.js';
 import { ATLAS_VERSION } from './config.js';
 import { settingsRoutes } from './routes/settings.js';
 import { configRepoRoutes } from './routes/config-repo.js';
@@ -61,10 +57,10 @@ import { recordTiming } from './services/perf-stats.js';
 // for git operations). See `services/worktree-orchestrator.ts`.
 import { ApiError, asErrorBody } from './utils/errors.js';
 import { publicOrigin, registerPrincipalHook } from './services/principal.js';
-import { registerAuthz } from './services/authz.js';
+import { registerAuthz, requestContext } from './services/authz.js';
 import { authRoutes } from './routes/auth.js';
 import { samlRoutes } from './routes/saml.js';
-import { scimRoutes } from './routes/scim.js';
+import { SCIM_PREFIX, scimErrorHandler, scimNotFound, scimRoutes } from './routes/scim.js';
 import { aboutRoutes } from './routes/about.js';
 import { usersRoutes } from './routes/users.js';
 import { logSinksRoutes } from './routes/log-sinks.js';
@@ -73,7 +69,6 @@ import { budgetsRoutes } from './routes/budgets.js';
 import { runnersRoutes } from './routes/runners.js';
 import { onboardingRoutes } from './routes/onboarding.js';
 import type { ApiErrorBody } from '@atlas/shared';
-import { registerCompression } from './plugins/compression.js';
 import { inlineScriptHashes } from './plugins/static-web.js';
 import { isTestRun } from './services/git-providers/host-env.js';
 import { sql } from 'kysely';
@@ -81,7 +76,7 @@ import { db } from './db/kysely-client.js';
 import { replicaId, replicaState } from './services/replica.js';
 import { busConnected } from './services/replica-bus.js';
 
-// ATLAS_LOG_LEVEL is the source of truth for the Fastify logger level.
+// ATLAS_LOG_LEVEL is the source of truth for the logger level.
 // Set in the deployment env; a change takes effect
 // on the next server start, OR the live runtime can be flipped without a
 // restart via `POST /api/settings/log-level` (see routes/settings.ts).
@@ -141,7 +136,7 @@ function ensureLogFileDirWritable(filePath: string): { ok: true } | { ok: false;
     }
 }
 
-// Default Fastify logger: tee to stdout AND a file via Pino's multi-target
+// Default logger: tee to stdout AND a file via Pino's multi-target
 // transport. Pino's 'pino/file' target with `destination: 1` keeps stdout,
 // and a second target with `mkdir: true` writes to the persistent log file.
 // ATLAS_LOG_FILE=off skips the file target entirely (e.g. CI, tests).
@@ -191,7 +186,7 @@ export function buildDefaultLoggerOptions(): {
     return { level, transport: { targets } };
 }
 
-// Decide whether to disable Fastify's per-request "incoming request" /
+// Decide whether to disable the per-request "incoming request" /
 // "request completed" lifecycle lines. ATLAS_REQUEST_LOG forces an answer
 // either way; otherwise we auto-enable the chatter when the user explicitly
 // asked for debug/trace, because the alternative ("I set debug and hit a
@@ -236,7 +231,7 @@ function installThreadStreamRescue(): void {
     });
 }
 
-/** `ATLAS_TRUST_PROXY` → Fastify `trustProxy`: `true`, or a comma list of proxy addresses / CIDRs. */
+/** `ATLAS_TRUST_PROXY` → Express `trust proxy`: `true`, or a comma list of proxy addresses / CIDRs. */
 export function resolveTrustProxy(raw: string | undefined): boolean | string[] {
     const v = raw?.trim();
     if (!v || v === 'false') return false;
@@ -244,211 +239,138 @@ export function resolveTrustProxy(raw: string | undefined): boolean | string[] {
     return v.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-// The unauthenticated endpoints, per client address.
+// The unauthenticated endpoints: requests a minute per client address.
 // ponytail: in-memory per replica, so N replicas admit N times these; the
 // cluster-wide sign-in limit is the login_failures lockout (services/auth.ts).
-const PUBLIC_RATE_LIMITS: Readonly<Record<string, { max: number; timeWindow: string }>> = {
-    'POST /api/auth/login': { max: 30, timeWindow: '1 minute' },
-    'POST /api/setup': { max: 10, timeWindow: '1 minute' },
-    'POST /api/runners/device-code': { max: 20, timeWindow: '1 minute' },
+const PUBLIC_RATE_LIMITS: Readonly<Record<string, number>> = {
+    'POST /api/auth/login': 30,
+    'POST /api/setup': 10,
+    'POST /api/runners/device-code': 20,
     // `atlas-runner configure` polls every 3 s (POLL_INTERVAL_S) and gives up
     // on a 429: room for about 20 runners configuring behind one address.
-    'POST /api/runners/device-code/token': { max: 400, timeWindow: '1 minute' },
+    'POST /api/runners/device-code/token': 400,
 };
 
-/** The security headers on every response, the built web app's CSP included (the API serves it, plugins/static-web.ts). */
-async function registerSecurityHeaders(server: FastifyInstance): Promise<void> {
-    const origin = new URL(publicOrigin());
+/** The CSP on every response, the built web app's included (the API serves it, plugins/static-web.ts). */
+function contentSecurityPolicy(origin: URL): string {
     const https = origin.protocol === 'https:';
-    await server.register(helmet, {
-        contentSecurityPolicy: {
-            useDefaults: false,
-            directives: {
-                defaultSrc: ["'self'"],
-                baseUri: ["'self'"],
-                objectSrc: ["'none'"],
-                frameAncestors: ["'none'"],
-                formAction: ["'self'"],
-                scriptSrc: ["'self'", ...inlineScriptHashes()],
-                scriptSrcAttr: ["'none'"],
-                // Emotion (MUI) and xterm inject <style> tags and style attributes at runtime.
-                styleSrc: ["'self'", "'unsafe-inline'"],
-                // Imported Jira text shows its attachment images from the customer's Jira.
-                imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-                fontSrc: ["'self'", 'data:'],
-                // Older Safari does not match ws(s): against 'self' (the terminal WebSocket).
-                connectSrc: ["'self'", `${https ? 'wss' : 'ws'}://${origin.host}`],
-                workerSrc: ["'self'"],
-                // On a plain-http install this would send every asset request to an https port that isn't there.
-                ...(https ? { upgradeInsecureRequests: [] } : {}),
-            },
-        },
-        frameguard: { action: 'deny' },
-        // Not no-referrer: under it a browser sends `Origin: null` on same-origin
-        // POSTs, which the principal hook's CSRF check refuses.
-        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-        hsts: https,
-    });
+    return [
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        ["script-src 'self'", ...inlineScriptHashes()].join(' '),
+        "script-src-attr 'none'",
+        // Emotion (MUI) and xterm inject <style> tags and style attributes at runtime.
+        "style-src 'self' 'unsafe-inline'",
+        // Imported Jira text shows its attachment images from the customer's Jira.
+        "img-src 'self' data: blob: https:",
+        "font-src 'self' data:",
+        // Older Safari does not match ws(s): against 'self' (the terminal WebSocket).
+        `connect-src 'self' ${https ? 'wss' : 'ws'}://${origin.host}`,
+        "worker-src 'self'",
+        // On a plain-http install this would send every asset request to an https port that isn't there.
+        ...(https ? ['upgrade-insecure-requests'] : []),
+    ].join(';');
+}
+
+/** Off on test runs, which sign in far more often than any person. */
+function publicRateLimits(): Handler {
+    const hits = memoryRateStore();
+    return async (req, reply) => {
+        const route = `${req.method} ${(req.route as { path: string } | undefined)?.path}`;
+        const max = PUBLIC_RATE_LIMITS[route];
+        if (!max || isTestRun() || (await hits.hit(`${route} ${req.ip}`, 60)) <= max) return;
+        reply.setHeader('retry-after', '60');
+        throw new ApiError('internal_error', 'Rate limit exceeded, retry in 1 minute', 429);
+    };
+}
+
+/** Maps anything a route throws to `{ error, kind, details? }`, so the client branches on `kind` and never on message text. */
+function errorHandler(err: unknown, req: Req, reply: Reply): unknown {
+    if (req.path.startsWith(`${SCIM_PREFIX}/`)) return scimErrorHandler(err, req, reply);
+    if (err instanceof ApiError) return reply.status(err.status).send(asErrorBody(err));
+    const e = err as { message?: string; statusCode?: number; issues?: Array<{ message: string }> };
+    // Zod errors (from CreateXSchema.parse(req.body) calls in routes that
+    // don't catch locally) carry a `.issues` array of validation problems.
+    if (Array.isArray(e.issues) && e.issues.length > 0) {
+        const body: ApiErrorBody = {
+            error: e.issues.map((i) => i.message).join('; '),
+            kind: 'validation_error',
+            details: e.issues,
+        };
+        return reply.status(400).send(body);
+    }
+    // Log at error level so the file appender captures it.
+    // A 4xx (Express's own, e.g. a body too large) keeps its message; a
+    // 5xx is internal (SQL, paths, upstream hosts) and stays in the log.
+    req.log.error({ err }, 'Unhandled error in route');
+    const status = e.statusCode ?? 500;
+    const body: ApiErrorBody = {
+        error: status < 500 && e.message ? e.message : 'Internal server error',
+        kind: 'internal_error',
+    };
+    return reply.status(status).send(body);
+}
+
+/** The route list as OpenAPI. Bodies are not described: `.agents/api-surface.md` is the human index. */
+function openApi(routes: App['routes']): object {
+    const paths: Record<string, Record<string, unknown>> = {};
+    for (const { method, url } of routes) {
+        const parameters = [...url.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string' } }));
+        (paths[toOpenApiPath(url)] ??= {})[method.toLowerCase()] = { parameters, responses: { default: { description: 'JSON' } } };
+    }
+    return { openapi: '3.1.0', info: { title: 'Atlas API', version: ATLAS_VERSION }, paths };
 }
 
 /**
- * Constructs the Fastify app: registers CORS, swagger, every route plugin,
- * and the timestamp-normalisation pre-serialization hook. Does NOT seed the
+ * Constructs the Express app (http/app.ts): security headers, CORS, the access
+ * hooks, the API docs and every route. Does NOT seed the
  * DB, boot the cron schedules, or call `.listen()` — those are boot-time
  * side effects that `main.ts` handles, and that tests need to skip when
  * standing up an in-memory app.
  *
- * Pass `logger: false` from tests to suppress Fastify's per-request logging.
+ * Pass `logger: false` from tests to log nothing.
  * Importing this module has zero side effects — no DB created, no port bound,
  * no schedules registered.
  */
-export async function buildApp(opts: FastifyServerOptions = {}): Promise<FastifyInstance> {
+export async function buildApp(opts: IAppOptions = {}): Promise<App> {
     installThreadStreamRescue();
-    const server = Fastify({
+    const origin = new URL(publicOrigin());
+    const server = createApp({
         logger: opts.logger ?? buildDefaultLoggerOptions(),
-        // Per-request lifecycle logs (one "incoming request" + one "request completed"
-        // line per HTTP call at info level) are the dominant console noise in dev with
-        // the web client polling sidenav-counts + tree + SSE.
-        //
-        // Off by default at info+ levels, BUT auto-enabled when the user explicitly
-        // asks for debug/trace verbosity — otherwise "I set ATLAS_LOG_LEVEL=debug
-        // and hit /api/health and saw nothing" is the experience, because the
-        // healthcheck handler itself emits no log line and Fastify's lifecycle
-        // chatter is gated by this flag. ATLAS_REQUEST_LOG=true forces it on
-        // even at info; ATLAS_REQUEST_LOG=false forces it off even at debug.
-        disableRequestLogging: resolveRequestLoggingDisabled(),
+        // Two lines per HTTP call are the dominant console noise with the web
+        // client polling, so off at info+ unless debug/trace or
+        // ATLAS_REQUEST_LOG asks for them.
+        logRequests: !resolveRequestLoggingDisabled(),
         // TLS ends at the customer's ingress, so the client address
         // is in X-Forwarded-For. Unset ATLAS_TRUST_PROXY trusts nothing
         // (req.ip = the proxy).
         trustProxy: resolveTrustProxy(process.env['ATLAS_TRUST_PROXY']),
+        onError: errorHandler,
         ...opts,
+        middleware: [
+            // First, so a 401/403 carries the headers too.
+            securityHeaders({ csp: contentSecurityPolicy(origin), hsts: origin.protocol === 'https:' }),
+            cors({ origins: [origin.origin] }),
+            requestContext,
+            perfTimings(() => server.log),
+        ],
     });
     setAppLog(server.log);
 
-    // W4 — Typed error envelope. Route + service code throws `ApiError`;
-    // this handler maps it to `{ error, kind, details? }` with the carried
-    // status. Fastify's own validation errors and Zod `.parse()` throws are
-    // mapped to `kind: 'validation_error'` so the client can branch on a
-    // single code without sniffing message text. Everything else is treated
-    // as `internal_error` with the original message preserved.
-    server.setErrorHandler((err, req, reply) => {
-        if (err instanceof ApiError) {
-            return reply.status(err.status).send(asErrorBody(err));
-        }
-        // Fastify 5 types this callback's err as `unknown`. Narrow once via a
-        // structural cast so the remaining branches can read the fields any
-        // FastifyError / Error / Zod throw will carry.
-        const e = err as {
-            message?: string;
-            statusCode?: number;
-            validation?: unknown[];
-            issues?: Array<{ message: string }>;
-        };
-        // Zod errors (from CreateXSchema.parse(req.body) calls in routes that
-        // don't catch locally) carry a `.issues` array of validation problems.
-        if (Array.isArray(e.issues) && e.issues.length > 0) {
-            const body: ApiErrorBody = {
-                error: e.issues.map((i) => i.message).join('; '),
-                kind: 'validation_error',
-                details: e.issues,
-            };
-            return reply.status(400).send(body);
-        }
-        // Fastify schema-validation rejections — `validation` array, no
-        // explicit status code yet.
-        if (e.validation) {
-            const body: ApiErrorBody = {
-                error: e.message ?? 'Validation error',
-                kind: 'validation_error',
-                details: e.validation,
-            };
-            return reply.status(e.statusCode ?? 400).send(body);
-        }
-        // Catch-all. Log at error level so the file appender captures it.
-        // A 4xx (Fastify's own, e.g. a body too large) keeps its message; a
-        // 5xx is internal (SQL, paths, upstream hosts) and stays in the log.
-        req.log.error({ err }, 'Unhandled error in route');
-        const status = e.statusCode ?? 500;
-        const body: ApiErrorBody = {
-            error: status < 500 && e.message ? e.message : 'Internal server error',
-            kind: 'internal_error',
-        };
-        return reply.status(status).send(body);
-    });
-
-    registerCompression(server);
-
-    // Before the principal hook, so a 401/403 it sends carries the headers too.
-    await registerSecurityHeaders(server);
-
-    // Before @fastify/rate-limit's own onRoute hook, which reads config.rateLimit.
-    server.addHook('onRoute', (route) => {
-        const limit = [route.method].flat().map((m) => PUBLIC_RATE_LIMITS[`${m} ${route.url}`]).find(Boolean);
-        if (limit) route.config = { ...route.config, rateLimit: limit };
-    });
-    // api tests and e2e sign in far more often than any person.
-    await server.register(rateLimit, { global: false, allowList: () => isTestRun() });
-
+    server.onRequest(publicRateLimits());
     // Every /api request resolves a principal (session cookie or
     // run token) or gets 401; browser writes must come from ATLAS_PUBLIC_URL.
-    // Registered before any route so its onRoute table sees all of them.
     registerPrincipalHook(server);
     // Every route's access rule (services/authz-routes.ts).
     registerAuthz(server);
-    // An upgrade those hooks refuse is answered on the raw upgrade socket, which
-    // @fastify/websocket destroys only when its own (later) onRequest hook ran:
-    // without this every refused upgrade left a socket open (ws-upgrade-refused.test.ts).
-    server.addHook('onResponse', async (req) => {
-        if (req.headers.upgrade) req.raw.socket?.destroy();
-    });
-
-    await server.register(cors, {
-        origin: [publicOrigin()],
-        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        credentials: true,
-    });
-
-    // Marketplace zip import (POST /api/agents/import) accepts file uploads.
-    // Limit set generously (5 MB) — agent bundles are mostly small markdown.
-    await server.register(multipart, {
-        limits: { fileSize: 5 * 1024 * 1024, files: 1 },
-    });
-    // Raw zip body support (curl + MCP) — register a parser so the import
-    // route's `req.body instanceof Buffer` branch lights up.
-    server.addContentTypeParser('application/zip', { parseAs: 'buffer' }, (_req, body, done) =>
-        done(null, body)
+    server.onNotFound((req, reply) =>
+        req.path.startsWith(`${SCIM_PREFIX}/`) ? scimNotFound(reply) : reply.status(404).send({ error: 'Not found', kind: 'not_found' }),
     );
 
-    // 2026-06-22 — Terminal v1. WebSocket plugin powers the PTY byte-stream
-    // route `/api/cli/sessions/:id/stream`. Bytes go bidirectionally; the
-    // existing SSE bus only carries metadata-change events for the same
-    // sessions (status, cost rollup, closed).
-    await server.register(websocket);
-
-    await server.register(swagger, {
-        openapi: {
-            info: {
-                title: 'Atlas API',
-                version: ATLAS_VERSION,
-                description:
-                    'Internal API for the Atlas agent orchestration UI. See .agents/api-surface.md for the human index.',
-            },
-            servers: [
-                {
-                    url: `http://localhost:${process.env['API_PORT'] ?? process.env['PORT'] ?? 4001}`,
-                    description:
-                        process.env['ATLAS_ENV']?.toLowerCase() === 'prod'
-                            ? 'Local prod'
-                            : 'Local dev',
-                },
-            ],
-        },
-    });
-
-    await server.register(swaggerUi, {
-        routePrefix: '/api/docs',
-        uiConfig: { docExpansion: 'list', deepLinking: true },
-    });
+    mountDocs(server as never, () => openApi(server.routes), '/api', { enabled: true });
 
     server.get('/api/health', async () => ({
         status: 'ok',
@@ -460,12 +382,12 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     server.get('/api/ready', async (_req, reply) => {
         const replica = replicaId();
         const status = replicaState();
-        if (status !== 'ready') return reply.code(503).send({ status, replica });
-        if (!busConnected()) return reply.code(503).send({ status: 'unavailable', replica });
+        if (status !== 'ready') return reply.status(503).send({ status, replica });
+        if (!busConnected()) return reply.status(503).send({ status: 'unavailable', replica });
         try {
             await sql`select 1`.execute(db);
         } catch {
-            return reply.code(503).send({ status: 'unavailable', replica });
+            return reply.status(503).send({ status: 'unavailable', replica });
         }
         return { status, replica };
     });
@@ -473,8 +395,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     registerWorkflowItemLock(server);
     await server.register(authRoutes);
     await server.register(samlRoutes);
-    // Prefixed so its SCIM-shaped error and not-found handlers cover every path below it (F13).
-    await server.register(scimRoutes, { prefix: '/api/scim/v2' });
+    await server.register(scimRoutes);
     await server.register(aboutRoutes);
     await server.register(usersRoutes);
     await server.register(logSinksRoutes);
@@ -525,8 +446,6 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     await server.register(cliSessionsRoutes);
     await server.register(perfRoutes);
 
-    installPerfHook(server);
-
     return server;
 }
 
@@ -540,30 +459,32 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 //
 // Logged via `req.log` so it tees to file + stdout the same way as
 // the rest of the API logs.
-function installPerfHook(server: FastifyInstance): void {
+function perfTimings(log: () => App['log']): RequestHandler {
     const perfEnabled = process.env['ATLAS_PERF'] === '1';
     const slowThresholdMs = Number(process.env['ATLAS_SLOW_REQUEST_MS'] ?? 250);
-    server.addHook('onResponse', async (req, reply) => {
-        const durationMs = reply.elapsedTime;
-        // Record into the in-memory per-route registry for the /api/_perf
-        // endpoint even when ATLAS_PERF is off. The registry is bounded
-        // (500-sample window, 2000-key cap) so this is safe as an always-on.
-        const routeTemplate =
-            (req as unknown as { routeOptions?: { url?: string } }).routeOptions?.url ??
-            req.url.split('?')[0] ??
-            '<UNKNOWN>';
-        recordTiming(req.method, routeTemplate, reply.statusCode, durationMs, slowThresholdMs);
-        const slow = durationMs >= slowThresholdMs;
-        if (!perfEnabled && !slow) return;
-        const fields = {
-            tag: 'atlas:perf:request',
-            method: req.method,
-            url: req.url,
-            status: reply.statusCode,
-            duration_ms: Math.round(durationMs * 100) / 100,
-            slow,
-        };
-        if (slow) req.log.warn(fields, 'slow request');
-        else req.log.info(fields, 'perf request');
-    });
+    return (req, res, next) => {
+        const start = performance.now();
+        const { url } = req;
+        res.once('finish', () => {
+            const durationMs = performance.now() - start;
+            // Record into the in-memory per-route registry for the /api/_perf
+            // endpoint even when ATLAS_PERF is off. The registry is bounded
+            // (500-sample window, 2000-key cap) so this is safe as an always-on.
+            const routeTemplate = (req.route as { path?: string } | undefined)?.path ?? url.split('?')[0] ?? '<UNKNOWN>';
+            recordTiming(req.method, routeTemplate, res.statusCode, durationMs, slowThresholdMs);
+            const slow = durationMs >= slowThresholdMs;
+            if (!perfEnabled && !slow) return;
+            const fields = {
+                tag: 'atlas:perf:request',
+                method: req.method,
+                url,
+                status: res.statusCode,
+                duration_ms: Math.round(durationMs * 100) / 100,
+                slow,
+            };
+            if (slow) log().warn(fields, 'slow request');
+            else log().info(fields, 'perf request');
+        });
+        next();
+    };
 }

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { commentsService } from '../services/comments.js';
 import { eventsLog } from '../services/events-log.js';
 import { itemLinks } from '../services/item-links.js';
@@ -21,7 +21,7 @@ import type { IssueType, IssueStatus, IItemLinkRow, IReplyResponse } from '@atla
 
 const VALID_TYPES = new Set<IssueType>(ISSUE_TYPES);
 
-export async function commentsRoutes(app: FastifyInstance) {
+export async function commentsRoutes(app: App) {
     app.get('/api/comments', async (req, reply) => {
         const { issue_type, issue_id } = req.query as { issue_type: IssueType; issue_id: string };
         return reply.send(await commentsService.list(issue_type, issue_id));

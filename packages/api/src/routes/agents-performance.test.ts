@@ -1,11 +1,11 @@
 // GET /api/agents/:id/performance, starter tests and the empty-suite refusal.
-import type { FastifyInstance } from 'fastify';
+import type { App } from '../http/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../../tests/_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertAgent } from '../../tests/_items.js';
 
-let app: FastifyInstance;
+let app: App;
 beforeAll(async () => {
     app = await buildTestApp();
 });

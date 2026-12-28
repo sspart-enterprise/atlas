@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify';
+import type { Req } from '../http/app.js';
 import { sql, type Kysely, type Transaction, type Updateable } from 'kysely';
 import { z } from 'zod';
 import { ScimBoolSchema, ScimUserSchema, type ITeam, type ScimGroupSchema, type ScimPatchOp } from '@atlas/shared';
@@ -229,7 +229,7 @@ async function assertUserNameFree(userName: string, ex: Kysely<DB> | Transaction
  * F22: SCIM does not apply the allowed domains. The IdP is trusted to
  * provision; a person outside them exists but cannot sign in by SSO.
  */
-export async function createScimUser(req: FastifyRequest, change: IScimUserChange): Promise<UserRow> {
+export async function createScimUser(req: Req, change: IScimUserChange): Promise<UserRow> {
     const userName = change.userName ?? '';
     const email = scimEmail(change.email ?? userName);
     const { user, linked } = await db
@@ -291,7 +291,7 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
  * so every deactivation side effect and the last-admin rule run
  * exactly as on Admin → Users.
  */
-export async function updateScimUser(req: FastifyRequest, id: string, change: IScimUserChange, mode: 'put' | 'patch'): Promise<UserRow> {
+export async function updateScimUser(req: Req, id: string, change: IScimUserChange, mode: 'put' | 'patch'): Promise<UserRow> {
     let row = await findScimUser(id);
     const emailIn = mode === 'put' ? (change.email ?? change.userName) : change.email;
     const next: Updateable<UsersTable> = {};
@@ -327,7 +327,7 @@ export async function updateScimUser(req: FastifyRequest, id: string, change: IS
 }
 
 /** DELETE is a deactivation: the row, the person's history and Tasks stay (decision 18). */
-export async function deactivateScimUser(req: FastifyRequest, id: string): Promise<void> {
+export async function deactivateScimUser(req: Req, id: string): Promise<void> {
     await findScimUser(id);
     // Also when already deactivated: the retry re-runs any side effect that failed (M3).
     await adminUpdateUser(req, null, id, { status: 'deactivated' });
@@ -504,7 +504,7 @@ function teamClash(err: unknown): never {
 }
 
 /** Unknown and break-glass member ids are skipped by the team functions (F11), never refused. */
-async function applyMembers(req: FastifyRequest, tx: IIdpTx, teamId: string, change: IScimGroupChange): Promise<void> {
+async function applyMembers(req: Req, tx: IIdpTx, teamId: string, change: IScimGroupChange): Promise<void> {
     if (change.replaceMembers) {
         const want = new Set(change.replaceMembers);
         const rows = await tx.trx
@@ -548,7 +548,7 @@ async function inTeamTx<T>(teamId: string, work: (tx: IIdpTx) => Promise<T>): Pr
  * F12: links only by `idp_group = key`; a team that merely has that name is never taken over.
  * Linking an existing group only ADDS the given members (I1); it never removes anyone.
  */
-export async function createScimGroup(req: FastifyRequest, change: IScimGroupChange): Promise<ITeam> {
+export async function createScimGroup(req: Req, change: IScimGroupChange): Promise<ITeam> {
     const name = change.displayName ?? '';
     const key = change.externalId ?? name;
     let team = await db.selectFrom('teams').selectAll().where('idp_group', '=', key).executeTakeFirst();
@@ -575,7 +575,7 @@ export async function createScimGroup(req: FastifyRequest, change: IScimGroupCha
 }
 
 /** PUT and PATCH. `idp_group` follows a rename only when it equalled the old name (decision 16). */
-export async function updateScimGroup(req: FastifyRequest, id: string, change: IScimGroupChange): Promise<ITeam> {
+export async function updateScimGroup(req: Req, id: string, change: IScimGroupChange): Promise<ITeam> {
     return inTeamTx(id, async (tx) => {
         const before = await tx.trx.selectFrom('teams').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
         const name = change.displayName ?? before.name;
@@ -630,7 +630,7 @@ export async function updateScimGroup(req: FastifyRequest, id: string, change: I
 }
 
 /** DELETE unmaps the team: the team, its projects and its people stay. */
-export async function unlinkScimGroup(req: FastifyRequest, id: string): Promise<void> {
+export async function unlinkScimGroup(req: Req, id: string): Promise<void> {
     const team = await findScimTeam(id);
     await teamsService.update(req, id, { name: team.name, idp_group: null });
 }
