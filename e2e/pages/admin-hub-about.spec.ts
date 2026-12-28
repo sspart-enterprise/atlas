@@ -40,10 +40,10 @@ test.describe('Admin hub and About', () => {
         await expect(page.getByRole('heading', { name: 'Help & About' })).toBeVisible();
         await expect(page.getByText('3.0.0', { exact: true })).toBeVisible();
         const latest = readdirSync(new URL('../../packages/api/src/db/migrations', import.meta.url))
-            .filter((f) => /^\d+_.*\.ts$/.test(f))
+            .filter((f) => /^\d+_.*\.sql$/.test(f))
             .sort()
             .at(-1)
-            ?.replace(/\.ts$/, '');
+            ?.replace(/\.sql$/, '');
         expect(latest).toBeTruthy();
         await expect(page.getByText(latest ?? '', { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(

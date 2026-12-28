@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { guardrailsService } from './guardrails.js';
 import { testDb, truncateAll, closeTestDb } from '../../tests/_pg-db.js';
 
-// guardrails are seeded by knex migration; truncateAll wipes them. Re-seed
+// guardrails are seeded by the baseline migration; truncateAll wipes them. Re-seed
 // a small set before each test that needs the canonical multi-category view.
 async function seedFiveCategories(): Promise<void> {
     const cats = [
