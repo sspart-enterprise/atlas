@@ -3,7 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -14,6 +13,7 @@ import { useProject, useUpdateProject } from '../../hooks/useProjects.js';
 import { useRunners } from '../../hooks/useRunners.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -63,13 +63,11 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                         />
                     )}
                 />
-                <Button
-                    variant="contained"
+                <SspartButton
                     disabled={!dirty || bad.length > 0 || tools.length > 20 || update.isPending}
-                    onClick={() => update.mutate({ id: projectId, data: { required_tools: tools } })}
-                >
+                    onClick={() => update.mutate({ id: projectId, data: { required_tools: tools } })}>
                     Save
-                </Button>
+                </SspartButton>
             </Stack>
             {saved.length > 0 && mine.length > 0 && (
                 <Box component="ul" aria-label="My runners" sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}>

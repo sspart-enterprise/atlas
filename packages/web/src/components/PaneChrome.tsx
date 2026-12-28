@@ -1,21 +1,20 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
-import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
 import { cliIcon } from '../utils/cliIcons.js';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { TerminalSessionControls, useTerminalStopModal } from './TerminalSessionControls.js';
 import { useNavigate } from 'react-router-dom';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 const STATUS_DOT_COLOR: Record<CliSessionStatus, string> = {
     active: COLOR.success.fg,
@@ -39,7 +38,7 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
     // mid-preflight and Stop-from-kebab would silently fail.
     const { stopRequest, stopModalElement } = useTerminalStopModal(session, onStopped);
 
-    const CliIcon = cliIcon(session.cli);
+    const cliGlyph = cliIcon(session.cli);
 
     return (
         <Box
@@ -65,7 +64,7 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                 }}
                 title={session.status}
             />
-            <CliIcon sx={{ fontSize: 14, color: COLOR.text.secondary }} />
+            <SspartIcon name={cliGlyph} size={14} color={COLOR.text.secondary} />
             <Typography
                 noWrap
                 sx={{
@@ -78,14 +77,11 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
             >
                 {session.title}
             </Typography>
-            <IconButton
+            <SspartIconButton
+                icon='more'
+                label="Session actions"
                 size="small"
-                aria-label="Session actions"
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{ p: 0.125 }}
-            >
-                <MoreVertRounded sx={{ fontSize: 16 }} />
-            </IconButton>
+                onClick={(e) => setAnchor(e.currentTarget)} />
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
                 <TerminalSessionControls
                     session={session}
@@ -101,7 +97,7 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                     }}
                 >
                     <ListItemIcon>
-                        <OpenInNewRounded fontSize="small" />
+                        <SspartIcon name='external' size={20} />
                     </ListItemIcon>
                     <ListItemText>Open in single view</ListItemText>
                 </MenuItem>
@@ -112,7 +108,7 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
                     }}
                 >
                     <ListItemIcon>
-                        <LinkOffRounded fontSize="small" />
+                        <SspartIcon name='unlink' size={20} />
                     </ListItemIcon>
                     <ListItemText>Detach pane (keep session)</ListItemText>
                 </MenuItem>

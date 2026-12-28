@@ -262,7 +262,7 @@ describe('AdminSso — protocol toggle and SAML (W7 Task 6)', () => {
         renderSso('admin', { ...org, sso_protocol: 'saml' });
         const form = await samlForm();
         const upload = await form.findByRole('button', { name: 'Upload XML file' });
-        const input = upload.parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+        const input = upload.closest('form, .MuiStack-root')!.querySelector('input[type="file"]') as HTMLInputElement;
         expect(input).toHaveAttribute('tabindex', '-1');
         const opened = vi.spyOn(input, 'click');
         upload.focus();

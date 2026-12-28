@@ -1,12 +1,10 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Menu from '@mui/material/Menu';
 import Divider from '@mui/material/Divider';
-import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import type { IAgent } from '@atlas/shared';
 
@@ -40,6 +38,10 @@ import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SANDBOX_LABEL, TestForm, type TestFormSource } from './TestForm.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Agent tests (ADR 0023).
 //
@@ -293,9 +295,10 @@ function Qualification({
                         {v.label}
                     </Typography>
                     {q.fixtures > 0 && (
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            variant="outlined"
                             disabled={runSuite.isPending}
                             onClick={() =>
                                 runSuite.mutate(
@@ -305,14 +308,13 @@ function Qualification({
                                         onError: (e) => toast.show({ message: (e as Error).message }),
                                     },
                                 )
-                            }
-                        >
+                            }>
                             {runSuite.isPending
                                 ? 'Starting…'
                                 : estimate?.estimated_total_usd != null
                                   ? `Run all ${q.fixtures} · ~${formatCostUsd(estimate.estimated_total_usd)}`
                                   : `Run all ${q.fixtures}`}
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             }
@@ -461,16 +463,14 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
                         <Box
                             component="span"
-                            className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
-                                fontSize: 18,
-                                color: COLOR.text.secondary,
+                                display: 'inline-flex',
                                 transform: open ? 'rotate(90deg)' : 'none',
                                 transition: 'transform 120ms ease',
-                            }}
-                        >
-                            chevron_right
+                                color: COLOR.text.secondary
+                            }}>
+                            <SspartIcon name='chev' size={18} />
                         </Box>
                         <Typography
                             sx={{
@@ -526,12 +526,12 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                     {last && last.cost_usd > 0 ? formatCostUsd(last.cost_usd) : '—'}
                 </Typography>
                 <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 0.25, justifySelf: 'end' }}>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
                         disabled={runTest.isPending}
                         onClick={stop(() => run(1))}
-                        sx={{ whiteSpace: 'nowrap' }}
                     >
                         {/* The spend, before the click: surprise cost is what
                             stops people running tests at all (ADR 0023). */}
@@ -540,17 +540,13 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                             : estimate?.estimated_total_usd != null
                               ? `Run · ~${formatCostUsd(estimate.estimated_total_usd)}`
                               : 'Run'}
-                    </Button>
-                    <IconButton
+                    </SspartButton>
+                    <SspartIconButton
+                        icon='more'
+                        label={`More actions for ${test.name}`}
                         ref={menuAnchor}
                         size="small"
-                        aria-label={`More actions for ${test.name}`}
-                        onClick={stop(() => setMenuOpen(true))}
-                    >
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 20 }}>
-                            more_vert
-                        </Box>
-                    </IconButton>
+                        onClick={stop(() => setMenuOpen(true))} />
                 </Box>
             </Box>
             {menuOpen && (
@@ -668,9 +664,14 @@ function StarterTests({
                             {expectationSummary(t.expectations).join(' · ')}
                         </Typography>
                     </Box>
-                    <Button size="small" variant="outlined" onClick={() => onAdopt(t)} sx={{ flexShrink: 0 }}>
-                        Add
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton tone='neutral' variant='outline' size="small" onClick={() => onAdopt(t)}>
+                            Add
+                        </SspartButton>
+                    </Box>
                 </Box>
             ))}
         </InfoPanel>
@@ -776,13 +777,14 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
                             ))}
                         </TextField>
                     )}
-                    <Button
-                        variant="contained"
-                        sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                        onClick={() => (form ? setForm(null) : openForm({ kind: 'new' }))}
-                    >
-                        {form ? 'Cancel' : 'New test'}
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton onClick={() => (form ? setForm(null) : openForm({ kind: 'new' }))}>
+                            {form ? 'Cancel' : 'New test'}
+                        </SspartButton>
+                    </Box>
                 </Box>
             </Box>
 
@@ -811,9 +813,7 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
                 <EmptyState
                     variant="dashed"
                     icon={
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 32 }}>
-                            science
-                        </Box>
+                        <SspartIcon name='flask' size={32} />
                     }
                     title="No tests yet"
                     description="A test runs this agent on a throwaway item and checks the outcome. Run it again after a prompt change to see what broke."

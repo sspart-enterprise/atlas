@@ -1,20 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
 import InputBase from '@mui/material/InputBase';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import KeyRounded from '@mui/icons-material/KeyRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import SaveRounded from '@mui/icons-material/SaveRounded';
 import {
     useEnvironmentSecrets,
     useSaveEnvironmentSecrets,
@@ -22,6 +12,10 @@ import {
 } from '../../hooks/useEnvironmentSecrets.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -250,7 +244,12 @@ export function SharedSecretsTab() {
     return (
         <Box>
             <Alert
-                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                icon={<SspartIcon
+                    name='info'
+                    size={24}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />}
                 sx={{
                     mb: 2,
                     bgcolor: COLOR.neutral.bg,
@@ -289,47 +288,31 @@ export function SharedSecretsTab() {
                         gap: 0.5,
                     }}
                 >
-                    <KeyRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />
+                    <SspartIcon
+                        name='key'
+                        size={16}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                     {rows.length} {rows.length === 1 ? 'secret' : 'secrets'}
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
-                    <Button
+                    <SspartButton
+                        variant='ghost'
                         size="small"
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
+                        icon='plus'
                         onClick={addRow}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.brand.fg,
-                            fontWeight: 600,
-                        }}
                     >
                         Add secret
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
                         size="small"
-                        variant="contained"
-                        startIcon={
-                            save.isPending ? (
-                                <CircularProgress size={14} sx={{ color: COLOR.brand.onFill }} />
-                            ) : (
-                                <SaveRounded sx={{ fontSize: 16 }} />
-                            )
-                        }
+                        loading={save.isPending}
+                        icon={'save'}
                         disabled={!dirty || invalid.length > 0 || save.isPending}
-                        onClick={handleSave}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: COLOR.brand.fill,
-                            '&:hover': { bgcolor: COLOR.brand.fill, opacity: 0.9 },
-                            '&.Mui-disabled': {
-                                bgcolor: COLOR.neutral.bg,
-                                color: COLOR.text.secondary,
-                            },
-                        }}
-                    >
+                        onClick={handleSave}>
                         {save.isPending ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
 
@@ -445,8 +428,9 @@ export function SharedSecretsTab() {
                                         : 'value'
                                 }
                             />
-                            <Tooltip
-                                title={
+                            <SspartIconButton
+                                icon={row.revealed || row.revealedValue !== null ? 'eyeoff' : 'eye'}
+                                label={
                                     row.hasStoredValue && row.value === ''
                                         ? row.revealedValue !== null
                                             ? 'Hide value'
@@ -455,41 +439,28 @@ export function SharedSecretsTab() {
                                           ? 'Hide value'
                                           : 'Show value'
                                 }
-                            >
-                                <IconButton
-                                    size="small"
-                                    disabled={reveal.isPending}
-                                    onClick={() => {
-                                        // Enterprise-secrets read model:
-                                        //   * hasStoredValue + empty typed = fetch or clear
-                                        //   * otherwise = show/hide the (locally-entered) text
-                                        if (row.hasStoredValue && row.value === '') {
-                                            if (row.revealedValue !== null) {
-                                                clearReveal(row.rid);
-                                            } else {
-                                                void handleReveal(row.rid, row.key);
-                                            }
+                                size="small"
+                                disabled={reveal.isPending}
+                                onClick={() => {
+                                    // Enterprise-secrets read model:
+                                    //   * hasStoredValue + empty typed = fetch or clear
+                                    //   * otherwise = show/hide the (locally-entered) text
+                                    if (row.hasStoredValue && row.value === '') {
+                                        if (row.revealedValue !== null) {
+                                            clearReveal(row.rid);
                                         } else {
-                                            updateRow(row.rid, { revealed: !row.revealed });
+                                            void handleReveal(row.rid, row.key);
                                         }
-                                    }}
-                                >
-                                    {row.revealed || row.revealedValue !== null ? (
-                                        <VisibilityOffOutlined sx={{ fontSize: 18 }} />
-                                    ) : (
-                                        <VisibilityOutlined sx={{ fontSize: 18 }} />
-                                    )}
-                                </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Delete this secret">
-                                <IconButton
-                                    size="small"
-                                    onClick={() => removeRow(row.rid)}
-                                    sx={{ color: COLOR.error.fg }}
-                                >
-                                    <DeleteOutlineRounded sx={{ fontSize: 18 }} />
-                                </IconButton>
-                            </Tooltip>
+                                    } else {
+                                        updateRow(row.rid, { revealed: !row.revealed });
+                                    }
+                                }} />
+                            <SspartIconButton
+                                icon='trash'
+                                label="Delete this secret"
+                                tone='error'
+                                size="small"
+                                onClick={() => removeRow(row.rid)} />
                         </Box>
                     ))
                 )}

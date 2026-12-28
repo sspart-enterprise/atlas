@@ -1,14 +1,15 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { COLOR } from '../theme/colors.js';
+import type { SspartIconSlot } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 interface HeroActionCardProps {
     icon: ReactNode;
     title: string;
     description: ReactNode;
-    cta: { label: string; icon?: ReactNode; onClick: () => void };
+    cta: { label: string; icon?: SspartIconSlot; onClick: () => void };
 }
 
 // Shared "icon + title + description + button" inline card used as a
@@ -57,15 +58,9 @@ export function HeroActionCard({ icon, title, description, cta }: HeroActionCard
                     {description}
                 </Typography>
             </Box>
-            <Button
-                variant="contained"
-                color="success"
-                startIcon={cta.icon}
-                onClick={cta.onClick}
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
+            <SspartButton tone='success' {...(cta.icon ? { icon: cta.icon } : {})} onClick={cta.onClick}>
                 {cta.label}
-            </Button>
+            </SspartButton>
         </Box>
     );
 }

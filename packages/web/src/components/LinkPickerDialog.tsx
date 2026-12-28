@@ -3,11 +3,7 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
 import type { IIssueLinkRow, IssueType } from '@atlas/shared';
 import { useIssueLinks, useCreateIssueLink } from '../hooks/useIssueLinks.js';
 import { useTasks } from '../hooks/useTasks.js';
@@ -15,6 +11,10 @@ import { useAllSubTasks } from '../hooks/useSubTasks.js';
 import { useToast } from '../hooks/useToast.js';
 import { KindIcon } from './KindIcon.js';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -186,7 +186,7 @@ export function LinkPickerDialog({
                         flexShrink: 0,
                     }}
                 >
-                    <LinkRounded sx={{ fontSize: 20 }} />
+                    <SspartIcon name='link' size={20} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
@@ -212,14 +212,12 @@ export function LinkPickerDialog({
                               : 'Search for a related task or sub-task to attach.'}
                     </Typography>
                 </Box>
-                <IconButton
-                    onClick={onClose}
-                    size="small"
-                    aria-label="Close"
-                    sx={{ color: COLOR.text.secondary, flexShrink: 0 }}
-                >
-                    <CloseRounded fontSize="small" />
-                </IconButton>
+                <Box
+                    sx={{
+                        flexShrink: 0
+                    }}>
+                    <SspartIconButton icon='x' label="Close" onClick={onClose} size="small" />
+                </Box>
             </Box>
 
             {/* Body */}
@@ -347,12 +345,9 @@ export function LinkPickerDialog({
                     borderTop: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Button
-                    onClick={onClose}
-                    sx={{ color: COLOR.text.secondary, textTransform: 'none' }}
-                >
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
-                </Button>
+                </SspartButton>
             </Box>
         </Dialog>
     );

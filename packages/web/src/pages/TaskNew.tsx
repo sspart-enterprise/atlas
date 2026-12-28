@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
@@ -26,6 +25,9 @@ import { COLOR } from '../theme/colors.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -229,14 +231,13 @@ export function TaskNew() {
                         borderRadius: '10px',
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.brand.fg, mt: 0.125 }}
-                    >
-                        tips_and_updates
-                    </Box>
+                    <SspartIcon
+                        name='bulb'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg,
+                            marginTop: 1
+                        }} />
                     <Typography
                         sx={{ fontSize: 12.5, color: COLOR.text.secondary, lineHeight: 1.6 }}
                     >
@@ -557,49 +558,27 @@ export function TaskNew() {
 
                 {!isMobile && (
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => void submit('draft')}
                             disabled={createTask.isPending || reposMissing}
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                            }}
                         >
                             Save as draft
-                        </Button>
-                        <Button
-                            variant="text"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
                             onClick={() => navigate('/tasks')}
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                color: COLOR.text.secondary,
-                            }}
                         >
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
+                        </SspartButton>
+                        <SspartButton
                             onClick={() => void submit('submit')}
                             disabled={createTask.isPending || reposMissing}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    send
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                            }}
-                        >
+                            icon='send'>
                             Submit
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
@@ -620,53 +599,37 @@ export function TaskNew() {
                         zIndex: 10,
                     }}
                 >
-                    <Button
-                        variant="outlined"
-                        onClick={() => void submit('draft')}
-                        disabled={createTask.isPending || reposMissing}
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            flex: 1,
-                        }}
-                    >
-                        Draft
-                    </Button>
-                    <Button
-                        variant="text"
+                            flex: 1
+                        }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            onClick={() => void submit('draft')}
+                            disabled={createTask.isPending || reposMissing}
+                        >
+                            Draft
+                        </SspartButton>
+                    </Box>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={() => navigate('/tasks')}
-                        sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            color: COLOR.text.secondary,
-                        }}
                     >
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void submit('submit')}
-                        disabled={createTask.isPending || reposMissing}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                send
-                            </Box>
-                        }
+                    </SspartButton>
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            flex: 1,
-                            bgcolor: COLOR.brand.fill,
-                            '&:hover': { bgcolor: COLOR.brand.fillHover },
-                        }}
-                    >
-                        Submit
-                    </Button>
+                            flex: 1
+                        }}>
+                        <SspartButton
+                            onClick={() => void submit('submit')}
+                            disabled={createTask.isPending || reposMissing}
+                            icon='send'>
+                            Submit
+                        </SspartButton>
+                    </Box>
                 </Box>
             )}
         </Box>

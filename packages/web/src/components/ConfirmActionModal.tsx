@@ -2,9 +2,9 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -20,6 +20,8 @@ interface Props {
     onCancel: () => void;
 }
 
+const CONFIRM_TONE = { primary: 'brand', warning: 'warning', destructive: 'error' } as const;
+
 export function ConfirmActionModal({
     open,
     title,
@@ -30,22 +32,6 @@ export function ConfirmActionModal({
     onConfirm,
     onCancel,
 }: Props) {
-    const confirmSx =
-        tone === 'destructive'
-            ? {
-                  bgcolor: COLOR.error.fill,
-                  '&:hover': { bgcolor: COLOR.error.fill, opacity: 0.9, boxShadow: 'none' },
-              }
-            : tone === 'warning'
-              ? {
-                    bgcolor: '#D97706',
-                    '&:hover': { bgcolor: '#B45309', boxShadow: 'none' },
-                }
-              : {
-                    bgcolor: COLOR.brand.fill,
-                    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                };
-
     return (
         <Dialog open={open} onClose={onCancel} maxWidth="xs" fullWidth>
             <DialogTitle sx={{ fontWeight: 600 }}>{title}</DialogTitle>
@@ -57,17 +43,12 @@ export function ConfirmActionModal({
                 </Typography>
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
-                <Button onClick={onCancel} sx={{ textTransform: 'none' }} disabled={busy}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onCancel} disabled={busy}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={onConfirm}
-                    disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 600, boxShadow: 'none', ...confirmSx }}
-                >
+                </SspartButton>
+                <SspartButton tone={CONFIRM_TONE[tone]} onClick={onConfirm} disabled={busy}>
                     {busy ? 'Working…' : confirmLabel}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

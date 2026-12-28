@@ -1,16 +1,11 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Switch from '@mui/material/Switch';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import SendRounded from '@mui/icons-material/SendRounded';
 import {
     EXTERNAL_NOTIFICATION_EVENT_KEYS,
     EXTERNAL_NOTIFICATION_EVENT_LABELS,
@@ -36,6 +31,8 @@ const AssistantPrefsSection = lazyNamed(
     'AssistantPrefsSection'
 );
 import { WebPushRow } from './WebPushRow.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -392,7 +389,13 @@ export function NotificationsTab() {
                                             readOnly: revealedToken !== null,
                                             endAdornment: (
                                                 <InputAdornment position="end">
-                                                    <IconButton
+                                                    <SspartIconButton
+                                                        icon={showToken || revealedToken !== null ? 'eyeoff' : 'eye'}
+                                                        label={
+                                                            showToken || revealedToken !== null
+                                                                ? 'Hide token'
+                                                                : 'Reveal token'
+                                                        }
                                                         size="small"
                                                         // Keep focus in the field: a blur
                                                         // saves, so clicking the eye to check
@@ -411,24 +414,7 @@ export function NotificationsTab() {
                                                             } else {
                                                                 setShowToken((v) => !v);
                                                             }
-                                                        }}
-                                                        aria-label={
-                                                            showToken || revealedToken !== null
-                                                                ? 'Hide token'
-                                                                : 'Reveal token'
-                                                        }
-                                                        sx={{ color: COLOR.text.secondary }}
-                                                    >
-                                                        {showToken || revealedToken !== null ? (
-                                                            <VisibilityOffOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        ) : (
-                                                            <VisibilityOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        )}
-                                                    </IconButton>
+                                                        }} />
                                                 </InputAdornment>
                                             ),
                                         },
@@ -519,7 +505,13 @@ export function NotificationsTab() {
                                             readOnly: revealedWebhook !== null,
                                             endAdornment: (
                                                 <InputAdornment position="end">
-                                                    <IconButton
+                                                    <SspartIconButton
+                                                        icon={showWebhook || revealedWebhook !== null ? 'eyeoff' : 'eye'}
+                                                        label={
+                                                            showWebhook || revealedWebhook !== null
+                                                                ? 'Hide webhook URL'
+                                                                : 'Reveal webhook URL'
+                                                        }
                                                         size="small"
                                                         // Keep focus in the field: a blur
                                                         // saves, so clicking the eye to check
@@ -535,24 +527,7 @@ export function NotificationsTab() {
                                                             } else {
                                                                 setShowWebhook((v) => !v);
                                                             }
-                                                        }}
-                                                        aria-label={
-                                                            showWebhook || revealedWebhook !== null
-                                                                ? 'Hide webhook URL'
-                                                                : 'Reveal webhook URL'
-                                                        }
-                                                        sx={{ color: COLOR.text.secondary }}
-                                                    >
-                                                        {showWebhook || revealedWebhook !== null ? (
-                                                            <VisibilityOffOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        ) : (
-                                                            <VisibilityOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        )}
-                                                    </IconButton>
+                                                        }} />
                                                 </InputAdornment>
                                             ),
                                         },
@@ -633,15 +608,15 @@ export function NotificationsTab() {
                                       ? 'Not connected'
                                       : 'Untested'}
                             </Box>
-                            <Button
-                                variant="outlined"
-                                startIcon={<SendRounded sx={{ fontSize: 14 }} />}
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                icon='send'
                                 onClick={() => void handleTest()}
                                 disabled={!canTest || testing}
-                                sx={{ textTransform: 'none' }}
                             >
                                 {testing ? 'Sending…' : 'Send Test Message'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Row>
                 </Box>
@@ -797,9 +772,10 @@ export function NotificationsTab() {
                                     <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                         (this device is in {detectedTimezone})
                                     </Typography>
-                                    <Button
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='outline'
                                         size="small"
-                                        variant="outlined"
                                         onClick={() =>
                                             update.mutate(
                                                 { timezone: detectedTimezone },
@@ -811,10 +787,9 @@ export function NotificationsTab() {
                                                 }
                                             )
                                         }
-                                        sx={{ textTransform: 'none' }}
                                     >
                                         Use {detectedTimezone}
-                                    </Button>
+                                    </SspartButton>
                                 </>
                             )}
                         </Box>

@@ -7,7 +7,6 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
-import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import type { CliSessionStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.js';
@@ -19,6 +18,7 @@ import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { formatAbsolute } from '../utils/time.js';
 import { safeHref } from '../utils/safeHref.js';
+import { SspartIcon } from '@sspart/ui/icon';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
     active: 'success',
@@ -103,7 +103,12 @@ export function TerminalHistory() {
                         alignItems: 'center',
                     }}
                 >
-                    <HistoryRounded sx={{ fontSize: 24, color: COLOR.text.secondary }} />
+                    <SspartIcon
+                        name='history'
+                        size={24}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                     <Typography
                         variant='h3'
                         sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }}

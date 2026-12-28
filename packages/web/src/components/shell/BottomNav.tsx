@@ -7,6 +7,9 @@ import { COLOR } from '../../theme/colors.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 interface Props {
     onOpenMore: () => void;
 }
@@ -110,18 +113,7 @@ export function BottomNav({ onOpenMore }: Props) {
                             if (tab.key !== 'more') prefetchRoute(tab.key);
                         }}
                         icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 24,
-                                    fontVariationSettings:
-                                        activeKey === tab.key ? "'FILL' 1" : "'FILL' 0",
-                                }}
-                            >
-                                {tab.icon}
-                            </Box>
+                            <SspartIcon name={iconFor(tab.icon)} size={24} />
                         }
                     />
                 ))}

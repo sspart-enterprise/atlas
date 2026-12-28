@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IBudget } from '@atlas/shared';
@@ -10,6 +9,7 @@ import { useProjectRole } from '../../hooks/useTeam.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+import { SspartButton } from '@sspart/ui/button';
 
 /** Project → Setup → Monthly budget. Only a project admin sees it, so no one else fetches it. */
 export function ProjectBudgetCard({ projectId }: { projectId: string }) {
@@ -66,14 +66,12 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
                     sx={{ minWidth: 280 }}
                 />
                 {/* The Setup tab has other cards with a Save button; the name tells them apart. */}
-                <Button
-                    variant="contained"
+                <SspartButton
                     aria-label="Save budget"
                     onClick={save}
-                    disabled={draft === saved || !valid || set.isPending}
-                >
+                    disabled={draft === saved || !valid || set.isPending}>
                     Save
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

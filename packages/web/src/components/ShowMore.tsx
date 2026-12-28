@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import Button from '@mui/material/Button';
-import { TOUCH } from '../theme/tokens.js';
+
+import { SspartButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
 
 // Long lists render a page at a time: on a 2,100-task workspace a phone
 // rendered 33k DOM nodes and spent ~3 s of main thread (4x CPU) laying out
@@ -30,8 +31,13 @@ export function ShowMoreButton({
 }) {
     if (remaining <= 0) return null;
     return (
-        <Button fullWidth variant="text" onClick={onMore} sx={{ mt: 1, minHeight: TOUCH.cta }}>
-            {`Show ${Math.min(page, remaining)} more of ${remaining}`}
-        </Button>
+        <Box
+            sx={{
+                mt: 1
+            }}>
+            <SspartButton tone='neutral' variant='ghost' fullWidth onClick={onMore}>
+                {`Show ${Math.min(page, remaining)} more of ${remaining}`}
+            </SspartButton>
+        </Box>
     );
 }

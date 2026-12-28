@@ -1,8 +1,7 @@
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     /** Number of currently-selected catalog agents. */
@@ -22,13 +21,6 @@ interface Props {
 export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Props) {
     if (count === 0) return null;
 
-    const ghostButton = {
-        textTransform: 'none' as const,
-        fontWeight: 500,
-        color: COLOR.brand.onFill,
-        '&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
-    };
-
     return (
         <Box
             sx={{
@@ -45,36 +37,23 @@ export function BulkInstallBar({ count, busy, onClear, onSelectAll, onAdd }: Pro
                 px: 1.5,
                 py: 0.75,
                 borderRadius: 2,
-                bgcolor: COLOR.text.primary,
-                color: COLOR.text.inverse,
-                boxShadow: '0 8px 28px rgba(0,0,0,0.18)',
+                bgcolor: COLOR.bg.elevated,
+                border: `1px solid ${COLOR.border.base}`,
+                boxShadow: COLOR.shadow.lg,
             }}
         >
             <Typography sx={{ fontSize: 13, fontWeight: 600, flex: 1 }}>
                 {count} selected
             </Typography>
-            <Button size="small" onClick={onSelectAll} disabled={busy} sx={ghostButton}>
+            <SspartButton size="small" variant="ghost" tone="neutral" onClick={onSelectAll} disabled={busy}>
                 Select all
-            </Button>
-            <Button size="small" onClick={onClear} disabled={busy} sx={ghostButton}>
+            </SspartButton>
+            <SspartButton size="small" variant="ghost" tone="neutral" onClick={onClear} disabled={busy}>
                 Clear
-            </Button>
-            <Button
-                size="small"
-                variant="contained"
-                onClick={onAdd}
-                disabled={busy}
-                startIcon={busy ? <CircularProgress size={14} color="inherit" /> : undefined}
-                sx={{
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    bgcolor: COLOR.brand.fill,
-                    boxShadow: 'none',
-                    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                }}
-            >
+            </SspartButton>
+            <SspartButton size="small" onClick={onAdd} disabled={busy} loading={busy}>
                 {busy ? 'Adding…' : 'Add selected'}
-            </Button>
+            </SspartButton>
         </Box>
     );
 }

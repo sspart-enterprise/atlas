@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Link from '@mui/material/Link';
@@ -31,6 +30,7 @@ import { itemPath } from '../utils/itemPath.js';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { WorkflowRunStatusChip } from './workflows/WorkflowRunStatusChip.js';
 import { NotFound } from './NotFound.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
@@ -100,12 +100,15 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
                 helperText={bad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
             />
             <Stack direction="row" spacing={0.5}>
-                <Button variant="contained" size="small" disabled={bad || update.isPending} onClick={() => update.mutate(labels, { onSuccess: onDone })}>
+                <SspartButton
+                    size="small"
+                    disabled={bad || update.isPending}
+                    onClick={() => update.mutate(labels, { onSuccess: onDone })}>
                     Save
-                </Button>
-                <Button size="small" onClick={onDone}>
+                </SspartButton>
+                <SspartButton tone='neutral' variant='ghost' size="small" onClick={onDone}>
                     Cancel
-                </Button>
+                </SspartButton>
             </Stack>
         </Stack>
     );
@@ -164,21 +167,21 @@ export function RunnerDetail() {
                 </Typography>
                 <Chip label={status} color={online ? 'success' : r.revoked_at ? 'error' : 'default'} variant={online ? 'filled' : 'outlined'} />
                 {online && (
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         disabled={checking || probe.isPending}
                         onClick={() => {
                             setTimedOut(false);
                             probe.mutate(undefined, { onSuccess: () => setCheckingFrom(probedAt) });
-                        }}
-                    >
+                        }}>
                         {checking ? 'Checking…' : 'Re-check'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {isOwner && !r.revoked_at && !editing && (
-                    <Button variant="outlined" onClick={() => setEditing(true)}>
+                    <SspartButton tone='neutral' variant='outline' onClick={() => setEditing(true)}>
                         Edit labels
-                    </Button>
+                    </SspartButton>
                 )}
             </Stack>
             {timedOut && (

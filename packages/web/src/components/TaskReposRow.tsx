@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -10,6 +9,9 @@ import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { COLOR } from '../theme/colors.js';
 import { InfoRow } from './InfoPanel.js';
 import { RepoSelect } from './RepoSelect.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -69,14 +71,12 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                     ))}
                 </Box>
                 {editable && (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                    >
-                        arrow_drop_down
-                    </Box>
+                    <SspartIcon
+                        name='down'
+                        size={16}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                 )}
             </InfoRow>
             {draft && (
@@ -88,21 +88,16 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                         </Box>
                     </DialogContent>
                     <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
                             onClick={() => setDraft(null)}
-                            disabled={saving}
-                            sx={{ textTransform: 'none' }}
-                        >
+                            disabled={saving}>
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => void save(draft)}
-                            disabled={saving}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        </SspartButton>
+                        <SspartButton onClick={() => void save(draft)} disabled={saving}>
                             Save
-                        </Button>
+                        </SspartButton>
                     </DialogActions>
                 </Dialog>
             )}

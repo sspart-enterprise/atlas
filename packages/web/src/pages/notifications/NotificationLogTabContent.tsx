@@ -2,12 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
-import SendRounded from '@mui/icons-material/SendRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import type { INotification, NotificationDeliveryStatus, IUserPreferences } from '@atlas/shared';
 import { useResendNotification, useCancelNotification } from '../../hooks/useNotifications.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -21,6 +16,10 @@ import { COLOR } from '../../theme/colors.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { timeOfDay, relativeDay } from './timeFormat.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -293,7 +292,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
         row.external_status === 'sent'
             ? {
                   label: 'Resend',
-                  icon: <RefreshRounded />,
+                  icon: <SspartIcon name='refresh' size={24} />,
                   onClick: a.resend,
                   busy: a.resendPending,
                   color: COLOR.text.secondary,
@@ -301,7 +300,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
             : row.external_status === 'failed'
               ? {
                     label: 'Retry',
-                    icon: <RefreshRounded />,
+                    icon: <SspartIcon name='refresh' size={24} />,
                     onClick: a.resend,
                     busy: a.resendPending,
                     color: COLOR.brand.fg,
@@ -309,7 +308,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
               : row.external_status === 'pending'
                 ? {
                       label: 'Cancel',
-                      icon: <CloseRounded />,
+                      icon: <SspartIcon name='x' size={24} />,
                       onClick: a.cancel,
                       busy: a.cancelPending,
                       color: COLOR.text.secondary,
@@ -317,7 +316,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                 : isSkipped(row)
                   ? {
                         label: 'Send now',
-                        icon: <SendRounded />,
+                        icon: <SspartIcon name='send' size={24} />,
                         onClick: a.resend,
                         busy: a.resendPending,
                         color: COLOR.text.secondary,
@@ -327,15 +326,12 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
     return (
         <Tooltip title={spec.label}>
             <span>
-                <IconButton
+                <SspartIconButton
+                    icon={spec.icon}
+                    label={spec.label}
                     size={size}
                     onClick={spec.onClick}
-                    disabled={spec.busy}
-                    aria-label={spec.label}
-                    sx={{ color: spec.color, '& svg': { fontSize: size === 'small' ? 18 : 20 } }}
-                >
-                    {spec.icon}
-                </IconButton>
+                    disabled={spec.busy} />
             </span>
         </Tooltip>
     );
@@ -554,14 +550,7 @@ function StatusChip({
             }}
         >
             {held ? (
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 13 }}
-                >
-                    schedule
-                </Box>
+                <SspartIcon name='clock' size={13} />
             ) : (
                 <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: style.fg }} />
             )}
@@ -600,7 +589,12 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
 
     return (
         <HeroEmptyState
-            icon={<SendRounded sx={{ fontSize: 28, color: COLOR.brand.fg }} />}
+            icon={<SspartIcon
+                name='send'
+                size={28}
+                style={{
+                    color: COLOR.brand.fg
+                }} />}
             title={
                 connected ? 'External Channel Is Configured but Quiet' : 'No External Channel Yet'
             }
@@ -642,16 +636,13 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                             </>
                         )}
                     </Box>
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<SendRounded sx={{ fontSize: 16 }} />}
+                    <SspartButton
+                        tone='success'
+                        icon='send'
                         onClick={() => void handleSendTest()}
-                        disabled={testing || !connected}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={testing || !connected}>
                         {testing ? 'Sending…' : 'Send a Test Message'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             }
         />

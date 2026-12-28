@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import type { ISubTask } from '@atlas/shared';
 import { useReorderSubTasks } from '../../hooks/useTasks.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     taskId: string;
@@ -20,16 +23,7 @@ interface Props {
 }
 
 function Arrow({ name }: { name: string }) {
-    return (
-        <Box
-            component="span"
-            className="material-symbols-rounded"
-            aria-hidden="true"
-            sx={{ fontSize: 18 }}
-        >
-            {name}
-        </Box>
-    );
+    return <SspartIcon name={iconFor(name)} size={18} />;
 }
 
 /** Sets the order a Task's Sub-tasks steps run its sub-tasks in. */
@@ -93,22 +87,18 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                             >
                                 {s.title}
                             </Typography>
-                            <IconButton
+                            <SspartIconButton
+                                icon={<Arrow name="arrow_upward" />}
+                                label={`Move ${s.id} up`}
                                 size="small"
-                                aria-label={`Move ${s.id} up`}
                                 disabled={i === 0}
-                                onClick={() => move(i, -1)}
-                            >
-                                <Arrow name="arrow_upward" />
-                            </IconButton>
-                            <IconButton
+                                onClick={() => move(i, -1)} />
+                            <SspartIconButton
+                                icon={<Arrow name="arrow_downward" />}
+                                label={`Move ${s.id} down`}
                                 size="small"
-                                aria-label={`Move ${s.id} down`}
                                 disabled={i === order.length - 1}
-                                onClick={() => move(i, 1)}
-                            >
-                                <Arrow name="arrow_downward" />
-                            </IconButton>
+                                onClick={() => move(i, 1)} />
                         </Box>
                     ))}
                 </Box>
@@ -119,26 +109,23 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={reorder.isPending}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={reorder.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     disabled={reorder.isPending || unchanged}
                     onClick={() =>
                         reorder.mutate(
                             { taskId, ids: order.map((s) => s.id) },
                             { onSuccess: onClose }
                         )
-                    }
-                    sx={{
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    }>
                     {reorder.isPending ? 'Saving…' : 'Save order'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

@@ -2,15 +2,12 @@ import { Suspense, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useToast } from '../hooks/useToast.js';
@@ -27,6 +24,10 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 export function Credentials() {
     useSetPageTitle('Service credentials');
@@ -108,15 +109,9 @@ export function Credentials() {
                     ) : undefined
                 }
                 actions={
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<AddRounded />}
-                        onClick={openAdd}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                    <SspartButton tone='success' icon='plus' onClick={openAdd}>
                         Add credential
-                    </Button>
+                    </SspartButton>
                 }
             />
 
@@ -125,7 +120,12 @@ export function Credentials() {
             ) : (
                 <>
                     <Alert
-                        icon={<LockOutlined sx={{ color: COLOR.brand.fg }} />}
+                        icon={<SspartIcon
+                            name='lock'
+                            size={24}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />}
                         sx={{
                             mb: 2,
                             bgcolor: COLOR.neutral.bg,
@@ -173,21 +173,15 @@ export function Credentials() {
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button
-                        onClick={() => setDeleteId(null)}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setDeleteId(null)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="error"
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         onClick={() => deleteId && deleteMut.mutate(deleteId)}
-                        disabled={deleteMut.isPending}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={deleteMut.isPending}>
                         Delete
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
 

@@ -1,16 +1,10 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -19,6 +13,10 @@ import { FormHeading } from '../../components/FormHeading.js';
 import { SettingsSection } from './SettingsSection.js';
 import { ModelEditModal } from './ModelEditModal.js';
 import { useCliAvailability } from '../../hooks/useCliAvailability.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -76,7 +74,12 @@ export function ModelRegistryTab() {
     return (
         <Box>
             <Alert
-                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                icon={<SspartIcon
+                    name='info'
+                    size={24}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />}
                 sx={{
                     mb: 2,
                     bgcolor: COLOR.neutral.bg,
@@ -258,32 +261,40 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                     </Typography>
                                 )}
                             </ButtonBase>
-                            <IconButton
-                                size="small"
-                                onClick={() => setPendingDelete(m)}
-                                aria-label={`Remove ${m.model_name}`}
-                                sx={{ flexShrink: 0 }}
-                            >
-                                <CloseRounded sx={{ fontSize: 14, color: COLOR.text.secondary }} />
-                            </IconButton>
+                            <Box
+                                sx={{
+                                    flexShrink: 0
+                                }}>
+                                <SspartIconButton
+                                    icon={<SspartIcon
+                                        name='x'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />}
+                                    label={`Remove ${m.model_name}`}
+                                    size="small"
+                                    onClick={() => setPendingDelete(m)} />
+                            </Box>
                         </Box>
                     ))}
                 </Box>
             )}
 
-            <Button
-                variant="outlined"
-                startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                onClick={openAdd}
-                aria-label={`Add ${meta.title} model`}
+            <Box
                 sx={{
-                    textTransform: 'none',
-                    fontWeight: 500,
-                    alignSelf: 'flex-start',
-                }}
-            >
-                Add model
-            </Button>
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    icon='plus'
+                    onClick={openAdd}
+                    aria-label={`Add ${meta.title} model`}
+                >
+                    Add model
+                </SspartButton>
+            </Box>
 
             <ModelEditModal
                 open={modalOpen}
@@ -341,7 +352,12 @@ function ConfirmRemoveModelDialog({
                             flexShrink: 0,
                         }}
                     >
-                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='trash'
+                            size={20}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <FormHeading id="remove-model-title">Remove this model?</FormHeading>
@@ -352,31 +368,21 @@ function ConfirmRemoveModelDialog({
                             the reason names what to fix first.
                         </Typography>
                     </Box>
-                    <IconButton size="small" onClick={onCancel} disabled={busy} aria-label="Close">
-                        <CloseRounded fontSize="small" />
-                    </IconButton>
+                    <SspartIconButton icon='x' label="Close" size="small" onClick={onCancel} disabled={busy} />
                 </Box>
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <Button onClick={onCancel} disabled={busy} sx={{ textTransform: 'none' }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={onCancel} disabled={busy}>
                         Cancel
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         onClick={onConfirm}
                         disabled={busy}
-                        variant="contained"
-                        color="error"
-                        startIcon={
-                            busy ? (
-                                <CircularProgress size={14} color="inherit" />
-                            ) : (
-                                <DeleteOutlineRounded />
-                            )
-                        }
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        loading={busy}
+                        icon={'trash'}>
                         {busy ? 'Removing…' : 'Delete model'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

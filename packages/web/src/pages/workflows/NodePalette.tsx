@@ -5,6 +5,9 @@ import { SearchTextInput } from '../../components/SearchTextInput.js';
 import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 export const PALETTE_MIME = 'application/x-atlas-workflow-node';
 
 export interface IPaletteItem {
@@ -71,14 +74,12 @@ function PaletteChip({ item, label, icon, color, onAdd }: ChipProps) {
             >
                 {label}
             </Typography>
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: 16, color: COLOR.text.secondary }}
-            >
-                {icon}
-            </Box>
+            <SspartIcon
+                name={iconFor(icon)}
+                size={16}
+                style={{
+                    color: COLOR.text.secondary
+                }} />
         </Box>
     );
 }

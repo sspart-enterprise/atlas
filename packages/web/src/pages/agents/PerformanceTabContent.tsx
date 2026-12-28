@@ -14,6 +14,8 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 // Agent performance (ADR 0023 phase 2, ATL-140).
 //
 // 515 `agent_runs` rows have carried cli, model, effort, token counts, cost and
@@ -237,14 +239,7 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
             <EmptyState
                 variant="dashed"
                 icon={
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 32 }}
-                    >
-                        monitoring
-                    </Box>
+                    <SspartIcon name='activity' size={32} />
                 }
                 title="Nothing to measure yet"
                 description="No workflow steps in the last 90 days. Ad-hoc runs and tests are not counted here."

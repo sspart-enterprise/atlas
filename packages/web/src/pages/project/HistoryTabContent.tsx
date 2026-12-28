@@ -3,9 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Skeleton from '@mui/material/Skeleton';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { useProjectAgentRuns } from '../../hooks/useAgents.js';
@@ -18,6 +15,9 @@ import { formatCostUsd } from '../../utils/formatCost.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -142,23 +142,11 @@ function RunRow({
                 >
                     {RUN_STATUS_LABEL[run.status]}
                 </Box>
-                <Tooltip title="View run" arrow placement="top">
-                    <IconButton
-                        component={RouterLink}
-                        to={agentRunPath(run.agent_id, run.id)}
-                        size="small"
-                        aria-label="View run"
-                        sx={{
-                            color: COLOR.text.secondary,
-                            '&:hover': {
-                                color: COLOR.brand.fg,
-                                background: COLOR.neutral.bg,
-                            },
-                        }}
-                    >
-                        <ArrowForwardRounded sx={{ fontSize: 16 }} />
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='arrow-right'
+                    label="View run"
+                    {...{ component: RouterLink, to: agentRunPath(run.agent_id, run.id) }}
+                    size="small" />
             </Box>
 
             {/* Cost */}
@@ -303,16 +291,13 @@ export function HistoryTabContent({ projectId }: Props) {
                 >
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 40,
-                            color: COLOR.text.secondary,
                             display: 'block',
-                            mb: 1,
-                        }}
-                    >
-                        history
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='history' size={40} />
                     </Box>
                     <Typography
                         sx={{

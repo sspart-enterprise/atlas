@@ -1,13 +1,12 @@
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { Link as RouterLink } from 'react-router-dom';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { HeroActionCard } from '../../components/HeroActionCard.js';
 import { COLOR } from '../../theme/colors.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 interface IProjectsEmptyStateProps {
     onNewProject: () => void;
@@ -26,7 +25,12 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
         <HeroEmptyState
             titleComponent="h1"
             icon={
-                <FolderOpenRounded sx={{ color: COLOR.brand.fg, fontSize: 28 }} />
+                <SspartIcon
+                    name='folder-open'
+                    size={28}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
             }
             title="No projects yet."
             description={
@@ -37,7 +41,12 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
             }
             primaryAction={
                 <HeroActionCard
-                    icon={<AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />}
+                    icon={<SspartIcon
+                        name='plus'
+                        size={20}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />}
                     title="Add your first project"
                     description={
                         <>
@@ -47,7 +56,7 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
                     }
                     cta={{
                         label: 'New Project',
-                        icon: <AddRounded />,
+                        icon: <SspartIcon name='plus' size={24} />,
                         onClick: onNewProject,
                     }}
                 />
@@ -55,7 +64,12 @@ export function ProjectsEmptyState({ onNewProject }: IProjectsEmptyStateProps) {
             supplemental={
                 noCredentials ? (
                     <Alert
-                        icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                        icon={<SspartIcon
+                            name='info'
+                            size={24}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />}
                         sx={{
                             bgcolor: COLOR.neutral.bg,
                             color: COLOR.text.primary,

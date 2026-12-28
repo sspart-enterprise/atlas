@@ -3,14 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
@@ -202,14 +200,7 @@ export function NewProjectModal({ open, onClose }: Props) {
                             A project holds your Tasks and its repos. You&apos;ll add repos next.
                         </Typography>
                     </Box>
-                    <IconButton
-                        aria-label="Close"
-                        onClick={onClose}
-                        disabled={submitting}
-                        sx={{ color: COLOR.text.secondary }}
-                    >
-                        <CloseRounded />
-                    </IconButton>
+                    <SspartIconButton icon='x' label="Close" onClick={onClose} disabled={submitting} />
                 </Box>
 
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -264,21 +255,12 @@ export function NewProjectModal({ open, onClose }: Props) {
                 </Box>
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2.5 }}>
-                    <Button variant="outlined" onClick={onClose} disabled={submitting}>
+                    <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={submitting}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void handleCreate()}
-                        disabled={!canSubmit}
-                        sx={{
-                            bgcolor: COLOR.brand.fill,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                        }}
-                    >
+                    </SspartButton>
+                    <SspartButton onClick={() => void handleCreate()} disabled={!canSubmit}>
                         {submitting ? 'Creating…' : 'Create project'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

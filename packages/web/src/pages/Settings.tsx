@@ -3,10 +3,6 @@ import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
-import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
@@ -16,6 +12,8 @@ import { JiraTab } from './settings/JiraTab.js';
 import { ConnectionsTab } from './settings/ConnectionsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 const TAB_KEYS = ['profile', 'notifications', 'connections', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
@@ -85,25 +83,25 @@ export function Settings() {
                         value="profile"
                         label="Profile"
                         iconPosition="start"
-                        icon={<PersonOutlineRounded sx={{ fontSize: 18 }} />}
+                        icon={<SspartIcon name='user' size={18} />}
                     />
                     <Tab
                         value="notifications"
                         label="Notifications"
                         iconPosition="start"
-                        icon={<NotificationsRounded sx={{ fontSize: 18 }} />}
+                        icon={<SspartIcon name='bell' size={18} />}
                     />
                     <Tab
                         value="connections"
                         label="Connections"
                         iconPosition="start"
-                        icon={<LinkRounded sx={{ fontSize: 18 }} />}
+                        icon={<SspartIcon name='link' size={18} />}
                     />
                     <Tab
                         value="jira"
                         label="Jira"
                         iconPosition="start"
-                        icon={<SyncRounded sx={{ fontSize: 18 }} />}
+                        icon={<SspartIcon name='refresh' size={18} />}
                     />
                 </Tabs>
             </Box>

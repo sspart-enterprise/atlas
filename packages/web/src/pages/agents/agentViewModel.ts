@@ -1,7 +1,6 @@
 import type { IAgent, IAgentRun, AgentCategory } from '@atlas/shared';
 import { SDLC_ROLE_LABELS } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
-import { iconOr } from '../../theme/icons.js';
 import type { AgentSummary } from '../../api/types.js';
 
 export interface AgentView {
@@ -105,9 +104,7 @@ export function getAgentView(agent: AgentSummary & { prompt_md?: string }): Agen
             .map((l) => l.trim())
             .find((l) => l.length > 0 && !l.startsWith('#') && !l.startsWith('```')) ??
         'Custom agent.';
-    // A stored glyph the icon-font subset doesn't carry falls back to the
-    // seed/category glyph rather than rendering as text.
-    const glyph = iconOr(agent.glyph?.trim(), seed?.glyph ?? CATEGORY_GLYPH[agent.category]);
+    const glyph = agent.glyph?.trim() || (seed?.glyph ?? CATEGORY_GLYPH[agent.category]);
     const description = agent.description?.trim()
         ? agent.description
         : (seed?.description ?? fallbackDescription);

@@ -1,11 +1,10 @@
 import { Suspense, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
 import { RowActionMenu } from './RowActionMenu.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 // The Task / Sub-task kebab. Its confirm modal loads when Delete is chosen,
 // keeping it off the detail pages' first visit.
@@ -51,21 +50,21 @@ export function IssueDeleteAction({
                     onExport
                         ? {
                               label: 'Export transcripts',
-                              icon: <DownloadRounded fontSize="small" />,
+                              icon: <SspartIcon name='download' size={20} />,
                               onClick: onExport,
                           }
                         : false,
                     onClone
                         ? {
                               label: 'Clone item…',
-                              icon: <ContentCopyRounded fontSize="small" />,
+                              icon: <SspartIcon name='copy' size={20} />,
                               onClick: onClone,
                           }
                         : false,
                     onDelete
                         ? {
                               label: `Delete this ${labels.lower}…`,
-                              icon: <DeleteOutlineRounded fontSize="small" />,
+                              icon: <SspartIcon name='trash' size={20} />,
                               onClick: () => setOpen(true),
                               danger: true,
                               dividerAbove: Boolean(onClone || onExport),

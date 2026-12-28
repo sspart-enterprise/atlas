@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -22,6 +21,8 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -171,20 +172,16 @@ export function AdminAudit() {
                     helperText={badRange ? 'To is before From' : undefined}
                     slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
                 />
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     disabled={badRange}
                     aria-haspopup="menu"
                     aria-expanded={menuAnchor ? true : undefined}
                     onClick={(e) => setMenuAnchor(e.currentTarget)}
-                    startIcon={
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
-                            download
-                        </Box>
-                    }
-                >
+                    icon='download'>
                     Download
-                </Button>
+                </SspartButton>
                 <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
                     <MenuItem
                         component="a"
@@ -222,16 +219,16 @@ export function AdminAudit() {
                     title="No audit entries match"
                     description="Change the filters or the date range."
                     actions={
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => {
                                 setAction('');
                                 setFromDay('');
                                 setToDay('');
-                            }}
-                        >
+                            }}>
                             Clear filters
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : entries.length === 0 ? (
@@ -268,9 +265,13 @@ export function AdminAudit() {
                     </Table>
                     {hasNextPage && (
                         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
-                            <Button variant="outlined" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                onClick={() => void fetchNextPage()}
+                                disabled={isFetchingNextPage}>
                                 Load more
-                            </Button>
+                            </SspartButton>
                         </Box>
                     )}
                 </>

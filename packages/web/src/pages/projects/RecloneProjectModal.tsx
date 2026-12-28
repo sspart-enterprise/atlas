@@ -2,20 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
 import { useNavigate } from 'react-router-dom';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
-import ArrowForward from '@mui/icons-material/ArrowForward';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -24,6 +14,10 @@ import { newJobId } from '../../hooks/sse-hub.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -82,7 +76,12 @@ function ProjectChip({
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: COLOR.brand.fg, mt: '2px' }} />
+            <SspartIcon
+                name='folder'
+                size={16}
+                style={{
+                    color: COLOR.brand.fg
+                }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
@@ -269,11 +268,26 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='check-circle'
+                            size={22}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='alert'
+                            size={22}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     ) : (
-                        <RefreshRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='refresh'
+                            size={20}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -292,9 +306,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     </Typography>
                 </Box>
                 {view !== 'running' && (
-                    <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
-                    </IconButton>
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='x'
+                            size={24}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label="Close"
+                        onClick={handleClose}
+                        size="small" />
                 )}
             </Box>
 
@@ -388,7 +409,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                                 {uncommitted > 0 && (
                                     <Alert
-                                        icon={<WarningAmberRounded sx={{ color: '#C7532F' }} />}
+                                        icon={<SspartIcon
+                                            name='warning'
+                                            size={24}
+                                            style={{
+                                                color: '#C7532F'
+                                            }} />}
                                         sx={{
                                             mt: 1.5,
                                             bgcolor: 'rgba(199,83,47,.06)',
@@ -418,7 +444,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         submitError.startsWith('Original credential was deleted') ? (
                             <Alert
                                 severity="error"
-                                icon={<WarningAmberRounded sx={{ color: COLOR.error.fg }} />}
+                                icon={<SspartIcon
+                                    name='warning'
+                                    size={24}
+                                    style={{
+                                        color: COLOR.error.fg
+                                    }} />}
                                 sx={{
                                     mt: 1.5,
                                     bgcolor: 'rgba(220,38,38,.06)',
@@ -447,40 +478,26 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         ) : null}
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
                                 Cancel
-                            </Button>
+                            </SspartButton>
                             {submitError &&
                             submitError.startsWith('Original credential was deleted') ? (
-                                <Button
-                                    variant="contained"
+                                <SspartButton
                                     onClick={() => {
                                         onClose();
                                         navigate('/admin/credentials');
-                                    }}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 600,
-                                        bgcolor: COLOR.brand.fill,
-                                        '&:hover': { bgcolor: COLOR.brand.fill },
-                                    }}
-                                >
+                                    }}>
                                     Manage credentials →
-                                </Button>
+                                </SspartButton>
                             ) : (
-                                <Button
-                                    variant="contained"
-                                    color="success"
+                                <SspartButton
+                                    tone='success'
                                     disabled={statusQuery.isPending || statusQuery.isError}
                                     onClick={() => void startReclone()}
-                                    startIcon={<RefreshRounded />}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                    icon='refresh'>
                                     {uncommitted > 0 ? 'Stash & pull' : 'Pull'}
-                                </Button>
+                                </SspartButton>
                             )}
                         </Box>
                     </>
@@ -542,18 +559,24 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                         }}
                                     >
                                         {done ? (
-                                            <CheckCircleOutline
-                                                sx={{ color: COLOR.brand.fg, fontSize: 18 }}
-                                            />
+                                            <SspartIcon
+                                                name='check-circle'
+                                                size={18}
+                                                style={{
+                                                    color: COLOR.brand.fg
+                                                }} />
                                         ) : active ? (
                                             <CircularProgress
                                                 size={16}
                                                 sx={{ color: COLOR.brand.fg }}
                                             />
                                         ) : (
-                                            <RadioButtonUnchecked
-                                                sx={{ color: COLOR.text.tertiary, fontSize: 18 }}
-                                            />
+                                            <SspartIcon
+                                                name='circle'
+                                                size={18}
+                                                style={{
+                                                    color: COLOR.text.tertiary
+                                                }} />
                                         )}
                                         <Typography
                                             sx={{
@@ -612,14 +635,9 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 Closing disabled — pull in progress
                             </Typography>
-                            <Button
-                                variant="contained"
-                                disabled
-                                startIcon={<CircularProgress size={14} color="inherit" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                            <SspartButton disabled icon={<CircularProgress size={14} color="inherit" />}>
                                 Pulling…
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -627,7 +645,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                 {view === 'success' && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='check-circle'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: 'rgba(49,171,70,.08)',
@@ -690,15 +713,9 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         </Box>
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                endIcon={<ArrowForward />}
-                                onClick={() => void openProject()}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                            <SspartButton tone='success' endIcon='arrow-right' onClick={() => void openProject()}>
                                 Open project
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -707,7 +724,12 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                     <>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
+                            icon={<SspartIcon
+                                name='alert'
+                                size={24}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: 'rgba(220,38,38,.06)',
@@ -754,22 +776,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                         </Box>
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Close
-                            </Button>
-                            <Button
-                                variant="contained"
+                            </SspartButton>
+                            <SspartButton
                                 onClick={() => {
                                     setRecloneId(null);
                                     setView('confirm');
-                                }}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                }}>
                                 Try again
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}

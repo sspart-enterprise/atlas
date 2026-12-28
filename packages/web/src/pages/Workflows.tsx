@@ -2,7 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Alert from '@mui/material/Alert';
 import type { IWorkflow } from '@atlas/shared';
@@ -18,6 +17,9 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { ImportWorkflowDialog } from './workflows/ImportWorkflowDialog.js';
 import { INPUT_KIND_LABEL, graphAgentIds, triggerLabel } from './workflows/labels.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // It pulls the shared workflow schemas (zod): kept out of the list's first-visit bundle.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -116,17 +118,15 @@ function WorkflowCard({
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 20,
+                        display: 'inline-flex',
                         p: 0.75,
                         borderRadius: '8px',
-                        color: COLOR.brand.text,
                         background: COLOR.brand.bg,
-                    }}
-                >
-                    account_tree
+                        color: COLOR.brand.text
+                    }}>
+                    <SspartIcon name='flow-lr' size={20} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
@@ -224,59 +224,22 @@ export function Workflows() {
                 actions={
                     canCreate && (
                         <>
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => setImportOpen(true)}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        upload
-                                    </Box>
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    fontSize: 13.5,
-                                    px: 1.5,
-                                    py: 0.625,
-                                }}
+                                icon='upload'
                             >
                                 Import
-                            </Button>
-                            <Button
-                                variant="contained"
-                                onClick={() => setNewOpen(true)}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        add
-                                    </Box>
-                                }
+                            </SspartButton>
+                            <Box
                                 sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    fontSize: 13.5,
-                                    px: 1.5,
-                                    py: 0.625,
-                                    bgcolor: COLOR.brand.fill,
-                                    boxShadow: 'none',
-                                    display: { xs: 'none', md: 'inline-flex' },
-                                    '&:hover': {
-                                        bgcolor: COLOR.brand.fillHover,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
-                                New workflow
-                            </Button>
+                                    display: { xs: 'none', md: 'inline-flex' }
+                                }}>
+                                <SspartButton onClick={() => setNewOpen(true)} icon='plus'>
+                                    New workflow
+                                </SspartButton>
+                            </Box>
                         </>
                     )
                 }
@@ -299,14 +262,7 @@ export function Workflows() {
                 <EmptyState
                     variant="dashed"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 32 }}
-                        >
-                            account_tree
-                        </Box>
+                        <SspartIcon name='flow-lr' size={32} />
                     }
                     title="No workflows yet"
                     description="A workflow decides which agents run on your items, in what order, and what happens when a step passes, fails or needs you. Start blank or from a template."
@@ -319,16 +275,13 @@ export function Workflows() {
                     actions={
                         <>
                             {canCreate && (
-                                <Button variant="outlined" onClick={() => setNewOpen(true)}>
+                                <SspartButton tone='neutral' variant='outline' onClick={() => setNewOpen(true)}>
                                     Create new
-                                </Button>
+                                </SspartButton>
                             )}
-                            <Button
-                                variant="contained"
-                                onClick={() => navigate('/agents/marketplace?tab=workflows')}
-                            >
+                            <SspartButton onClick={() => navigate('/agents/marketplace?tab=workflows')}>
                                 Browse marketplace
-                            </Button>
+                            </SspartButton>
                         </>
                     }
                 />

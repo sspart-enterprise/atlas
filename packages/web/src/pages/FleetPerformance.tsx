@@ -29,6 +29,8 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
 // Fleet performance — every agent side by side, and what the fleet delivered.
@@ -222,9 +224,7 @@ function FleetPerformanceBody() {
                 <EmptyState
                     variant="dashed"
                     icon={
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 32 }}>
-                            monitoring
-                        </Box>
+                        <SspartIcon name='activity' size={32} />
                     }
                     title="Nothing to compare yet"
                     description={`No workflow runs in the last ${days} days. Agents appear here once a workflow step runs.`}

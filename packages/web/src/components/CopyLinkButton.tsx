@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import { COLOR } from '../theme/colors.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     url?: string | undefined;
-    size?: number | undefined;
 }
 
-export function CopyLinkButton({ url, size = 16 }: Props) {
+export function CopyLinkButton({ url }: Props) {
     const [copied, setCopied] = useState(false);
 
     const handleClick = async () => {
@@ -27,22 +23,11 @@ export function CopyLinkButton({ url, size = 16 }: Props) {
     };
 
     return (
-        <Tooltip title={copied ? 'Copied' : 'Copy link'} placement="top">
-            <IconButton
-                size="small"
-                onClick={handleClick}
-                sx={{
-                    p: 0.125,
-                    color: copied ? COLOR.brand.fg : COLOR.text.secondary,
-                    '&:hover': { color: COLOR.text.primary },
-                }}
-            >
-                {copied ? (
-                    <CheckRounded sx={{ fontSize: size }} />
-                ) : (
-                    <LinkRounded sx={{ fontSize: size }} />
-                )}
-            </IconButton>
-        </Tooltip>
+        <SspartIconButton
+            icon={copied ? 'check' : 'link'}
+            label={copied ? 'Copied' : 'Copy link'}
+            tone='brand'
+            size="small"
+            onClick={handleClick} />
     );
 }

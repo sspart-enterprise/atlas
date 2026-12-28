@@ -9,6 +9,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { OverviewTabContent } from './OverviewTabContent.js';
 import type { AgentView } from './agentViewModel.js';
 import type { IAgent } from '@atlas/shared';
+import { hasIcon } from '../../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -61,7 +62,7 @@ describe('OverviewTabContent', () => {
         await waitFor(() => screen.getByText('Implements specs end-to-end.'));
         const buttons = screen.getAllByRole('button');
         const editBtn = buttons.find(
-            (b) => b.querySelector('.material-symbols-rounded')?.textContent === 'edit'
+            (b) => hasIcon(b, 'edit')
         );
         expect(editBtn).toBeDefined();
         await userEvent.click(editBtn!);
@@ -77,7 +78,7 @@ describe('OverviewTabContent', () => {
 
         const buttons = screen.getAllByRole('button');
         const editBtn = buttons.find(
-            (b) => b.querySelector('.material-symbols-rounded')?.textContent === 'edit'
+            (b) => hasIcon(b, 'edit')
         );
         await userEvent.click(editBtn!);
 
@@ -105,7 +106,7 @@ describe('OverviewTabContent', () => {
 
         const buttons = screen.getAllByRole('button');
         const editBtn = buttons.find(
-            (b) => b.querySelector('.material-symbols-rounded')?.textContent === 'edit'
+            (b) => hasIcon(b, 'edit')
         );
         await userEvent.click(editBtn!);
 
@@ -478,7 +479,7 @@ describe('OverviewTabContent', () => {
 
         const buttons = screen.getAllByRole('button');
         const editBtn = buttons.find(
-            (b) => b.querySelector('.material-symbols-rounded')?.textContent === 'edit'
+            (b) => hasIcon(b, 'edit')
         );
         await userEvent.click(editBtn!);
 

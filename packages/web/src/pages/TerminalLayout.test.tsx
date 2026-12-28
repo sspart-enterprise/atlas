@@ -6,6 +6,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TerminalLayout } from './TerminalLayout.js';
 import { Toast } from '../components/Toast.js';
 import { makeProject, makeUser } from '../test-utils/factories.js';
+import { hasIcon, iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -106,7 +107,7 @@ describe('TerminalLayout', () => {
             .getAllByRole('button')
             .find(
                 (b) =>
-                    b.querySelector('[data-testid="VisibilityOffRoundedIcon"]') ||
+                    hasIcon(b, 'eyeoff') ||
                     b.getAttribute('aria-label')?.includes('Hide')
             );
         // Just verify the button count changes after clicking hide
@@ -255,7 +256,7 @@ describe('TerminalLayout', () => {
             .getAllByRole('button')
             .find(
                 (b) =>
-                    b.querySelector('[data-testid="ArrowBackRoundedIcon"]') ||
+                    hasIcon(b, 'arrow-left') ||
                     b.getAttribute('aria-label')?.includes('Back') ||
                     b.closest('[title*="Back"]')
             );
@@ -269,7 +270,7 @@ describe('TerminalLayout', () => {
         const allBtns = screen.getAllByRole('button');
         // Find button near "VisibilityOffRounded" or by title
         const hideBtn = allBtns.find((b) =>
-            b.querySelector('[data-testid="VisibilityOffRoundedIcon"]')
+            hasIcon(b, 'eyeoff')
         );
         if (hideBtn) {
             fireEvent.click(hideBtn);
@@ -576,7 +577,7 @@ describe('TerminalLayout', () => {
         // Find and click the hide-chrome button (VisibilityOffRounded icon)
         const btns = screen.getAllByRole('button');
         const hideBtn = btns.find((b) =>
-            b.querySelector('[data-testid="VisibilityOffRoundedIcon"]')
+            hasIcon(b, 'eyeoff')
         );
         expect(hideBtn).toBeTruthy();
         fireEvent.click(hideBtn!);
@@ -586,7 +587,7 @@ describe('TerminalLayout', () => {
 
         // The restore icon (VisibilityRounded) is rendered in a Box with onClick=setHideChrome(false)
         // It contains a VisibilityRounded SVG icon
-        const revealIcon = document.querySelector('[data-testid="VisibilityRoundedIcon"]');
+        const revealIcon = iconsNamed('eye')[0];
         expect(revealIcon).toBeTruthy();
         // Click the parent Box element (the reveal overlay)
         const revealBox = revealIcon!.closest('div') as HTMLElement;
@@ -853,7 +854,7 @@ describe('TerminalLayout — pane kebab, layout toasts, new session', () => {
     }
 
     async function openKebab() {
-        const kebab = (await screen.findByTestId('MoreVertRoundedIcon')).closest('button')!;
+        const kebab = (await waitFor(() => { const [i] = iconsNamed('more'); expect(i).toBeDefined(); return i!; })).closest('button')!;
         fireEvent.click(kebab);
     }
 

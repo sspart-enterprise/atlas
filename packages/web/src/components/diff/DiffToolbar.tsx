@@ -8,10 +8,6 @@ import Switch from '@mui/material/Switch';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 
-// No icons on the toggle buttons, deliberately. `@mui/icons-material` lands
-// in the shared `mui-icons` chunk, which the bundle gate counts as INITIAL —
-// and that budget has ~0.3 KB of slack. Three new icon modules pushed it over.
-// The buttons carry text labels, so the icons were decorative anyway.
 import type { DiffViewMode } from './diffViewPrefs.js';
 
 interface Props {

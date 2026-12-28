@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import Button from '@mui/material/Button';
 import { notificationLinkUrl, type INotification, type NotificationKind } from '@atlas/shared';
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
 import { useNow } from '../../hooks/useNow.js';
@@ -15,6 +13,8 @@ import { NotificationCard, PillRow } from './NotificationCard.js';
 import { relativeShort } from './timeFormat.js';
 import { ReminderSnoozeButton } from '../reminders/ReminderSnoozeButton.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 type Filter = 'all' | NotificationKind;
 
@@ -62,7 +62,12 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
         <Box>
             {needsYouCount > 0 && (
                 <Alert
-                    icon={<WarningAmberRounded sx={{ color: COLOR.warning.fg }} />}
+                    icon={<SspartIcon
+                        name='warning'
+                        size={24}
+                        style={{
+                            color: COLOR.warning.fg
+                        }} />}
                     sx={{
                         mb: 1.5,
                         bgcolor: COLOR.warning.bg,
@@ -115,9 +120,13 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
                     title="Nothing here"
                     description="When a workflow needs you or a Task changes, it shows up here."
                     actions={
-                        <Button variant="outlined" component={RouterLink} to="/settings?tab=notifications">
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            component={RouterLink}
+                            to="/settings?tab=notifications">
                             Notification settings
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : (
@@ -191,14 +200,13 @@ function FeedItem({
                         onOpenReminders={onOpen}
                     />
                 ) : (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 20, color: COLOR.text.secondary, mt: 0.5 }}
-                    >
-                        chevron_right
-                    </Box>
+                    <SspartIcon
+                        name='chev'
+                        size={20}
+                        style={{
+                            color: COLOR.text.secondary,
+                            marginTop: 4
+                        }} />
                 )
             }
             tone={unread ? 'unread' : 'default'}

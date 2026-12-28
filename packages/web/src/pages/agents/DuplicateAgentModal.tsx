@@ -2,15 +2,9 @@ import { useEffect, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -20,6 +14,11 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { CATEGORY_LABEL, getAgentView } from './agentViewModel.js';
 import { FormHeading } from '../../components/FormHeading.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = font.mono;
 
@@ -163,11 +162,26 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='check-circle'
+                            size={22}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='alert'
+                            size={22}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     ) : (
-                        <ContentCopyRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='copy'
+                            size={20}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -187,9 +201,16 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     </Typography>
                 </Box>
                 {view !== 'submitting' && (
-                    <IconButton onClick={onClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
-                    </IconButton>
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='x'
+                            size={24}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label="Close"
+                        onClick={onClose}
+                        size="small" />
                 )}
             </Box>
 
@@ -219,14 +240,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             flexShrink: 0,
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 20, color: agent.accent_color }}
-                        >
-                            {view_.glyph}
-                        </Box>
+                        <SspartIcon
+                            name={iconFor(view_.glyph)}
+                            size={20}
+                            style={{
+                                color: agent.accent_color
+                            }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box
@@ -349,14 +368,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                                         key={t}
                                         sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                     >
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                                        >
-                                            radio_button_unchecked
-                                        </Box>
+                                        <SspartIcon
+                                            name='circle'
+                                            size={14}
+                                            style={{
+                                                color: COLOR.text.secondary
+                                            }} />
                                         <Typography
                                             sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                         >
@@ -368,28 +385,17 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                         </Box>
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
+                            </SspartButton>
+                            <SspartButton
                                 onClick={() => {
                                     void handleSubmit();
                                 }}
                                 disabled={!canSubmit}
-                                startIcon={<ContentCopyRounded sx={{ fontSize: 18 }} />}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    '&:hover': { bgcolor: COLOR.brand.fill },
-                                }}
-                            >
+                                icon='copy'>
                                 Duplicate agent
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -421,7 +427,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 {view === 'success' && (
                     <Box sx={{ mt: 1.5 }}>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='check-circle'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 bgcolor: 'rgba(49,171,70,.08)',
                                 color: COLOR.text.primary,
@@ -435,24 +446,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             </Box>
                         </Alert>
                         <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Stay here
-                            </Button>
-                            <Button
-                                variant="contained"
-                                onClick={handleOpenCopy}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    '&:hover': { bgcolor: COLOR.brand.fill },
-                                }}
-                            >
+                            </SspartButton>
+                            <SspartButton onClick={handleOpenCopy}>
                                 Open duplicate →
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 )}
@@ -461,7 +460,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     <Box sx={{ mt: 1.5 }}>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
+                            icon={<SspartIcon
+                                name='alert'
+                                size={24}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />}
                             sx={{
                                 bgcolor: 'rgba(220,38,38,.06)',
                                 color: COLOR.text.primary,
@@ -474,24 +478,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             </Box>
                         </Alert>
                         <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                onClick={() => setView('confirm')}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    '&:hover': { bgcolor: COLOR.brand.fill },
-                                }}
-                            >
+                            </SspartButton>
+                            <SspartButton onClick={() => setView('confirm')}>
                                 Try again
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 )}

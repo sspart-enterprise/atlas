@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useClearSlackApp, useSaveSlackApp, useSlackApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+
+import { SspartButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
 
 // ADR 0052 — the org's Slack app: people DM it to talk to the assistant.
 // Socket Mode, so Atlas needs no public URL.
@@ -87,21 +89,21 @@ export function SlackAppSection() {
                 />
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
                 <Stack direction="row" spacing={1}>
-                    <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
+                    <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Slack app'}
-                    </Button>
+                    </SspartButton>
                     {data?.configured && (
-                        <Button
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='ghost'
                             disabled={clear.isPending}
                             onClick={() =>
                                 clear.mutate(undefined, {
                                     onSuccess: () => toast.show({ message: 'Slack disconnected' }),
                                 })
-                            }
-                        >
+                            }>
                             Disconnect
-                        </Button>
+                        </SspartButton>
                     )}
                 </Stack>
                 <Typography variant='subtitle2' component='h6'>App manifest</Typography>
@@ -112,17 +114,22 @@ export function SlackAppSection() {
                     value={SLACK_MANIFEST}
                     slotProps={{ htmlInput: { readOnly: true, 'aria-label': 'Slack app manifest', style: { fontFamily: 'monospace', fontSize: 12 } } }}
                 />
-                <Button
-                    variant="outlined"
-                    sx={{ alignSelf: 'flex-start' }}
-                    onClick={() =>
-                        void navigator.clipboard
-                            ?.writeText(SLACK_MANIFEST)
-                            .then(() => toast.show({ message: 'Manifest copied' }))
-                    }
-                >
-                    Copy manifest
-                </Button>
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() =>
+                            void navigator.clipboard
+                                ?.writeText(SLACK_MANIFEST)
+                                .then(() => toast.show({ message: 'Manifest copied' }))
+                        }
+                    >
+                        Copy manifest
+                    </SspartButton>
+                </Box>
             </Stack>
         </SettingsSection>
     );

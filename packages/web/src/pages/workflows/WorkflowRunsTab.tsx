@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { WorkflowInputKind } from '@atlas/shared';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableHead from '@mui/material/TableHead';
@@ -20,6 +19,7 @@ import { formatAbsolute, relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { durationLabel } from './labels.js';
 import { safeHref } from '../../utils/safeHref.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const HEAD_SX = {
     fontSize: 11,
@@ -41,9 +41,13 @@ function emptyCopy(workflowId: string, inputKind: WorkflowInputKind, canRun: boo
     return {
         description: canRun ? 'Runs appear when a Task is submitted to this workflow. Use Run now, or create a Task for it.' : 'Runs appear when a Task is submitted to this workflow.',
         action: (
-            <Button variant="outlined" component={RouterLink} to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
+            <SspartButton
+                tone='neutral'
+                variant='outline'
+                component={RouterLink}
+                to={`/tasks/new?workflow=${encodeURIComponent(workflowId)}`}>
                 New Task
-            </Button>
+            </SspartButton>
         ),
     };
 }

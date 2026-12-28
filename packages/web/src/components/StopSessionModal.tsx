@@ -3,7 +3,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -14,7 +13,6 @@ import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
-import StopRounded from '@mui/icons-material/StopRounded';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionStopResponse } from '@atlas/shared';
@@ -33,6 +31,7 @@ import {
     type DiffPrefs,
     type DiffViewMode,
 } from './diff/diffViewPrefs.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -328,18 +327,16 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         />
                     )}
                     <Stack direction="row" spacing={0.5}>
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
                             onClick={handleClose}
-                            disabled={stop.isPending}
-                            sx={{ textTransform: 'none' }}
-                        >
+                            disabled={stop.isPending}>
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            color="error"
+                        </SspartButton>
+                        <SspartButton
+                            tone='error'
                             onClick={handleConfirm}
-                            sx={{ textTransform: 'none' }}
                             disabled={
                                 stop.isPending ||
                                 isLoading ||
@@ -347,16 +344,14 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                                     anySelected &&
                                     commitMessage.trim().length === 0)
                             }
-                            startIcon={
-                                stop.isPending ? <CircularProgress size={16} /> : <StopRounded />
-                            }
-                        >
+                            loading={stop.isPending}
+                            icon={'stop'}>
                             {stop.isPending
                                 ? 'Stopping…'
                                 : openPr
                                   ? 'Stop & open PR'
                                   : 'Stop session'}
-                        </Button>
+                        </SspartButton>
                     </Stack>
                 </Stack>
                 <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>

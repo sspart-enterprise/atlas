@@ -2,8 +2,6 @@ import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
 import Tooltip from '@mui/material/Tooltip';
 import Switch from '@mui/material/Switch';
@@ -19,19 +17,6 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import Divider from '@mui/material/Divider';
 import Skeleton from '@mui/material/Skeleton';
 import Alert from '@mui/material/Alert';
-import AddRounded from '@mui/icons-material/AddRounded';
-import CancelRounded from '@mui/icons-material/CancelRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import AlarmRounded from '@mui/icons-material/AlarmRounded';
-import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
-import SendRounded from '@mui/icons-material/SendRounded';
-import AssistantRounded from '@mui/icons-material/AssistantRounded';
-import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
-import PauseRounded from '@mui/icons-material/PauseRounded';
-import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
-import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -55,6 +40,10 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -206,19 +195,14 @@ export function Reminders() {
                                 </Typography>
                             }
                         />
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                            onClick={() => setNewOpen(true)}
-                            // Mobile gets the FAB below; Refresh + Show history stay.
+                        <Box
                             sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                display: { xs: 'none', md: 'inline-flex' },
-                            }}
-                        >
-                            New reminder
-                        </Button>
+                                display: { xs: 'none', md: 'inline-flex' }
+                            }}>
+                            <SspartButton icon='plus' onClick={() => setNewOpen(true)}>
+                                New reminder
+                            </SspartButton>
+                        </Box>
                     </>
                 }
             />
@@ -233,7 +217,12 @@ export function Reminders() {
                 </Box>
             ) : active.length === 0 ? (
                 <HeroEmptyState
-                    icon={<AlarmRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
+                    icon={<SspartIcon
+                        name='clock'
+                        size={30}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />}
                     title="No active reminders"
                     description="Use New reminder to add one yourself, or ask Claude to set one for you."
                 />
@@ -271,13 +260,18 @@ export function Reminders() {
                         <ReminderList rows={history} actions={actions} />
                     )}
                     {historyQuery.hasNextPage && (
-                        <Button
-                            onClick={() => void historyQuery.fetchNextPage()}
-                            disabled={historyQuery.isFetchingNextPage}
-                            sx={{ mt: 1.5, textTransform: 'none' }}
-                        >
-                            {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more history'}
-                        </Button>
+                        <Box
+                            sx={{
+                                mt: 1.5
+                            }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                onClick={() => void historyQuery.fetchNextPage()}
+                                disabled={historyQuery.isFetchingNextPage}>
+                                {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more history'}
+                            </SspartButton>
+                        </Box>
                     )}
                 </Box>
             )}
@@ -344,18 +338,12 @@ function ConfirmDialog({
                 </DialogContentText>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} disabled={pending} sx={{ textTransform: 'none' }}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                     Keep
-                </Button>
-                <Button
-                    variant="contained"
-                    color="error"
-                    onClick={onConfirm}
-                    disabled={pending}
-                    sx={{ textTransform: 'none' }}
-                >
+                </SspartButton>
+                <SspartButton tone='error' onClick={onConfirm} disabled={pending}>
                     {confirm}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -448,16 +436,14 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
     const time = <TimeLine reminder={reminder} timeZone={actions.timeZone} />;
     const status = <StatusChip status={reminder.status} />;
     const expandIcon = history ? (
-        <ExpandMoreRounded
-            aria-hidden
-            sx={{
-                fontSize: 18,
+        <SspartIcon
+            name='down'
+            size={18}
+            style={{
                 color: COLOR.text.secondary,
                 transform: open ? 'rotate(180deg)' : 'none',
-                transition: 'transform 150ms ease',
-                flexShrink: 0,
-            }}
-        />
+                transition: 'transform 150ms ease'
+            }} />
     ) : null;
 
     const content = mobile ? (
@@ -570,7 +556,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
         live && (
             <MenuItem key="edit" onClick={run(() => actions.onEdit(reminder))}>
                 <ListItemIcon>
-                    <EditRounded fontSize="small" />
+                    <SspartIcon name='edit' size={20} />
                 </ListItemIcon>
                 Edit
             </MenuItem>
@@ -578,7 +564,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
         s === 'active' && (
             <MenuItem key="pause" onClick={run(() => actions.onPause(reminder, true))}>
                 <ListItemIcon>
-                    <PauseRounded fontSize="small" />
+                    <SspartIcon name='pause' size={20} />
                 </ListItemIcon>
                 Pause
             </MenuItem>
@@ -586,7 +572,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
         s === 'paused' && (
             <MenuItem key="resume" onClick={run(() => actions.onPause(reminder, false))}>
                 <ListItemIcon>
-                    <PlayArrowRounded fontSize="small" />
+                    <SspartIcon name='play' size={20} />
                 </ListItemIcon>
                 Resume
             </MenuItem>
@@ -595,7 +581,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
             ? snoozeOptions(actions.timeZone).map((o) => (
                   <MenuItem key={o.label} onClick={run(() => actions.onSnooze(reminder, o.minutes))}>
                       <ListItemIcon>
-                          <SnoozeRounded fontSize="small" />
+                          <SspartIcon name='clock' size={20} />
                       </ListItemIcon>
                       {o.label}
                   </MenuItem>
@@ -605,7 +591,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
         live && (
             <MenuItem key="cancel-reminder" onClick={run(() => actions.onCancel(reminder))} sx={{ color: COLOR.error.fg }}>
                 <ListItemIcon sx={{ color: 'inherit' }}>
-                    <CancelRounded fontSize="small" />
+                    <SspartIcon name='x-circle' size={20} />
                 </ListItemIcon>
                 Cancel reminder
             </MenuItem>
@@ -613,7 +599,7 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
         !live && (
             <MenuItem key="delete" onClick={run(() => actions.onDelete(reminder))} sx={{ color: COLOR.error.fg }}>
                 <ListItemIcon sx={{ color: 'inherit' }}>
-                    <DeleteOutlineRounded fontSize="small" />
+                    <SspartIcon name='trash' size={20} />
                 </ListItemIcon>
                 Delete
             </MenuItem>
@@ -621,15 +607,12 @@ function RowMenu({ reminder, actions }: { reminder: IReminder; actions: RowActio
     ].filter(Boolean);
     return (
         <>
-            <IconButton
+            <SspartIconButton
+                icon='more'
+                label={`Actions for ${reminder.label}`}
                 size="small"
-                aria-label={`Actions for ${reminder.label}`}
                 aria-haspopup="menu"
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{ color: COLOR.text.secondary, '&:hover': { color: COLOR.text.primary } }}
-            >
-                <MoreVertRounded sx={{ fontSize: 20 }} />
-            </IconButton>
+                onClick={(e) => setAnchor(e.currentTarget)} />
             <Menu
                 anchorEl={anchor}
                 open={anchor !== null}
@@ -826,7 +809,13 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
     if (assistant) {
         return (
             <Tooltip title="Asks the Atlas Assistant; the reply arrives in your chat" arrow>
-                <AssistantRounded role="img" aria-label="Asks the Atlas Assistant" sx={{ fontSize: 16, color: COLOR.text.secondary, flexShrink: 0 }} />
+                <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                    name='sparkle'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }}
+                    title="Asks the Atlas Assistant" /></Box>
             </Tooltip>
         );
     }
@@ -850,10 +839,10 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
                 }}
             >
                 {(channel === 'notification' || channel === 'both') && (
-                    <NotificationsRounded sx={{ fontSize: 16 }} />
+                    <SspartIcon name='bell' size={16} />
                 )}
                 {(channel === 'external' || channel === 'both') && (
-                    <SendRounded sx={{ fontSize: 16 }} />
+                    <SspartIcon name='send' size={16} />
                 )}
             </Box>
         </Tooltip>

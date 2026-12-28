@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { SharedSecretsTab } from './SharedSecretsTab.js';
 import { Toast } from '../../components/Toast.js';
 import { api } from '../../api/api.js';
+import { hasIcon, iconsNamed } from '../../test-utils/icons.js';
 
 const apiBase = 'http://localhost:3000/api';
 
@@ -130,7 +131,7 @@ describe('SharedSecretsTab', () => {
 
         const buttons = screen.getAllByRole('button');
         const revealBtn = buttons.find((b) =>
-            b.querySelector('[data-testid="VisibilityOutlinedIcon"]')
+            hasIcon(b, 'eye')
         );
         expect(revealBtn).toBeTruthy();
         await user.click(revealBtn!);
@@ -153,7 +154,7 @@ describe('SharedSecretsTab', () => {
 
         const deleteBtns = screen
             .getAllByRole('button')
-            .filter((b) => b.querySelector('[data-testid="DeleteOutlineRoundedIcon"]'));
+            .filter((b) => hasIcon(b, 'trash'));
         expect(deleteBtns.length).toBe(2);
         // Click DROP row's delete (second button — first is KEEP)
         await user.click(deleteBtns[1]!);
@@ -420,12 +421,12 @@ describe('SharedSecretsTab', () => {
         // The row starts hidden — click Reveal (fetches via API in Batch-9).
         const revealBtn = screen
             .getAllByRole('button')
-            .find((b) => b.querySelector('[data-testid="VisibilityOutlinedIcon"]'));
+            .find((b) => hasIcon(b, 'eye'));
         expect(revealBtn).toBeTruthy();
         await user.click(revealBtn!);
         // After reveal, the VisibilityOff icon should be present
         await waitFor(() => {
-            const hideBtn = document.querySelector('[data-testid="VisibilityOffOutlinedIcon"]');
+            const hideBtn = iconsNamed('eyeoff')[0];
             expect(hideBtn).toBeInTheDocument();
         });
     });
@@ -447,13 +448,13 @@ describe('SharedSecretsTab', () => {
 
         const revealBtn = screen
             .getAllByRole('button')
-            .find((b) => b.querySelector('[data-testid="VisibilityOutlinedIcon"]'))!;
+            .find((b) => hasIcon(b, 'eye'))!;
         await user.click(revealBtn);
         await screen.findByDisplayValue('secret-value');
 
         const hideBtn = screen
             .getAllByRole('button')
-            .find((b) => b.querySelector('[data-testid="VisibilityOffOutlinedIcon"]'))!;
+            .find((b) => hasIcon(b, 'eyeoff'))!;
         await user.click(hideBtn);
         await waitFor(() =>
             expect(screen.queryByDisplayValue('secret-value')).not.toBeInTheDocument()

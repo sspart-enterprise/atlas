@@ -1,10 +1,6 @@
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Skeleton from '@mui/material/Skeleton';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { setGetStartedHidden } from '../utils/getStarted.js';
@@ -14,6 +10,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
 const REPO_URL = 'https://github.com/sspartorg/atlas';
@@ -152,37 +150,33 @@ export function About() {
                     </FactRow>
                 </Box>
                 <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<GitHubIcon />}
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon='branch'
                         href={REPO_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        sx={{ textTransform: 'none' }}
-                    >
+                        target="_blank">
                         Open on GitHub
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<MenuBookRounded />}
+                    </SspartButton>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon='book'
                         href={DOCS_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        sx={{ textTransform: 'none' }}
-                    >
+                        target="_blank">
                         Open docs
-                    </Button>
+                    </SspartButton>
                     {me && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => {
                                 setGetStartedHidden(me.id, false);
                                 navigate('/');
                             }}
-                            sx={{ textTransform: 'none' }}
                         >
                             Show the Get started checklist
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </SettingsSection>
@@ -191,16 +185,9 @@ export function About() {
                 title="Report a bug"
                 subtitle="Found something broken? Open the tracker below."
             >
-                <Button
-                    variant="contained"
-                    startIcon={<OpenInNewRounded />}
-                    href={FEEDBACK_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton icon='external' href={FEEDBACK_URL} target="_blank">
                     Open GitHub Issues
-                </Button>
+                </SspartButton>
             </SettingsSection>
 
             <SettingsSection title="Credits">

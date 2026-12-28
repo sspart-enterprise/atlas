@@ -1,10 +1,8 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { LABEL_COLORS } from '../../theme/tokens.js';
@@ -14,6 +12,8 @@ import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { useSspartMode } from '@sspart/ui/theme';
 import { CATEGORIES } from './categories.js';
 import type { AgentSummary } from '../../api/types.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface IAgentRoomProps {
     agents: AgentSummary[];
@@ -748,36 +748,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                     <FormHeading>Your agents</FormHeading>
                 </Box>
                 {shown.length > 1 && (
-                    <Tooltip title="Fun action">
-                        <IconButton size="small" aria-label="Fun action" onClick={doFunAction}>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 20 }}
-                            >
-                                auto_awesome
-                            </Box>
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon='sparkle' label="Fun action" size="small" onClick={doFunAction} />
                 )}
-                <Tooltip title="Manage agents">
-                    <IconButton
-                        size="small"
-                        aria-label="Manage agents"
-                        component={RouterLink}
-                        to="/agents"
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 20 }}
-                        >
-                            tune
-                        </Box>
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='sliders'
+                    label="Manage agents"
+                    size="small"
+                    {...{ component: RouterLink, to: '/agents' }} />
             </Box>
             <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                 {busy.size > 0 ? `${busy.size} working, ` : ''}

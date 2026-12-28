@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
@@ -15,10 +14,6 @@ import Skeleton from '@mui/material/Skeleton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IAsanaSource, IAsanaUserFilter, IProject } from '@atlas/shared';
 import {
@@ -48,6 +43,9 @@ import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -136,25 +134,25 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 </Box>
                 {canAdmin && configured && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<SyncRounded />}
+                            icon='refresh'
                             onClick={() => void runSync()}
                             disabled={sync.isPending || !sources?.length}
-                            sx={{ textTransform: 'none' }}
                         >
                             {sync.isPending ? 'Syncing…' : 'Sync now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
-                            startIcon={<AddRounded />}
+                            icon='plus'
                             onClick={() => setAdding(true)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Add Asana source
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
@@ -166,18 +164,22 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                     </Typography>
                     {orgAdmin && (
                         <>
-                            <Button size="small" onClick={() => setConnecting(true)} sx={{ textTransform: 'none' }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                size="small"
+                                onClick={() => setConnecting(true)}>
                                 {configured ? 'Replace token' : 'Connect'}
-                            </Button>
+                            </SspartButton>
                             {configured && (
-                                <Button
+                                <SspartButton
+                                    tone='error'
+                                    variant='ghost'
                                     size="small"
-                                    color="error"
                                     onClick={() => setDisconnecting(true)}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Disconnect
-                                </Button>
+                                </SspartButton>
                             )}
                         </>
                     )}
@@ -245,10 +247,10 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                         <RowActionMenu
                             ariaLabel={`Actions for Asana source ${s.id}`}
                             items={[
-                                { label: 'Edit', icon: <EditRounded fontSize="small" />, onClick: () => setEditing(s) },
+                                { label: 'Edit', icon: <SspartIcon name='edit' size={20} />, onClick: () => setEditing(s) },
                                 {
                                     label: 'Delete',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: <SspartIcon name='trash' size={20} />,
                                     onClick: () => setRemoving(s),
                                     danger: true,
                                     dividerAbove: true,
@@ -437,12 +439,18 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={setToken.isPending}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={setToken.isPending}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!token.trim() || setToken.isPending}>
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void save()}
+                    disabled={!token.trim() || setToken.isPending}>
                     {setToken.isPending ? 'Saving…' : 'Connect'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -606,12 +614,12 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
+                </SspartButton>
+                <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

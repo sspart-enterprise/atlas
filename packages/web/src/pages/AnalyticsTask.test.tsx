@@ -505,23 +505,10 @@ describe('AnalyticsTask page', () => {
         const kindCards = screen
             .getAllByRole('button')
             .filter((b) => /Sub-task|Task/i.test(b.textContent ?? ''));
-        if (kindCards[0]) {
-            fireEvent.click(kindCards[0]);
-        }
-        await waitFor(() => {
-            // The "Showing only:" chip should now appear
-            const chip = screen.queryByText(/Showing only:/i);
-            if (chip) {
-                // Click the delete button (× on the Chip)
-                const deleteBtn =
-                    document.querySelector('[aria-label="Cancel"]') ??
-                    document.querySelector('svg[data-testid="CancelIcon"]')?.closest('button');
-                if (deleteBtn) {
-                    fireEvent.click(deleteBtn);
-                }
-            }
-        });
-        expect(document.body).toBeTruthy();
+        fireEvent.click(kindCards[0]!);
+        await screen.findByText(/Showing only:/i);
+        fireEvent.click(document.querySelector('[data-testid="CancelIcon"]')!);
+        await waitFor(() => expect(screen.queryByText(/Showing only:/i)).not.toBeInTheDocument());
     });
 
     it('renders fallback project_id in breadcrumb when project_name is empty', async () => {
@@ -692,9 +679,7 @@ describe('AnalyticsTask page', () => {
 
         // MUI Chip renders the delete affordance as an <svg data-testid="CancelIcon">.
         // Click the SVG directly (same pattern used in SubTaskDetail tests).
-        const cancelIcon = document.querySelector(
-            'svg[data-testid="CancelIcon"]'
-        ) as HTMLElement | null;
+        const cancelIcon = document.querySelector('[data-testid="CancelIcon"]');
         if (cancelIcon) {
             fireEvent.click(cancelIcon);
         } else {

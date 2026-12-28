@@ -5,6 +5,8 @@ import type { IssuePriority } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { PriorityChip } from './PriorityChip.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     anchorEl: HTMLElement | null;
     open: boolean;
@@ -49,11 +51,13 @@ export function PriorityPickerPopover({ anchorEl, open, onClose, current, onPick
                     {current === p && (
                         <Box
                             component="span"
-                            className="material-symbols-rounded"
                             aria-hidden="true"
-                            sx={{ ml: 'auto', fontSize: 18, color: COLOR.brand.fg }}
-                        >
-                            check
+                            sx={{
+                                display: 'inline-flex',
+                                color: COLOR.brand.fg,
+                                ml: 'auto'
+                            }}>
+                            <SspartIcon name='check' size={18} />
                         </Box>
                     )}
                 </MenuItem>

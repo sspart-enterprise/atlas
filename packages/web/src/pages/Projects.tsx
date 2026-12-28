@@ -3,14 +3,12 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import MuiPagination from '@mui/material/Pagination';
 import { BrandedFallback } from '../components/BrandedFallback.js';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
@@ -32,6 +30,8 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
@@ -243,9 +243,13 @@ export function Projects() {
                     error={paged.error}
                     contextLabel="Could not load projects"
                     actionSlot={
-                        <Button size="small" onClick={() => void paged.refetch()}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
+                            size="small"
+                            onClick={() => void paged.refetch()}>
                             Retry
-                        </Button>
+                        </SspartButton>
                     }
                 />
             </Box>
@@ -300,15 +304,9 @@ export function Projects() {
                         actions={
                             <>
                                 <ViewToggle value={view} onChange={setView} />
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    startIcon={<AddRounded />}
-                                    onClick={() => setNewProjectOpen(true)}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                <SspartButton tone='success' icon='plus' onClick={() => setNewProjectOpen(true)}>
                                     New Project
-                                </Button>
+                                </SspartButton>
                             </>
                         }
                     />

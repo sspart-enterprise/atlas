@@ -3,7 +3,6 @@ import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import CheckRounded from '@mui/icons-material/CheckRounded';
 import {
     ISSUE_STATUSES,
     STATUS_LABELS,
@@ -12,8 +11,9 @@ import {
     type IssueType,
 } from '@atlas/shared';
 import { STATUS_PALETTE } from '../theme/tokens.js';
-
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     anchorEl: HTMLElement | null;
@@ -67,7 +67,12 @@ function StatusRow({
         >
             <StatusDot status={status} />
             <Box sx={{ flex: 1 }}>{STATUS_LABELS[status]}</Box>
-            {isCurrent && <CheckRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />}
+            {isCurrent && <SspartIcon
+                name='check'
+                size={16}
+                style={{
+                    color: COLOR.brand.fg
+                }} />}
         </MenuItem>
     );
 }

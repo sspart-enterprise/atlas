@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
@@ -35,6 +34,7 @@ import {
 } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -72,10 +72,10 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button variant="contained" onClick={submit} disabled={!name.trim() || busy}>
+                <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                <SspartButton onClick={submit} disabled={!name.trim() || busy}>
                     {team ? 'Save' : 'Create team'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -105,12 +105,20 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                         </Typography>
                     )}
                 </Box>
-                <Button size="small" onClick={() => setEditing(true)}>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    size="small"
+                    onClick={() => setEditing(true)}>
                     Edit
-                </Button>
-                <Button size="small" color="error" onClick={() => setDeleting(true)}>
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    variant='ghost'
+                    size="small"
+                    onClick={() => setDeleting(true)}>
                     Delete
-                </Button>
+                </SspartButton>
             </Box>
             {error && (
                 <Alert severity="error" sx={{ mb: 1 }}>
@@ -149,13 +157,13 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                                     </TextField>
                                 </TableCell>
                                 <TableCell align="right">
-                                    <Button
+                                    <SspartButton
+                                        tone='error'
+                                        variant='ghost'
                                         size="small"
-                                        color="error"
-                                        onClick={() => removeMember.mutate({ teamId: team.id, userId: m.user_id })}
-                                    >
+                                        onClick={() => removeMember.mutate({ teamId: team.id, userId: m.user_id })}>
                                         Remove
-                                    </Button>
+                                    </SspartButton>
                                 </TableCell>
                             </TableRow>
                         ))}
@@ -196,13 +204,13 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                         </MenuItem>
                     ))}
                 </TextField>
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     disabled={!userId || setMember.isPending}
-                    onClick={() => setMember.mutate({ teamId: team.id, userId, role }, { onSuccess: () => setUserId('') })}
-                >
+                    onClick={() => setMember.mutate({ teamId: team.id, userId, role }, { onSuccess: () => setUserId('') })}>
                     Add to team
-                </Button>
+                </SspartButton>
             </Box>
 
             <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Projects</Typography>
@@ -256,9 +264,9 @@ export function AdminTeams() {
                 title="Teams"
                 subtitle="Everyone on a team holds their team role on every project of that team. A direct project role can raise it."
                 actions={
-                    <Button variant="contained" onClick={() => setCreating(true)}>
+                    <SspartButton onClick={() => setCreating(true)}>
                         New team
-                    </Button>
+                    </SspartButton>
                 }
             />
             {teams.length === 0 ? (
@@ -267,9 +275,9 @@ export function AdminTeams() {
                     title="No teams yet"
                     description="A team shares its projects with its members, and can follow an IdP group."
                     actions={
-                        <Button variant="contained" onClick={() => setCreating(true)}>
+                        <SspartButton onClick={() => setCreating(true)}>
                             New team
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : (

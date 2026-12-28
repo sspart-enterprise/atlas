@@ -6,7 +6,6 @@ import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { COLOR } from '../theme/colors.js';
 import {
@@ -29,6 +28,9 @@ import { OverviewTab } from './agents/OverviewTab.js';
 import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
 // every dialog load when opened. The Performance tab alone pulled in the
@@ -168,7 +170,7 @@ export function AgentDetail() {
                 <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
                     Agent not found
                 </Typography>
-                <Button onClick={() => navigate('/agents')}>Back to Agents</Button>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/agents')}>Back to Agents</SspartButton>
             </Box>
         );
     }
@@ -267,14 +269,7 @@ export function AgentDetail() {
                                 value="overview"
                                 label="Overview"
                                 icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        info
-                                    </Box>
+                                    <SspartIcon name='info' size={16} />
                                 }
                                 iconPosition="start"
                             />
@@ -282,14 +277,7 @@ export function AgentDetail() {
                                 value="prompt"
                                 label="Prompt"
                                 icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        article
-                                    </Box>
+                                    <SspartIcon name='file' size={16} />
                                 }
                                 iconPosition="start"
                             />
@@ -298,14 +286,7 @@ export function AgentDetail() {
                                     value="tests"
                                     label="Tests"
                                     icon={
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 16 }}
-                                        >
-                                            fact_check
-                                        </Box>
+                                        <SspartIcon name='verified' size={16} />
                                     }
                                     iconPosition="start"
                                 />
@@ -315,14 +296,7 @@ export function AgentDetail() {
                                     value="performance"
                                     label="Performance"
                                     icon={
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 16 }}
-                                        >
-                                            monitoring
-                                        </Box>
+                                        <SspartIcon name='activity' size={16} />
                                     }
                                     iconPosition="start"
                                 />
@@ -331,14 +305,7 @@ export function AgentDetail() {
                                 value="runs"
                                 label="Runs"
                                 icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        history
-                                    </Box>
+                                    <SspartIcon name='history' size={16} />
                                 }
                                 iconPosition="start"
                             />
@@ -346,14 +313,7 @@ export function AgentDetail() {
                                 value="memory"
                                 label="Memory"
                                 icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        psychology
-                                    </Box>
+                                    <SspartIcon name='bulb' size={16} />
                                 }
                                 iconPosition="start"
                             />

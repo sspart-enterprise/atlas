@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -8,6 +7,7 @@ import type { ICliModel, AgentCli } from '@atlas/shared';
 import { useCreateCliModel, useUpdateCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -173,22 +173,15 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                 </Box>
 
                 <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', mt: 2.5 }}>
-                    <Button
-                        onClick={onClose}
-                        disabled={pending}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="success"
+                    </SspartButton>
+                    <SspartButton
+                        tone='success'
                         onClick={submit}
-                        disabled={pending || (!isEdit && !name.trim())}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={pending || (!isEdit && !name.trim())}>
                         {pending ? 'Saving…' : isEdit ? 'Save' : 'Add model'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

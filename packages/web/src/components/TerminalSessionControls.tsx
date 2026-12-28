@@ -1,12 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import PauseRounded from '@mui/icons-material/PauseRounded';
-import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
-import StopRounded from '@mui/icons-material/StopRounded';
 import type { ICliSession } from '@atlas/shared';
 import {
     usePauseCliSession,
@@ -17,6 +13,10 @@ import { useToast } from '../hooks/useToast.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { StopSessionModal, type StopSessionResult } from './StopSessionModal.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { COLOR } from '../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // The old copy said "Session stopped + branch pushed" unconditionally, which
 // was already wrong when nothing got pushed — and is now also wrong when the
@@ -194,7 +194,7 @@ export function TerminalSessionControls({
                 {canPause && (
                     <MenuItem onClick={handlePause} disabled={pause.isPending}>
                         <ListItemIcon>
-                            <PauseRounded fontSize="small" />
+                            <SspartIcon name='pause' size={20} />
                         </ListItemIcon>
                         <ListItemText>{pause.isPending ? 'Pausing…' : 'Pause'}</ListItemText>
                     </MenuItem>
@@ -202,7 +202,7 @@ export function TerminalSessionControls({
                 {canResume && (
                     <MenuItem onClick={handleResume} disabled={resume.isPending}>
                         <ListItemIcon>
-                            <PlayArrowRounded fontSize="small" />
+                            <SspartIcon name='play' size={20} />
                         </ListItemIcon>
                         <ListItemText>{resume.isPending ? 'Resuming…' : 'Resume'}</ListItemText>
                     </MenuItem>
@@ -210,7 +210,12 @@ export function TerminalSessionControls({
                 {canStop && (
                     <MenuItem onClick={handleStop}>
                         <ListItemIcon>
-                            <StopRounded fontSize="small" color="error" />
+                            <SspartIcon
+                                name='stop'
+                                size={20}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />
                         </ListItemIcon>
                         <ListItemText>Stop</ListItemText>
                     </MenuItem>
@@ -224,37 +229,35 @@ export function TerminalSessionControls({
         <>
             <Stack direction="row" spacing={0.5}>
                 {canPause && (
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        startIcon={<PauseRounded />}
+                        icon='pause'
                         disabled={pause.isPending}
-                        onClick={handlePause}
-                    >
+                        onClick={handlePause}>
                         {pause.isPending ? 'Pausing…' : 'Pause'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {canResume && (
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         size="small"
-                        startIcon={<PlayArrowRounded />}
+                        icon='play'
                         disabled={resume.isPending}
-                        onClick={handleResume}
-                    >
+                        onClick={handleResume}>
                         {resume.isPending ? 'Resuming…' : 'Resume'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {canStop && (
-                    <Button
-                        variant="outlined"
-                        color="error"
+                    <SspartButton
+                        tone='error'
+                        variant='outline'
                         size="small"
-                        startIcon={<StopRounded />}
+                        icon='stop'
                         onClick={handleStop}
                     >
                         Stop
-                    </Button>
+                    </SspartButton>
                 )}
             </Stack>
             {internalModal}

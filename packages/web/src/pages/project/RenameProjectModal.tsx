@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -98,7 +98,7 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                             color: COLOR.text.secondary,
                         }}
                     >
-                        <DriveFileRenameOutlineRounded sx={{ fontSize: 20 }} />
+                        <SspartIcon name='edit' size={20} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -131,14 +131,12 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                             are unaffected.
                         </Typography>
                     </Box>
-                    <IconButton
+                    <SspartIconButton
+                        icon='x'
+                        label="Close"
                         onClick={onClose}
                         size="small"
-                        aria-label="Close"
-                        disabled={updateProject.isPending}
-                    >
-                        <CloseRounded />
-                    </IconButton>
+                        disabled={updateProject.isPending} />
                 </Box>
 
                 <Box sx={{ px: 2, pb: 2 }}>
@@ -184,27 +182,16 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                         borderTop: `1px solid ${COLOR.border.base}`,
                     }}
                 >
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={onClose}
-                        disabled={updateProject.isPending}
-                        sx={{ textTransform: 'none', fontWeight: 500 }}
-                    >
+                        disabled={updateProject.isPending}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => void handleSave()}
-                        disabled={!canSave}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: COLOR.brand.fill,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                        }}
-                    >
+                    </SspartButton>
+                    <SspartButton onClick={() => void handleSave()} disabled={!canSave}>
                         {updateProject.isPending ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

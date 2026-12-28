@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import { useChangePassword } from '../hooks/useAuth.js';
+import { SspartButton } from '@sspart/ui/button';
 
 /** Current + new + confirm. Used on Profile and as the forced first-sign-in screen. */
 export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
@@ -63,9 +63,9 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
             />
             {change.error && <Alert severity="error">{change.error.message}</Alert>}
             <Box>
-                <Button type="submit" variant="contained" disabled={!ready}>
+                <SspartButton type="submit" disabled={!ready}>
                     {change.isPending ? 'Saving…' : 'Change password'}
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

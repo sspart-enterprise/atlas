@@ -11,6 +11,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { DeleteProjectModal } from './DeleteProjectModal.js';
 import { projectsPagedKey } from '../../hooks/useProjects.js';
 import { Route, Routes } from 'react-router-dom';
+import { iconsNamed } from '../../test-utils/icons.js';
 
 // The modal picks the job id itself (it subscribes before POSTing).
 const JOB_ID = 'job-under-test';
@@ -197,7 +198,7 @@ describe('DeleteProjectModal — confirm view', () => {
         await userEvent.click(screen.getByRole('button', { name: /Remove from Atlas/i }));
         await waitFor(() => expect(screen.getByText(/Deleting project/i)).toBeInTheDocument());
         // The close (X) IconButton is absent during deleting view
-        expect(screen.queryByTestId('CloseRoundedIcon')).not.toBeInTheDocument();
+        expect(iconsNamed('x')).toHaveLength(0);
     });
 
     it('renders displayId chip in ProjectChip', () => {

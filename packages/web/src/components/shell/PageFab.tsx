@@ -5,6 +5,9 @@ import { MOBILE_SHELL } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 interface Props {
     onClick: () => void;
     label: string;
@@ -43,14 +46,7 @@ export function PageFab({ onClick, label, icon = 'add' }: Props) {
                     '&:hover': { background: COLOR.brand.fillHover },
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 22 }}
-                >
-                    {icon}
-                </Box>
+                <SspartIcon name={iconFor(icon)} size={22} />
                 <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{label}</Typography>
             </Fab>
         </Box>

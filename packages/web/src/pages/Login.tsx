@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import { AtlasApiError } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
@@ -45,9 +45,11 @@ export function Login() {
                 {urlError && <Alert severity="error">{urlError}</Alert>}
                 {loginError && <Alert severity="error">{loginError}</Alert>}
                 {sso && (
-                    <Button variant="contained" href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'} size="large">
+                    <SspartButton
+                        href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'}
+                        size="large">
                         Sign in with SSO
-                    </Button>
+                    </SspartButton>
                 )}
                 {sso && config?.local_login_enabled && <Divider>or</Divider>}
                 {config?.local_login_enabled && (
@@ -69,14 +71,14 @@ export function Login() {
                             onChange={(e) => setPassword(e.target.value)}
                             required
                         />
-                        <Button
+                        <SspartButton
+                            tone={sso ? 'neutral' : 'brand'}
+                            variant={sso ? 'outline' : 'solid'}
                             type="submit"
-                            variant={sso ? 'outlined' : 'contained'}
                             size="large"
-                            disabled={login.isPending || !email || !password}
-                        >
+                            disabled={login.isPending || !email || !password}>
                             Sign in
-                        </Button>
+                        </SspartButton>
                     </Stack>
                 )}
             </Stack>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -20,6 +19,7 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -140,17 +140,14 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!dirty || !valid || save.isPending}
-                >
+                <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
-                </Button>
+                </SspartButton>
                 {saved.configured && (
                     <>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty || test.isPending}
                             onClick={() =>
                                 test.mutate(undefined, {
@@ -159,10 +156,9 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                                     onError: (err) =>
                                         toast.show({ message: `Test failed: ${err.message}` }),
                                 })
-                            }
-                        >
+                            }>
                             Send test email
-                        </Button>
+                        </SspartButton>
                         {dirty && (
                             <Typography
                                 variant='caption'

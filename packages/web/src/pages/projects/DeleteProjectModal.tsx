@@ -2,20 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
 import Radio from '@mui/material/Radio';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -26,6 +17,10 @@ import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -108,7 +103,12 @@ function ProjectChip({
                 borderRadius: '10px',
             }}
         >
-            <FolderOutlined sx={{ fontSize: 16, color: COLOR.brand.fg, mt: '2px' }} />
+            <SspartIcon
+                name='folder'
+                size={16}
+                style={{
+                    color: COLOR.brand.fg
+                }} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
@@ -310,13 +310,33 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     }}
                 >
                     {view === 'success' ? (
-                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='check-circle'
+                            size={22}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     ) : view === 'error' ? (
-                        <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='alert'
+                            size={22}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     ) : view === 'deleting' ? (
-                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='trash'
+                            size={20}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     ) : (
-                        <WarningAmberRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='warning'
+                            size={20}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     )}
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -337,9 +357,16 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     </Typography>
                 </Box>
                 {view !== 'deleting' && (
-                    <IconButton onClick={handleClose} size="small" aria-label="Close">
-                        <CloseRounded sx={{ color: COLOR.text.secondary }} />
-                    </IconButton>
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='x'
+                            size={24}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label="Close"
+                        onClick={handleClose}
+                        size="small" />
                 )}
             </Box>
 
@@ -349,7 +376,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 {view === 'confirm' && (
                     <>
                         <Alert
-                            icon={<WarningAmberRounded sx={{ color: COLOR.warning.fg }} />}
+                            icon={<SspartIcon
+                                name='warning'
+                                size={24}
+                                style={{
+                                    color: COLOR.warning.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: 'rgba(199,83,47,.08)',
@@ -506,9 +538,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                     <Box sx={{ mt: 1 }}>
                                         <Alert
                                             icon={
-                                                <WarningAmberRounded
-                                                    sx={{ color: COLOR.error.fg }}
-                                                />
+                                                <SspartIcon
+                                                    name='warning'
+                                                    size={24}
+                                                    style={{
+                                                        color: COLOR.error.fg
+                                                    }} />
                                             }
                                             sx={{
                                                 bgcolor: 'rgba(220,38,38,.06)',
@@ -564,36 +599,17 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         )}
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
                                 Cancel
-                            </Button>
+                            </SspartButton>
                             {mode === 'unregister' ? (
-                                <Button
-                                    variant="contained"
-                                    onClick={() => void startDeleteJob()}
-                                    disabled={!canSubmit}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 600,
-                                        bgcolor: COLOR.brand.fill,
-                                        '&:hover': { bgcolor: COLOR.brand.fill },
-                                    }}
-                                >
+                                <SspartButton onClick={() => void startDeleteJob()} disabled={!canSubmit}>
                                     Remove from Atlas
-                                </Button>
+                                </SspartButton>
                             ) : (
-                                <Button
-                                    variant="contained"
-                                    color="error"
-                                    onClick={() => void startDeleteJob()}
-                                    disabled={!canSubmit}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                <SspartButton tone='error' onClick={() => void startDeleteJob()} disabled={!canSubmit}>
                                     Delete project and content
-                                </Button>
+                                </SspartButton>
                             )}
                         </Box>
                     </>
@@ -653,18 +669,24 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         }}
                                     >
                                         {done ? (
-                                            <CheckCircleOutline
-                                                sx={{ color: COLOR.brand.fg, fontSize: 18 }}
-                                            />
+                                            <SspartIcon
+                                                name='check-circle'
+                                                size={18}
+                                                style={{
+                                                    color: COLOR.brand.fg
+                                                }} />
                                         ) : active ? (
                                             <CircularProgress
                                                 size={16}
                                                 sx={{ color: COLOR.error.fg }}
                                             />
                                         ) : (
-                                            <RadioButtonUnchecked
-                                                sx={{ color: COLOR.text.tertiary, fontSize: 18 }}
-                                            />
+                                            <SspartIcon
+                                                name='circle'
+                                                size={18}
+                                                style={{
+                                                    color: COLOR.text.tertiary
+                                                }} />
                                         )}
                                         <Typography
                                             sx={{
@@ -723,15 +745,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 Closing disabled — deletion in progress
                             </Typography>
-                            <Button
-                                variant="contained"
-                                color="error"
+                            <SspartButton
+                                tone='error'
                                 disabled
-                                startIcon={<CircularProgress size={14} color="inherit" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                icon={<CircularProgress size={14} color="inherit" />}>
                                 Deleting…
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -739,7 +758,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 {view === 'success' && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='check-circle'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: 'rgba(49,171,70,.08)',
@@ -816,20 +840,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </Box>
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
                                 Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                onClick={backToProjects}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                            </SspartButton>
+                            <SspartButton tone='success' onClick={backToProjects}>
                                 Back to projects →
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -838,7 +854,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     <>
                         <Alert
                             severity="error"
-                            icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
+                            icon={<SspartIcon
+                                name='alert'
+                                size={24}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: 'rgba(220,38,38,.06)',
@@ -912,9 +933,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         key={t}
                                         sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                     >
-                                        <RadioButtonUnchecked
-                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                                        />
+                                        <SspartIcon
+                                            name='circle'
+                                            size={14}
+                                            style={{
+                                                color: COLOR.text.secondary
+                                            }} />
                                         <Typography
                                             sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                         >
@@ -926,23 +950,17 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </Box>
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={onClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Close
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="error"
+                            </SspartButton>
+                            <SspartButton
+                                tone='error'
                                 onClick={() => {
                                     setDeleteId(null);
                                     setView('confirm');
-                                }}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                }}>
                                 Try again
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}

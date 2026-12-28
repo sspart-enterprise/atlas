@@ -1,14 +1,16 @@
 import { useState, type MouseEvent, type ReactElement } from 'react';
-import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
-import Tooltip from '@mui/material/Tooltip';
 import ListSubheader from '@mui/material/ListSubheader';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     onRename: () => void;
@@ -104,30 +106,11 @@ export function ProjectActionsMenu({
 
     return (
         <>
-            <Tooltip title="Project actions">
-                <IconButton
-                    size="small"
-                    // Redundant with the Tooltip, which does name this button
-                    // because it wraps it directly — but stated explicitly so
-                    // the name does not depend on a wrapper staying put
-                    // (G-015; RefreshButton lost its name exactly that way).
-                    aria-label="Project actions"
-                    onClick={(e: MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget)}
-                    sx={{
-                        color: COLOR.text.secondary,
-                        '&:hover': { color: COLOR.text.primary },
-                    }}
-                >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 22 }}
-                    >
-                        more_horiz
-                    </Box>
-                </IconButton>
-            </Tooltip>
+            <SspartIconButton
+                icon='more'
+                label="Project actions"
+                size="small"
+                onClick={(e: MouseEvent<HTMLButtonElement>) => setAnchor(e.currentTarget)} />
             <Menu
                 anchorEl={anchor}
                 open={open}
@@ -187,14 +170,7 @@ export function ProjectActionsMenu({
                                     color: it.danger ? COLOR.error.fg : COLOR.text.secondary,
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    {it.icon}
-                                </Box>
+                                <SspartIcon name={iconFor(it.icon)} size={18} />
                             </ListItemIcon>
                             <ListItemText
                                 primary={it.label}

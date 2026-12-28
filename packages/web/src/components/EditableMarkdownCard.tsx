@@ -1,11 +1,12 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import { COLOR } from '../theme/colors.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { keyActivate } from '../utils/keyActivate.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     title: string;
@@ -86,35 +87,14 @@ export function EditableMarkdownCard({
                     {title}
                 </Typography>
                 {!editing && onSave && (
-                    <Button
-                        variant="text"
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={startEdit}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                edit
-                            </Box>
-                        }
-                        sx={{
-                            height: 26,
-                            minWidth: 0,
-                            px: 0.75,
-                            textTransform: 'none',
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                            fontSize: 12,
-                            color: COLOR.text.secondary,
-                            '&:hover': {
-                                color: COLOR.text.primary,
-                                background: COLOR.neutral.bg,
-                            },
-                        }}
+                        icon='edit'
                     >
                         Edit
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
 
@@ -143,32 +123,17 @@ export function EditableMarkdownCard({
                         }}
                     />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={cancelEdit}
                             disabled={saving}
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontSize: 12.5,
-                            }}
                         >
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            onClick={() => void save()}
-                            disabled={saving}
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontSize: 12.5,
-                            }}
-                        >
+                        </SspartButton>
+                        <SspartButton onClick={() => void save()} disabled={saving}>
                             Save
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Box>
             ) : body ? (

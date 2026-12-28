@@ -8,8 +8,6 @@ import Switch from '@mui/material/Switch';
 import Link from '@mui/material/Link';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import {
     CONDITION_OPS,
     WORKFLOW_EXTRACT_MODES,
@@ -27,6 +25,8 @@ import { font } from '@sspart/core/tokens';
 import { SectionLabel, StartInspector } from './StartInspector.js';
 import type { IWfNodeData, WfNode } from './graph.js';
 import type { AgentSummary } from '../../api/types.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     workflow: IWorkflow;
@@ -526,30 +526,21 @@ function KeyValueList({
                                 commit(rows.map((r, j) => (j === i ? [k, e.target.value] : r)))
                             }
                         />
-                        <IconButton
+                        <SspartIconButton
+                            icon='x'
+                            label={`Remove ${keyLabel.toLowerCase()} ${i + 1}`}
                             size="small"
-                            aria-label={`Remove ${keyLabel.toLowerCase()} ${i + 1}`}
-                            onClick={() => commit(rows.filter((_, j) => j !== i))}
-                        >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                close
-                            </Box>
-                        </IconButton>
+                            onClick={() => commit(rows.filter((_, j) => j !== i))} />
                     </Box>
                 ))}
                 <Box>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
-                        onClick={() => commit([...rows, ['', '']])}
-                    >
+                        onClick={() => commit([...rows, ['', '']])}>
                         Add {keyLabel.toLowerCase()}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Box>

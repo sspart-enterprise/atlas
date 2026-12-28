@@ -3,8 +3,11 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 interface EmptyStateProps {
-    /** A node, or a Material Symbols name. */
+    /** A node, or a glyph name from `theme/icons.ts`. */
     icon: ReactNode;
     title: string;
     description?: ReactNode | undefined;
@@ -53,9 +56,7 @@ export function EmptyState({
                 }}
             >
                 {typeof icon === 'string' ? (
-                    <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 28 }}>
-                        {icon}
-                    </Box>
+                    <SspartIcon name={iconFor(icon)} size={28} />
                 ) : (
                     icon
                 )}

@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
@@ -15,16 +13,6 @@ import Radio from '@mui/material/Radio';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import RadioGroup from '@mui/material/RadioGroup';
 import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ArrowForward from '@mui/icons-material/ArrowForward';
-import ArrowBack from '@mui/icons-material/ArrowBack';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
@@ -34,6 +22,10 @@ import { font } from '@sspart/core/tokens';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -415,7 +407,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             justifyContent: 'center',
                         }}
                     >
-                        <VpnKeyOutlined sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
+                        <SspartIcon
+                            name='key'
+                            size={18}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                 ) : (
                     <Box
@@ -429,7 +426,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             justifyContent: 'center',
                         }}
                     >
-                        <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 22 }} />
+                        <SspartIcon
+                            name='check-circle'
+                            size={22}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                 )}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -539,7 +541,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                         </RadioGroup>
 
                         <Alert
-                            icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='info'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 mt: 2,
                                 bgcolor: COLOR.neutral.bg,
@@ -553,22 +560,16 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                         </Alert>
 
                         <Box sx={{ mt: 2.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <Button
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                            >
+                            <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
                                 Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
-                                endIcon={<ArrowForward />}
+                            </SspartButton>
+                            <SspartButton
+                                tone='success'
+                                endIcon='arrow-right'
                                 onClick={() => setView('form')}
-                                disabled={chosenKind !== 'pat' && chosenKind !== 'app'}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                disabled={chosenKind !== 'pat' && chosenKind !== 'app'}>
                                 Continue
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}
@@ -596,7 +597,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         <Box
                                             sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
                                         >
-                                            <GitHubIcon sx={{ fontSize: 16 }} />
+                                            <SspartIcon name='branch' size={16} />
                                             GitHub
                                         </Box>
                                     </MenuItem>
@@ -673,24 +674,16 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         readOnly: revealedToken !== null,
                                         endAdornment: (
                                             <InputAdornment position="end">
-                                                <IconButton
-                                                    size="small"
-                                                    disabled={revealToken.isPending}
-                                                    aria-label={
+                                                <SspartIconButton
+                                                    icon={showToken ? 'eyeoff' : 'eye'}
+                                                    label={
                                                         showToken ? 'Hide token' : 'Reveal token'
                                                     }
+                                                    size="small"
+                                                    disabled={revealToken.isPending}
                                                     onClick={() => {
                                                         void handleToggleReveal();
-                                                    }}
-                                                >
-                                                    {showToken ? (
-                                                        <VisibilityOffOutlined
-                                                            sx={{ fontSize: 16 }}
-                                                        />
-                                                    ) : (
-                                                        <VisibilityOutlined sx={{ fontSize: 16 }} />
-                                                    )}
-                                                </IconButton>
+                                                    }} />
                                             </InputAdornment>
                                         ),
                                     },
@@ -716,11 +709,11 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         spacing={1}
                                         sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                                     >
-                                        <Button
+                                        <SspartButton
+                                            tone='neutral'
+                                            variant='outline'
                                             component="label"
-                                            variant="outlined"
                                             size="small"
-                                            sx={{ textTransform: 'none' }}
                                         >
                                             {botInfo
                                                 ? 'Choose other files'
@@ -746,7 +739,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                                     );
                                                 }}
                                             />
-                                        </Button>
+                                        </SspartButton>
                                         {botInfo && (
                                             <Typography
                                                 sx={{
@@ -897,7 +890,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                         />
 
                         <Alert
-                            icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='info'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 bgcolor: COLOR.neutral.bg,
                                 color: COLOR.text.primary,
@@ -991,7 +989,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     fontSize: 11,
                                 }}
                             >
-                                <LockOutlined sx={{ fontSize: 14 }} />
+                                <SspartIcon name='lock' size={14} />
                                 Encrypted before upload
                             </Box>
                             <Box
@@ -1004,50 +1002,37 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 {mode.kind === 'edit' && (
                                     // Add has Back (to the kind step); edit had no way
                                     // out but Save or a backdrop tap.
-                                    <Button
-                                        onClick={handleClose}
-                                        sx={{
-                                            textTransform: 'none',
-                                            color: COLOR.text.secondary,
-                                        }}
-                                        disabled={isPending}
-                                    >
+                                    <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={isPending}>
                                         Cancel
-                                    </Button>
+                                    </SspartButton>
                                 )}
                                 {mode.kind === 'add' && (
-                                    <Button
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='ghost'
                                         onClick={() => setView('kind')}
-                                        sx={{
-                                            textTransform: 'none',
-                                            color: COLOR.text.secondary,
-                                        }}
-                                        disabled={isPending}
-                                    >
-                                        <ArrowBack sx={{ fontSize: 16, mr: 0.5 }} />
+                                        disabled={isPending}>
+                                        <SspartIcon
+                                            name='arrow-left'
+                                            size={16}
+                                            style={{
+                                                marginRight: 4
+                                            }} />
                                         Back
-                                    </Button>
+                                    </SspartButton>
                                 )}
-                                <Button
-                                    variant="contained"
-                                    color="success"
+                                <SspartButton
+                                    tone='success'
                                     onClick={handleSave}
                                     disabled={isPending}
-                                    endIcon={
-                                        isPending ? (
-                                            <CircularProgress size={14} color="inherit" />
-                                        ) : (
-                                            <CheckCircleOutline />
-                                        )
-                                    }
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                    loading={isPending}
+                                    endIcon={'check-circle'}>
                                     {mode.kind === 'edit'
                                         ? 'Save changes'
                                         : chosenKind === 'app'
                                           ? 'Verify & save'
                                           : 'Save credential'}
-                                </Button>
+                                </SspartButton>
                             </Box>
                         </Box>
                     </>
@@ -1056,7 +1041,12 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 {view === 'saved' && savedCred && (
                     <>
                         <Alert
-                            icon={<CheckCircleOutline sx={{ color: COLOR.brand.fg }} />}
+                            icon={<SspartIcon
+                                name='check-circle'
+                                size={24}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />}
                             sx={{
                                 bgcolor: 'rgba(49,171,70,.08)',
                                 color: COLOR.text.primary,
@@ -1138,21 +1128,13 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             {mode.kind === 'add' && (
-                                <Button
-                                    onClick={resetForAddAnother}
-                                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                                >
+                                <SspartButton tone='neutral' variant='ghost' onClick={resetForAddAnother}>
                                     Add another
-                                </Button>
+                                </SspartButton>
                             )}
-                            <Button
-                                variant="contained"
-                                color="success"
-                                onClick={handleClose}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                            <SspartButton tone='success' onClick={handleClose}>
                                 Done
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </>
                 )}

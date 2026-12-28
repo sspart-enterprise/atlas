@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import StickyNote2Rounded from '@mui/icons-material/StickyNote2Rounded';
 import type { IScratchPad } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
@@ -13,6 +10,9 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { keyActivate } from '../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // P12 — Scratch Pad page. Tile-grid of free-form markdown notes that don't
 // belong to any project / agent / issue. The list is rendered as a
@@ -74,14 +74,9 @@ export function ScratchPad() {
                 hideActionsOnMobile
                 actions={
                     <>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                            onClick={openNew}
-                            sx={{ textTransform: 'none', fontWeight: 500 }}
-                        >
+                        <SspartButton icon='plus' onClick={openNew}>
                             New tile
-                        </Button>
+                        </SspartButton>
                     </>
                 }
             />
@@ -89,7 +84,12 @@ export function ScratchPad() {
             {!isLoading && tiles.length === 0 ? (
                 <HeroEmptyState
                     icon={
-                        <StickyNote2Rounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />
+                        <SspartIcon
+                            name='note'
+                            size={30}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     }
                     title="No scratch pad tiles yet"
                     description="Use New tile to capture a thought. Tiles autosave every 5 seconds while open."

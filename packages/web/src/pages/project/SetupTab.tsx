@@ -1,20 +1,14 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
-import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useProject } from '../../hooks/useProjects.js';
@@ -25,6 +19,10 @@ import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -87,7 +85,12 @@ export function SetupTab({ projectId }: Props) {
                     gap: 0.5,
                 }}
             >
-                <TerminalRounded sx={{ fontSize: 20, color: COLOR.brand.fg }} />
+                <SspartIcon
+                    name='terminal'
+                    size={20}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
                 Setup scripts
             </Typography>
             <Typography
@@ -156,18 +159,28 @@ export function SetupTab({ projectId }: Props) {
                                     {r.provider === 'generic' && <GenericGitChip />}
                                 </Box>
                             </Box>
-                            <ChevronRightRounded sx={{ color: COLOR.text.secondary }} />
+                            <SspartIcon
+                                name='chev'
+                                size={24}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ButtonBase>
                         {canAdmin && (
-                            <Button
-                                size="small"
-                                startIcon={<KeyRounded />}
-                                onClick={() => setSecretsId(r.id)}
-                                aria-label={`Secrets for ${r.name}`}
-                                sx={{ textTransform: 'none', mr: 0.75, flexShrink: 0 }}
-                            >
-                                Secrets
-                            </Button>
+                            <Box
+                                sx={{
+                                    mr: 0.75,
+                                    flexShrink: 0
+                                }}>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
+                                    size="small"
+                                    icon='key'
+                                    onClick={() => setSecretsId(r.id)}
+                                    aria-label={`Secrets for ${r.name}`}>Secrets
+                                                                </SspartButton>
+                            </Box>
                         )}
                     </Box>
                 ))}
@@ -294,13 +307,14 @@ function SetupScriptsDialog({
                         {repo.name}
                     </Box>
                 </Box>
-                <IconButton
-                    aria-label="Close"
-                    onClick={requestClose}
-                    sx={{ position: 'absolute', right: 8, top: 8 }}
-                >
-                    <CloseRounded />
-                </IconButton>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        right: 8,
+                        top: 8
+                    }}>
+                    <SspartIconButton icon='x' label="Close" onClick={requestClose} />
+                </Box>
             </DialogTitle>
             <DialogContent dividers>
                 <Typography
@@ -373,56 +387,41 @@ function SetupScriptsDialog({
                         >
                             Discard your unsaved changes?
                         </Typography>
-                        <Button
-                            onClick={() => setConfirmDiscard(false)}
-                            sx={{ textTransform: 'none' }}
-                        >
+                        <SspartButton tone='neutral' variant='ghost' onClick={() => setConfirmDiscard(false)}>
                             Keep editing
-                        </Button>
-                        <Button
-                            color="error"
-                            variant="contained"
-                            onClick={onClose}
-                            sx={{ textTransform: 'none' }}
-                        >
+                        </SspartButton>
+                        <SspartButton tone='error' onClick={onClose}>
                             Discard
-                        </Button>
+                        </SspartButton>
                     </>
                 ) : (
                     <>
                         {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
                         <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => setTesting(true)}
                                 disabled={dirty}
                                 aria-describedby={dirty ? 'setup-test-save-first' : undefined}
-                                sx={{ textTransform: 'none' }}
                             >
                                 Test on my runner
-                            </Button>
+                            </SspartButton>
                             {dirty && (
                                 <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                     Save first: the test runs the saved script.
                                 </Typography>
                             )}
                         </Box>
-                        <Button onClick={requestClose} sx={{ textTransform: 'none' }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={requestClose}>
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
+                        </SspartButton>
+                        <SspartButton
                             onClick={() => void save()}
                             disabled={!dirty || update.isPending}
-                            startIcon={
-                                update.isPending ? (
-                                    <CircularProgress size={14} color="inherit" />
-                                ) : null
-                            }
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                            loading={update.isPending}>
                             {update.isPending ? 'Saving…' : 'Save scripts'}
-                        </Button>
+                        </SspartButton>
                     </>
                 )}
             </DialogActions>

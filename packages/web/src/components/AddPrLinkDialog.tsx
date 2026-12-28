@@ -2,10 +2,7 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
@@ -17,6 +14,7 @@ import {
     gitlabMrUrlRe,
 } from '../utils/githubUrls.js';
 import { COLOR } from '../theme/colors.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -103,13 +101,11 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                             Attach a pull request or merge request from a configured git host.
                         </Typography>
                     </Box>
-                    <IconButton
+                    <SspartIconButton
+                        icon='x'
+                        label="Close add PR link dialog"
                         size="small"
-                        onClick={handleClose}
-                        aria-label="Close add PR link dialog"
-                    >
-                        <CloseRounded sx={{ fontSize: 18 }} />
-                    </IconButton>
+                        onClick={handleClose} />
                 </Box>
                 <TextField
                     fullWidth
@@ -132,21 +128,18 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     }}
                 />
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5, mt: 0.5 }}>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={handleClose}
-                        disabled={createLink.isPending}
-                        sx={{ textTransform: 'none' }}
-                    >
+                        disabled={createLink.isPending}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         onClick={() => void handleSubmit()}
-                        disabled={createLink.isPending || url.trim().length === 0}
-                        sx={{ textTransform: 'none' }}
-                    >
+                        disabled={createLink.isPending || url.trim().length === 0}>
                         {createLink.isPending ? 'Adding…' : 'Add link'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

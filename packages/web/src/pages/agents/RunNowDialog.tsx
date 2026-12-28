@@ -6,7 +6,6 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { useMutation } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -16,6 +15,8 @@ import { COLOR } from '../../theme/colors.js';
 import { PromptPreviewDialog } from './PromptPreviewDialog.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -95,64 +96,23 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                 <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5, gap: 0.5, flexWrap: 'wrap' }}>
-                <Button
-                    onClick={onClose}
-                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                >
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
-                </Button>
+                </SspartButton>
                 <Box sx={{ flex: 1 }} />
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    variant='outline'
                     onClick={() => compilePreview.mutate()}
                     disabled={compilePreview.isPending || triggerRun.isPending}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            visibility
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        color: COLOR.brand.fg,
-                        borderColor: COLOR.border.base,
-                        bgcolor: COLOR.bg.elevated,
-                        '&:hover': {
-                            borderColor: COLOR.brand.mark,
-                            bgcolor: COLOR.neutral.bg,
-                        },
-                    }}
-                >
+                    icon='eye'>
                     {compilePreview.isPending ? 'Compiling…' : 'Preview prompt'}
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => triggerRun.mutate()}
                     disabled={triggerRun.isPending}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            play_arrow
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    icon='play'>
                     {triggerRun.isPending ? 'Starting…' : 'Run now'}
-                </Button>
+                </SspartButton>
             </DialogActions>
 
             <PromptPreviewDialog

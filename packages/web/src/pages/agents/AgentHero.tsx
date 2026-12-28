@@ -1,8 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
@@ -22,6 +20,11 @@ import {
     type AgentRuntimeStats,
 } from './agentViewModel.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 function hexToRgba(hex: string, alpha: number): string {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.replace('#', ''));
@@ -122,14 +125,12 @@ export const AgentHero = memo(function AgentHero({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 28, color: agent.accent_color }}
-                    >
-                        {view.glyph}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(view.glyph)}
+                        size={28}
+                        style={{
+                            color: agent.accent_color
+                        }} />
                 </Box>
 
                 <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -212,30 +213,22 @@ export const AgentHero = memo(function AgentHero({
                                     {agent.name}
                                 </Typography>
                                 {isAdmin && (
-                                    <IconButton
-                                        size="small"
-                                        className="agent-title-edit-icon"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setEditingTitle(true);
-                                        }}
+                                    <Box
                                         sx={{
                                             opacity: 0,
                                             flexShrink: 0,
-                                            color: COLOR.text.secondary,
-                                            transition: 'opacity 120ms ease',
-                                        }}
-                                        aria-label="Rename agent"
-                                    >
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{ fontSize: 18 }}
-                                        >
-                                            edit
-                                        </Box>
-                                    </IconButton>
+                                            transition: 'opacity 120ms ease'
+                                        }}>
+                                        <SspartIconButton
+                                            icon='edit'
+                                            label="Rename agent"
+                                            size="small"
+                                            className="agent-title-edit-icon"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setEditingTitle(true);
+                                            }} />
+                                    </Box>
                                 )}
                             </Box>
                         )}
@@ -303,63 +296,18 @@ export const AgentHero = memo(function AgentHero({
                     flexWrap: 'wrap',
                 }}
             >
-                <Button
-                    variant="contained"
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            play_arrow
-                        </Box>
-                    }
-                    onClick={onRunNow}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        fontSize: 13.5,
-                        px: 1.25,
-                        py: 0.5,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                <SspartButton icon='play' onClick={onRunNow}>
                     Run now
-                </Button>
+                </SspartButton>
                 {isAdmin && (
-                    <Button
-                        variant="outlined"
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                {isPaused ? 'play_arrow' : 'pause'}
-                            </Box>
-                        }
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        icon={isPaused ? 'play' : 'pause'}
                         onClick={onPauseToggle}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                            bgcolor: COLOR.bg.elevated,
-                            px: 1.25,
-                            py: 0.5,
-                            '&:hover': {
-                                borderColor: COLOR.border.control,
-                                bgcolor: COLOR.neutral.bg,
-                            },
-                        }}
                     >
                         {isPaused ? 'Resume' : 'Pause'}
-                    </Button>
+                    </SspartButton>
                 )}
                 <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} />
             </Box>

@@ -3,11 +3,11 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { useSspartMode } from '@sspart/ui/theme';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     labels: string[];
@@ -230,7 +230,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                                             },
                                         }}
                                     >
-                                        <CloseRoundedIcon sx={{ fontSize: 10 }} />
+                                        <SspartIcon name='x' size={10} />
                                     </Box>
                                 </Box>
                             );
@@ -315,7 +315,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         },
                     }}
                 >
-                    <AddRoundedIcon sx={{ fontSize: 13 }} />
+                    <SspartIcon name='plus' size={13} />
                     Add labels
                 </Box>
             ) : (
@@ -365,7 +365,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                             },
                         }}
                     >
-                        <AddRoundedIcon sx={{ fontSize: 12 }} />
+                        <SspartIcon name='plus' size={12} />
                     </Box>
                 </Box>
             )}

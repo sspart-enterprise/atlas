@@ -2,7 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
@@ -12,7 +11,6 @@ import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Alert from '@mui/material/Alert';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -47,6 +45,9 @@ import {
     subTemplates,
     templateAgentIds,
 } from './workflows/labels.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -60,14 +61,6 @@ const SECTION_LABEL_SX = {
     fontWeight: 600,
     color: COLOR.text.secondary,
     mb: 1
-} as const;
-
-const GREEN_BUTTON_SX = {
-    textTransform: 'none',
-    fontWeight: 600,
-    bgcolor: COLOR.brand.fill,
-    boxShadow: 'none',
-    '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
 } as const;
 
 /** What the page shows, the same for a starter template and a published workflow. */
@@ -162,17 +155,18 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                 {importer.error && <Alert severity="error">{importer.error.message}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={importer.isPending}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={importer.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void handleUse().catch(() => undefined)}
-                    disabled={!projectId || importer.isPending}
-                    sx={GREEN_BUTTON_SX}
-                >
+                    disabled={!projectId || importer.isPending}>
                     {importer.isPending ? 'Adding…' : 'Add workflow'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -253,9 +247,14 @@ export function MarketplaceWorkflowDetail() {
                 <Typography sx={{ color: COLOR.error.fg }}>
                     Marketplace workflow not found.
                 </Typography>
-                <Button onClick={back} sx={{ mt: 1 }}>
-                    Back to marketplace
-                </Button>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={back}>
+                        Back to marketplace
+                    </SspartButton>
+                </Box>
             </Box>
         );
     }
@@ -274,17 +273,15 @@ export function MarketplaceWorkflowDetail() {
             >
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 32,
+                        display: 'inline-flex',
                         p: 0.75,
                         borderRadius: 2,
-                        color: COLOR.brand.text,
                         background: COLOR.brand.bg,
-                    }}
-                >
-                    account_tree
+                        color: COLOR.brand.text
+                    }}>
+                    <SspartIcon name='flow-lr' size={32} />
                 </Box>
                 {/* Real basis so the actions wrap below on a phone. */}
                 <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
@@ -313,30 +310,18 @@ export function MarketplaceWorkflowDetail() {
                     </Box>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                    <Button
-                        startIcon={<DownloadRounded sx={{ fontSize: 18 }} />}
-                        href={view.exportHref}
-                        sx={{ textTransform: 'none' }}
-                    >
+                    <SspartButton tone='neutral' variant='ghost' icon='download' href={view.exportHref}>
                         Export
-                    </Button>
+                    </SspartButton>
                     {publishedId && (
-                        <Button
-                            variant="outlined"
-                            color="error"
-                            onClick={() => setUnpublishOpen(true)}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        <SspartButton tone='error' variant='outline' onClick={() => setUnpublishOpen(true)}>
                             Unpublish
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="contained"
-                        onClick={() => setUseOpen(true)}
-                        sx={GREEN_BUTTON_SX}
-                    >
+                    <SspartButton
+                        onClick={() => setUseOpen(true)}>
                         Use in a project
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
 
@@ -439,13 +424,19 @@ export function MarketplaceWorkflowDetail() {
                             <Typography sx={SECTION_LABEL_SX}>Sub-workflows</Typography>
                             {view.subs.map((s) =>
                                 s.to ? (
-                                    <Button
+                                    <Box
                                         key={s.ref}
-                                        onClick={() => navigate(s.to ?? '')}
-                                        sx={{ textTransform: 'none', display: 'flex', px: 0 }}
-                                    >
-                                        {s.name}
-                                    </Button>
+                                        sx={{
+                                            display: 'flex'
+                                        }}>
+                                        <SspartButton
+                                            tone='neutral'
+                                            variant='ghost'
+                                            onClick={() => navigate(s.to ?? '')}
+                                        >
+                                            {s.name}
+                                        </SspartButton>
+                                    </Box>
                                 ) : (
                                     <Typography
                                         key={s.ref}

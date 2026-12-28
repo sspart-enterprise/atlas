@@ -3,12 +3,12 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
-import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import type { IAgent } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -45,7 +45,12 @@ export function DeleteAgentModal({ open, agent, busy = false, onConfirm, onClose
                         justifyContent: 'center',
                     }}
                 >
-                    <WarningAmberRounded sx={{ color: COLOR.error.fg, fontSize: 18 }} />
+                    <SspartIcon
+                        name='warning'
+                        size={18}
+                        style={{
+                            color: COLOR.error.fg
+                        }} />
                 </Box>
                 Delete {agent.name}?
             </DialogTitle>
@@ -68,22 +73,12 @@ export function DeleteAgentModal({ open, agent, busy = false, onConfirm, onClose
                 </Alert>
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
-                <Button
-                    onClick={onClose}
-                    disabled={busy}
-                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                >
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    color="error"
-                    onClick={onConfirm}
-                    disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                >
+                </SspartButton>
+                <SspartButton tone='error' onClick={onConfirm} disabled={busy}>
                     {busy ? 'Deleting…' : 'Delete agent'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

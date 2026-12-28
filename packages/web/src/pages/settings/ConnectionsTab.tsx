@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -11,6 +10,7 @@ import { useConnections, useDisconnect } from '../../hooks/useConnections.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -98,9 +98,9 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                     </TextField>
                 )}
                 {c.connected ? (
-                    <Button
-                        variant="outlined"
-                        color="error"
+                    <SspartButton
+                        tone='error'
+                        variant='outline'
                         size="small"
                         disabled={disconnect.isPending}
                         onClick={() =>
@@ -120,12 +120,12 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                         }
                     >
                         Disconnect
-                    </Button>
+                    </SspartButton>
                 ) : (
                     c.configured && (
-                        <Button variant="contained" size="small" href={api.connections.startUrl(c.provider)}>
+                        <SspartButton size="small" href={api.connections.startUrl(c.provider)}>
                             Connect {copy.title}
-                        </Button>
+                        </SspartButton>
                     )
                 )}
             </Box>

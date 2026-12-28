@@ -1,8 +1,8 @@
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
-import ViewColumnRounded from '@mui/icons-material/ViewColumnRounded';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 export type ViewMode = 'table' | 'kanban';
 
@@ -41,11 +41,11 @@ export function ViewModeToggle({ value, onChange }: Props) {
             }}
         >
             <ToggleButton value="table">
-                <TableRowsRounded sx={{ fontSize: 16 }} />
+                <SspartIcon name='table' size={16} />
                 Table
             </ToggleButton>
             <ToggleButton value="kanban">
-                <ViewColumnRounded sx={{ fontSize: 16 }} />
+                <SspartIcon name='columns' size={16} />
                 Kanban
             </ToggleButton>
         </ToggleButtonGroup>

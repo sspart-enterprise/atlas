@@ -3,7 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
@@ -26,6 +25,9 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { WorkflowQueueCard } from './queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from './queue/UnassignedTasks.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const GRID_SX = {
     display: 'grid',
@@ -146,21 +148,14 @@ export function Queue() {
                 <EmptyState
                     variant="dashed"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 32 }}
-                        >
-                            account_tree
-                        </Box>
+                        <SspartIcon name='flow-lr' size={32} />
                     }
                     title="No workflows yet"
                     description="A workflow runs the ready Tasks you queue for it, a few at a time. Create one and your queue shows up here."
                     actions={
-                        <Button variant="outlined" component={RouterLink} to="/workflows">
+                        <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/workflows">
                             Go to workflows
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : (

@@ -4,7 +4,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import RadioGroup from '@mui/material/RadioGroup';
@@ -25,6 +24,7 @@ import { usePreferences } from '../../hooks/usePreferences.js';
 import { fromZonedInput, resolveZone, toZonedInput } from './snooze.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -380,19 +380,16 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                 </Box>
             </DialogContent>
             <DialogActions>
-                <Button
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={handleClose}
-                    disabled={mutation.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
+                    disabled={mutation.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={handleSubmit}
-                    disabled={mutation.isPending || label.trim() === ''}
-                    sx={{ textTransform: 'none' }}
-                >
+                    disabled={mutation.isPending || label.trim() === ''}>
                     {mutation.isPending
                         ? isEdit
                             ? 'Saving…'
@@ -400,7 +397,7 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         : isEdit
                           ? 'Save changes'
                           : 'Create reminder'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

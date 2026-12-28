@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import type { IFailureHint } from '@atlas/shared';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 /**
  * The fix for a failure (ADR 0049): what is wrong, what to do, the command to run and where to go.
@@ -59,11 +61,16 @@ export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
                     >
                         {hint.command}
                     </Box>
-                    <IconButton size="small" aria-label={copied ? 'Copied' : 'Copy command'} onClick={() => void copy(hint.command ?? '')} sx={{ p: 0.125 }}>
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16, color: COLOR.text.secondary }}>
-                            {copied ? 'check' : 'content_copy'}
-                        </Box>
-                    </IconButton>
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name={copied ? 'check' : 'copy'}
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label={copied ? 'Copied' : 'Copy command'}
+                        size="small"
+                        onClick={() => void copy(hint.command ?? '')} />
                 </Box>
             )}
         </Box>

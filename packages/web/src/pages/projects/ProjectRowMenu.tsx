@@ -1,6 +1,6 @@
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
+import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     projectId: string;
@@ -21,7 +21,7 @@ export function ProjectRowMenu({ projectId, onDelete }: Props) {
             items={[
                 {
                     label: 'Delete project…',
-                    icon: <DeleteOutlineRounded fontSize="small" />,
+                    icon: <SspartIcon name='trash' size={20} />,
                     onClick: onDelete,
                     danger: true,
                 },

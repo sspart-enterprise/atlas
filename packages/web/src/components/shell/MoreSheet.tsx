@@ -11,6 +11,9 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { ADMIN_NAV_ITEM } from '../Sidenav.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 interface Props {
     open: boolean;
     onClose: () => void;
@@ -155,18 +158,12 @@ export function MoreSheet({ open, onClose }: Props) {
                                 '&:active': { background: COLOR.neutral.bg },
                             }}
                         >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 24,
-                                    color: COLOR.text.secondary,
-                                    width: 24,
-                                }}
-                            >
-                                {item.icon}
-                            </Box>
+                            <SspartIcon
+                                name={iconFor(item.icon)}
+                                size={24}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                             <Typography
                                 sx={{
                                     flex: 1,
@@ -197,14 +194,12 @@ export function MoreSheet({ open, onClose }: Props) {
                                     {count}
                                 </Box>
                             )}
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 20, color: COLOR.text.secondary }}
-                            >
-                                chevron_right
-                            </Box>
+                            <SspartIcon
+                                name='chev'
+                                size={20}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </Box>
                     );
                 })}

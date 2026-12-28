@@ -1,10 +1,8 @@
 import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Checkbox from '@mui/material/Checkbox';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
@@ -20,6 +18,9 @@ import { SortableHeader } from './filterPrimitives.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -166,14 +167,12 @@ const TaskRow = memo(function TaskRow({
                 </Typography>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.brand.fg, flexShrink: 0 }}
-                    >
-                        flag
-                    </Box>
+                    <SspartIcon
+                        name='flag'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                     <Typography
                         sx={{
                             fontSize: 14,
@@ -479,15 +478,9 @@ export function TaskTable({
                                 No tasks match this view.
                             </Typography>
                             {onCreate && (
-                                <Button
-                                    variant="contained"
-                                    color="success"
-                                    startIcon={<AddRounded />}
-                                    onClick={onCreate}
-                                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                                >
+                                <SspartButton tone='success' icon='plus' onClick={onCreate}>
                                     New task
-                                </Button>
+                                </SspartButton>
                             )}
                         </Box>
                     ) : shouldVirtualize ? (
@@ -557,19 +550,6 @@ function PaginationFooter({
     onPageChange,
     onPageSizeChange,
 }: PaginationFooterProps) {
-    const navBtnSx = {
-        minWidth: 28,
-        height: 28,
-        px: 0.5,
-        fontSize: 14,
-        color: COLOR.text.secondary,
-        borderColor: COLOR.border.base,
-        '&:hover': {
-            borderColor: COLOR.border.control,
-            background: COLOR.neutral.bg,
-        },
-        '&.Mui-disabled': { color: COLOR.text.tertiary },
-    } as const;
     return (
         <Box
             sx={{
@@ -621,46 +601,22 @@ function PaginationFooter({
                 </Box>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.25 }}>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page <= 1}
-                    onClick={() => onPageChange(1)}
-                    aria-label="First page"
-                >
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
+                    onClick={() => onPageChange(1)} aria-label="First page">
                     «
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page <= 1}
-                    onClick={() => onPageChange(page - 1)}
-                    aria-label="Previous page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page <= 1}
+                    onClick={() => onPageChange(page - 1)} aria-label="Previous page">
                     ‹
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page >= pageCount}
-                    onClick={() => onPageChange(page + 1)}
-                    aria-label="Next page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
+                    onClick={() => onPageChange(page + 1)} aria-label="Next page">
                     ›
-                </Button>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={navBtnSx}
-                    disabled={page >= pageCount}
-                    onClick={() => onPageChange(pageCount)}
-                    aria-label="Last page"
-                >
+                </SspartButton>
+                <SspartButton variant="outline" tone="neutral" size="small" disabled={page >= pageCount}
+                    onClick={() => onPageChange(pageCount)} aria-label="Last page">
                     »
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

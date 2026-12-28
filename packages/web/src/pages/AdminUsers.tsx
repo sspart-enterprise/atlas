@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -26,6 +25,7 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -89,19 +89,17 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button
-                    variant="contained"
+                <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                <SspartButton
                     onClick={submit}
                     disabled={
                         !email.trim() ||
                         !name.trim() ||
                         (password.length > 0 && password.length < 12) ||
                         create.isPending
-                    }
-                >
+                    }>
                     Add user
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -133,14 +131,12 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button
-                    variant="contained"
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
+                <SspartButton
                     disabled={password.length < 12 || update.isPending}
-                    onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}
-                >
+                    onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}>
                     Set password
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -206,9 +202,13 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {u.has_password && (
-                    <Button size="small" onClick={() => setSettingPassword(true)}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        size="small"
+                        onClick={() => setSettingPassword(true)}>
                         Set password
-                    </Button>
+                    </SspartButton>
                 )}
                 {settingPassword && (
                     <SetPasswordDialog u={u} onClose={() => setSettingPassword(false)} />
@@ -226,16 +226,16 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                     }}
                 />
                 {u.id !== me.id && (
-                    <Button
+                    <SspartButton
+                        tone={active ? 'error' : 'brand'}
+                        variant='ghost'
                         size="small"
-                        color={active ? 'error' : 'primary'}
                         disabled={update.isPending}
                         onClick={() =>
                             update.mutate({ id: u.id, status: active ? 'deactivated' : 'active' })
-                        }
-                    >
+                        }>
                         {active ? 'Deactivate' : 'Reactivate'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {update.error && (
                     <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>
@@ -269,9 +269,9 @@ export function AdminUsers() {
                 title="Users"
                 subtitle="Everyone who can sign in to this Atlas install. Deactivating someone keeps their history and Tasks."
                 actions={
-                    <Button variant="contained" onClick={() => setAdding(true)}>
+                    <SspartButton onClick={() => setAdding(true)}>
                         Add user
-                    </Button>
+                    </SspartButton>
                 }
             />
             <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>

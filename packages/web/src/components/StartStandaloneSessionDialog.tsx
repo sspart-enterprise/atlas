@@ -1,17 +1,11 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import CircularProgress from '@mui/material/CircularProgress';
-import AddRounded from '@mui/icons-material/AddRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
 import type { AgentCli, ICliSession } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -26,6 +20,10 @@ import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Standalone terminal — a PTY on a folder you pick, under a credential you
 // pick. Deliberately NOT a mode on `StartSessionDialog`: there is no project,
@@ -149,7 +147,13 @@ export function StartStandaloneSessionDialog({
                 }}
             >
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, minWidth: 0 }}>
-                    <FolderOpenRounded sx={{ color: accent, fontSize: 22, mt: 0.125 }} />
+                    <SspartIcon
+                        name='folder-open'
+                        size={22}
+                        style={{
+                            color: accent,
+                            marginTop: 1
+                        }} />
                     <Box sx={{ minWidth: 0 }}>
                         <Typography
                             id="start-standalone-title"
@@ -168,15 +172,17 @@ export function StartStandaloneSessionDialog({
                         </Typography>
                     </Box>
                 </Box>
-                <IconButton
-                    aria-label="Close"
-                    onClick={handleClose}
-                    size="small"
-                    disabled={isPending}
-                    sx={{ color: COLOR.text.secondary, flexShrink: 0 }}
-                >
-                    <CloseRounded fontSize="small" />
-                </IconButton>
+                <Box
+                    sx={{
+                        flexShrink: 0
+                    }}>
+                    <SspartIconButton
+                        icon='x'
+                        label="Close"
+                        onClick={handleClose}
+                        size="small"
+                        disabled={isPending} />
+                </Box>
             </Box>
 
             <Box sx={{ px: 2, pt: 1.5, pb: 1.5, maxHeight: '62vh', overflow: 'auto' }}>
@@ -325,28 +331,16 @@ export function StartStandaloneSessionDialog({
                     borderTop: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Button
-                    onClick={handleClose}
-                    disabled={isPending}
-                    sx={{ color: COLOR.text.secondary, textTransform: 'none' }}
-                >
+                <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={handleStart}
                     disabled={!folderPath.trim() || (runnerMode && !runnerId) || isPending}
-                    startIcon={
-                        isPending ? <CircularProgress size={16} color="inherit" /> : <AddRounded />
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        background: COLOR.brand.fill,
-                        '&:hover': { background: COLOR.brand.fillHover },
-                    }}
-                >
+                    loading={isPending}
+                    icon={'plus'}>
                     {isPending ? 'Opening…' : 'Open terminal'}
-                </Button>
+                </SspartButton>
             </Box>
         </Dialog>
     );

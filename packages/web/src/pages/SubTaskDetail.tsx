@@ -3,9 +3,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import BlockRounded from '@mui/icons-material/BlockRounded';
 import { COLOR } from '../theme/colors.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
 import {
@@ -36,6 +33,9 @@ import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { api } from '../api/api.js';
 import type { ISubTask } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -110,9 +110,14 @@ export function SubTaskDetail() {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
                 <Typography sx={{ color: COLOR.text.secondary }}>Sub-task not found</Typography>
-                <Button sx={{ mt: 2 }} onClick={() => navigate('/tasks')}>
-                    Back to Tasks
-                </Button>
+                <Box
+                    sx={{
+                        mt: 2
+                    }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/tasks')}>
+                        Back to Tasks
+                    </SspartButton>
+                </Box>
             </Box>
         );
     }
@@ -170,12 +175,12 @@ export function SubTaskDetail() {
     const addOptions: AddRelatedMenuOption[] = [
         {
             label: 'Link an item',
-            icon: <LinkRounded sx={{ fontSize: 16 }} />,
+            icon: <SspartIcon name='link' size={16} />,
             onClick: () => setPickerMode('relates_to'),
         },
         {
             label: 'Add dependency',
-            icon: <BlockRounded sx={{ fontSize: 16 }} />,
+            icon: <SspartIcon name='block' size={16} />,
             onClick: () => setPickerMode('depends_on'),
         },
     ];

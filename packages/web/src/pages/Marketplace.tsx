@@ -8,7 +8,6 @@ import TextField from '@mui/material/TextField';
 import Chip from '@mui/material/Chip';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import SearchRounded from '@mui/icons-material/SearchRounded';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { COLOR } from '../theme/colors.js';
@@ -22,6 +21,7 @@ import { useTabParam } from '../hooks/useTabParam.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflows.js';
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
 
 const TABS = ['agents', 'workflows'] as const;
 
@@ -195,13 +195,13 @@ export function Marketplace() {
 
                                 input: {
                                     startAdornment: (
-                                        <SearchRounded
-                                            sx={{
-                                                fontSize: 18,
-                                                mr: 0.5,
-                                                color: COLOR.text.secondary,
-                                            }}
-                                        />
+                                        <SspartIcon
+                                            name='search'
+                                            size={18}
+                                            style={{
+                                                marginRight: 4,
+                                                color: COLOR.text.secondary
+                                            }} />
                                     ),
                                 },
                             }}

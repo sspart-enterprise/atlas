@@ -4,16 +4,17 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
 
-// Curated set covering the four agent categories. Avoids drowning the
-// Owner in the full Material Symbols catalog; new glyphs can be appended
-// here as new agent archetypes appear.
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
+
+// The stored names; `theme/icons.ts` says how each is drawn.
 const GLYPHS: ReadonlyArray<{ icon: string; label: string }> = [
     { icon: 'developer_board', label: 'PO / planning' },
     { icon: 'task_alt', label: 'Spec / checklist' },
@@ -133,21 +134,14 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                                     },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{
-                                        fontSize: 26,
+                                <SspartIcon
+                                    name={iconFor(g.icon)}
+                                    size={26}
+                                    style={{
                                         color: isSelected
                                             ? agent.accent_color
-                                            : COLOR.text.secondary,
-                                        fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0",
-                                        flexShrink: 0,
-                                    }}
-                                >
-                                    {g.icon}
-                                </Box>
+                                            : COLOR.text.secondary
+                                    }} />
                                 <Typography
                                     sx={{
                                         fontSize: 10.5,
@@ -169,22 +163,12 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
                 </Box>
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={handleSave}
-                    disabled={updateAgent.isPending}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        '&:hover': { bgcolor: COLOR.brand.fillHover },
-                    }}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleSave} disabled={updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

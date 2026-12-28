@@ -2,25 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import InputBase from '@mui/material/InputBase';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
-import Tooltip from '@mui/material/Tooltip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
-import FileDownloadRounded from '@mui/icons-material/FileDownloadRounded';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { IProject } from '@atlas/shared';
 import {
     useProjectEnv,
@@ -31,6 +17,10 @@ import {
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -501,7 +491,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             color: COLOR.text.secondary,
                         }}
                     >
-                        <KeyRounded sx={{ fontSize: 20 }} />
+                        <SspartIcon name='key' size={20} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -541,9 +531,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             Runs already set up keep the previous values.
                         </Typography>
                     </Box>
-                    <IconButton onClick={onClose} size="small" aria-label="Close">
-                        <CloseRounded />
-                    </IconButton>
+                    <SspartIconButton icon='x' label="Close" onClick={onClose} size="small" />
                 </Box>
 
                 <Box sx={{ px: 2, pb: 1.5 }}>
@@ -565,7 +553,12 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     ) : (
                         <Alert
                             icon={
-                                <LockOutlined sx={{ fontSize: 16, color: COLOR.success.fg }} />
+                                <SspartIcon
+                                    name='lock'
+                                    size={16}
+                                    style={{
+                                        color: COLOR.success.fg
+                                    }} />
                             }
                             sx={{
                                 py: 0.25,
@@ -611,7 +604,13 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             bgcolor: COLOR.bg.elevated,
                         }}
                     >
-                        <SearchRounded sx={{ fontSize: 16, color: COLOR.text.secondary, mr: 0.5 }} />
+                        <SspartIcon
+                            name='search'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary,
+                                marginRight: 4
+                            }} />
                         <InputBase
                             inputProps={{ 'aria-label': 'Search variables by key' }}
                             value={search}
@@ -628,59 +627,38 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             }}
                         />
                     </Box>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
-                        startIcon={<FileUploadRounded sx={{ fontSize: 16 }} />}
+                        icon='upload'
                         onClick={onPickImport}
                         disabled={!data}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                            fontSize: 12,
-                        }}
                     >
                         Import
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
-                        startIcon={<FileDownloadRounded sx={{ fontSize: 16 }} />}
+                        icon='download'
                         onClick={onExport}
                         disabled={rows.length === 0}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                            fontSize: 12,
-                        }}
                     >
                         Export
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
-                        startIcon={
-                            revealAll ? (
-                                <VisibilityOffOutlined sx={{ fontSize: 16 }} />
-                            ) : (
-                                <VisibilityOutlined sx={{ fontSize: 16 }} />
-                            )
-                        }
+                        icon={revealAll ? 'eyeoff' : 'eye'}
                         disabled={reveal.isPending}
                         onClick={() => {
                             void toggleRevealAll();
                         }}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                            fontSize: 12,
-                        }}
                     >
                         {revealAll ? 'Hide all' : 'Reveal all'}
-                    </Button>
+                    </SspartButton>
                     {/* Hidden file picker driven by the Import button.
                         `accept` is permissive — any text-ish JSON file
                         works; parseJsonSecrets validates the content. */}
@@ -860,90 +838,66 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                 },
                                                 endAdornment: (
                                                     <InputAdornment position="end">
-                                                        <Tooltip
-                                                            title={
+                                                        <SspartIconButton
+                                                            icon={r.revealed ||
+                                                            r.revealedValue !== null ? 'eyeoff' : 'eye'}
+                                                            label={
                                                                 r.revealed ||
                                                                 r.revealedValue !== null
                                                                     ? 'Hide'
                                                                     : 'Reveal'
                                                             }
-                                                        >
-                                                            <IconButton
-                                                                size="small"
-                                                                disabled={reveal.isPending}
-                                                                onClick={() => {
-                                                                    if (isStoredAndUntyped(r)) {
-                                                                        if (
-                                                                            r.revealedValue !== null
-                                                                        ) {
-                                                                            clearReveal(r.rid);
-                                                                        } else {
-                                                                            void revealRow(
-                                                                                r.rid,
-                                                                                r.originalKey!
-                                                                            );
-                                                                        }
-                                                                        return;
+                                                            size="small"
+                                                            disabled={reveal.isPending}
+                                                            onClick={() => {
+                                                                if (isStoredAndUntyped(r)) {
+                                                                    if (
+                                                                        r.revealedValue !== null
+                                                                    ) {
+                                                                        clearReveal(r.rid);
+                                                                    } else {
+                                                                        void revealRow(
+                                                                            r.rid,
+                                                                            r.originalKey!
+                                                                        );
                                                                     }
-                                                                    updateRow(r.rid, {
-                                                                        revealed: !r.revealed,
-                                                                    });
-                                                                }}
-                                                                sx={{
-                                                                    color: COLOR.text.secondary,
-                                                                }}
-                                                            >
-                                                                {r.revealed ||
-                                                                r.revealedValue !== null ? (
-                                                                    <VisibilityOffOutlined
-                                                                        sx={{ fontSize: 15 }}
-                                                                    />
-                                                                ) : (
-                                                                    <VisibilityOutlined
-                                                                        sx={{ fontSize: 15 }}
-                                                                    />
-                                                                )}
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Copy">
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => {
-                                                                    // Copying used to put the empty
-                                                                    // string on the clipboard for
-                                                                    // every stored row.
-                                                                    const shown =
-                                                                        r.revealedValue ?? r.value;
-                                                                    if (shown !== '') {
+                                                                    return;
+                                                                }
+                                                                updateRow(r.rid, {
+                                                                    revealed: !r.revealed,
+                                                                });
+                                                            }} />
+                                                        <SspartIconButton
+                                                            icon='copy'
+                                                            label="Copy"
+                                                            size="small"
+                                                            onClick={() => {
+                                                                // Copying used to put the empty
+                                                                // string on the clipboard for
+                                                                // every stored row.
+                                                                const shown =
+                                                                    r.revealedValue ?? r.value;
+                                                                if (shown !== '') {
+                                                                    void copy(
+                                                                        shown,
+                                                                        r.key || 'value'
+                                                                    );
+                                                                    return;
+                                                                }
+                                                                if (!isStoredAndUntyped(r))
+                                                                    return;
+                                                                void revealRow(
+                                                                    r.rid,
+                                                                    r.originalKey!
+                                                                ).then((v) => {
+                                                                    if (v !== null) {
                                                                         void copy(
-                                                                            shown,
+                                                                            v,
                                                                             r.key || 'value'
                                                                         );
-                                                                        return;
                                                                     }
-                                                                    if (!isStoredAndUntyped(r))
-                                                                        return;
-                                                                    void revealRow(
-                                                                        r.rid,
-                                                                        r.originalKey!
-                                                                    ).then((v) => {
-                                                                        if (v !== null) {
-                                                                            void copy(
-                                                                                v,
-                                                                                r.key || 'value'
-                                                                            );
-                                                                        }
-                                                                    });
-                                                                }}
-                                                                sx={{
-                                                                    color: COLOR.text.secondary,
-                                                                }}
-                                                            >
-                                                                <ContentCopyRounded
-                                                                    sx={{ fontSize: 14 }}
-                                                                />
-                                                            </IconButton>
-                                                        </Tooltip>
+                                                                });
+                                                            }} />
                                                     </InputAdornment>
                                                 ),
                                             },
@@ -966,15 +920,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                     >
                                         {repo ? 'repo' : 'project'}
                                     </Box>
-                                    <Tooltip title="Remove">
-                                        <IconButton
-                                            size="small"
-                                            onClick={() => removeRow(r.rid)}
-                                            sx={{ color: COLOR.text.secondary }}
-                                        >
-                                            <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-                                        </IconButton>
-                                    </Tooltip>
+                                    <SspartIconButton icon='trash' label="Remove" size="small" onClick={() => removeRow(r.rid)} />
                                 </Box>
                             ))
                         )}
@@ -991,22 +937,16 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         py: 1.5,
                     }}
                 >
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
+                        icon='plus'
                         onClick={addRow}
                         disabled={!data}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                            borderStyle: 'dashed',
-                            fontSize: 12,
-                        }}
                     >
                         Add variable
-                    </Button>
+                    </SspartButton>
                     <Typography
                         sx={{
                             fontFamily: MONO,
@@ -1054,17 +994,11 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             : 'no unsaved changes'}
                     </Box>
                     <Box sx={{ display: 'flex', gap: 0.5 }}>
-                        <Button
-                            onClick={onClose}
-                            sx={{
-                                textTransform: 'none',
-                                color: COLOR.text.secondary,
-                            }}
-                        >
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                             Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
+                        </SspartButton>
+                        <SspartButton
+                            tone='success'
                             onClick={() => void onSave()}
                             disabled={
                                 save.isPending ||
@@ -1075,20 +1009,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                 !data ||
                                 dirtyCount === 0
                             }
-                            startIcon={
-                                save.isPending ? (
-                                    <CircularProgress size={14} color="inherit" />
-                                ) : null
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: COLOR.success.fill,
-                                '&:hover': { bgcolor: COLOR.brand.fillHover },
-                            }}
-                        >
+                            loading={save.isPending}>
                             {save.isPending ? 'Saving…' : 'Save secrets'}
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Box>
             </Box>

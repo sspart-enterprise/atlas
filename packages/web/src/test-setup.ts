@@ -4,11 +4,16 @@ import { cleanup, configure } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import React from 'react';
 import { _resetSseHubForTest } from './hooks/sse-hub.js';
+import { addIcons } from '@sspart/ui/icon';
+import { MORE_ICONS } from '@sspart/ui/icons-more';
 import { markdownReady } from './components/MarkdownPreview.js';
 
 // The markdown renderer loads on its own chunk; have it in place before any
 // test renders so markdown asserts stay synchronous.
 await markdownReady;
+
+// As main.tsx does at start-up.
+addIcons(MORE_ICONS);
 
 // v8 coverage instrumentation triples async-wait time. Default waitFor
 // timeout of 1s is enough under `pnpm test` but flakes under

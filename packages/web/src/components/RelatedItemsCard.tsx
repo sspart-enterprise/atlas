@@ -1,13 +1,8 @@
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Tooltip from '@mui/material/Tooltip';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useNavigate } from 'react-router-dom';
 import type {
     ExternalCiState,
@@ -34,6 +29,10 @@ import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
 import type { AgentSummary } from '../api/types.js';
 import { safeHref } from '../utils/safeHref.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Opens only from Add PR link: kept out of the detail pages' first-visit bundle.
 const AddPrLinkDialog = lazyNamed(() => import('./AddPrLinkDialog.js'), 'AddPrLinkDialog');
@@ -243,73 +242,48 @@ export function RelatedItemsCard({
                 }
             };
             return (
-                <IconButton
+                <SspartIconButton
+                    icon='unlink'
+                    label={`Unlink ${row.shortId}`}
+                    tone='error'
                     size="small"
-                    aria-label={`Unlink ${row.shortId}`}
-                    onClick={() => void handleUnlink()}
-                    sx={{
-                        color: COLOR.text.secondary,
-                        '&:hover': { color: COLOR.error.fg },
-                    }}
-                >
-                    <LinkOffRounded sx={{ fontSize: 16 }} />
-                </IconButton>
+                    onClick={() => void handleUnlink()} />
             );
         };
     }
 
     const addDependencyButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            tone='warning'
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('depends_on')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: COLOR.warning.fg,
-                '&:hover': { background: COLOR.neutral.bg },
-            }}
+            icon='plus'
         >
             Add dependency
-        </Button>
+        </SspartButton>
     );
 
     const addRelatedButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('relates_to')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: COLOR.brand.fg,
-                '&:hover': { background: COLOR.neutral.bg },
-            }}
-        >
+            icon='plus'>
             Link an item
-        </Button>
+        </SspartButton>
     );
 
     const addTestLinkButton = onOpenPicker && (
-        <Button
-            variant="text"
+        <SspartButton
+            tone='neutral'
+            variant='ghost'
             size="small"
             onClick={() => onOpenPicker('tested_by')}
-            startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-            sx={{
-                height: 26,
-                textTransform: 'none',
-                fontSize: 12,
-                color: COLOR.text.primary,
-                '&:hover': { background: COLOR.neutral.bg },
-            }}
+            icon='plus'
         >
             Add test link
-        </Button>
+        </SspartButton>
     );
 
     // Tested-by section rendering rules:
@@ -406,21 +380,13 @@ export function RelatedItemsCard({
                     Pull Requests
                 </Typography>
                 {onOpenPicker && (
-                    <Button
-                        variant="text"
+                    <SspartButton
+                        variant='ghost'
                         size="small"
                         onClick={() => setAddPrOpen(true)}
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                        sx={{
-                            height: 26,
-                            textTransform: 'none',
-                            fontSize: 12,
-                            color: COLOR.brand.fg,
-                            '&:hover': { background: COLOR.neutral.bg },
-                        }}
-                    >
+                        icon='plus'>
                         Add PR link
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
             {extLinks.length === 0 ? (
@@ -489,7 +455,7 @@ export function RelatedItemsCard({
                                 >
                                     {l.title ?? l.url}
                                 </Box>
-                                <OpenInNewRounded sx={{ fontSize: 14, flexShrink: 0 }} />
+                                <SspartIcon name='external' size={14} />
                             </Box>
                             {l.pr_state && (
                                 <Chip
@@ -520,17 +486,12 @@ export function RelatedItemsCard({
                                 </Tooltip>
                             )}
                             {onOpenPicker && (
-                                <IconButton
+                                <SspartIconButton
+                                    icon='unlink'
+                                    label="Remove PR link"
+                                    tone='error'
                                     size="small"
-                                    aria-label="Remove PR link"
-                                    onClick={() => setUnlinkingPr(l)}
-                                    sx={{
-                                        color: COLOR.text.secondary,
-                                        '&:hover': { color: COLOR.error.fg },
-                                    }}
-                                >
-                                    <LinkOffRounded sx={{ fontSize: 16 }} />
-                                </IconButton>
+                                    onClick={() => setUnlinkingPr(l)} />
                             )}
                         </Box>
                     ))}
@@ -599,7 +560,7 @@ export function RelatedItemsCard({
                             >
                                 {l.title ?? l.url}
                             </Box>
-                            <OpenInNewRounded sx={{ fontSize: 14, flexShrink: 0 }} />
+                            <SspartIcon name='external' size={14} />
                         </Box>
                     ))}
                 </Box>

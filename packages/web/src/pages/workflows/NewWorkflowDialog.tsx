@@ -8,7 +8,6 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
@@ -28,6 +27,7 @@ import {
     deliveryLabel,
     templateAgentIds,
 } from './labels.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const BLANK = 'blank';
 
@@ -238,21 +238,14 @@ export function NewWorkflowDialog({
                 {error && <Alert severity="error">{error.message}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={pending}>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void handleCreate().catch(() => undefined)}
-                    disabled={!projectId || pending}
-                    sx={{
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    disabled={!projectId || pending}>
                     {pending ? 'Creating…' : 'Create workflow'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

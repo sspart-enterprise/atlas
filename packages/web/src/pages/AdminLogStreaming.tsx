@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -43,6 +42,10 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -56,14 +59,7 @@ const HEALTH: Record<LogSinkHealth, { label: string; color: 'success' | 'error' 
 };
 
 const Icon = ({ name }: { name: string }) => (
-    <Box
-        component="span"
-        className="material-symbols-rounded"
-        aria-hidden="true"
-        sx={{ fontSize: 18 }}
-    >
-        {name}
-    </Box>
+    <SspartIcon name={iconFor(name)} size={18} />
 );
 
 // The API stops counting at 10,000 and returns 10,001 for "more" (SHOWN_COUNT_CAP in log-sinks.ts).
@@ -267,10 +263,10 @@ function SinkDialog({
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="contained" onClick={save} disabled={!valid || mutation.isPending}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
+                <SspartButton onClick={save} disabled={!valid || mutation.isPending}>
                     {enabling ? 'Turn on' : 'Save'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -363,14 +359,14 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                         >
                             {data.length.toLocaleString('en-US')} of {shownCount(sink.dead)} shown
                         </Typography>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
                             onClick={() => void fetchNextPage()}
-                            disabled={isFetchingNextPage}
-                        >
+                            disabled={isFetchingNextPage}>
                             Load more
-                        </Button>
+                        </SspartButton>
                     </Stack>
                 )}
                 {act.error && (
@@ -380,21 +376,19 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Close</Button>
-                <Button
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Close</SspartButton>
+                <SspartButton
+                    tone='error'
+                    variant='ghost'
                     onClick={() => run('discard')}
-                    color="error"
-                    disabled={data.length === 0 || act.isPending}
-                >
+                    disabled={data.length === 0 || act.isPending}>
                     Discard all
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => run('retry')}
-                    disabled={data.length === 0 || act.isPending}
-                >
+                    disabled={data.length === 0 || act.isPending}>
                     Retry all
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -444,17 +438,19 @@ export function AdminLogStreaming() {
                         syslog over TLS.
                     </Typography>
                 </Box>
-                <Button
-                    variant="contained"
-                    onClick={() => {
-                        setTurningOn(false);
-                        setEditing('new');
-                    }}
-                    disabled={sinks.length >= MAX_SINKS}
-                    sx={{ flexShrink: 0 }}
-                >
-                    Add sink
-                </Button>
+                <Box
+                    sx={{
+                        flexShrink: 0
+                    }}>
+                    <SspartButton
+                        onClick={() => {
+                            setTurningOn(false);
+                            setEditing('new');
+                        }}
+                        disabled={sinks.length >= MAX_SINKS}>
+                        Add sink
+                    </SspartButton>
+                </Box>
             </Box>
             {sinks.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
@@ -536,25 +532,29 @@ export function AdminLogStreaming() {
                                             )}
                                         </TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <Button
+                                            <SspartButton
+                                                tone='neutral'
+                                                variant='ghost'
                                                 size="small"
-                                                startIcon={<Icon name="send" />}
+                                                icon={<Icon name="send" />}
                                                 onClick={() => sendTest(s)}
-                                                disabled={test.isPending}
-                                            >
+                                                disabled={test.isPending}>
                                                 Send test event
-                                            </Button>
-                                            <Button
+                                            </SspartButton>
+                                            <SspartButton
+                                                tone='neutral'
+                                                variant='ghost'
                                                 size="small"
                                                 onClick={() => {
                                                     setTurningOn(false);
                                                     setEditing(s);
                                                 }}
-                                                aria-label={`Edit ${s.name}`}
-                                            >
+                                                aria-label={`Edit ${s.name}`}>
                                                 Edit
-                                            </Button>
-                                            <Button
+                                            </SspartButton>
+                                            <SspartButton
+                                                tone='neutral'
+                                                variant='ghost'
                                                 size="small"
                                                 disabled={update.isPending}
                                                 aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
@@ -567,18 +567,17 @@ export function AdminLogStreaming() {
                                                         });
                                                     setTurningOn(true);
                                                     setEditing(s);
-                                                }}
-                                            >
+                                                }}>
                                                 {s.enabled ? 'Turn off' : 'Turn on'}
-                                            </Button>
-                                            <Button
+                                            </SspartButton>
+                                            <SspartButton
+                                                tone='error'
+                                                variant='ghost'
                                                 size="small"
-                                                color="error"
                                                 onClick={() => setDeleting(s)}
-                                                aria-label={`Delete ${s.name}`}
-                                            >
+                                                aria-label={`Delete ${s.name}`}>
                                                 Delete
-                                            </Button>
+                                            </SspartButton>
                                         </TableCell>
                                     </TableRow>
                                 );

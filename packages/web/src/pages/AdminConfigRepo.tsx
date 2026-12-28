@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -23,6 +22,7 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -110,17 +110,14 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                 spacing={1}
                 sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
             >
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!dirty || !valid || save.isPending}
-                >
+                <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
-                </Button>
+                </SspartButton>
                 {configured && (
                     <>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty || backup.isPending}
                             onClick={() =>
                                 backup.mutate(undefined, {
@@ -129,17 +126,16 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                                     onError: (err) =>
                                         toast.show({ message: `Backup failed: ${err.message}` }),
                                 })
-                            }
-                        >
+                            }>
                             {backup.isPending ? 'Backing up…' : 'Back up now'}
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty}
-                            onClick={() => setConfirming(true)}
-                        >
+                            onClick={() => setConfirming(true)}>
                             Restore from repo
-                        </Button>
+                        </SspartButton>
                         {dirty && (
                             <Typography
                                 variant='caption'

@@ -4,7 +4,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContentText from '@mui/material/DialogContentText';
-import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
@@ -14,6 +13,7 @@ import type { IProject } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // Theme 09b — confirms the AI-Readiness Agent trigger. The Owner
 // is already on the Project Detail page so we don't re-state the
@@ -108,16 +108,12 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                 </DialogContentText>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} disabled={pending}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                     Cancel
-                </Button>
-                <Button
-                    onClick={handleGenerate}
-                    variant="contained"
-                    disabled={pending || !selected}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleGenerate} disabled={pending || !selected}>
                     {pending ? 'Starting…' : 'Generate'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

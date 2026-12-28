@@ -1,12 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import Tooltip from '@mui/material/Tooltip';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { COLOR } from '../theme/colors.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 export interface AddRelatedMenuOption {
     label: string;
@@ -42,28 +40,12 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
 
     return (
         <>
-            <Tooltip title={label}>
-                <IconButton
-                    aria-label={label}
-                    onClick={(e) => setAnchor(e.currentTarget)}
-                    size="small"
-                    sx={{
-                        width: 28,
-                        height: 28,
-                        color: COLOR.text.secondary,
-                        border: `1px solid ${COLOR.border.base}`,
-                        borderRadius: '8px',
-                        background: COLOR.bg.elevated,
-                        '&:hover': {
-                            color: COLOR.brand.fg,
-                            borderColor: COLOR.brand.mark,
-                            background: COLOR.neutral.bg,
-                        },
-                    }}
-                >
-                    <AddRounded sx={{ fontSize: 18 }} />
-                </IconButton>
-            </Tooltip>
+            <SspartIconButton
+                icon='plus'
+                label={label}
+                variant='outline'
+                onClick={(e) => setAnchor(e.currentTarget)}
+                size="small" />
             <Menu
                 anchorEl={anchor}
                 open={open}

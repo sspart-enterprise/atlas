@@ -6,8 +6,6 @@ import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
-import IconButton from '@mui/material/IconButton';
-import Button from '@mui/material/Button';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -21,6 +19,8 @@ import { useCliModels } from '../../hooks/useCliModels.js';
 import { FormSection, FormRow } from '../../components/FormSection.js';
 import { api } from '../../api/api.js';
 import { QualityChecklistCard } from './QualityChecklistCard.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IAgent;
@@ -103,24 +103,22 @@ export function OverviewTabContent({ agent, view }: Props) {
                         <Box
                             sx={{ display: 'flex', gap: 0.75, justifyContent: 'flex-end', mt: 0.75 }}
                         >
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 size="small"
                                 onClick={() => {
                                     setDescription(view.description);
                                     setEditingDescription(false);
-                                }}
-                            >
+                                }}>
                                 Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
+                            </SspartButton>
+                            <SspartButton
                                 size="small"
                                 onClick={() => handleSaveDescription(description)}
-                                disabled={updateAgent.isPending || description === view.description}
-                            >
+                                disabled={updateAgent.isPending || description === view.description}>
                                 {updateAgent.isPending ? 'Saving…' : 'Save'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 ) : (
@@ -136,21 +134,11 @@ export function OverviewTabContent({ agent, view }: Props) {
                             {description}
                         </Typography>
                         {isAdmin && (
-                            <IconButton
+                            <SspartIconButton
+                                icon='edit'
+                                label="Edit description"
                                 size="small"
-                                aria-label="Edit description"
-                                onClick={() => setEditingDescription(true)}
-                                sx={{ color: COLOR.text.secondary }}
-                            >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    edit
-                                </Box>
-                            </IconButton>
+                                onClick={() => setEditingDescription(true)} />
                         )}
                     </Box>
                 )}
@@ -243,27 +231,17 @@ export function OverviewTabContent({ agent, view }: Props) {
                                     flexDirection: { xs: 'column', sm: 'row' },
                                 }}
                             >
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
                                     onClick={handleDiscard}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Discard
-                                </Button>
-                                <Button
-                                    variant="contained"
-                                    size="small"
-                                    onClick={handleSaveConfig}
-                                    disabled={updateAgent.isPending}
-                                    sx={{
-                                        textTransform: 'none',
-                                        bgcolor: COLOR.brand.fill,
-                                        '&:hover': { bgcolor: COLOR.brand.fillHover },
-                                    }}
-                                >
+                                </SspartButton>
+                                <SspartButton size="small" onClick={handleSaveConfig} disabled={updateAgent.isPending}>
                                     Save changes
-                                </Button>
+                                </SspartButton>
                             </Box>
                         ) : null}
                     </Box>
@@ -349,14 +327,12 @@ function RoleSection({ agent }: { agent: IAgent }) {
             </FormRow>
 
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
-                <Button
-                    variant="contained"
+                <SspartButton
                     size="small"
                     onClick={handleSave}
-                    disabled={!dirty || updateAgent.isPending}
-                >
+                    disabled={!dirty || updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save role'}
-                </Button>
+                </SspartButton>
             </Box>
         </FormSection>
     );

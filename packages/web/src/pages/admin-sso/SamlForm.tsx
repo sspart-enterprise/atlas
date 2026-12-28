@@ -1,11 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import Alert from '@mui/material/Alert';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
-import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
@@ -14,6 +11,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IOrgSettings } from '@atlas/shared';
 import { useUpdateSso } from '../../hooks/useSettings.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
 
 export function CopyField({ label, value }: { label: string; value: string }) {
     return (
@@ -25,13 +24,10 @@ export function CopyField({ label, value }: { label: string; value: string }) {
                     readOnly: true,
                     endAdornment: (
                         <InputAdornment position="end">
-                            <IconButton
-                                aria-label={`Copy ${label}`}
-                                edge="end"
-                                onClick={() => void navigator.clipboard?.writeText(value)}
-                            >
-                                <ContentCopyRounded fontSize="small" />
-                            </IconButton>
+                            <SspartIconButton
+                                icon='copy'
+                                label={`Copy ${label}`}
+                                onClick={() => void navigator.clipboard?.writeText(value)} />
                         </InputAdornment>
                     ),
                 },
@@ -110,9 +106,14 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                             : 'Paste the federation metadata XML from Okta or Entra ID.'
                     }
                 />
-                <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} onClick={() => fileInput.current?.click()}>
-                    Upload XML file
-                </Button>
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton tone='neutral' variant='outline' onClick={() => fileInput.current?.click()}>
+                        Upload XML file
+                    </SspartButton>
+                </Box>
                 <input
                     ref={fileInput}
                     hidden
@@ -177,9 +178,14 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
             </FormControl>
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}
-            <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }} disabled={!ready || save.isPending}>
-                Save
-            </Button>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!ready || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
         </Stack>
     );
 }

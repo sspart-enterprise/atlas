@@ -14,6 +14,9 @@ import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { TabSkeleton, WINDOW_LABEL } from './analytics/_chrome.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 // /analytics — four URL-synced tabs (`?tab=`) over one window (`?window=`).
 // Every tab is its own chunk, and each fetches only what it shows, so the
 // route stays light and a tab you never open costs nothing.
@@ -150,14 +153,7 @@ export function Analytics() {
                             label={t.label}
                             iconPosition="start"
                             icon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    {t.icon}
-                                </Box>
+                                <SspartIcon name={iconFor(t.icon)} size={16} />
                             }
                         />
                     ))}

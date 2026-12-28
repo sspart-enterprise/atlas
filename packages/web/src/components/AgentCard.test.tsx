@@ -213,11 +213,8 @@ describe('AgentCard', () => {
         renderWithProviders(
             <AgentCard agent={makeAgent({ name: 'Menuable' })} menuActions={{ onPause }} />
         );
-        // AgentCardMenu renders a "more_vert" icon button trigger
         expect(document.body.textContent).toContain('Menuable');
-        const triggers = document.querySelectorAll('[class*="material-symbols"]');
-        const moreVert = Array.from(triggers).find((el) => el.textContent === 'more_vert');
-        expect(moreVert).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Actions for Menuable' })).toBeInTheDocument();
     });
 
     it('renders focused state — card shows brandBlue outline styling', () => {

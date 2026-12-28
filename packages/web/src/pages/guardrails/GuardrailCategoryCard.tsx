@@ -1,7 +1,5 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import AddRounded from '@mui/icons-material/AddRounded';
 import {
     GUARDRAIL_CATEGORY_META,
     type GuardrailCategory,
@@ -9,6 +7,10 @@ import {
 } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailRuleRow } from './GuardrailRuleRow.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     category: GuardrailCategory;
@@ -42,14 +44,12 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: COLOR.brand.fg }}
-                    >
-                        {meta.icon}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(meta.icon)}
+                        size={16}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 </Box>
                 <Typography
                     sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary, flex: 1 }}
@@ -85,19 +85,14 @@ export function GuardrailCategoryCard({ category, rules, onAdd, onEdit }: Props)
             </Box>
 
             <Box sx={{ pt: 1, borderTop: `1px solid ${COLOR.border.base}`, mt: 1 }}>
-                <Button
+                <SspartButton
+                    variant='ghost'
                     size="small"
                     onClick={onAdd}
-                    startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                    sx={{
-                        textTransform: 'none',
-                        fontSize: 12,
-                        color: COLOR.brand.fg,
-                        fontWeight: 500,
-                    }}
+                    icon='plus'
                 >
                     Add rule to {meta.label}
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

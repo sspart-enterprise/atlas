@@ -1,7 +1,8 @@
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
-import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     onRefresh: () => void;
@@ -19,38 +20,25 @@ export function RefreshButton({
     return (
         <Tooltip title={isFetching ? 'Refreshing…' : tooltipLabel}>
             <span>
-                <IconButton
-                    size={size}
-                    // The Tooltip wraps the <span>, not this button — MUI
-                    // forwards `title` to its immediate child only, so the
-                    // label would land on the wrapper and leave the button
-                    // unnamed once the icon glyph is aria-hidden (G-015).
-                    // The span exists because a disabled button fires no
-                    // events for the tooltip to listen to.
-                    aria-label={tooltipLabel}
-                    onClick={onRefresh}
-                    disabled={isFetching}
-                    sx={{
-                        color: COLOR.text.secondary,
-                        '&:hover': { color: COLOR.text.primary, bgcolor: COLOR.neutral.bg },
-                    }}
-                >
-                    <Box
+                <SspartIconButton
+                    icon={<Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: size === 'small' ? 18 : 20,
+                            display: 'inline-flex',
                             animation: isFetching ? 'refresh-spin 0.9s linear infinite' : 'none',
+
                             '@keyframes refresh-spin': {
                                 from: { transform: 'rotate(0deg)' },
                                 to: { transform: 'rotate(360deg)' },
-                            },
-                        }}
-                    >
-                        refresh
-                    </Box>
-                </IconButton>
+                            }
+                        }}>
+                        <SspartIcon name='refresh' size={size === 'small' ? 18 : 20} />
+                    </Box>}
+                    label={tooltipLabel}
+                    size={size}
+                    onClick={onRefresh}
+                    disabled={isFetching} />
             </span>
         </Tooltip>
     );

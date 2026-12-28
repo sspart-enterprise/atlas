@@ -263,11 +263,6 @@ test.describe('state transitions — non-destructive', () => {
         // tablist before clicking individual tabs.
         await page.goto(href);
         await page.waitForSelector('[role="tab"]', { timeout: 10000 }).catch(() => undefined);
-        // ProjectDetail Tabs render a Material-Symbols icon as a
-        // <Box component="span"> whose textContent ("dashboard",
-        // "flag", etc.) is included in the role=tab accessible name.
-        // So the actual name is "dashboard Overview", "flag Tasks  3",
-        // etc. We match by substring rather than anchoring to start.
         const PROJECT_LABELS: Record<string, RegExp> = {
             overview: /Overview/i,
             tasks: /Tasks/i,
@@ -332,8 +327,6 @@ test.describe('state transitions — non-destructive', () => {
             return;
         }
         const tabs = ['overview', 'prompt', 'test', 'runs', 'memory'] as const;
-        // AgentDetail Tabs also render Material-Symbols icons; the
-        // role=tab name includes the icon text. Match by substring.
         const AGENT_LABELS: Record<string, RegExp> = {
             overview: /Overview/i,
             prompt: /Prompt/i,

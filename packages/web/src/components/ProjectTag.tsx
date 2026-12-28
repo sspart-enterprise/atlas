@@ -3,6 +3,8 @@ import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     projectId?: string;
     name: string;
@@ -46,14 +48,12 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
                 flexShrink: 0,
             }}
         >
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: iconSize, color: COLOR.text.secondary }}
-            >
-                folder
-            </Box>
+            <SspartIcon
+                name='folder'
+                size={iconSize}
+                style={{
+                    color: COLOR.text.secondary
+                }} />
             <Typography
                 sx={{
                     fontSize,

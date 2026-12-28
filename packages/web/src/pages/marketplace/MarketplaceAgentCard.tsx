@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
-import UpgradeRounded from '@mui/icons-material/UpgradeRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -13,8 +9,11 @@ import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { COLOR } from '../../theme/colors.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
-import { iconOr } from '../../theme/icons.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IMarketplaceAgentSummary;
@@ -186,7 +185,7 @@ export function MarketplaceAgentCard({
                         },
                     }}
                 >
-                    {selected && <CheckRounded sx={{ fontSize: 15 }} />}
+                    {selected && <SspartIcon name='check' size={15} />}
                 </Box>
             )}
             <Box
@@ -205,14 +204,7 @@ export function MarketplaceAgentCard({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 22, fontVariationSettings: "'FILL' 1" }}
-                    >
-                        {iconOr(agent.glyph, 'smart_toy')}
-                    </Box>
+                    <SspartIcon name={iconFor(agent.glyph, 'bot')} size={22} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
@@ -248,7 +240,7 @@ export function MarketplaceAgentCard({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 1 }}>
                 {hasUpgrade ? (
                     <Chip
-                        icon={<UpgradeRounded sx={{ fontSize: 14 }} />}
+                        icon={<SspartIcon name='arrow-up' size={14} />}
                         label={`Upgrade v${agent.installed_version} → v${agent.version}`}
                         size="small"
                         color="warning"
@@ -257,32 +249,23 @@ export function MarketplaceAgentCard({
                     />
                 ) : isInstalled ? (
                     <Chip
-                        icon={<CheckCircleRounded sx={{ fontSize: 14 }} />}
+                        icon={<SspartIcon name='check-circle' size={14} />}
                         label="Installed"
                         size="small"
                         variant="outlined"
                         sx={{ fontWeight: 500, color: COLOR.text.secondary }}
                     />
                 ) : isAdmin ? (
-                    <Button
+                    <SspartButton
                         size="small"
-                        variant="contained"
                         disabled={installing}
                         aria-label={`Add ${agent.name}`}
                         onClick={(e) => {
                             e.stopPropagation();
                             openAdd();
-                        }}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: COLOR.brand.fill,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                        }}
-                    >
+                        }}>
                         Add
-                    </Button>
+                    </SspartButton>
                 ) : null}
             </Box>
 

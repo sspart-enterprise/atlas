@@ -11,6 +11,8 @@ import { agentSubtitle } from '../pages/agents/agentViewModel.js';
 import { InitialAvatar } from './InitialAvatar.js';
 import type { AgentSummary } from '../api/types.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     anchorEl: HTMLElement | null;
     open: boolean;
@@ -68,14 +70,12 @@ export function AssigneePickerPopover({
                 </Typography>
             </Box>
             {assigneeAgentId === w.id && (
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: COLOR.brand.fg }}
-                >
-                    check
-                </Box>
+                <SspartIcon
+                    name='check'
+                    size={18}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
             )}
         </MenuItem>
     );
@@ -137,14 +137,12 @@ export function AssigneePickerPopover({
                     </Typography>
                 </Box>
                 {assigneeAgentId === null && (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.brand.fg }}
-                    >
-                        check
-                    </Box>
+                    <SspartIcon
+                        name='check'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 )}
             </MenuItem>
 

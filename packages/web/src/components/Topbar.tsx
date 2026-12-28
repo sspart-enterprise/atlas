@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
@@ -11,6 +10,9 @@ import { useSSEStatus } from '../hooks/useSSE.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SimulatedBadge } from './SimulatedBadge.js';
 import { HeaderMascot } from './HeaderMascot.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 // Opens on the bell: kept out of the startup bundle.
 const NotificationStatusPopover = lazyNamed(() => import('./NotificationStatusPopover.js'), 'NotificationStatusPopover');
@@ -68,25 +70,17 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
             }}
         >
             {/* Hamburger — opens drawer on mobile, hidden on desktop */}
-            <IconButton
-                onClick={() => onMenuClick?.()}
-                size="small"
-                aria-label="Open navigation"
+            <Box
                 sx={{
                     display: { xs: 'inline-flex', md: 'none' },
-                    color: COLOR.text.primary,
-                    ml: -0.5,
-                }}
-            >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 24 }}
-                >
-                    menu
-                </Box>
-            </IconButton>
+                    ml: -0.5
+                }}>
+                <SspartIconButton
+                    icon='menu'
+                    label="Open navigation"
+                    onClick={() => onMenuClick?.()}
+                    size="small" />
+            </Box>
 
             {/* Atlas brand lives in the sidebar — topbar leaves the
                 breadcrumb area open for future per-page context. */}
@@ -184,14 +178,12 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                     },
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                >
-                    send
-                </Box>
+                <SspartIcon
+                    name='send'
+                    size={14}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Box
                     sx={{
                         width: 6,

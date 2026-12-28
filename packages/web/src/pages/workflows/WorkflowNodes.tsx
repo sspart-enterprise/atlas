@@ -11,6 +11,9 @@ import type { INodeRunInfo, WfNode } from './graph.js';
 import { INPUT_KIND_LABEL, TRIGGER_LABEL, deliveryLabel, subtasksLabel } from './labels.js';
 import type { AgentSummary } from '../../api/types.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 export interface ICanvasContext {
     agentsById: Map<string, AgentSummary>;
     workflowsById: Map<string, IWorkflow>;
@@ -53,14 +56,7 @@ function Glyph({ name, color, bg }: { name: string; color: string; bg: string })
                 flexShrink: 0,
             }}
         >
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: 18 }}
-            >
-                {name}
-            </Box>
+            <SspartIcon name={iconFor(name)} size={18} />
         </Box>
     );
 }
@@ -109,18 +105,15 @@ function RunBadge({ info }: { info: INodeRunInfo }) {
             {icon ? (
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 20,
-                        color: STATE_BORDER[info.state],
+                        display: 'inline-flex',
                         background: COLOR.bg.elevated,
                         borderRadius: '50%',
-                        fontVariationSettings: "'FILL' 1",
-                    }}
-                >
-                    {icon}
-                </Box>
+                        color: STATE_BORDER[info.state]
+                    }}>
+<SspartIcon name={iconFor(icon)} size={20} />
+</Box>
             ) : (
                 <Box
                     sx={{

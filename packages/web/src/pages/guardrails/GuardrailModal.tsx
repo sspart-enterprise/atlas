@@ -6,14 +6,8 @@ import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -26,6 +20,11 @@ import {
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { FormHeading } from '../../components/FormHeading.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -139,7 +138,12 @@ export function GuardrailModal({
                         justifyContent: 'center',
                     }}
                 >
-                    <LockOutlined sx={{ fontSize: 18, color: COLOR.brand.fg }} />
+                    <SspartIcon
+                        name='lock'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box id="guardrail-modal-title">
@@ -149,9 +153,17 @@ export function GuardrailModal({
                         Merged into every agent prompt on the next run.
                     </Typography>
                 </Box>
-                <IconButton onClick={onClose} size="small" disabled={submitting} aria-label="Close">
-                    <CloseRounded sx={{ color: COLOR.text.secondary }} />
-                </IconButton>
+                <SspartIconButton
+                    icon={<SspartIcon
+                        name='x'
+                        size={24}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />}
+                    label="Close"
+                    onClick={onClose}
+                    size="small"
+                    disabled={submitting} />
             </Box>
 
             <Box sx={{ p: 2.5, pt: 2 }}>
@@ -184,14 +196,7 @@ export function GuardrailModal({
                                     },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 14 }}
-                                >
-                                    {meta.icon}
-                                </Box>
+                                <SspartIcon name={iconFor(meta.icon)} size={14} />
                                 <Typography
                                     sx={{ fontSize: 12, fontWeight: 500, color: 'inherit' }}
                                 >
@@ -294,35 +299,26 @@ export function GuardrailModal({
                 }}
             >
                 {editing && onDelete ? (
-                    <IconButton
+                    <SspartIconButton
+                        icon='trash'
+                        label="Delete rule"
+                        tone='error'
                         onClick={() => setConfirmDeleteOpen(true)}
-                        disabled={submitting}
-                        aria-label="Delete rule"
-                        sx={{ color: COLOR.error.fg }}
-                    >
-                        <DeleteOutline sx={{ fontSize: 18 }} />
-                    </IconButton>
+                        disabled={submitting} />
                 ) : (
                     <Box />
                 )}
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Button
-                        onClick={onClose}
-                        disabled={submitting}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={editing ? undefined : <AddRounded sx={{ fontSize: 16 }} />}
+                    </SspartButton>
+                    <SspartButton
+                        tone='success'
+                        {...(editing ? {} : { icon: 'plus' as const })}
                         onClick={() => void handleSubmit()}
-                        disabled={submitting || !ruleText.trim()}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={submitting || !ruleText.trim()}>
                         {editing ? 'Save changes' : 'Add rule'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
 
@@ -348,21 +344,15 @@ export function GuardrailModal({
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ px: 1.5, py: 1.25 }}>
-                    <Button
-                        onClick={() => setConfirmDeleteOpen(false)}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        onClick={() => setConfirmDeleteOpen(false)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="error"
-                        onClick={() => void handleDelete()}
-                        disabled={submitting}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={() => void handleDelete()} disabled={submitting}>
                         Delete
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
         </Dialog>

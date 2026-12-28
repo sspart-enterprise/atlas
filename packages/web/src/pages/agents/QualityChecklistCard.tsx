@@ -2,11 +2,7 @@ import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Dialog from '@mui/material/Dialog';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
@@ -15,6 +11,8 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { FormSection } from '../../components/FormSection.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface ChecklistDraft {
     key: string; // stable client-side row key (id-as-string for persisted, "new-…" for unsaved)
@@ -158,14 +156,11 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                                 },
                             }}
                         />
-                        <IconButton
+                        <SspartIconButton
+                            icon='trash'
+                            label={`Remove checklist item: ${c.label || 'untitled'}`}
                             size="small"
-                            onClick={() => setPendingDeleteIdx(idx)}
-                            aria-label={`Remove checklist item: ${c.label || 'untitled'}`}
-                            sx={{ color: COLOR.text.secondary }}
-                        >
-                            <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-                        </IconButton>
+                            onClick={() => setPendingDeleteIdx(idx)} />
                     </Box>
                 ))
             )}
@@ -179,26 +174,19 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                         mt: 1,
                     }}
                 >
-                    <Button
+                    <SspartButton
+                        variant='ghost'
                         size="small"
                         onClick={addCheck}
-                        sx={{ textTransform: 'none', color: COLOR.brand.fg }}
                     >
                         Add check
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         size="small"
                         onClick={() => void handleSave()}
-                        disabled={saving || !hydrated || !dirty}
-                        sx={{
-                            textTransform: 'none',
-                            bgcolor: COLOR.brand.fill,
-                            '&:hover': { bgcolor: COLOR.brand.fillHover },
-                        }}
-                    >
+                        disabled={saving || !hydrated || !dirty}>
                         {saving ? 'Saving…' : 'Save checklist'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
 
@@ -228,30 +216,19 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                                 <strong>Save checklist</strong>.
                             </Typography>
                         </Box>
-                        <IconButton
+                        <SspartIconButton
+                            icon='x'
+                            label="Close"
                             size="small"
-                            onClick={() => setPendingDeleteIdx(null)}
-                            aria-label="Close"
-                        >
-                            <CloseRounded fontSize="small" />
-                        </IconButton>
+                            onClick={() => setPendingDeleteIdx(null)} />
                     </Box>
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                        <Button
-                            onClick={() => setPendingDeleteIdx(null)}
-                            sx={{ textTransform: 'none' }}
-                        >
+                        <SspartButton tone='neutral' variant='ghost' onClick={() => setPendingDeleteIdx(null)}>
                             Cancel
-                        </Button>
-                        <Button
-                            onClick={confirmRemove}
-                            variant="contained"
-                            color="error"
-                            startIcon={<DeleteOutlineRounded />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        </SspartButton>
+                        <SspartButton tone='error' onClick={confirmRemove} icon='trash'>
                             Delete item
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Box>
             </Dialog>

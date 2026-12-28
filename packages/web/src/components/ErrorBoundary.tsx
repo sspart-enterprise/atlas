@@ -2,8 +2,10 @@ import { Component } from 'react';
 import type { ReactNode, ErrorInfo } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     children: ReactNode;
@@ -32,11 +34,13 @@ export class ErrorBoundary extends Component<Props, State> {
                 <Box sx={{ p: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
-                        sx={{ fontSize: 48, color: COLOR.error.fg, display: 'block', mb: 1.5 }}
-                    >
-                        error
+                        sx={{
+                            display: 'block',
+                            color: COLOR.error.fg,
+                            mb: 1.5
+                        }}>
+                        <SspartIcon name='alert' size={48} />
                     </Box>
                     <Typography sx={{ fontSize: 18, fontWeight: 600, color: '#E2E8F0', mb: 1 }}>
                         {this.props.pageName
@@ -53,9 +57,12 @@ export class ErrorBoundary extends Component<Props, State> {
                     >
                         {this.state.error.message}
                     </Typography>
-                    <Button variant="outlined" onClick={() => this.setState({ error: null })}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => this.setState({ error: null })}>
                         Try again
-                    </Button>
+                    </SspartButton>
                 </Box>
             );
         }

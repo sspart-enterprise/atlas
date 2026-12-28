@@ -3,11 +3,10 @@ import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
-
 import { api } from '../../api/api.js';
+
 import { useAgentTestBatches, useRunAgentTest } from '../../hooks/useAgentTests.js';
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, AgentTestBatch, ParkedFixture } from '../../api/types.js';
@@ -15,6 +14,7 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // Workflow evals (ADR 0023 phase 3, ATL-173).
 //
@@ -71,13 +71,14 @@ function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflow
                         <Typography sx={{ fontSize: 12, flex: 1, minWidth: 200 }}>
                             {p.park_reason ?? 'No reason recorded.'}
                         </Typography>
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
                             size="small"
                             component={RouterLink}
-                            to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}
-                        >
+                            to={`/workflows/${workflowId}/runs/${p.workflow_run_id}`}>
                             Answer
-                        </Button>
+                        </SspartButton>
                     </Box>
                 ))}
             </Box>
@@ -102,9 +103,10 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
                         {formatCostUsd(last.cost_usd)} · {relativeTime(last.created_at)}
                     </Typography>
                 )}
-                <Button
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     size="small"
-                    variant="outlined"
                     disabled={run.isPending}
                     onClick={() =>
                         run.mutate(
@@ -114,10 +116,9 @@ function FixtureRow({ fixture }: { fixture: AgentTest }) {
                                 onError: (e) => toast.show({ message: (e as Error).message }),
                             },
                         )
-                    }
-                >
+                    }>
                     Run
-                </Button>
+                </SspartButton>
             </Box>
             <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                 {fixture.item_template.title}

@@ -18,6 +18,9 @@ import { getAgentView } from '../agents/agentViewModel.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 const MONO = '"JetBrains Mono", monospace';
 
 const TYPE_ORDER: SearchType[] = ['task', 'sub_task', 'prompt', 'run', 'terminal'];
@@ -97,14 +100,12 @@ export function SearchResults({
                 }}
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 'auto' }}>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                    >
-                        sort
-                    </Box>
+                    <SspartIcon
+                        name='sort'
+                        size={16}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                     <Select
                         inputProps={{ 'aria-label': 'Sort results' }}
                         value={sort}
@@ -151,19 +152,17 @@ export function SearchResults({
                                     justifyContent: 'space-between',
                                     px: 2,
                                     py: 1,
-                                    background: `${color}06`,
+                                    background: `color-mix(in srgb, ${color} 3%, transparent)`,
                                     borderBottom: `1px solid ${COLOR.border.base}`,
                                 }}
                             >
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16, color }}
-                                    >
-                                        {TYPE_ICON[t]}
-                                    </Box>
+                                    <SspartIcon
+                                        name={iconFor(TYPE_ICON[t])}
+                                        size={16}
+                                        style={{
+                                            color: color
+                                        }} />
                                     <Typography
                                         sx={{
                                             fontSize: 11,
@@ -258,14 +257,7 @@ export function SearchResults({
                                                             flexShrink: 0,
                                                         }}
                                                     >
-                                                        <Box
-                                                            component="span"
-                                                            className="material-symbols-rounded"
-                                                            aria-hidden="true"
-                                                            sx={{ fontSize: 12 }}
-                                                        >
-                                                            {view?.glyph ?? 'developer_board'}
-                                                        </Box>
+                                                        <SspartIcon name={iconFor(view?.glyph ?? 'developer_board')} size={12} />
                                                     </Box>
                                                     <Typography
                                                         sx={{

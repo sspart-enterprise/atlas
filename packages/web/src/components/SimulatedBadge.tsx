@@ -3,6 +3,8 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     size?: 'sm' | 'md';
     trial?: boolean;
@@ -39,14 +41,7 @@ export function SimulatedBadge({ size = 'md', trial = false }: Props) {
                     whiteSpace: 'nowrap'
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: isSmall ? 12 : 14 }}
-                >
-                    science
-                </Box>
+                <SspartIcon name='flask' size={isSmall ? 12 : 14} />
                 <Typography component="span" sx={{ fontSize: isSmall ? 10 : 11, fontWeight: 600 }}>
                     {trial ? 'Trial' : 'Simulated'}
                 </Typography>

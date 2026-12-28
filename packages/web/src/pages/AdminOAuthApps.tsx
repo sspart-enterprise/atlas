@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -14,6 +13,7 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -105,9 +105,9 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                 )}
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
                 <Box>
-                    <Button type="submit" variant="contained" disabled={!dirty || !valid || save.isPending}>
+                    <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                         Save
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Stack>
         </SettingsSection>

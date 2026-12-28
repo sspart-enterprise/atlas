@@ -1,12 +1,10 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     onAdd: () => void;
@@ -22,7 +20,12 @@ const BULLETS = [
 export function CredentialsEmptyState({ onAdd }: Props) {
     return (
         <HeroEmptyState
-            icon={<VpnKeyOutlined sx={{ color: COLOR.brand.fg, fontSize: 28 }} />}
+            icon={<SspartIcon
+                name='key'
+                size={28}
+                style={{
+                    color: COLOR.brand.fg
+                }} />}
             title="No credentials yet."
             description={
                 <>
@@ -60,7 +63,12 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                                 flexShrink: 0,
                             }}
                         >
-                            <AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />
+                            <SspartIcon
+                                name='plus'
+                                size={20}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography
@@ -78,35 +86,24 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                                 per project.
                             </Typography>
                         </Box>
-                        <Button
-                            variant="contained"
-                            color="success"
-                            startIcon={<AddRounded />}
-                            onClick={onAdd}
+                        <Box
                             sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                display: { xs: 'none', sm: 'inline-flex' },
-                            }}
-                        >
-                            Add credential
-                        </Button>
+                                display: { xs: 'none', sm: 'inline-flex' }
+                            }}>
+                            <SspartButton tone='success' icon='plus' onClick={onAdd}>
+                                Add credential
+                            </SspartButton>
+                        </Box>
                     </Box>
                     {/* Mobile: button drops below, full width. Desktop hides this copy. */}
-                    <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<AddRounded />}
-                        onClick={onAdd}
-                        fullWidth
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            display: { xs: 'inline-flex', sm: 'none' },
-                        }}
-                    >
-                        Add credential
-                    </Button>
+                            display: { xs: 'inline-flex', sm: 'none' }
+                        }}>
+                        <SspartButton tone='success' icon='plus' onClick={onAdd} fullWidth>
+                            Add credential
+                        </SspartButton>
+                    </Box>
                 </Box>
             }
             supplemental={
@@ -120,7 +117,12 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                     }}
                 >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                        <LockOutlined sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
+                        <SspartIcon
+                            name='lock'
+                            size={18}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                         <Typography
                             sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
                         >
@@ -130,9 +132,12 @@ export function CredentialsEmptyState({ onAdd }: Props) {
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {BULLETS.map((b) => (
                             <Box key={b} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                                <CheckCircleOutline
-                                    sx={{ color: COLOR.brand.fg, fontSize: 16, mt: '2px' }}
-                                />
+                                <SspartIcon
+                                    name='check-circle'
+                                    size={16}
+                                    style={{
+                                        color: COLOR.brand.fg
+                                    }} />
                                 <Typography
                                     sx={{
                                         fontSize: 13,

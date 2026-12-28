@@ -53,13 +53,6 @@ export async function goto(
         if (/\/api\/events\b/.test(summary) && /ERR_ABORTED|net::ERR_/.test(summary)) {
             return;
         }
-        // Google Fonts material-symbols-rounded woff2 requests sometimes
-        // ERR_ABORTED on slow tests (the icon stylesheet kicks off the
-        // font fetch, the page navigates away before the woff2 lands).
-        // The font is purely decorative — abort is benign.
-        if (/fonts\.gstatic\.com.*woff2?/.test(summary) && /ERR_ABORTED|net::ERR_/.test(summary)) {
-            return;
-        }
         if (allow.some((r) => r.test(summary))) return;
         networkFailures.push(summary);
     };

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
@@ -13,6 +12,10 @@ import type { SidenavCounts } from '../api/types.js';
 import { UserMenu } from './UserMenu.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../theme/icons.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 // The artwork is 11 kB: loads after the shell paints.
 const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
@@ -369,22 +372,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                             />
                                         )}
 
-                                        <Box
-                                            component="span"
-                                            className="material-symbols-rounded"
-                                            aria-hidden="true"
-                                            sx={{
-                                                fontSize: 20,
-                                                width: 20,
-                                                lineHeight: 1,
-                                                fontVariationSettings: isActive
-                                                    ? "'FILL' 1"
-                                                    : "'FILL' 0",
-                                                flexShrink: 0,
-                                            }}
-                                        >
-                                            {item.icon}
-                                        </Box>
+                                        <SspartIcon name={iconFor(item.icon)} size={20} />
                                         {/* Collapsed: unread shows as a dot on the icon. */}
                                         {collapsed && item.unreadKey !== undefined && !!count && (
                                             <Box
@@ -496,32 +484,21 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 <Box sx={{ flex: 1, minWidth: 0, width: collapsed ? 'auto' : undefined }}>
                     <UserMenu onNavigate={go} compact={collapsed} />
                 </Box>
-                <Tooltip
-                    title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                    placement={collapsed ? 'right' : 'top'}
-                >
-                    <IconButton
-                        size="small"
-                        onClick={toggleCollapsed}
-                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        aria-expanded={!collapsed}
-                        data-testid="sidenav-toggle"
-                        sx={{ color: COLOR.text.tertiary }}
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 20,
-                                lineHeight: 1,
-                                transform: collapsed ? 'none' : 'rotate(180deg)',
-                            }}
-                        >
-                            chevron_right
-                        </Box>
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon={<Box
+                        component="span"
+                        aria-hidden="true"
+                        sx={{
+                            display: 'inline-flex',
+                            transform: collapsed ? 'none' : 'rotate(180deg)'
+                        }}>
+                        <SspartIcon name='chev' size={20} />
+                    </Box>}
+                    label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    size="small"
+                    onClick={toggleCollapsed}
+                    aria-expanded={!collapsed}
+                    data-testid="sidenav-toggle" />
             </Box>
         </Box>
     );

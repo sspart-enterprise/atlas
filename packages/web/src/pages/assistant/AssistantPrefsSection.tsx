@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
@@ -13,6 +12,7 @@ import {
 } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // ADR 0052 — a person's assistant settings: the morning digest (a daily
 // assistant reminder) and the notes it remembers about them.
@@ -71,20 +71,18 @@ function Memory() {
                 error={body.length > 4000}
             />
             <Stack direction="row" spacing={1}>
-                <Button
-                    variant="contained"
+                <SspartButton
                     disabled={!dirty || body.length > 4000 || save.isPending}
-                    onClick={() => save.mutate(body, { onSuccess: () => toast.show({ message: 'Memory saved' }) })}
-                >
+                    onClick={() => save.mutate(body, { onSuccess: () => toast.show({ message: 'Memory saved' }) })}>
                     Save
-                </Button>
-                <Button
-                    color="error"
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    variant='ghost'
                     disabled={!data?.body_md || save.isPending}
-                    onClick={() => save.mutate('', { onSuccess: () => toast.show({ message: 'Memory cleared' }) })}
-                >
+                    onClick={() => save.mutate('', { onSuccess: () => toast.show({ message: 'Memory cleared' }) })}>
                     Clear
-                </Button>
+                </SspartButton>
             </Stack>
         </Stack>
     );

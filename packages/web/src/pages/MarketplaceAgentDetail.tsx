@@ -3,10 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Skeleton from '@mui/material/Skeleton';
-import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
@@ -17,7 +15,9 @@ import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { AddFromMarketplaceModal } from './marketplace/AddFromMarketplaceModal.js';
 import { CliUnavailableAlert } from '../components/CliUnavailableAlert.js';
 import { useMarketplaceAgentFull, useMarketplaceCatalog } from '../hooks/useMarketplace.js';
-import { iconOr } from '../theme/icons.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const SECTION_LABEL_SX = {
     fontSize: 11,
@@ -122,9 +122,17 @@ export function MarketplaceAgentDetail() {
                 <Typography sx={{ color: COLOR.error.fg }}>
                     Marketplace agent not found.
                 </Typography>
-                <Button onClick={() => navigate('/agents/marketplace')} sx={{ mt: 1 }}>
-                    Back to marketplace
-                </Button>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        onClick={() => navigate('/agents/marketplace')}>
+                        Back to marketplace
+                    </SspartButton>
+                </Box>
             </Box>
         );
     }
@@ -170,14 +178,7 @@ export function MarketplaceAgentDetail() {
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 32, fontVariationSettings: "'FILL' 1" }}
-                    >
-                        {iconOr(agent.glyph, 'smart_toy')}
-                    </Box>
+                    <SspartIcon name={iconFor(agent.glyph, 'bot')} size={32} />
                 </Box>
                 <Box sx={{ gridArea: { xs: 'name', sm: 'auto' }, minWidth: 0 }}>
                     <Typography
@@ -208,53 +209,37 @@ export function MarketplaceAgentDetail() {
                         justifyContent: { xs: 'flex-end', sm: 'flex-start' },
                     }}
                 >
-                    <Button
-                        startIcon={<DownloadRounded sx={{ fontSize: 18 }} />}
-                        href={api.marketplace.exportZipUrl(agent.id)}
-                        sx={{ textTransform: 'none' }}
-                    >
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        icon='download'
+                        href={api.marketplace.exportZipUrl(agent.id)}>
                         Export
-                    </Button>
+                    </SspartButton>
                     {!isInstalled ? (
                         isAdmin && (
-                            <Button
-                                variant="contained"
-                                onClick={openAdd}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        bgcolor: COLOR.brand.fillHover,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
+                            <SspartButton onClick={openAdd}>
                                 Add to my agents
-                            </Button>
+                            </SspartButton>
                         )
                     ) : hasUpgrade && isAdmin ? (
-                        <Button
-                            variant="contained"
-                            color="warning"
+                        <SspartButton
+                            tone='warning'
                             onClick={() =>
                                 navigate(`/agents/${summaryRow?.installed_agent_id ?? agent.id}`)
-                            }
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                            }>
                             Review upgrade
-                        </Button>
+                        </SspartButton>
                     ) : (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() =>
                                 navigate(`/agents/${summaryRow?.installed_agent_id ?? agent.id}`)
                             }
-                            sx={{ textTransform: 'none' }}
                         >
                             Open installed agent
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </Box>

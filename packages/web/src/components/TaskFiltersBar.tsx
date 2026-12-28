@@ -11,6 +11,8 @@ import { COLOR } from '../theme/colors.js';
 import { FilterPill } from './filterPrimitives.js';
 import type { IProject } from '@atlas/shared';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 export type TaskFilterKey = 'all' | 'mine' | 'ai';
 
 interface Props {
@@ -91,14 +93,12 @@ function DropdownChip({
                 >
                     {current?.label ?? 'Any'}
                 </Typography>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                >
-                    arrow_drop_down
-                </Box>
+                <SspartIcon
+                    name='down'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             </ButtonBase>
             <Menu
                 anchorEl={anchor}
@@ -127,11 +127,13 @@ function DropdownChip({
                         {o.value === value && (
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, color: COLOR.brand.fg, ml: 'auto' }}
-                            >
-                                check
+                                sx={{
+                                    display: 'inline-flex',
+                                    color: COLOR.brand.fg,
+                                    ml: 'auto'
+                                }}>
+                                <SspartIcon name='check' size={16} />
                             </Box>
                         )}
                     </MenuItem>
@@ -242,14 +244,12 @@ export function TaskFiltersBar(props: Props) {
                     input: {
                         startAdornment: (
                             <InputAdornment position="start">
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                                >
-                                    search
-                                </Box>
+                                <SspartIcon
+                                    name='search'
+                                    size={18}
+                                    style={{
+                                        color: COLOR.text.secondary
+                                    }} />
                             </InputAdornment>
                         ),
                         endAdornment: (

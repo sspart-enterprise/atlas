@@ -13,6 +13,8 @@ import { formatDate } from '../../utils/time.js';
 import { AgentChips } from '../workflows/AgentChips.js';
 import { INPUT_KIND_LABEL, deliveryLabel, templateAgentIds } from '../workflows/labels.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 const GRID_SX = {
     display: 'grid',
     gridTemplateColumns: {
@@ -101,17 +103,15 @@ function WorkflowCard({
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 20,
+                        display: 'inline-flex',
                         p: 0.75,
                         borderRadius: '8px',
-                        color: COLOR.brand.text,
                         background: COLOR.brand.bg,
-                    }}
-                >
-                    account_tree
+                        color: COLOR.brand.text
+                    }}>
+                    <SspartIcon name='flow-lr' size={20} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>

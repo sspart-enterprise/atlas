@@ -2,10 +2,7 @@ import { useState, memo } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import AddRounded from '@mui/icons-material/AddRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
 import type { IProjectGuardrailScript } from '@atlas/shared';
 import {
     useProjectGuardrailScripts,
@@ -19,6 +16,9 @@ import { COLOR } from '../../theme/colors.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModal.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Phase 1.5b — Per-project Scripts tab. Same shape as the Atlas-level
 // tab but scoped to a single project. The orchestrator merges
@@ -68,7 +68,12 @@ const ScriptCard = memo(function ScriptCard({
                     flexShrink: 0,
                 }}
             >
-                <TerminalRounded sx={{ fontSize: 18, color: COLOR.text.secondary }} />
+                <SspartIcon
+                    name='terminal'
+                    size={18}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
@@ -179,19 +184,14 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                     {scripts.length === 1 ? 'script' : 'scripts'} configured for this project.
                 </Typography>
                 {canAdmin && (
-                    <Button
-                        variant="contained"
-                        onClick={openAdd}
-                        startIcon={<AddRounded fontSize="small" />}
+                    <Box
                         sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
                             alignSelf: { xs: 'flex-end', sm: 'auto' },
-                            flexShrink: 0,
-                        }}
-                    >
-                        Add script
-                    </Button>
+                            flexShrink: 0
+                        }}>
+                        <SspartButton onClick={openAdd} icon='plus'>Add script
+                                                </SspartButton>
+                    </Box>
                 )}
             </Stack>
             {isError ? (
@@ -222,13 +222,9 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                         Guard-rails apply automatically.
                     </Typography>
                     {canAdmin && (
-                        <Button
-                            variant="outlined"
-                            onClick={openAdd}
-                            startIcon={<AddRounded fontSize="small" />}
-                        >
+                        <SspartButton tone='neutral' variant='outline' onClick={openAdd} icon='plus'>
                             Add first script
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             ) : (

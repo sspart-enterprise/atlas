@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentPromptVersion } from '@atlas/shared';
 import {
     useAgentPromptVersions,
@@ -15,6 +14,10 @@ import { font } from '@sspart/core/tokens';
 import { relativeTime } from './agentViewModel.js';
 import { MarkdownPreview } from '../../components/MarkdownPreview.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IAgent;
@@ -160,14 +163,12 @@ function PromptEditorCard({
                     borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: COLOR.brand.fg }}
-                >
-                    {headerIcon}
-                </Box>
+                <SspartIcon
+                    name={iconFor(headerIcon)}
+                    size={18}
+                    style={{
+                        color: COLOR.brand.fg
+                    }} />
                 <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {headerLabel} · v{version}
                 </Typography>
@@ -311,24 +312,18 @@ function PromptEditorCard({
                     </Typography>
                     <Box sx={{ flex: 1 }} />
                     {dirty && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={onDiscard}
                             disabled={isSaving}
-                            sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
                         >
                             Discard
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="contained"
-                        color="success"
-                        onClick={handleSave}
-                        disabled={!dirty || isSaving}
-                        sx={{ height: 30, textTransform: 'none', fontSize: 12.5 }}
-                    >
+                    <SspartButton tone='success' onClick={handleSave} disabled={!dirty || isSaving}>
                         {isSaving ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
         </Box>
@@ -369,14 +364,12 @@ function VersionHistoryCard({
                     borderBottom: `1px solid ${COLOR.border.base}`,
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                >
-                    history
-                </Box>
+                <SspartIcon
+                    name='history'
+                    size={18}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Typography
                     sx={{
                         fontSize: 10.5,
@@ -558,14 +551,7 @@ function VersionHistoryCard({
                                                         },
                                                     }}
                                                 >
-                                                    <Box
-                                                        component="span"
-                                                        className="material-symbols-rounded"
-                                                        aria-hidden="true"
-                                                        sx={{ fontSize: 14 }}
-                                                    >
-                                                        undo
-                                                    </Box>
+                                                    <SspartIcon name='undo' size={14} />
                                                     <Box
                                                         component="span"
                                                         className="icon-link-text"
@@ -626,14 +612,12 @@ function AutoPreambleBanner({ agentId }: { agentId: string }) {
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                >
-                    auto_awesome
-                </Box>
+                <SspartIcon
+                    name='sparkle'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Typography
                     sx={{
                         fontSize: 10.5,

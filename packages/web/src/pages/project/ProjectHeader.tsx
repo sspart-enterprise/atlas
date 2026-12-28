@@ -9,6 +9,8 @@ import { ProjectActionsMenu } from './ProjectActionsMenu.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     project: IProject;
     /** ADR 0018 — the project's repos; 0..N, all equal. */
@@ -141,14 +143,7 @@ export const ProjectHeader = memo(function ProjectHeader({
                                     '&:hover': { background: 'rgba(70,33,124,.14)' },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 14 }}
-                                >
-                                    shield
-                                </Box>
+                                <SspartIcon name='shield' size={14} />
                                 Guard-rails active
                             </Box>
                         )}

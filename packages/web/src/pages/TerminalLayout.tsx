@@ -2,20 +2,12 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import VisibilityOffRounded from '@mui/icons-material/VisibilityOffRounded';
-import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -32,6 +24,10 @@ import {
 import { VISUALLY_HIDDEN } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { keyActivate } from '../utils/keyActivate.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -244,9 +240,18 @@ export function TerminalLayout() {
                         }}
                     >
                         Session not found — it may have been deleted.{' '}
-                        <Button size="small" onClick={() => setPane(idx, null)} sx={{ ml: 0.5 }}>
-                            Clear
-                        </Button>
+                        <Box
+                            sx={{
+                                ml: 0.5
+                            }}>
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
+                                size="small"
+                                onClick={() => setPane(idx, null)}>
+                                Clear
+                            </SspartButton>
+                        </Box>
                     </Box>
                 </Box>
             );
@@ -456,22 +461,22 @@ export function TerminalLayout() {
                         background: COLOR.bg.elevated,
                     }}
                 >
-                    <Tooltip title="Back to sessions">
-                        <IconButton size="small" onClick={() => navigate('/terminal')}>
-                            <ArrowBackRounded fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton
+                        icon='arrow-left'
+                        label="Back to sessions"
+                        size="small"
+                        onClick={() => navigate('/terminal')} />
                     <LayoutPickerMenu value={state.kind} onChange={changeKind} />
                     <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         {state.panes.filter((p) => p.sessionId).length} / {state.panes.length}{' '}
                         attached
                     </Typography>
                     <Box sx={{ flex: 1 }} />
-                    <Tooltip title="Hide chrome (more terminal area)">
-                        <IconButton size="small" onClick={() => setHideChrome(true)}>
-                            <VisibilityOffRounded fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton
+                        icon='eyeoff'
+                        label="Hide chrome (more terminal area)"
+                        size="small"
+                        onClick={() => setHideChrome(true)} />
                 </Box>
             )}
             {hideChrome && (
@@ -493,7 +498,7 @@ export function TerminalLayout() {
                         '&:hover': { opacity: 1 },
                     }}
                 >
-                    <VisibilityRounded fontSize="small" />
+                    <SspartIcon name='eye' size={20} />
                 </Box>
             )}
 
@@ -552,18 +557,9 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
                     Empty pane — connect a session
                 </Typography>
-                <Button
-                    variant="contained"
-                    size="small"
-                    onClick={(e) => setAnchor(e.currentTarget)}
-                    sx={{
-                        textTransform: 'none',
-                        background: COLOR.brand.fill,
-                        '&:hover': { background: COLOR.brand.fillHover },
-                    }}
-                >
+                <SspartButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
                     Connect ▾
-                </Button>
+                </SspartButton>
                 <Menu
                     anchorEl={anchor}
                     open={Boolean(anchor)}
@@ -586,7 +582,7 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                         }}
                     >
                         <ListItemIcon>
-                            <AddRounded fontSize="small" />
+                            <SspartIcon name='plus' size={20} />
                         </ListItemIcon>
                         <ListItemText>Start new session…</ListItemText>
                     </MenuItem>
@@ -608,7 +604,7 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                     ) : (
                         attachable.map((s) => {
                             const taken = attachedSet.has(s.id);
-                            const CliIcon = cliIcon(s.cli);
+                            const cliGlyph = cliIcon(s.cli);
                             return (
                                 <MenuItem
                                     key={s.id}
@@ -619,7 +615,7 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                                     }}
                                 >
                                     <ListItemIcon>
-                                        <CliIcon fontSize="small" />
+                                        <SspartIcon name={cliGlyph} size={20} />
                                     </ListItemIcon>
                                     <ListItemText
                                         primary={
@@ -664,7 +660,7 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                     <Divider />
                     <MenuItem onClick={close}>
                         <ListItemIcon>
-                            <LinkRounded fontSize="small" />
+                            <SspartIcon name='link' size={20} />
                         </ListItemIcon>
                         <ListItemText
                             primary="Cancel"

@@ -1,8 +1,8 @@
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import GridViewRounded from '@mui/icons-material/GridViewRounded';
-import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 export type ProjectsView = 'cards' | 'table';
 
@@ -41,11 +41,11 @@ export function ViewToggle({ value, onChange }: IViewToggleProps) {
             }}
         >
             <ToggleButton value="cards">
-                <GridViewRounded sx={{ fontSize: 16 }} />
+                <SspartIcon name='grid' size={16} />
                 Cards
             </ToggleButton>
             <ToggleButton value="table">
-                <TableRowsRounded sx={{ fontSize: 16 }} />
+                <SspartIcon name='table' size={16} />
                 Table
             </ToggleButton>
         </ToggleButtonGroup>

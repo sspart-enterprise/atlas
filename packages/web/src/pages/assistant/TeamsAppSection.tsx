@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -87,21 +87,21 @@ export function TeamsAppSection() {
                 />
                 {save.error && <Alert severity="error">{save.error.message}</Alert>}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Button type="submit" variant="contained" disabled={!valid || save.isPending}>
+                    <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Teams bot'}
-                    </Button>
+                    </SspartButton>
                     {data?.configured && (
-                        <Button
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='ghost'
                             disabled={clear.isPending}
                             onClick={() =>
                                 clear.mutate(undefined, {
                                     onSuccess: () => toast.show({ message: 'Teams disconnected' }),
                                 })
-                            }
-                        >
+                            }>
                             Disconnect
-                        </Button>
+                        </SspartButton>
                     )}
                     <Typography
                         variant='caption'

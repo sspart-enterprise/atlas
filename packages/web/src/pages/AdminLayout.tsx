@@ -7,6 +7,9 @@ import { BrandedFallback } from '../components/BrandedFallback.js';
 import { PAGE_TABS_SX, PageHeader, SectionHeaderContext } from '../components/PageHeader.js';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 // Here, not in the sidenav, so the list loads with the hub and stays out of the startup bundle.
 const ADMIN_NAV_ITEMS = [
     { key: 'admin-org', icon: 'enterprise', label: 'Org settings', path: '/admin/org' },
@@ -66,14 +69,7 @@ export function AdminLayout() {
                                 to={item.path}
                                 iconPosition="start"
                                 icon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18, lineHeight: 1 }}
-                                    >
-                                        {item.icon}
-                                    </Box>
+                                    <SspartIcon name={iconFor(item.icon)} size={18} />
                                 }
                             />
                         ))}

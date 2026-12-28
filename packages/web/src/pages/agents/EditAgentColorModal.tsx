@@ -4,12 +4,12 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AccentColorPicker } from '../settings/AccentColorPicker.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -67,22 +67,12 @@ export function EditAgentColorModal({ open, agent, onClose }: Props) {
                 <AccentColorPicker value={color} onChange={setColor} />
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={handleSave}
-                    disabled={updateAgent.isPending}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        '&:hover': { bgcolor: COLOR.brand.fillHover },
-                    }}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleSave} disabled={updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

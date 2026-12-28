@@ -3,7 +3,6 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
@@ -23,6 +22,7 @@ import { COLOR } from '../../theme/colors.js';
 import { LIVE_WORKFLOW_RUN_STATUSES } from '../../theme/workflowRunStatusPalette.js';
 import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     itemId: string;
@@ -166,47 +166,31 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
             )}
             {workflowId && canStart && (
                 <InfoRow label="Actions">
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
                         disabled={start.isPending}
                         onClick={() => (restartsReview ? setConfirmRestart(true) : startRun())}
-                        sx={{
-                            textTransform: 'none',
-                            fontSize: 12,
-                            py: 0,
-                            minWidth: 0,
-                            whiteSpace: 'nowrap',
-                        }}
                     >
                         {restartsReview ? 'Restart' : 'Start now'}
-                    </Button>
+                    </SspartButton>
                     {canContinue && (
                         <Tooltip
                             describeChild
                             title="Runs the open sub-tasks on the same branch and updates the pull request"
                         >
-                            <Button
+                            <SspartButton
                                 size="small"
-                                variant="contained"
                                 disabled={start.isPending}
                                 onClick={() =>
                                     start.mutate(
                                         { workflowId, itemId, fromSubtasks: true },
                                         { onError: onError('Could not continue the workflow') }
                                     )
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontSize: 12,
-                                    py: 0,
-                                    minWidth: 0,
-                                    boxShadow: 'none',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
+                                }>
                                 Continue · {openSubtasks} open
-                            </Button>
+                            </SspartButton>
                         </Tooltip>
                     )}
                 </InfoRow>

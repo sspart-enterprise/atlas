@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
@@ -30,6 +29,7 @@ import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -147,13 +147,11 @@ export function MembersTab({ projectId }: { projectId: string }) {
                             </MenuItem>
                         ))}
                     </TextField>
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         disabled={!userId || add.isPending}
-                        onClick={() => add.mutate({ userId, role }, { onSuccess: () => setUserId('') })}
-                    >
+                        onClick={() => add.mutate({ userId, role }, { onSuccess: () => setUserId('') })}>
                         Add member
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
             {members.length === 0 ? (
@@ -163,9 +161,9 @@ export function MembersTab({ projectId }: { projectId: string }) {
                     description="Add people or a team to share this project."
                     actions={
                         canAdmin && (
-                            <Button variant="contained" onClick={() => document.getElementById('add-member-person')?.focus()}>
+                            <SspartButton onClick={() => document.getElementById('add-member-person')?.focus()}>
                                 Add member
-                            </Button>
+                            </SspartButton>
                         )
                     }
                 />
@@ -222,9 +220,13 @@ export function MembersTab({ projectId }: { projectId: string }) {
                                 </TableCell>
                                 <TableCell align="right">
                                     {canAdmin && !m.team_id && (
-                                        <Button size="small" color="error" onClick={() => remove.mutate(m.user_id)}>
+                                        <SspartButton
+                                            tone='error'
+                                            variant='ghost'
+                                            size="small"
+                                            onClick={() => remove.mutate(m.user_id)}>
                                             Remove
-                                        </Button>
+                                        </SspartButton>
                                     )}
                                 </TableCell>
                             </TableRow>

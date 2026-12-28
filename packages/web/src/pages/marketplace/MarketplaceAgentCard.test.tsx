@@ -7,6 +7,7 @@ import { MarketplaceAgentCard } from './MarketplaceAgentCard.js';
 import { Toast } from '../../components/Toast.js';
 import { api } from '../../api/api.js';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
+import { iconsNamed } from '../../test-utils/icons.js';
 
 function makeSummary(overrides: Partial<IMarketplaceAgentSummary> = {}): IMarketplaceAgentSummary {
     return {
@@ -373,9 +374,7 @@ describe('MarketplaceAgentCard', () => {
                 onAfterInstall={() => {}}
             />
         );
-        // The material-icon span should contain the fallback "smart_toy"
-        const glyphSpan = document.querySelector('.material-symbols-rounded');
-        expect(glyphSpan?.textContent).toBe('smart_toy');
+        expect(iconsNamed('bot').length).toBeGreaterThan(0);
     });
 });
 

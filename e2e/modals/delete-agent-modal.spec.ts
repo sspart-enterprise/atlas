@@ -13,7 +13,7 @@ test.describe('DeleteAgentModal', () => {
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
 
         // Open the more_vert overflow menu
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
         await expect(deleteItem).toBeVisible();
 
@@ -26,7 +26,7 @@ test.describe('DeleteAgentModal', () => {
         await goto(page, '/agents/agent-po-writer');
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
 
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
         await expect(deleteItem).toBeVisible();
 
@@ -43,7 +43,7 @@ test.describe('DeleteAgentModal', () => {
         await goto(page, '/agents/agent-po-writer');
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
 
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         const deleteItem = page.getByRole('menuitem', { name: /Delete/i });
         await expect(deleteItem).toBeVisible();
 

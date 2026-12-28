@@ -6,13 +6,13 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface ReadyItem {
     id: string;
@@ -79,21 +79,18 @@ export function RunWorkflowDialog({
                 {start.error && <Alert severity="error">{start.error.message}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={start.isPending}>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    onClick={onClose}
+                    disabled={start.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     disabled={!itemId || start.isPending}
-                    onClick={() => void handleStart().catch(() => undefined)}
-                    sx={{
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    onClick={() => void handleStart().catch(() => undefined)}>
                     {start.isPending ? 'Starting…' : 'Start run'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

@@ -3,9 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Skeleton from '@mui/material/Skeleton';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import type { ProjectCounts } from '../../api/types.js';
 import { KpiTile } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -19,6 +16,9 @@ import { relativeTime } from '../../utils/time.js';
 import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     counts: ProjectCounts;
@@ -136,23 +136,11 @@ function RecentRunRow({
                 >
                     {RUN_STATUS_LABEL[run.status]}
                 </Box>
-                <Tooltip title="View run" arrow placement="top">
-                    <IconButton
-                        component={RouterLink}
-                        to={agentRunPath(run.agent_id, run.id)}
-                        size="small"
-                        aria-label="View run"
-                        sx={{
-                            color: COLOR.text.secondary,
-                            '&:hover': {
-                                color: COLOR.brand.fg,
-                                background: COLOR.neutral.bg,
-                            },
-                        }}
-                    >
-                        <ArrowForwardRounded sx={{ fontSize: 16 }} />
-                    </IconButton>
-                </Tooltip>
+                <SspartIconButton
+                    icon='arrow-right'
+                    label="View run"
+                    {...{ component: RouterLink, to: agentRunPath(run.agent_id, run.id) }}
+                    size="small" />
             </Box>
             <Typography
                 sx={{
@@ -370,16 +358,13 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                     >
                         <Box
                             component="span"
-                            className="material-symbols-rounded"
                             aria-hidden="true"
                             sx={{
-                                fontSize: 32,
-                                color: COLOR.text.secondary,
                                 display: 'block',
-                                mb: 0.75,
-                            }}
-                        >
-                            timeline
+                                color: COLOR.text.secondary,
+                                mb: 0.75
+                            }}>
+                            <SspartIcon name='trend' size={32} />
                         </Box>
                         <Typography
                             sx={{

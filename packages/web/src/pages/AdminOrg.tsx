@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -15,6 +14,7 @@ import { useSettings, useUpdateOrgSettings } from '../hooks/useSettings.js';
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
@@ -65,14 +65,14 @@ function OrgForm({ org }: { org: IOrgSettings }) {
             />
             {save.error && <Alert severity="error">{save.error.message}</Alert>}
             {save.isSuccess && !dirty && <Alert severity="success">Org settings saved.</Alert>}
-            <Button
-                type="submit"
-                variant="contained"
-                sx={{ alignSelf: 'flex-start' }}
-                disabled={!dirty || !name.trim() || save.isPending}
-            >
-                Save
-            </Button>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!dirty || !name.trim() || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
         </Stack>
     );
 }

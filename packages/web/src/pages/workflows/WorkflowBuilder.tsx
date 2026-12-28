@@ -20,7 +20,6 @@ import {
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Alert from '@mui/material/Alert';
@@ -68,6 +67,7 @@ import {
     type WfNode,
 } from './graph.js';
 import { tidyGraph } from './layout.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
 const WorkflowRunsTab = lazy(() =>
@@ -520,17 +520,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                             >
                                 {!readOnly && (
                                     <Panel position="top-right">
-                                        <Button
+                                        <SspartButton
+                                            tone='neutral'
+                                            variant='outline'
                                             size="small"
-                                            variant="outlined"
                                             onClick={preTidy ? undoTidy : tidy}
-                                            sx={{
-                                                background: COLOR.bg.elevated,
-                                                textTransform: 'none',
-                                            }}
                                         >
                                             {preTidy ? 'Undo tidy' : 'Tidy up'}
-                                        </Button>
+                                        </SspartButton>
                                     </Panel>
                                 )}
                             </WorkflowCanvas>

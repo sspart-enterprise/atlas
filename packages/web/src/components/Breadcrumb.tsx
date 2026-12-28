@@ -6,6 +6,8 @@ import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 export interface BreadcrumbItem {
     label: string;
     to?: string | undefined;
@@ -71,14 +73,12 @@ export function Breadcrumb({ items, after }: Props) {
                             </Typography>
                         )}
                         {!isLast && (
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 14, color: COLOR.text.tertiary }}
-                            >
-                                chevron_right
-                            </Box>
+                            <SspartIcon
+                                name='chev'
+                                size={14}
+                                style={{
+                                    color: COLOR.text.tertiary
+                                }} />
                         )}
                     </Fragment>
                 );

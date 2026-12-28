@@ -1,22 +1,21 @@
 import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
-import FlagRounded from '@mui/icons-material/FlagRounded';
-import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
+import { SspartIcon } from '@sspart/ui/icon';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 
 const CONFIG = {
     task: {
         label: 'Task',
-        Icon: FlagRounded,
+        icon: 'flag',
         color: COLOR.brand.fg,
-        bg: 'rgba(0,185,255,.12)',
+        bg: COLOR.brand.bg,
     },
     sub_task: {
         label: 'Sub-task',
-        Icon: CheckCircleOutlineRounded,
-        color: COLOR.brand.fg,
-        bg: 'rgba(49,171,70,.12)',
+        icon: 'check-circle',
+        color: COLOR.success.fg,
+        bg: COLOR.success.bg,
     },
 } as const;
 
@@ -27,7 +26,6 @@ interface Props {
 
 export function KindIcon({ kind, size = 16 }: Props) {
     const cfg = CONFIG[kind];
-    const { Icon } = cfg;
     return (
         <Tooltip title={cfg.label} placement="top">
             <Box
@@ -49,7 +47,7 @@ export function KindIcon({ kind, size = 16 }: Props) {
                 role="img"
                 aria-label={cfg.label}
             >
-                <Icon sx={{ fontSize: size }} />
+                <SspartIcon name={cfg.icon} size={size} />
             </Box>
         </Tooltip>
     );

@@ -10,6 +10,8 @@ import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 // Shared chrome for the Analytics surface (tabs + drill-down pages).
 // Every colour is a theme token, so the whole surface follows light and dark
 // like the rest of the app — no always-dark band.
@@ -399,9 +401,7 @@ export function StatTile({
                             '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 2 },
                         }}
                     >
-                        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16 }}>
-                            info
-                        </Box>
+                        <SspartIcon name='info' size={16} />
                     </Box>
                 </Tooltip>
             </Box>

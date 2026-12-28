@@ -8,8 +8,8 @@ import { font } from '@sspart/core/tokens';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { Link as RouterLink } from 'react-router-dom';
-import Button from '@mui/material/Button';
 import { EmptyState } from '../components/EmptyState.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const GROUP_LABELS: Record<string, string> = {
     SEARCH: 'Search',
@@ -192,9 +192,9 @@ export function McpTools() {
                     title="No MCP tools registered"
                     description="Agents call Atlas through these tools. They appear once the MCP server is running."
                     actions={
-                        <Button variant="outlined" component={RouterLink} to="/about">
+                        <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/about">
                             About
-                        </Button>
+                        </SspartButton>
                     }
                 />
             )}

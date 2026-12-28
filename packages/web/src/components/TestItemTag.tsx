@@ -2,6 +2,8 @@ import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 /**
  * Marks an item an agent test run made (ADR 0023 amendment).
  *
@@ -33,9 +35,7 @@ export function TestItemTag() {
                     cursor: 'help'
                 }}
             >
-                <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 12 }}>
-                    science
-                </Box>
+                <SspartIcon name='flask' size={12} />
                 Test
             </Box>
         </Tooltip>

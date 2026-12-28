@@ -9,6 +9,8 @@ import { InfoPanel, InfoRow } from '../../components/InfoPanel.js';
 import type { AgentRuntimeStats } from './agentViewModel.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     agent: IAgent;
     stats: AgentRuntimeStats;
@@ -124,14 +126,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                                 },
                             }}
                         >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 14 }}
-                            >
-                                change_circle
-                            </Box>
+                            <SspartIcon name='refresh' size={14} />
                             <Box component="span" className="icon-link-text">
                                 Replace…
                             </Box>

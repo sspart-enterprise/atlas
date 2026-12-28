@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -11,12 +10,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import SourceRounded from '@mui/icons-material/SourceRounded';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import {
@@ -41,6 +34,10 @@ const AddRepoDialog = lazyNamed(() => import('./AddRepoDialog.js'), 'AddRepoDial
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 import { safeHref } from '../../utils/safeHref.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -110,7 +107,12 @@ export function ProjectReposCard({ project, displayId }: Props) {
                             gap: 0.5,
                         }}
                     >
-                        <SourceRounded sx={{ fontSize: 20, color: COLOR.brand.fg }} />
+                        <SspartIcon
+                            name='code'
+                            size={20}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                         Repositories
                     </Typography>
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
@@ -120,15 +122,19 @@ export function ProjectReposCard({ project, displayId }: Props) {
                     </Typography>
                 </Box>
                 {canAdmin && (
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<AddRounded />}
-                        onClick={() => setAdding(true)}
-                        sx={{ textTransform: 'none', flexShrink: 0 }}
-                    >
-                        Add repo
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            size="small"
+                            icon='plus'
+                            onClick={() => setAdding(true)}
+                        >Add repo
+                                                </SspartButton>
+                    </Box>
                 )}
             </Box>
 
@@ -226,7 +232,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                     ? [
                                           {
                                               label: 'Edit',
-                                              icon: <EditRounded fontSize="small" />,
+                                              icon: <SspartIcon name='edit' size={20} />,
                                               onClick: () => setEditing(repo),
                                           },
                                           // A linked repo has no server clone to pull into.
@@ -234,7 +240,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                               ? [
                                                     {
                                                         label: 'Pull from remote…',
-                                                        icon: <RefreshRounded fontSize="small" />,
+                                                        icon: <SspartIcon name='refresh' size={20} />,
                                                         onClick: () => setRecloning(repo),
                                                     },
                                                 ]
@@ -243,14 +249,14 @@ export function ProjectReposCard({ project, displayId }: Props) {
                                     : []),
                                 {
                                     label: 'Open folder',
-                                    icon: <FolderOpenRounded fontSize="small" />,
+                                    icon: <SspartIcon name='folder-open' size={20} />,
                                     onClick: () => void openFolder(repo),
                                 },
                                 ...(canAdmin
                                     ? [
                                           {
                                               label: 'Remove',
-                                              icon: <DeleteOutlineRounded fontSize="small" />,
+                                              icon: <SspartIcon name='trash' size={20} />,
                                               onClick: () => setRemoving(repo),
                                               danger: true,
                                               dividerAbove: true,
@@ -444,21 +450,18 @@ function EditRepoDialog({
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
-                <Button
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={onClose}
-                    disabled={update.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
+                    disabled={update.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void save().catch(() => {})}
-                    disabled={!branch.trim() || !limitValid || update.isPending}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                >
+                    disabled={!branch.trim() || !limitValid || update.isPending}>
                     {update.isPending ? 'Saving…' : 'Save'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

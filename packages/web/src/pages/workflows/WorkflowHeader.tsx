@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import type { IWorkflow } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -13,6 +11,11 @@ import { INPUT_KIND_LABEL, deliveryLabel, triggerLabel } from './labels.js';
 import { WorkflowScheduleDialog } from './WorkflowScheduleDialog.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     workflow: IWorkflow;
@@ -35,16 +38,7 @@ interface Props {
 }
 
 function Icon({ name }: { name: string }) {
-    return (
-        <Box
-            component="span"
-            className="material-symbols-rounded"
-            aria-hidden="true"
-            sx={{ fontSize: 18 }}
-        >
-            {name}
-        </Box>
-    );
+    return <SspartIcon name={iconFor(name)} size={18} />;
 }
 
 export function WorkflowHeader({
@@ -184,63 +178,51 @@ export function WorkflowHeader({
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {canEdit && (
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         onClick={onSave}
                         disabled={saveDisabled || saving}
-                        startIcon={<Icon name="save" />}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            bgcolor: COLOR.brand.fill,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                        }}
-                    >
+                        icon={<Icon name="save" />}>
                         {saving ? 'Saving…' : 'Save'}
-                    </Button>
+                    </SspartButton>
                 )}
                 {canRun && (
                     <Tooltip title={runDisabledReason ?? ''}>
                         <Box component="span">
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={onRun}
                                 disabled={runDisabledReason !== null}
-                                startIcon={<Icon name="play_arrow" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                                icon={<Icon name="play_arrow" />}
                             >
                                 Run now
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Tooltip>
                 )}
                 {canEdit && wf.upgrade_available && (
                     <Tooltip title="This workflow's marketplace source has a newer version">
                         <Box component="span">
-                            <Button
-                                variant="contained"
+                            <SspartButton
                                 onClick={() => void handleUpgrade()}
                                 disabled={upgrade.isPending}
-                                startIcon={<Icon name="upgrade" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                icon={<Icon name="upgrade" />}>
                                 {upgrade.isPending ? 'Upgrading…' : 'Upgrade available'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Tooltip>
                 )}
                 <Tooltip title={dirty ? 'Save your changes before exporting' : ''}>
                     <Box component="span">
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             href={api.workflows.exportZipUrl(wf.id)}
                             disabled={dirty}
-                            startIcon={<Icon name="download" />}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
+                            icon={<Icon name="download" />}
                         >
                             Export
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Tooltip>
                 {canEdit && canPublish && (
@@ -252,28 +234,20 @@ export function WorkflowHeader({
                         }
                     >
                         <Box component="span">
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => void handlePublish()}
                                 disabled={dirty || publish.isPending}
-                                startIcon={<Icon name="storefront" />}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
+                                icon={<Icon name="storefront" />}
                             >
                                 {publish.isPending ? 'Publishing…' : 'Publish'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Tooltip>
                 )}
                 {canEdit && (
-                    <Tooltip title="Delete workflow">
-                        <IconButton
-                            aria-label="Delete workflow"
-                            onClick={onDelete}
-                            sx={{ color: COLOR.text.secondary }}
-                        >
-                            <Icon name="delete" />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon={<Icon name="delete" />} label="Delete workflow" onClick={onDelete} />
                 )}
             </Box>
             {onScheduleChange && (

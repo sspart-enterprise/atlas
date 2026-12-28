@@ -39,8 +39,9 @@ src/
 <Box sx={{ color: 'primary.main', borderColor: 'divider' }} />
 
 // For Atlas-specific values not in MUI palette:
-import { ATLAS_PALETTE, MOTION } from '@/theme/tokens';
-<Box sx={{ background: ATLAS_PALETTE.navyLight, transition: `all ${MOTION.hover}ms ease` }} />
+import { MOTION } from '@/theme/tokens';
+import { COLOR } from '@/theme/colors';
+<Box sx={{ background: COLOR.bg.surface, transition: `all ${MOTION.hover}ms ease` }} />
 ```
 
 ### ❌ Never hardcode values
@@ -53,8 +54,7 @@ import { ATLAS_PALETTE, MOTION } from '@/theme/tokens';
 ### Component rules
 - Use MUI components only: `Box`, `Typography`, `Stack`, `Card`, `Chip`, `Button`, etc.
 - No raw `<div>`, `<span>`, `<p>` — use `<Box component="div">` only when MUI has no equivalent
-- One exception: `<Box component="span" className="material-symbols-rounded">` for Material icons
-  - The self-hosted icon font ships only the names in `src/theme/icons.ts` (ADR 0030/0031). A new icon: add it there (sorted), then run `pnpm -F @atlas/web fonts:fetch` — `src/theme/icons.test.ts` fails with the missing name, or while the font is stale. An icon that comes from data (agent glyph, rule icon) goes through `iconOr(name, fallback)`.
+- Icons are `<SspartIcon name="…" />` from `@sspart/ui/icon`; buttons are `SspartButton` and `SspartIconButton`. An icon name that comes from data (agent glyph, rule icon) goes through `iconFor(name)` in `src/theme/icons.ts`; add new stored names there.
 - The only allowed library stylesheet is `@xyflow/react/dist/base.css`, imported once in `pages/workflows/WorkflowCanvas.tsx` (lazy workflow routes only). Theme the canvas with `sx` + tokens on its wrapper; never import `@xyflow/react/dist/style.css`.
 
 ## Data Fetching Pattern

@@ -13,7 +13,6 @@ import MenuItem from '@mui/material/MenuItem';
 import InputLabel from '@mui/material/InputLabel';
 import FormControl from '@mui/material/FormControl';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentRun, AgentCategory, AgentCli } from '@atlas/shared';
 import { BRAND_SECONDARY_ACCENTS, DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -47,6 +46,7 @@ import { DuplicateAgentModal } from './agents/DuplicateAgentModal.js';
 import { DeleteAgentModal } from './agents/DeleteAgentModal.js';
 import { CATEGORY_LABEL, getRuntimeStats } from './agents/agentViewModel.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -416,14 +416,14 @@ export function Agents() {
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
                         The API is unreachable. Check the server and try again.
                     </Typography>
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         onClick={() => {
                             void refetch();
-                        }}
-                    >
+                        }}>
                         Retry
-                    </Button>
+                    </SspartButton>
                 </Box>
             ) : !agents || agents.length === 0 ? (
                 <AgentsEmptyState
@@ -623,16 +623,14 @@ export function Agents() {
                     </Box>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                    <Button variant="outlined" onClick={() => setAddOpen(false)}>
+                    <SspartButton tone='neutral' variant='outline' onClick={() => setAddOpen(false)}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         onClick={() => void handleAddAgent()}
-                        disabled={!newAgent.name.trim() || saving}
-                    >
+                        disabled={!newAgent.name.trim() || saving}>
                         {saving ? 'Adding…' : 'Add Agent'}
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
             <ImportAgentZipModal

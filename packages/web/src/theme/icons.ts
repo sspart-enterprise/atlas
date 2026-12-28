@@ -1,49 +1,47 @@
-// Material Symbols the app renders. The self-hosted icon font
-// (src/assets/fonts/material-symbols-rounded-all.woff2) carries only these
-// glyphs: ~26 KB instead of the ~540 KB full font (ADR 0030).
-//
-// Adding an icon? Add its name here (keep the list sorted; Google requires
-// it), then run `pnpm -F @atlas/web fonts:fetch` to rebuild the font.
-// `icons.test.ts` fails on any icon used in the web, shared or API sources
-// but missing here, and while the font was built from a different list.
-// The list is a superset: a plain string that happens to be an icon name
-// ('start', 'code'...) is in it too, which costs a few bytes and nothing else.
+import type { SspartIconName } from '@sspart/ui/icon';
+
+// Agents, guard-rails and marketplace entries store Material Symbols names (Atlas 3 drew them with that font).
+// Those names stay in the data; this is the @sspart icon each one shows.
 // prettier-ignore
-export const ICONS = [
-    '2d', 'account_tree', 'add', 'alarm', 'analytics', 'android', 'api', 'apps', 'architecture',
-    'arrow_downward', 'arrow_drop_down', 'arrow_drop_up', 'arrow_upward', 'article',
-    'assistant', 'auto_awesome', 'automation', 'block', 'brush', 'bug_report', 'build',
-    'cached', 'cadence', 'call_merge', 'campaign', 'cards', 'category', 'change_circle', 'chat',
-    'check', 'check_box', 'check_circle', 'checklist', 'chevron_right', 'circle',
-    'cleaning_services', 'close', 'cloud', 'cloud_off', 'code', 'comment', 'content_copy',
-    'create', 'css', 'csv', 'dashboard', 'dashboard_customize', 'delete', 'description',
-    'developer_board', 'dns', 'docs', 'done', 'download', 'draft', 'drag_indicator', 'edit',
-    'edit_note', 'email', 'enterprise', 'error', 'event', 'expand_more', 'fact_check', 'filter',
-    'filter_alt_off', 'flag', 'flaky', 'folder', 'folder_open', 'fork_right', 'front_hand',
-    'function', 'gavel', 'grid_view', 'group', 'height', 'help', 'help_outline', 'history',
-    'home', 'host', 'hourglass_empty', 'http', 'info', 'input', 'join', 'key', 'label', 'license',
-    'light', 'lightbulb', 'link', 'list', 'loop', 'memory', 'menu', 'menu_book', 'merge',
-    'merge_type', 'message', 'mode', 'monitoring', 'more', 'more_horiz', 'more_vert', 'move',
-    'newspaper', 'notifications', 'open_in_new', 'output', 'overview', 'palette', 'password',
-    'pause', 'pending', 'person', 'play_arrow', 'play_circle', 'policy', 'post',
-    'precision_manufacturing', 'preview', 'priority', 'psychology', 'queue', 'radio',
-    'radio_button_unchecked', 'refresh', 'reminder', 'remove', 'replay', 'resize', 'resume',
-    'rocket_launch', 'save', 'schedule', 'science', 'script', 'search', 'security', 'select',
-    'send', 'settings', 'shield', 'shield_with_heart', 'smart_toy', 'sort', 'source', 'speed',
-    'stack', 'star', 'start', 'steps', 'sticky_note_2', 'stop', 'stop_circle', 'storage',
-    'storefront', 'support_agent', 'swap_horiz', 'switch', 'sync', 'sync_alt', 'sync_disabled',
-    'tab', 'table', 'target', 'task', 'task_alt', 'terminal', 'timeline', 'tips_and_updates',
-    'title', 'today', 'token', 'travel_explore', 'tune', 'undo', 'update', 'upgrade', 'upload',
-    'uppercase', 'verified', 'visibility', 'visibility_off', 'warning', 'web', 'webhook',
-    'width', 'window', 'workflow',
-] as const;
+const ICON_FOR: Record<string, SspartIconName> = {
+    account_tree: 'flow-lr', add: 'plus', alarm: 'clock', analytics: 'chart', android: 'phone', api: 'code',
+    apps: 'grid', architecture: 'layers', arrow_downward: 'arrow-down', arrow_drop_down: 'down',
+    arrow_drop_up: 'chev-up', arrow_upward: 'arrow-up', article: 'file', assistant: 'sparkle',
+    auto_awesome: 'sparkle', automation: 'bolt', block: 'block', brush: 'palette', bug_report: 'bug',
+    build: 'wrench', cached: 'refresh', call_merge: 'merge', campaign: 'megaphone', cards: 'layers',
+    category: 'grid', change_circle: 'refresh', chat: 'msg', check: 'check', check_box: 'check-circle',
+    check_circle: 'check-circle', checklist: 'list', chevron_right: 'chev', circle: 'dot',
+    cleaning_services: 'tidy', close: 'x', cloud: 'globe', cloud_off: 'cloud-off', code: 'code', comment: 'msg',
+    content_copy: 'copy', create: 'edit', css: 'code', csv: 'table', dashboard: 'grid',
+    dashboard_customize: 'grid', delete: 'trash', description: 'file', developer_board: 'chip', dns: 'server',
+    docs: 'file', done: 'check', download: 'download', draft: 'note', drag_indicator: 'grip', edit: 'edit',
+    edit_note: 'note', email: 'send', enterprise: 'store', error: 'alert', event: 'calendar',
+    expand_more: 'down', fact_check: 'verified', filter: 'filter', filter_alt_off: 'filter', flag: 'flag',
+    flaky: 'flask', folder: 'folder', folder_open: 'folder-open', fork_right: 'branch', front_hand: 'hand',
+    function: 'code', gavel: 'scale', grid_view: 'grid', group: 'users', height: 'sort', help: 'help',
+    help_outline: 'help', history: 'history', home: 'home', hourglass_empty: 'hourglass', http: 'globe',
+    info: 'info', input: 'arrow-right', key: 'key', label: 'tag', license: 'idcard', light: 'sun',
+    lightbulb: 'bulb', link: 'link', list: 'list', loop: 'refresh', memory: 'chip', menu: 'menu',
+    menu_book: 'book', merge: 'merge', merge_type: 'merge', message: 'msg', mode: 'sliders',
+    monitoring: 'activity', more: 'more', more_horiz: 'more', more_vert: 'more', move: 'swap',
+    newspaper: 'news', notifications: 'bell', open_in_new: 'external', output: 'arrow-right', overview: 'grid',
+    palette: 'palette', password: 'key', pause: 'pause', pending: 'hourglass', person: 'user',
+    play_arrow: 'play', play_circle: 'play', policy: 'shield', post: 'send', precision_manufacturing: 'bot',
+    preview: 'eye', priority: 'flag', psychology: 'bulb', queue: 'list', radio: 'signal',
+    radio_button_unchecked: 'circle', refresh: 'refresh', remove: 'minus', replay: 'undo', resume: 'play',
+    rocket_launch: 'rocket', save: 'save', schedule: 'clock', science: 'flask', script: 'terminal',
+    search: 'search', security: 'shield', select: 'check', send: 'send', settings: 'settings', shield: 'shield',
+    shield_with_heart: 'shield', smart_toy: 'bot', sort: 'sort', source: 'code', speed: 'gauge',
+    stack: 'layers', star: 'star', start: 'play', steps: 'flow-lr', sticky_note_2: 'note', stop: 'stop',
+    stop_circle: 'stop', storage: 'database', storefront: 'store', support_agent: 'help', swap_horiz: 'swap',
+    switch: 'swap', sync: 'refresh', sync_alt: 'swap', sync_disabled: 'cloud-off', tab: 'table', table: 'table',
+    target: 'target', task: 'flag', task_alt: 'check-circle', terminal: 'terminal', timeline: 'trend',
+    tips_and_updates: 'bulb', title: 'note', today: 'calendar', token: 'tag', travel_explore: 'globe',
+    tune: 'sliders', undo: 'undo', update: 'refresh', upgrade: 'arrow-up', upload: 'upload',
+    verified: 'verified', visibility: 'eye', visibility_off: 'eyeoff', warning: 'warning', web: 'globe',
+    webhook: 'webhook', window: 'monitor', workflow: 'flow-lr',
+};
 
-const ICON_SET: ReadonlySet<string> = new Set(ICONS);
-
-/**
- * Icons that come from data (agent glyphs, guardrail rules) may name a glyph
- * the subset doesn't carry; render the fallback instead of ligature text.
- */
-export function iconOr(name: string | null | undefined, fallback: string): string {
-    return name && ICON_SET.has(name) ? name : fallback;
+export function iconFor(name: string | null | undefined, fallback: SspartIconName = 'bot'): SspartIconName {
+    return (name && ICON_FOR[name]) || fallback;
 }

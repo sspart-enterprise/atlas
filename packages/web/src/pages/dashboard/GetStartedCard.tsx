@@ -1,8 +1,6 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import type { IOnboardingStatus, OnboardingStepId } from '@atlas/shared';
@@ -15,15 +13,19 @@ import { font } from '@sspart/core/tokens';
 import { getStartedHidden, setGetStartedHidden } from '../../utils/getStarted.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
 const NewProjectModal = lazyNamed(() => import('../projects/NewProjectModal.js'), 'NewProjectModal');
 
 const ORG_STEPS: ReadonlySet<OnboardingStepId> = new Set(['sso', 'git_credential']);
 
 function LinkButton({ to, children }: { to: string; children: ReactNode }) {
     return (
-        <Button component={RouterLink} to={to} size="small" variant="outlined" sx={{ textTransform: 'none' }}>
+        <SspartButton tone='neutral' variant='outline' component={RouterLink} to={to} size="small">
             {children}
-        </Button>
+        </SspartButton>
     );
 }
 
@@ -74,9 +76,9 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
                       title: 'Add your first project',
                       body: 'Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git host.',
                       action: (
-                          <Button size="small" variant="outlined" onClick={newProject} sx={{ textTransform: 'none' }}>
+                          <SspartButton tone='neutral' variant='outline' size="small" onClick={newProject}>
                               New project
-                          </Button>
+                          </SspartButton>
                       ),
                   }
                 : {
@@ -114,14 +116,13 @@ function stepCopy(id: OnboardingStepId, s: IOnboardingStatus, admin: boolean, ne
 function StepRow({ done, copy }: { done: boolean; copy: StepCopy }) {
     return (
         <Box component="li" sx={{ display: 'flex', gap: 0.75, py: 0.75, borderTop: `1px solid ${COLOR.border.base}` }}>
-            <Box
-                component="span"
-                aria-hidden="true"
-                className="material-symbols-rounded"
-                sx={{ fontSize: 20, color: done ? COLOR.success.text : COLOR.text.secondary, flexShrink: 0, mt: 0.125 }}
-            >
-                {done ? 'check_circle' : 'radio_button_unchecked'}
-            </Box>
+            <SspartIcon
+                name={done ? 'check-circle' : 'circle'}
+                size={20}
+                style={{
+                    color: done ? COLOR.success.text : COLOR.text.secondary,
+                    marginTop: 1
+                }} />
             <Box component="span" sx={VISUALLY_HIDDEN}>
                 {done ? 'Done' : 'Not done yet'}
             </Box>
@@ -167,18 +168,14 @@ export function GetStartedCard() {
                 <Typography sx={{ fontFamily: font.mono, fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                     {done} of {data.steps.length} done
                 </Typography>
-                <IconButton
+                <SspartIconButton
+                    icon='x'
+                    label="Hide the Get started checklist"
                     size="small"
-                    aria-label="Hide the Get started checklist"
                     onClick={() => {
                         setGetStartedHidden(me.id, true);
                         setHidden(true);
-                    }}
-                >
-                    <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 18 }}>
-                        close
-                    </Box>
-                </IconButton>
+                    }} />
             </Box>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}>
                 {data.steps.filter((s) => !ORG_STEPS.has(s.id)).map(row)}

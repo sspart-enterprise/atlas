@@ -41,6 +41,9 @@ import { formatCostUsd } from '../utils/formatCost.js';
 import { LiveDot } from './LiveDot.js';
 import { keyActivate } from '../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 interface Props {
     agent: IAgent;
     runs?: IAgentRun[];
@@ -167,14 +170,12 @@ export function AgentCard({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 20, color: agent.accent_color }}
-                    >
-                        {view.glyph}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(view.glyph)}
+                        size={20}
+                        style={{
+                            color: agent.accent_color
+                        }} />
                 </Box>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -291,6 +292,7 @@ export function AgentCard({
                                     onToggleFavorite();
                                 }}
                                 {...keyActivate(onToggleFavorite)}
+                                aria-label={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
                                 aria-pressed={isFavorite}
                                 sx={{
                                     width: 28,
@@ -310,17 +312,7 @@ export function AgentCard({
                                     },
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{
-                                        fontSize: 18,
-                                        fontVariationSettings: isFavorite ? '"FILL" 1' : '"FILL" 0',
-                                    }}
-                                >
-                                    star
-                                </Box>
+                                <SspartIcon name='star' size={18} />
                             </Box>
                         </Tooltip>
                     ) : null}

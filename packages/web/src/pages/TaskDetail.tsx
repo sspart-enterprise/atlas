@@ -3,12 +3,9 @@ import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Link from '@mui/material/Link';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import BlockRounded from '@mui/icons-material/BlockRounded';
 import {
     AddRelatedMenu,
     DetailsRailCard,
@@ -47,6 +44,9 @@ import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -156,16 +156,16 @@ function AddSubTaskForm({
                 </Typography>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                <Button variant="text" onClick={onDone} disabled={createSubTask.isPending}>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    onClick={onDone}
+                    disabled={createSubTask.isPending}>
                     Cancel
-                </Button>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!title.trim() || createSubTask.isPending}
-                >
+                </SspartButton>
+                <SspartButton type="submit" disabled={!title.trim() || createSubTask.isPending}>
                     Add sub-task
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );
@@ -233,7 +233,7 @@ export function TaskDetail() {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, textAlign: 'center' }}>
                 <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>Task not found</Typography>
-                <Button onClick={() => navigate('/tasks')}>Back to Tasks</Button>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/tasks')}>Back to Tasks</SspartButton>
             </Box>
         );
     }
@@ -253,12 +253,12 @@ export function TaskDetail() {
     const addOptions: AddRelatedMenuOption[] = [
         {
             label: 'Link an item',
-            icon: <LinkRounded sx={{ fontSize: 16 }} />,
+            icon: <SspartIcon name='link' size={16} />,
             onClick: () => setPickerMode('relates_to'),
         },
         {
             label: 'Add dependency',
-            icon: <BlockRounded sx={{ fontSize: 16 }} />,
+            icon: <SspartIcon name='block' size={16} />,
             onClick: () => setPickerMode('depends_on'),
         },
     ];
@@ -479,21 +479,21 @@ export function TaskDetail() {
                         adding || !canWrite ? null : (
                             <Stack direction="row" spacing={0.5}>
                                 {subTasks.length > 1 && (
-                                    <Button
+                                    <SspartButton
+                                        tone='neutral'
+                                        variant='ghost'
                                         size="small"
-                                        variant="text"
-                                        onClick={() => setReordering(true)}
-                                    >
+                                        onClick={() => setReordering(true)}>
                                         Reorder
-                                    </Button>
+                                    </SspartButton>
                                 )}
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    variant="outlined"
-                                    onClick={() => setAdding(true)}
-                                >
+                                    onClick={() => setAdding(true)}>
                                     Add sub-task
-                                </Button>
+                                </SspartButton>
                             </Stack>
                         )
                     }

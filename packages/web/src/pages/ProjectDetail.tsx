@@ -8,7 +8,6 @@ import Typography from '@mui/material/Typography';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Skeleton from '@mui/material/Skeleton';
-import Button from '@mui/material/Button';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -65,6 +64,10 @@ import { useSetPageTitle } from '../components/shell/index.js';
 
 import { relativeTime } from '../utils/time.js';
 import type { IProject, IProjectRepo } from '@atlas/shared';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 type TabKey =
     'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
@@ -245,9 +248,13 @@ export function ProjectDetail() {
                     error={projectError}
                     contextLabel="Could not load this project"
                     actionSlot={
-                        <Button size="small" onClick={() => void refetchProject()}>
+                        <SspartButton
+                            tone='neutral'
+                            variant='ghost'
+                            size="small"
+                            onClick={() => void refetchProject()}>
                             Retry
-                        </Button>
+                        </SspartButton>
                     }
                 />
             </Box>
@@ -260,7 +267,7 @@ export function ProjectDetail() {
                 <Typography sx={{ color: COLOR.text.secondary, mb: 1.5 }}>
                     Project not found
                 </Typography>
-                <Button onClick={() => navigate('/projects')}>Back to Projects</Button>
+                <SspartButton tone='neutral' variant='ghost' onClick={() => navigate('/projects')}>Back to Projects</SspartButton>
             </Box>
         );
     }
@@ -316,14 +323,7 @@ export function ProjectDetail() {
                 <Tab
                     value="overview"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            dashboard
-                        </Box>
+                        <SspartIcon name='grid' size={16} />
                     }
                     iconPosition="start"
                     label="Overview"
@@ -331,14 +331,7 @@ export function ProjectDetail() {
                 <Tab
                     value="tasks"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            flag
-                        </Box>
+                        <SspartIcon name='flag' size={16} />
                     }
                     iconPosition="start"
                     label={`Tasks  ${counts?.task_count ?? 0}`}
@@ -346,14 +339,7 @@ export function ProjectDetail() {
                 <Tab
                     value="guardrails"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            shield
-                        </Box>
+                        <SspartIcon name='shield' size={16} />
                     }
                     iconPosition="start"
                     label="Guard-rails"
@@ -361,14 +347,7 @@ export function ProjectDetail() {
                 <Tab
                     value="repos"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            source
-                        </Box>
+                        <SspartIcon name='code' size={16} />
                     }
                     iconPosition="start"
                     label="Repos"
@@ -377,14 +356,7 @@ export function ProjectDetail() {
                     <Tab
                         value="jira"
                         icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                sync_alt
-                            </Box>
+                            <SspartIcon name='swap' size={16} />
                         }
                         iconPosition="start"
                         label="Trackers"
@@ -394,14 +366,7 @@ export function ProjectDetail() {
                     <Tab
                         value="setup"
                         icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 16 }}
-                            >
-                                terminal
-                            </Box>
+                            <SspartIcon name='terminal' size={16} />
                         }
                         iconPosition="start"
                         label="Setup"
@@ -410,14 +375,7 @@ export function ProjectDetail() {
                 <Tab
                     value="members"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            group
-                        </Box>
+                        <SspartIcon name='users' size={16} />
                     }
                     iconPosition="start"
                     label="Members"
@@ -425,14 +383,7 @@ export function ProjectDetail() {
                 <Tab
                     value="history"
                     icon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16 }}
-                        >
-                            history
-                        </Box>
+                        <SspartIcon name='history' size={16} />
                     }
                     iconPosition="start"
                     label="History"

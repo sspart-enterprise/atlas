@@ -2,16 +2,15 @@ import { useState, useEffect } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { COLOR } from '../theme/colors.js';
 import { FormHeading } from './FormHeading.js';
 
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -88,7 +87,12 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                             flexShrink: 0,
                         }}
                     >
-                        <DeleteOutlineRounded sx={{ color: COLOR.error.fg, fontSize: 20 }} />
+                        <SspartIcon
+                            name='trash'
+                            size={20}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <FormHeading id="confirm-delete-title">
@@ -98,9 +102,7 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                             {labels.singular} <strong>{entityTitle}</strong> {labels.describeImpact}
                         </Typography>
                     </Box>
-                    <IconButton size="small" onClick={onClose} disabled={busy} aria-label="Close">
-                        <CloseRounded fontSize="small" />
-                    </IconButton>
+                    <SspartIconButton icon='x' label="Close" size="small" onClick={onClose} disabled={busy} />
                 </Box>
 
                 {error && (
@@ -110,25 +112,17 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                 )}
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <Button onClick={onClose} disabled={busy} sx={{ textTransform: 'none' }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                         Cancel
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         onClick={handleConfirm}
                         disabled={busy}
-                        variant="contained"
-                        color="error"
-                        startIcon={
-                            busy ? (
-                                <CircularProgress size={14} color="inherit" />
-                            ) : (
-                                <DeleteOutlineRounded />
-                            )
-                        }
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        loading={busy}
+                        icon={'trash'}>
                         {busy ? 'Deleting…' : `Delete ${labels.lower}`}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>

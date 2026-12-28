@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
@@ -20,6 +19,10 @@ import { useApproveRunner, useRunnerConnectRequest, useRunners } from '../hooks/
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { iconFor } from '../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
 function ReplacesShared({ name }: { name: string }) {
@@ -32,9 +35,12 @@ const OS_LABELS: Record<string, string> = { darwin: 'macOS', win32: 'Windows', l
 
 function Glyph({ name, size = 18, color = COLOR.text.secondary }: { name: string; size?: number; color?: string }) {
     return (
-        <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: size, lineHeight: 1, color, flexShrink: 0 }}>
-            {name}
-        </Box>
+        <SspartIcon
+            name={iconFor(name)}
+            size={size}
+            style={{
+                color: color
+            }} />
     );
 }
 
@@ -193,12 +199,12 @@ export function RunnerConnect() {
                                 {shared && <ReplacesShared name={found.name} />}
                                 {approve.error && <Alert severity="error">{approve.error.message}</Alert>}
                                 <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
-                                    <Button variant="outlined" color="inherit" disabled={approve.isPending} onClick={() => decide(false)}>
+                                    <SspartButton tone='neutral' variant='outline' disabled={approve.isPending} onClick={() => decide(false)}>
                                         Deny
-                                    </Button>
-                                    <Button variant="contained" disabled={approve.isPending || labelsBad} onClick={() => decide(true)}>
+                                    </SspartButton>
+                                    <SspartButton disabled={approve.isPending || labelsBad} onClick={() => decide(true)}>
                                         Connect runner
-                                    </Button>
+                                    </SspartButton>
                                 </Stack>
                             </>
                         )}

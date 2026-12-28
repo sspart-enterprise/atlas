@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Switch from '@mui/material/Switch';
@@ -16,6 +15,7 @@ import { TRIGGER_LABEL, agentLabel } from '../workflows/labels.js';
 import { PriorityChip } from '../../components/PriorityChip.js';
 import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -319,21 +319,19 @@ export function WorkflowQueueCard({
                             <PriorityChip priority={t.priority} />
                         )}
                         {free > 0 && mayStart(t) && (
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                disabled={starting}
-                                onClick={() => onStart(t.id)}
+                            <Box
                                 sx={{
-                                    textTransform: 'none',
-                                    fontSize: 12,
-                                    py: 0,
-                                    minWidth: 0,
-                                    flexShrink: 0,
-                                }}
-                            >
-                                Start now
-                            </Button>
+                                    flexShrink: 0
+                                }}>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    size="small"
+                                    disabled={starting}
+                                    onClick={() => onStart(t.id)}
+                                >Start now
+                                                                </SspartButton>
+                            </Box>
                         )}
                         {waitReasons[t.id] && (
                             <Typography

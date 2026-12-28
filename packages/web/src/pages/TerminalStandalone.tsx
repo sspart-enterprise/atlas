@@ -3,15 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
-import AddRounded from '@mui/icons-material/AddRounded';
-import KeyRounded from '@mui/icons-material/KeyRounded';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { cliIcon } from '../utils/cliIcons.js';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -24,6 +21,9 @@ import { StartStandaloneSessionDialog } from '../components/StartStandaloneSessi
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Standalone terminals — PTYs the Owner opened directly on a folder, with no
 // project, no worktree and no Atlas scaffolding. Deliberately its own page
@@ -89,19 +89,9 @@ export function TerminalStandalone() {
                 }
                 actions={
                     <>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded />}
-                            onClick={() => setDialogOpen(true)}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                background: COLOR.brand.fill,
-                                '&:hover': { background: COLOR.brand.fillHover },
-                            }}
-                        >
+                        <SspartButton icon='plus' onClick={() => setDialogOpen(true)}>
                             Open folder
-                        </Button>
+                        </SspartButton>
                     </>
                 }
             />
@@ -163,14 +153,9 @@ function NoTerminals({ onStart }: { onStart: () => void }) {
             title="No standalone terminals yet"
             description="Open your AI CLI in any folder on your runner, outside a project."
             actions={
-                <Button
-                    variant="contained"
-                    startIcon={<AddRounded />}
-                    onClick={onStart}
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton icon='plus' onClick={onStart}>
                     New terminal
-                </Button>
+                </SspartButton>
             }
         />
     );
@@ -183,7 +168,7 @@ interface StandaloneSessionCardProps {
 }
 
 function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneSessionCardProps) {
-    const CliIcon = cliIcon(session.cli);
+    const cliGlyph = cliIcon(session.cli);
     const folder = session.worktree_path ?? '';
     return (
         <Card
@@ -224,7 +209,7 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                                 flexShrink: 0,
                             }}
                         >
-                            <CliIcon sx={{ fontSize: 18 }} />
+                            <SspartIcon name={cliGlyph} size={18} />
                         </Box>
                         <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }} component='h6'>
                             {session.title}
@@ -254,7 +239,7 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         <Chip
                             size="small"
                             variant="outlined"
-                            icon={<KeyRounded sx={{ fontSize: 14 }} />}
+                            icon={<SspartIcon name='key' size={14} />}
                             label={credentialLabel ?? 'machine git config'}
                         />
                     </Stack>

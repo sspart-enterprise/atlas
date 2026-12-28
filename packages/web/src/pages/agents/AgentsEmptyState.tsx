@@ -1,7 +1,8 @@
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     onBrowse: () => void;
@@ -14,14 +15,12 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
         <EmptyState
             variant="dashed"
             icon={
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 32, color: COLOR.text.secondary }}
-                >
-                    smart_toy
-                </Box>
+                <SspartIcon
+                    name='bot'
+                    size={32}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             }
             title="No agents installed"
             description={
@@ -38,56 +37,18 @@ export function AgentsEmptyState({ onBrowse, onCreate }: Props) {
             actions={
                 <>
                     {onCreate && (
-                        <Button
-                            variant="outlined"
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    add
-                                </Box>
-                            }
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            icon='plus'
                             onClick={onCreate}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                fontSize: 13.5,
-                                px: 1.5,
-                                py: 0.625,
-                            }}
                         >
                             Create new
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="contained"
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                storefront
-                            </Box>
-                        }
-                        onClick={onBrowse}
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 600,
-                            fontSize: 13.5,
-                            px: 1.5,
-                            py: 0.625,
-                            bgcolor: COLOR.brand.fill,
-                            boxShadow: 'none',
-                            '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                        }}
-                    >
+                    <SspartButton icon='store' onClick={onBrowse}>
                         Browse marketplace
-                    </Button>
+                    </SspartButton>
                 </>
             }
         />

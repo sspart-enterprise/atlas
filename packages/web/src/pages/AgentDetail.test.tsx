@@ -779,7 +779,7 @@ describe('AgentDetail — delete, back and missing runs', () => {
     }
 
     async function openDelete() {
-        await userEvent.click(await screen.findByText('more_vert'));
+        await userEvent.click(await screen.findByRole('button', { name: /^(Actions for|Agent actions)/ }));
         await userEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
         expect(await screen.findByText('Delete Coder?')).toBeInTheDocument();
     }

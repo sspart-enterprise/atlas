@@ -1,19 +1,13 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Alert from '@mui/material/Alert';
 import Skeleton from '@mui/material/Skeleton';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import TuneRounded from '@mui/icons-material/TuneRounded';
-import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
-import SendRounded from '@mui/icons-material/SendRounded';
-import InboxOutlined from '@mui/icons-material/InboxOutlined';
 import {
     usePreferences,
     isExternalChannelConnected,
@@ -36,6 +30,11 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { RefreshButton } from '../components/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import type { SspartIconSlot } from '@sspart/ui/icon';
+
 const MONO = '"JetBrains Mono", monospace';
 
 /** Phone header action: icon only, named for screen readers (RefreshButton pattern). */
@@ -46,7 +45,7 @@ function HeaderIconButton({
     disabled = false,
 }: {
     label: string;
-    icon: ReactNode;
+    icon: SspartIconSlot;
     onClick: () => void;
     disabled?: boolean;
 }) {
@@ -54,17 +53,7 @@ function HeaderIconButton({
         <Tooltip title={label}>
             {/* The span lets the tooltip work while the button is disabled. */}
             <span>
-                <IconButton
-                    aria-label={label}
-                    onClick={onClick}
-                    disabled={disabled}
-                    sx={{
-                        color: COLOR.text.secondary,
-                        '&:hover': { color: COLOR.text.primary, bgcolor: COLOR.neutral.bg },
-                    }}
-                >
-                    {icon}
-                </IconButton>
+                <SspartIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} />
             </span>
         </Tooltip>
     );
@@ -207,43 +196,35 @@ export function Notifications() {
                             <>
                                 <HeaderIconButton
                                     label="Notification settings"
-                                    icon={<TuneRounded sx={{ fontSize: 20 }} />}
+                                    icon={<SspartIcon name='sliders' size={20} />}
                                     onClick={openSettings}
                                 />
                                 <HeaderIconButton
                                     label="Mark all read"
-                                    icon={<DoneAllRounded sx={{ fontSize: 20 }} />}
+                                    icon={<SspartIcon name='check' size={20} />}
                                     onClick={handleMarkAllRead}
                                     disabled={markAllRead.isPending}
                                 />
                             </>
                         ) : (
                             <>
-                                <Button
-                                    variant="outlined"
-                                    startIcon={<TuneRounded sx={{ fontSize: 16 }} />}
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    icon='sliders'
                                     onClick={openSettings}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 500,
-                                        whiteSpace: 'nowrap',
-                                    }}
                                 >
                                     Notification Settings
-                                </Button>
-                                <Button
-                                    variant="outlined"
-                                    startIcon={<DoneAllRounded sx={{ fontSize: 16 }} />}
+                                </SspartButton>
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
+                                    icon='check'
                                     onClick={handleMarkAllRead}
                                     disabled={markAllRead.isPending}
-                                    sx={{
-                                        textTransform: 'none',
-                                        fontWeight: 500,
-                                        whiteSpace: 'nowrap',
-                                    }}
                                 >
                                     Mark All Read
-                                </Button>
+                                </SspartButton>
                             </>
                         )}
                     </Box>
@@ -278,13 +259,13 @@ export function Notifications() {
                     <Tab
                         value="external"
                         iconPosition="start"
-                        icon={<SendRounded sx={{ fontSize: 16 }} />}
+                        icon={<SspartIcon name='send' size={16} />}
                         label="Notification Log"
                     />
                     <Tab
                         value="in-app"
                         iconPosition="start"
-                        icon={<InboxOutlined sx={{ fontSize: 16 }} />}
+                        icon={<SspartIcon name='inbox' size={16} />}
                         label="In-App Feed"
                     />
                 </Tabs>
@@ -310,14 +291,14 @@ export function Notifications() {
             )}
             {feed.hasNextPage && (
                 <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         onClick={() => void feed.fetchNextPage()}
                         disabled={feed.isFetchingNextPage}
-                        sx={{ textTransform: 'none', fontWeight: 500 }}
                     >
                         {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
         </Box>

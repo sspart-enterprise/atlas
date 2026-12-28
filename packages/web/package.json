@@ -23,7 +23,6 @@
     "@atlas/shared": "workspace:*",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
-    "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@sspart/core": "0.27.0",
     "@sspart/ui": "0.27.0",

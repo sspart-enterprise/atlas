@@ -11,6 +11,8 @@ import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface IAwaitingYouPanelProps {
     rows: AwaitingItem[];
     isLoading: boolean;
@@ -118,16 +120,13 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                 <Box sx={{ py: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 48,
-                            color: COLOR.text.secondary,
                             display: 'block',
-                            mb: 1,
-                        }}
-                    >
-                        check_circle
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='check-circle' size={48} />
                     </Box>
                     <Typography
                         sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.secondary, mb: 0.5 }}

@@ -2,15 +2,14 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import AddRounded from '@mui/icons-material/AddRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { HeroActionCard } from '../../components/HeroActionCard.js';
 import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 const NewProjectModal = lazyNamed(
     () => import('../projects/NewProjectModal.js'),
@@ -52,9 +51,12 @@ export function DashboardEmptyState({
             <HeroEmptyState
                 titleComponent="h1"
                 icon={
-                    <FolderOpenRounded
-                        sx={{ color: COLOR.brand.fg, fontSize: 28 }}
-                    />
+                    <SspartIcon
+                        name='folder-open'
+                        size={28}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 }
                 title="No projects yet."
                 description={
@@ -66,7 +68,12 @@ export function DashboardEmptyState({
                 }
                 primaryAction={
                     <HeroActionCard
-                        icon={<AddRounded sx={{ color: COLOR.brand.fg, fontSize: 20 }} />}
+                        icon={<SspartIcon
+                            name='plus'
+                            size={20}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />}
                         title="Add your first project"
                         description={
                             <>
@@ -76,7 +83,7 @@ export function DashboardEmptyState({
                         }
                         cta={{
                             label: 'New Project',
-                            icon: <AddRounded />,
+                            icon: <SspartIcon name='plus' size={24} />,
                             onClick: () => setNewProjectOpen(true),
                         }}
                     />
@@ -86,7 +93,12 @@ export function DashboardEmptyState({
                         {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
                         {noCredentials && (
                             <Alert
-                                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                                icon={<SspartIcon
+                                    name='info'
+                                    size={24}
+                                    style={{
+                                        color: COLOR.brand.fg
+                                    }} />}
                                 sx={alertSx}
                             >
                                 <Box component="span" sx={{ fontWeight: 600 }}>
@@ -106,7 +118,12 @@ export function DashboardEmptyState({
                         )}
                         {noAgents && (
                             <Alert
-                                icon={<InfoOutlined sx={{ color: COLOR.brand.fg }} />}
+                                icon={<SspartIcon
+                                    name='info'
+                                    size={24}
+                                    style={{
+                                        color: COLOR.brand.fg
+                                    }} />}
                                 sx={alertSx}
                             >
                                 <Box component="span" sx={{ fontWeight: 600 }}>

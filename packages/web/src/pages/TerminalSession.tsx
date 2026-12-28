@@ -3,12 +3,9 @@ import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
-import Tooltip from '@mui/material/Tooltip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import type { CliSessionStatus } from '@atlas/shared';
 import { useCliSession } from '../hooks/useCliSessions.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -19,6 +16,7 @@ import { COLOR } from '../theme/colors.js';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { isTerminalStatus } from '../utils/cliSessionRouting.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
     active: 'success',
@@ -224,11 +222,7 @@ function HeaderField({
                     {value}
                 </Typography>
                 {onCopy && (
-                    <Tooltip title="Copy">
-                        <IconButton size="small" onClick={onCopy}>
-                            <ContentCopyRounded sx={{ fontSize: 14 }} />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon='copy' label="Copy" size="small" onClick={onCopy} />
                 )}
             </Stack>
         </Stack>

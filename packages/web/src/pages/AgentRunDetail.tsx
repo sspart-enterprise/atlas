@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
@@ -35,6 +34,9 @@ import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { runStatusPaletteEntry } from '../theme/runStatusPalette.js';
 import { relativeTime } from './agents/agentViewModel.js';
 import { itemPath, DELETED_AGENT_SEGMENT } from '../utils/itemPath.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
 // pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
@@ -461,120 +463,47 @@ export function AgentRunDetail() {
                 {!isMobile && (
                     <Box sx={{ display: 'flex', gap: 0.5 }}>
                         {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='error'
+                                variant='outline'
                                 onClick={handleStop}
                                 disabled={stopRun.isPending}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        stop_circle
-                                    </Box>
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    color: COLOR.error.fg,
-                                    borderColor: COLOR.error.mark,
-                                    bgcolor: COLOR.bg.elevated,
-                                    '&:hover': {
-                                        bgcolor: COLOR.error.bg,
-                                        borderColor: COLOR.error.mark,
-                                    },
-                                }}
+                                icon='stop'
                             >
                                 Stop run
-                            </Button>
+                            </SspartButton>
                         )}
                         {workflowRunHref && (
-                            <Button
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 component={RouterLink}
                                 to={workflowRunHref}
-                                variant="outlined"
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
                             >
                                 Open workflow run
-                            </Button>
+                            </SspartButton>
                         )}
                         {canRerun && (
-                            <Button
-                                variant="contained"
-                                onClick={() => rerun.mutate()}
-                                disabled={rerun.isPending}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        replay
-                                    </Box>
-                                }
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        bgcolor: COLOR.brand.fillHover,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
+                            <SspartButton onClick={() => rerun.mutate()} disabled={rerun.isPending} icon='undo'>
                                 Re-run with same inputs
-                            </Button>
+                            </SspartButton>
                         )}
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={handleCopyLog}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    content_copy
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                color: COLOR.text.primary,
-                                borderColor: COLOR.border.base,
-                                bgcolor: COLOR.bg.elevated,
-                            }}
+                            icon='copy'
                         >
                             Copy log
-                        </Button>
-                        <Button
-                            variant="outlined"
+                        </SspartButton>
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={handleDownloadLog}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 18 }}
-                                >
-                                    download
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 500,
-                                color: COLOR.text.primary,
-                                borderColor: COLOR.border.base,
-                                bgcolor: COLOR.bg.elevated,
-                            }}
+                            icon='download'
                         >
                             Download log
-                        </Button>
+                        </SspartButton>
                     </Box>
                 )}
             </Box>
@@ -601,14 +530,12 @@ export function AgentRunDetail() {
                         },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.brand.fg }}
-                    >
-                        flag
-                    </Box>
+                    <SspartIcon
+                        name='flag'
+                        size={18}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                     <Typography
                         sx={{
                             fontSize: 12,
@@ -622,14 +549,12 @@ export function AgentRunDetail() {
                         Open issue
                     </Typography>
                     <Box sx={{ ml: 'auto' }}>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                        >
-                            chevron_right
-                        </Box>
+                        <SspartIcon
+                            name='chev'
+                            size={18}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     </Box>
                 </Box>
             )}
@@ -854,65 +779,40 @@ export function AgentRunDetail() {
                     }}
                 >
                     {mayStop && (run.status === 'queued' || run.status === 'in_progress') && (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='error'
+                            variant='outline'
                             fullWidth
                             onClick={handleStop}
                             disabled={stopRun.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                color: COLOR.error.fg,
-                                borderColor: COLOR.error.mark,
-                                '&:hover': {
-                                    bgcolor: COLOR.error.bg,
-                                    borderColor: COLOR.error.mark,
-                                },
-                            }}
                         >
                             Stop
-                        </Button>
+                        </SspartButton>
                     )}
                     {workflowRunHref && (
-                        <Button
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             component={RouterLink}
                             to={workflowRunHref}
-                            variant="outlined"
                             fullWidth
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
                         >
                             Open workflow run
-                        </Button>
+                        </SspartButton>
                     )}
                     {canRerun && (
-                        <Button
-                            variant="contained"
-                            fullWidth
-                            onClick={() => rerun.mutate()}
-                            disabled={rerun.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: COLOR.brand.fill,
-                                boxShadow: 'none',
-                                '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                            }}
-                        >
+                        <SspartButton fullWidth onClick={() => rerun.mutate()} disabled={rerun.isPending}>
                             Re-run
-                        </Button>
+                        </SspartButton>
                     )}
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         fullWidth
                         onClick={handleCopyLog}
-                        sx={{
-                            textTransform: 'none',
-                            color: COLOR.text.primary,
-                            borderColor: COLOR.border.base,
-                        }}
                     >
                         Copy log
-                    </Button>
+                    </SspartButton>
                 </Box>
             )}
             <ConfirmActionModal

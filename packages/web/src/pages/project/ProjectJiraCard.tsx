@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -14,10 +13,6 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import EditRounded from '@mui/icons-material/EditRounded';
-import SyncRounded from '@mui/icons-material/SyncRounded';
 import type { IJiraSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -41,6 +36,9 @@ import { COLOR } from '../../theme/colors.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { RowActionMenu } from '../../components/RowActionMenu.js';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -136,16 +134,16 @@ export function ProjectJiraCard({ project }: Props) {
                         {/* The span carries the hover: a disabled button gets no pointer events. */}
                         <Tooltip title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
                             <Box component="span" sx={{ display: 'inline-flex' }}>
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    startIcon={<SyncRounded />}
+                                    icon='refresh'
                                     onClick={() => void runSync()}
                                     disabled={sync.isPending || !sources?.length}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     {sync.isPending ? 'Syncing…' : 'Sync now'}
-                                </Button>
+                                </SspartButton>
                             </Box>
                         </Tooltip>
                         <Tooltip
@@ -156,16 +154,16 @@ export function ProjectJiraCard({ project }: Props) {
                             }
                         >
                             <Box component="span" sx={{ display: 'inline-flex' }}>
-                                <Button
-                                    variant="outlined"
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='outline'
                                     size="small"
-                                    startIcon={<AddRounded />}
+                                    icon='plus'
                                     onClick={() => setAdding(true)}
                                     disabled={!connected}
-                                    sx={{ textTransform: 'none' }}
                                 >
                                     Add source
-                                </Button>
+                                </SspartButton>
                             </Box>
                         </Tooltip>
                     </Box>
@@ -280,12 +278,12 @@ export function ProjectJiraCard({ project }: Props) {
                             items={[
                                 {
                                     label: 'Edit',
-                                    icon: <EditRounded fontSize="small" />,
+                                    icon: <SspartIcon name='edit' size={20} />,
                                     onClick: () => setEditing(s),
                                 },
                                 {
                                     label: 'Remove',
-                                    icon: <DeleteOutlineRounded fontSize="small" />,
+                                    icon: <SspartIcon name='trash' size={20} />,
                                     onClick: () => setRemoving(s),
                                     danger: true,
                                     dividerAbove: true,
@@ -463,12 +461,12 @@ function JiraSourceDialog({
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={busy}>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button variant="contained" onClick={() => void save()} disabled={!canSave}>
+                </SspartButton>
+                <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : 'Save'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

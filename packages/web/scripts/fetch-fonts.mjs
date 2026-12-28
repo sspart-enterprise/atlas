@@ -1,17 +1,13 @@
 #!/usr/bin/env node
-// Self-host the app's fonts (ADR 0030). Downloads Inter, JetBrains Mono and
-// the Material Symbols subset for the icons in src/theme/icons.ts from Google
-// Fonts, and writes:
-//   src/assets/fonts/*.woff2             the font files (Vite hashes them)
-//   src/assets/fonts/icons.names         the icon list the subset was built from
-//   src/theme/fonts.css                  @font-face rules + the icon class
+// Self-host the app's fonts (ADR 0030). Downloads Inter, Anek Latin and JetBrains Mono from Google Fonts, and writes:
+//   src/assets/fonts/*.woff2   the font files (Vite hashes them)
+//   src/theme/fonts.css        the @font-face rules
 //
-// Run after changing ICONS:  pnpm -F @atlas/web fonts:fetch
-// `icons.test.ts` fails while icons.names and ICONS disagree.
+// Run:  pnpm -F @atlas/web fonts:fetch
 //
 // Why self-host: from Google, every cold visit opened two extra origins
 // (fonts.googleapis.com, fonts.gstatic.com) and could only discover the font
-// files after the CSS, and the icon CSS only after the app's JS had run.
+// files after the CSS.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,19 +19,9 @@ const FONTS = join(WEB, 'src', 'assets', 'fonts');
 const UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 
-const icons = [...readFileSync(join(WEB, 'src', 'theme', 'icons.ts'), 'utf8')
-    .split('export const ICONS = [')[1]
-    .split('] as const')[0]
-    .matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
-
 const SOURCES = [
     {
         css: 'https://fonts.googleapis.com/css2?family=Anek+Latin:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap',
-    },
-    {
-        // Only FILL varies in the app; `display=block` keeps an icon blank
-        // (never its ligature text) until the font is there.
-        css: `https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=${icons.join(',')}&display=block`,
     },
 ];
 
@@ -71,6 +57,5 @@ for (const [src, name] of files) {
     writeFileSync(join(FONTS, name), await get(src, 'binary'));
     console.log(`  ${name}`);
 }
-writeFileSync(join(FONTS, 'icons.names'), `${icons.join('\n')}\n`);
 writeFileSync(join(WEB, 'src', 'theme', 'fonts.css'), `${out.join('\n\n')}\n`);
-console.log(`fonts.css + ${files.size} files, ${icons.length} icons`);
+console.log(`fonts.css + ${files.size} files`);

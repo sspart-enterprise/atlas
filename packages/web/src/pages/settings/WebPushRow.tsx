@@ -1,11 +1,10 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
-import NotificationsActiveRounded from '@mui/icons-material/NotificationsActiveRounded';
 import { usePushSubscription } from '../../hooks/usePushSubscription.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 export function WebPushRow() {
     const toast = useToast();
@@ -25,21 +24,22 @@ export function WebPushRow() {
         case 'granted-subscribed':
             bodyText = 'Enabled on this device — every published notification will pop up here.';
             primary = (
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     onClick={async () => {
                         await disable();
                         toast.show({ message: 'Web push disabled on this device' });
                     }}
                     disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
                 >
                     Disable
-                </Button>
+                </SspartButton>
             );
             secondary = (
-                <Button
-                    variant="text"
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={async () => {
                         const result = await sendTest();
                         toast.show({
@@ -49,10 +49,9 @@ export function WebPushRow() {
                         });
                     }}
                     disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
                 >
                     Send test
-                </Button>
+                </SspartButton>
             );
             break;
         case 'granted-unsubscribed':
@@ -60,17 +59,14 @@ export function WebPushRow() {
         default:
             bodyText = 'Not enabled on this device yet.';
             primary = (
-                <Button
-                    variant="contained"
-                    startIcon={<NotificationsActiveRounded sx={{ fontSize: 16 }} />}
+                <SspartButton
+                    icon='bell'
                     onClick={async () => {
                         await enable();
                     }}
-                    disabled={busy}
-                    sx={{ textTransform: 'none', fontWeight: 500 }}
-                >
+                    disabled={busy}>
                     Enable web push
-                </Button>
+                </SspartButton>
             );
             break;
     }

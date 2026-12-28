@@ -14,6 +14,8 @@ import {
     TYPE_LABEL,
 } from './searchViewModel.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 const MONO = '"JetBrains Mono", monospace';
 
 const UPDATED_OPTIONS: Array<{ value: UpdatedRange; label: string }> = [
@@ -78,8 +80,8 @@ function PillContainer({
                 pr: onRemove ? 0.375 : 0.75,
                 py: 0.375,
                 borderRadius: '9999px',
-                background: `${color}10`,
-                border: `1px solid ${color}40`,
+                background: `color-mix(in srgb, ${color} 6%, transparent)`,
+                border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`,
                 fontFamily: MONO,
                 fontSize: 11.5,
             }}
@@ -89,6 +91,7 @@ function PillContainer({
                 <Box
                     role="button"
                     tabIndex={0}
+                    aria-label="Remove filter"
                     onClick={(e) => {
                         e.stopPropagation();
                         onRemove();
@@ -108,18 +111,11 @@ function PillContainer({
                         alignItems: 'center',
                         justifyContent: 'center',
                         cursor: 'pointer',
-                        color: `${color}b0`,
-                        '&:hover': { background: `${color}20`, color },
+                        color: `color-mix(in srgb, ${color} 70%, transparent)`,
+                        '&:hover': { background: `color-mix(in srgb, ${color} 13%, transparent)`, color },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        close
-                    </Box>
+                    <SspartIcon name='x' size={14} />
                 </Box>
             ) : null}
         </Box>
@@ -281,14 +277,12 @@ export function SearchFilterBuilder({
                             flexShrink: 0,
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: COLOR.brand.fg }}
-                        >
-                            tune
-                        </Box>
+                        <SspartIcon
+                            name='sliders'
+                            size={16}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                     <Box>
                         <Typography
@@ -372,14 +366,7 @@ export function SearchFilterBuilder({
                         },
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        add
-                    </Box>
+                    <SspartIcon name='plus' size={14} />
                     Add Filter
                 </Box>
             </Box>
@@ -532,14 +519,12 @@ export function SearchFilterBuilder({
                     flexWrap: 'wrap',
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                >
-                    visibility
-                </Box>
+                <SspartIcon
+                    name='eye'
+                    size={14}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
                     Showing{' '}
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>

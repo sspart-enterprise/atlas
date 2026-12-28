@@ -3,7 +3,6 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -45,6 +44,8 @@ import { nodeRunStates, toFlow } from './graph.js';
 import { durationLabel, itemPathIn } from './labels.js';
 import { agentRunPath } from '../../utils/itemPath.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 /**
  * How a gate verdict reads at a glance.
@@ -400,18 +401,14 @@ function VariablesSection({ vars }: { vars: Record<string, string> }) {
     if (entries.length === 0) return null;
     return (
         <Box sx={{ mt: 1.5 }}>
-            <Button
+            <SspartButton
+                tone='neutral'
+                variant='ghost'
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
-                endIcon={
-                    <Box component="span" className="material-symbols-rounded" aria-hidden>
-                        {open ? 'expand_more' : 'chevron_right'}
-                    </Box>
-                }
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
+                endIcon={open ? 'down' : 'chev'}>
                 Variables · {entries.length}
-            </Button>
+            </SspartButton>
             {open && (
                 <Box component="dl" sx={{ m: 0, px: 1, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 2, rowGap: 0.5 }}>
                     {entries.map(([k, v]) => (
@@ -557,31 +554,18 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1 }}>
                     {mayAct && run.status === 'waiting_for_owner' && (
-                        <Button
-                            variant="contained"
-                            onClick={() => act(resume, 'resume')}
-                            disabled={resume.isPending}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                bgcolor: COLOR.brand.fill,
-                                boxShadow: 'none',
-                                '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                            }}
-                        >
+                        <SspartButton onClick={() => act(resume, 'resume')} disabled={resume.isPending}>
                             Resume
-                        </Button>
+                        </SspartButton>
                     )}
                     {mayAct && live && (
-                        <Button
-                            variant="outlined"
-                            color="error"
+                        <SspartButton
+                            tone='error'
+                            variant='outline'
                             onClick={() => setConfirmStop(true)}
-                            disabled={stop.isPending}
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                            disabled={stop.isPending}>
                             Stop
-                        </Button>
+                        </SspartButton>
                     )}
                     <ConfirmActionModal
                         open={confirmStop}
@@ -597,15 +581,9 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         }}
                     />
                     {run.pr_url && isSafeHref(run.pr_url) && (
-                        <Button
-                            variant="outlined"
-                            href={run.pr_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            sx={{ textTransform: 'none', fontWeight: 600 }}
-                        >
+                        <SspartButton tone='neutral' variant='outline' href={run.pr_url} target="_blank">
                             Pull request
-                        </Button>
+                        </SspartButton>
                     )}
                 </Box>
             </Box>

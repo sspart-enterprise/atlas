@@ -1,14 +1,13 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
-import Tooltip from '@mui/material/Tooltip';
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import GitHubIcon from '@mui/icons-material/GitHub';
 import { COLOR } from '../../theme/colors.js';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import { CredentialRowMenu } from './CredentialRowMenu.js';
 import { relativeTime } from '../../utils/time.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -165,9 +164,12 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                             flexShrink: 0,
                                         }}
                                     >
-                                        <VpnKeyOutlined
-                                            sx={{ fontSize: 14, color: COLOR.brand.fg }}
-                                        />
+                                        <SspartIcon
+                                            name='key'
+                                            size={14}
+                                            style={{
+                                                color: COLOR.brand.fg
+                                            }} />
                                     </Box>
                                     <Box sx={{ minWidth: 0 }}>
                                         <Typography
@@ -196,9 +198,12 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
 
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                                     {c.host === 'github' && (
-                                        <GitHubIcon
-                                            sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                                        />
+                                        <SspartIcon
+                                            name='branch'
+                                            size={14}
+                                            style={{
+                                                color: COLOR.text.secondary
+                                            }} />
                                     )}
                                     <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
                                         {GIT_PROVIDER_LABELS[c.host]}
@@ -282,13 +287,16 @@ export function CredentialsTable({ rows, onEdit, onDelete }: Props) {
                                         order: { xs: -1, md: 0 },
                                     }}
                                 >
-                                    <Tooltip title="Edit">
-                                        <IconButton size="small" onClick={() => onEdit(c.id)}>
-                                            <EditOutlined
-                                                sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                                            />
-                                        </IconButton>
-                                    </Tooltip>
+                                    <SspartIconButton
+                                        icon={<SspartIcon
+                                            name='edit'
+                                            size={16}
+                                            style={{
+                                                color: COLOR.text.secondary
+                                            }} />}
+                                        label="Edit"
+                                        size="small"
+                                        onClick={() => onEdit(c.id)} />
                                     <CredentialRowMenu
                                         onEdit={() => onEdit(c.id)}
                                         onDelete={() => onDelete(c.id)}

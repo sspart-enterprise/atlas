@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import Home from '@mui/icons-material/Home';
-import Check from '@mui/icons-material/Check';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import type { api, FsListResponse } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -202,7 +198,12 @@ export function FolderPicker(props: Props) {
         if (stat === 'exists') {
             return (
                 <Tooltip title="Folder exists">
-                    <Check sx={{ fontSize: 18, color: COLOR.success.fg }} />
+                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                        name='check'
+                        size={18}
+                        style={{
+                            color: COLOR.success.fg
+                        }} /></Box>
                 </Tooltip>
             );
         }
@@ -211,7 +212,12 @@ export function FolderPicker(props: Props) {
                 <Tooltip
                     title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}
                 >
-                    <ErrorOutline sx={{ fontSize: 18, color: COLOR.warning.fg }} />
+                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                        name='alert'
+                        size={18}
+                        style={{
+                            color: COLOR.warning.fg
+                        }} /></Box>
                 </Tooltip>
             );
         }
@@ -257,25 +263,13 @@ export function FolderPicker(props: Props) {
                 }}
             />
             {fs && (
-                <Button
+                <SspartButton
+                    variant='outline'
                     ref={buttonRef}
-                    variant="outlined"
-                    startIcon={<FolderOutlined />}
-                    onClick={() => void handleOpen()}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 500,
-                        color: COLOR.brand.fg,
-                        borderColor: COLOR.brand.mark,
-                        whiteSpace: 'nowrap',
-                        '&:hover': {
-                            bgcolor: 'rgba(0,122,201,.06)',
-                            borderColor: COLOR.brand.mark,
-                        },
-                    }}
-                >
+                    icon='folder'
+                    onClick={() => void handleOpen()}>
                     Browse…
-                </Button>
+                </SspartButton>
             )}
             {fs && (
                 <Popover
@@ -310,8 +304,9 @@ export function FolderPicker(props: Props) {
                     >
                         <Tooltip title="Up">
                             <span>
-                                <IconButton
-                                    aria-label="Up one folder"
+                                <SspartIconButton
+                                    icon='arrow-up'
+                                    label="Up one folder"
                                     size="small"
                                     onClick={() => void goUp()}
                                     disabled={
@@ -319,17 +314,10 @@ export function FolderPicker(props: Props) {
                                         listing.path === '' ||
                                         (listing.parent === null &&
                                             !listing.path.match(/^[A-Za-z]:\\?$/))
-                                    }
-                                >
-                                    <ArrowUpward sx={{ fontSize: 18 }} />
-                                </IconButton>
+                                    } />
                             </span>
                         </Tooltip>
-                        <Tooltip title="Home">
-                            <IconButton size="small" onClick={() => void goHome()}>
-                                <Home sx={{ fontSize: 18 }} />
-                            </IconButton>
-                        </Tooltip>
+                        <SspartIconButton icon='home' label="Home" size="small" onClick={() => void goHome()} />
                         <Typography
                             sx={{
                                 flex: 1,
@@ -369,7 +357,7 @@ export function FolderPicker(props: Props) {
                                     alignItems: 'center',
                                 }}
                             >
-                                <ErrorOutline sx={{ fontSize: 18 }} />
+                                <SspartIcon name='alert' size={18} />
                                 {listError}
                             </Box>
                         ) : listing && listing.entries.length === 0 ? (
@@ -396,19 +384,19 @@ export function FolderPicker(props: Props) {
                                     >
                                         <ListItemIcon sx={{ minWidth: 32 }}>
                                             {listing.path === '' ? (
-                                                <StorageOutlined
-                                                    sx={{
-                                                        fontSize: 18,
-                                                        color: COLOR.text.secondary,
-                                                    }}
-                                                />
+                                                <SspartIcon
+                                                    name='database'
+                                                    size={18}
+                                                    style={{
+                                                        color: COLOR.text.secondary
+                                                    }} />
                                             ) : (
-                                                <FolderOutlined
-                                                    sx={{
-                                                        fontSize: 18,
-                                                        color: COLOR.brand.fg,
-                                                    }}
-                                                />
+                                                <SspartIcon
+                                                    name='folder'
+                                                    size={18}
+                                                    style={{
+                                                        color: COLOR.brand.fg
+                                                    }} />
                                             )}
                                         </ListItemIcon>
                                         <ListItemText
@@ -440,29 +428,15 @@ export function FolderPicker(props: Props) {
                             bgcolor: COLOR.neutral.bg,
                         }}
                     >
-                        <Button
-                            size="small"
-                            onClick={handleClose}
-                            sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                        >
+                        <SspartButton tone='neutral' variant='ghost' size="small" onClick={handleClose}>
                             Cancel
-                        </Button>
-                        <Button
+                        </SspartButton>
+                        <SspartButton
                             size="small"
-                            variant="contained"
                             disabled={!listing || listing.path === ''}
-                            onClick={useThisFolder}
-                            sx={{
-                                textTransform: 'none',
-                                bgcolor: COLOR.brand.fill,
-                                '&:hover': {
-                                    bgcolor: COLOR.brand.fill,
-                                    filter: 'brightness(.95)',
-                                },
-                            }}
-                        >
+                            onClick={useThisFolder}>
                             Use this folder
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Popover>
             )}

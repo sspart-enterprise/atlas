@@ -2,10 +2,7 @@ import { useState, memo } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import AddRounded from '@mui/icons-material/AddRounded';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
 import type { IGuardrailScript } from '@atlas/shared';
 import {
     useGuardrailScripts,
@@ -17,6 +14,9 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModal.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Phase 1.5b — Atlas-level Scripts tab. Scripts are independent of
 // Articles: this tab shows a flat list of script cards (name +
@@ -65,7 +65,12 @@ const ScriptCard = memo(function ScriptCard({
                     flexShrink: 0,
                 }}
             >
-                <TerminalRounded sx={{ fontSize: 18, color: COLOR.text.secondary }} />
+                <SspartIcon
+                    name='terminal'
+                    size={18}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
@@ -163,19 +168,15 @@ export function GuardrailScriptsTab() {
                     Shell scripts the reviewer runs as machine-verified evidence checks.{' '}
                     {scripts.length} {scripts.length === 1 ? 'script' : 'scripts'} configured.
                 </Typography>
-                <Button
-                    variant="contained"
-                    onClick={openAdd}
-                    startIcon={<AddRounded fontSize="small" />}
+                <Box
                     sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
                         alignSelf: { xs: 'flex-end', sm: 'auto' },
-                        flexShrink: 0,
-                    }}
-                >
-                    Add script
-                </Button>
+                        flexShrink: 0
+                    }}>
+                    <SspartButton onClick={openAdd} icon='plus'>
+                        Add script
+                    </SspartButton>
+                </Box>
             </Stack>
             {isError ? (
                 <RetryAlert
@@ -204,13 +205,9 @@ export function GuardrailScriptsTab() {
                         Add a shell script the reviewer will run to verify compliance. Each script
                         needs a paired bash + PowerShell body.
                     </Typography>
-                    <Button
-                        variant="outlined"
-                        onClick={openAdd}
-                        startIcon={<AddRounded fontSize="small" />}
-                    >
+                    <SspartButton tone='neutral' variant='outline' onClick={openAdd} icon='plus'>
                         Add first script
-                    </Button>
+                    </SspartButton>
                 </Box>
             ) : (
                 <Box

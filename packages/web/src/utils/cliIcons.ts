@@ -1,29 +1,16 @@
-import type { SvgIconComponent } from '@mui/icons-material';
-import TerminalRounded from '@mui/icons-material/TerminalRounded';
-import SmartToyRounded from '@mui/icons-material/SmartToyRounded';
-import MemoryRounded from '@mui/icons-material/MemoryRounded';
-import CodeRounded from '@mui/icons-material/CodeRounded';
-import GridViewRounded from '@mui/icons-material/GridViewRounded';
-import SourceRounded from '@mui/icons-material/SourceRounded';
+import type { SspartIconName } from '@sspart/ui/icon';
 import type { AgentCli } from '@atlas/shared';
 
-// Per-CLI icon, kept apart from `cliPresentation.ts` so label-only consumers
-// (filter chips, pickers, the analytics card) don't drag three React icon
-// components into their chunk. Import this ONLY where an icon is rendered.
-//
-// None of these are official marks — MUI ships no Claude, Copilot, Ollama or
-// Codex or Gemini logo. They are deliberate stand-ins: a terminal for Claude
-// Code, a bot for Copilot, a memory chip for Ollama (it runs on your own
-// hardware), a code glyph for Codex, a grid for Gemini and a source file for OpenCode.
-const CLI_ICON: Record<AgentCli, SvgIconComponent> = {
-    claude: TerminalRounded,
-    copilot: SmartToyRounded,
-    ollama: MemoryRounded,
-    codex: CodeRounded,
-    gemini: GridViewRounded,
-    opencode: SourceRounded,
+// Stand-ins, not official marks: a chip for Ollama (it runs on your own hardware), a bot for Copilot, and so on.
+const CLI_ICON: Record<AgentCli, SspartIconName> = {
+    claude: 'terminal',
+    copilot: 'bot',
+    ollama: 'chip',
+    codex: 'code',
+    gemini: 'grid',
+    opencode: 'file',
 };
 
-export function cliIcon(cli: AgentCli): SvgIconComponent {
+export function cliIcon(cli: AgentCli): SspartIconName {
     return CLI_ICON[cli];
 }

@@ -3,20 +3,16 @@ import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
-import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import type { IJiraConfig } from '@atlas/shared';
 import type { JiraConfigUpdate } from '../../api/api.js';
 import { FormRow } from '../../components/FormSection.js';
@@ -33,6 +29,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SettingsSection } from './SettingsSection.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 export function JiraTab() {
     const { data: cfg } = useJiraConfig();
@@ -232,28 +230,18 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                                 }
                                             >
                                                 <span>
-                                                    <IconButton
-                                                        size="small"
-                                                        aria-label={
+                                                    <SspartIconButton
+                                                        icon={revealed !== null ? 'eyeoff' : 'eye'}
+                                                        label={
                                                             revealed !== null
                                                                 ? 'Hide Jira token'
                                                                 : 'Reveal Jira token'
                                                         }
+                                                        size="small"
                                                         disabled={
                                                             reveal.isPending || !cfg.api_token_set
                                                         }
-                                                        onClick={toggleReveal}
-                                                    >
-                                                        {revealed !== null ? (
-                                                            <VisibilityOffOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        ) : (
-                                                            <VisibilityOutlined
-                                                                sx={{ fontSize: 18 }}
-                                                            />
-                                                        )}
-                                                    </IconButton>
+                                                        onClick={toggleReveal} />
                                                 </span>
                                             </Tooltip>
                                         </InputAdornment>
@@ -264,23 +252,23 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     </FormRow>
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 0.5 }}>
                         {(cfg.api_token_set || cfg.site_url || cfg.email) && (
-                            <Button
-                                variant="text"
+                            <SspartButton
+                                tone='error'
+                                variant='ghost'
                                 size="small"
-                                color="error"
                                 onClick={() => setConfirmDisconnect(true)}
                             >
                                 Disconnect
-                            </Button>
+                            </SspartButton>
                         )}
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
                             onClick={runTest}
-                            disabled={test.isPending || !connected}
-                        >
+                            disabled={test.isPending || !connected}>
                             {test.isPending ? 'Testing…' : 'Test connection'}
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </SettingsSection>
             )}
@@ -364,19 +352,15 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                             'Not synced yet'
                         )}
                     </Typography>
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         size="small"
                         onClick={runSync}
                         disabled={sync.isPending || !connected || !cfg.enabled}
-                        title={
-                            cfg.enabled
-                                ? undefined
-                                : 'Turn on Import to sync — a sync writes comments to the matched Jira issues.'
-                        }
-                    >
+                        {...(cfg.enabled
+                            ? {}
+                            : { title: 'Turn on Import to sync — a sync writes comments to the matched Jira issues.' })}>
                         {sync.isPending ? 'Syncing…' : 'Sync now'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </SettingsSection>
 
@@ -390,15 +374,13 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setConfirmDisconnect(false)}>Cancel</Button>
-                    <Button
-                        color="error"
-                        variant="contained"
-                        onClick={runDisconnect}
-                        disabled={disconnect.isPending}
-                    >
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        onClick={() => setConfirmDisconnect(false)}>Cancel</SspartButton>
+                    <SspartButton tone='error' onClick={runDisconnect} disabled={disconnect.isPending}>
                         Disconnect
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
         </Box>

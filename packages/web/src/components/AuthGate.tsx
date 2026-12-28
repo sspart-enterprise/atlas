@@ -1,13 +1,13 @@
 import { Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { AtlasApiError } from '../api/api.js';
 import { useLogout, useMeQuery, useSetupStatus } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
 import { BrandedFallback } from './BrandedFallback.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // Only a person whose password an admin set sees it: kept out of the startup bundle.
 const ChangePasswordForm = lazyNamed(() => import('./ChangePasswordForm.js'), 'ChangePasswordForm');
@@ -86,13 +86,18 @@ function ForcedPasswordChange() {
                 <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
                     <ChangePasswordForm />
                 </Suspense>
-                <Button
-                    size="small"
-                    sx={{ mt: 1 }}
-                    onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}
-                >
-                    Sign out
-                </Button>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        size="small"
+                        onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}>
+                        Sign out
+                    </SspartButton>
+                </Box>
             </Box>
         </Box>
     );

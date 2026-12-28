@@ -1,6 +1,9 @@
 import Box from '@mui/material/Box';
 import { COLOR } from '../../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 interface IconMeta {
     icon: string;
     label: string;
@@ -73,14 +76,12 @@ export function EventTypeIcon({ eventType, size = 28 }: Props) {
                 flexShrink: 0,
             }}
         >
-            <Box
-                component="span"
-                className="material-symbols-rounded"
-                aria-hidden="true"
-                sx={{ fontSize: size * 0.6, color: meta.color }}
-            >
-                {meta.icon}
-            </Box>
+            <SspartIcon
+                name={iconFor(meta.icon)}
+                size={size * 0.6}
+                style={{
+                    color: meta.color
+                }} />
         </Box>
     );
 }

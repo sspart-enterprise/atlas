@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -13,6 +12,9 @@ import { font } from '@sspart/core/tokens';
 import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
 import { api } from '../../api/api.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IAgent;
@@ -85,16 +87,13 @@ export function MemoryTabContent({ agent, memory }: Props) {
             >
                 <Box
                     component="span"
-                    className="material-symbols-rounded"
                     aria-hidden="true"
                     sx={{
-                        fontSize: 18,
+                        display: 'inline-flex',
                         color: COLOR.brand.fg,
-                        mt: '2px',
-                        fontVariationSettings: "'FILL' 1",
-                    }}
-                >
-                    auto_awesome
+                        mt: '2px'
+                    }}>
+                    <SspartIcon name='sparkle' size={18} />
                 </Box>
                 <Box>
                     <Typography
@@ -152,46 +151,29 @@ export function MemoryTabContent({ agent, memory }: Props) {
                 </Box>
 
                 {isAdmin && (
-                    <Button
-                        variant="outlined"
+                    <SspartButton
+                        variant='outline'
                         onClick={handleRegenerate}
                         disabled={regenerate.isPending}
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 18,
-                                    animation: regenerate.isPending
-                                        ? 'mem-spin 1s linear infinite'
-                                        : 'none',
-                                    '@keyframes mem-spin': {
-                                        from: { transform: 'rotate(0deg)' },
-                                        to: { transform: 'rotate(360deg)' },
-                                    },
-                                }}
-                            >
-                                refresh
-                            </Box>
-                        }
-                        sx={{
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13,
-                            color: COLOR.brand.fg,
-                            borderColor: COLOR.border.base,
-                            bgcolor: COLOR.bg.elevated,
-                            px: 1,
-                            py: 0.375,
-                            '&:hover': {
-                                borderColor: COLOR.brand.mark,
-                                bgcolor: 'rgba(0, 122, 201, 0.04)',
-                            },
-                        }}
-                    >
+                        icon={<Box
+                            component="span"
+                            aria-hidden="true"
+                            sx={{
+                                display: 'inline-flex',
+
+                                animation: regenerate.isPending
+                                    ? 'mem-spin 1s linear infinite'
+                                    : 'none',
+
+                                '@keyframes mem-spin': {
+                                    from: { transform: 'rotate(0deg)' },
+                                    to: { transform: 'rotate(360deg)' },
+                                }
+                            }}>
+                            <SspartIcon name='refresh' size={18} />
+                        </Box>}>
                         {regenerate.isPending ? 'Regenerating…' : 'Regenerate from runs'}
-                    </Button>
+                    </SspartButton>
                 )}
             </Box>
 
@@ -346,14 +328,7 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                                         cursor: 'help'
                                     }}
                                 >
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 14, fontVariationSettings: "'FILL' 1" }}
-                                    >
-                                        warning
-                                    </Box>
+                                    <SspartIcon name='warning' size={14} />
                                     boundary
                                 </Box>
                             </Tooltip>

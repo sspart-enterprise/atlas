@@ -14,7 +14,7 @@ test.describe('DuplicateAgentModal', () => {
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
         // AgentCardMenu trigger: the more_vert Box — it has no aria-label, so
         // click by icon text content inside it.
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         await page.getByRole('menuitem', { name: /Duplicate/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -25,7 +25,7 @@ test.describe('DuplicateAgentModal', () => {
     test('confirm view — name field, new slug preview, and Cancel button visible', async ({ page }) => {
         await goto(page, '/agents/agent-po-writer');
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         await page.getByRole('menuitem', { name: /Duplicate/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('DuplicateAgentModal', () => {
     test('Esc closes the modal without duplicating', async ({ page }) => {
         await goto(page, '/agents/agent-po-writer');
         await expect(page.getByRole('button', { name: /Run now/i })).toBeVisible();
-        await page.locator('.material-symbols-rounded', { hasText: 'more_vert' }).first().click();
+        await page.getByRole('button', { name: /^(Actions for|Agent actions)/ }).first().click();
         await page.getByRole('menuitem', { name: /Duplicate/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();

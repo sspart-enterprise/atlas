@@ -10,6 +10,7 @@ import { makeAgent, makeUser } from '../../test-utils/factories.js';
 import { makeRunDetail, makeRunStep, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
 import { Toast } from '../../components/Toast.js';
 import { WorkflowRunDetail } from './WorkflowRunDetail.js';
+import { hasIcon } from '../../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -974,7 +975,7 @@ describe('WorkflowRunDetail', () => {
         const build = await screen.findByTestId('wf-node-build');
         expect(build).toHaveAttribute('data-run-state', 'cancelled');
         expect(build).toHaveTextContent('0 of 1 sub-tasks done');
-        expect(build).toHaveTextContent('block');
+        expect(hasIcon(build, 'block')).toBe(true);
         expect(screen.getByTestId('wf-node-chk')).toHaveTextContent('Repo test command');
         expect(screen.getByTestId('wf-node-blank')).toHaveTextContent('Choose an agent');
         expect(screen.getByTestId('wf-node-subs')).toHaveTextContent('Sub-tasks');

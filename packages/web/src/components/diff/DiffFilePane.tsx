@@ -2,11 +2,8 @@ import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
 import { useWorkflowRunFilePatch } from '../../hooks/useWorkflows.js';
@@ -16,6 +13,7 @@ import { parseUnifiedDiff } from './parseUnifiedDiff.js';
 import { buildSplitRows, buildUnifiedRows } from './diffRows.js';
 import { SplitDiffView, UnifiedDiffView, MAX_ROWS_PER_FILE } from './DiffViews.js';
 import type { DiffViewMode } from './diffViewPrefs.js';
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // 2026-08-04 — Terminal finalize diff, right pane. Owns the per-file patch
 // query and every pane-level state (loading / error / binary / too-large /
@@ -102,9 +100,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
             }}
         >
             {onBack && (
-                <IconButton size="small" onClick={onBack} aria-label="Back to file list">
-                    <ArrowBackRounded fontSize="small" />
-                </IconButton>
+                <SspartIconButton icon='arrow-left' label="Back to file list" size="small" onClick={onBack} />
             )}
             <Typography
                 variant='caption2'
@@ -166,14 +162,14 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                 <Typography variant='caption' sx={{ color: COLOR.text.secondary }} component='p'>
                     Large diff — {file.additions + file.deletions} changed lines.
                 </Typography>
-                <Button
-                    variant="outlined"
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     size="small"
-                    sx={{ textTransform: 'none' }}
                     onClick={() => setLargeConfirmed(file.path)}
                 >
                     Show anyway
-                </Button>
+                </SspartButton>
             </Stack>
         );
     } else if (query.isPending) {

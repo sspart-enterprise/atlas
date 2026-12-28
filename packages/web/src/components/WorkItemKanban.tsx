@@ -1,7 +1,6 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import {
     ISSUE_STATUSES,
@@ -18,6 +17,7 @@ import { useToast } from '../hooks/useToast.js';
 import { STATUS_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
+import { SspartButton } from '@sspart/ui/button';
 
 export interface KanbanItem {
     id: string;
@@ -337,15 +337,16 @@ export function WorkItemKanban({
                                 </Box>
                             ))}
                             {hidden > 0 && (
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
                                     size="small"
                                     fullWidth
                                     onClick={() =>
                                         setShown((m) => ({ ...m, [status]: cap + COLUMN_PAGE * 2 }))
-                                    }
-                                >
+                                    }>
                                     Show {Math.min(hidden, COLUMN_PAGE * 2)} more · {hidden} hidden
-                                </Button>
+                                </SspartButton>
                             )}
                             {list.length === 0 && (
                                 <Typography

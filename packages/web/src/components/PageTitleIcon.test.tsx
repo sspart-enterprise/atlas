@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import Typography from '@mui/material/Typography';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { PageTitleIcon } from './PageTitleIcon.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 describe('PageTitleIcon', () => {
     it('adds a hidden glyph that stays out of the heading name', () => {
@@ -13,8 +14,7 @@ describe('PageTitleIcon', () => {
             </Typography>
         );
         expect(screen.getByRole('heading', { name: 'Tasks' })).toBeInTheDocument();
-        const glyph = screen.getByText('flag');
+        const [glyph] = iconsNamed('flag');
         expect(glyph).toHaveAttribute('aria-hidden', 'true');
-        expect(glyph).toHaveClass('material-symbols-rounded');
     });
 });

@@ -6,6 +6,8 @@ import { TaskTable } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
 import type { AgentSummary } from '../../api/types.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     projectId: string;
     tasks: ITaskListItem[];
@@ -60,14 +62,7 @@ export function TasksTabContent({
                     <Box component="span" className="icon-link-text">
                         Open in Tasks
                     </Box>
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 14 }}
-                    >
-                        open_in_new
-                    </Box>
+                    <SspartIcon name='external' size={14} />
                 </Box>
             </Box>
             <TaskTable

@@ -93,9 +93,6 @@ function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
                 cursor: canExpand ? 'pointer' : 'default',
             }}
         >
-            {/* Text glyph rather than a MUI icon — @mui/icons-material lands in
-                the shared mui-icons chunk, which the bundle gate counts as
-                INITIAL, and that budget has ~0.1 KB of slack. */}
             <Typography component="span" sx={{ ...monoSx, color: 'inherit' }}>
                 {skipped > 0
                     ? `${canExpand ? '⌄ ' : '⋯ '}${skipped} unchanged line${skipped === 1 ? '' : 's'}`

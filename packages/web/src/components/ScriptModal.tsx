@@ -4,15 +4,13 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
 // Used by both Atlas-level and project-level Scripts tabs.
@@ -146,9 +144,7 @@ export function ScriptModal({
                 <Typography variant='subtitle2' component="span" sx={{ fontWeight: 700 }}>
                     {isEdit ? 'Edit script' : 'Add script'}
                 </Typography>
-                <IconButton size="small" onClick={onClose} aria-label="Close">
-                    <CloseRounded />
-                </IconButton>
+                <SspartIconButton icon='x' label="Close" size="small" onClick={onClose} />
             </DialogTitle>
             <DialogContent dividers>
                 {error ? (
@@ -279,24 +275,23 @@ export function ScriptModal({
             </DialogContent>
             <DialogActions sx={{ px: 1.5, py: 1, justifyContent: 'space-between' }}>
                 {isEdit && onDelete ? (
-                    <Button
-                        color="error"
-                        variant="outlined"
-                        startIcon={<DeleteOutline />}
+                    <SspartButton
+                        tone='error'
+                        variant='outline'
+                        icon='trash'
                         onClick={() => setConfirmDeleteOpen(true)}
                         disabled={submitting}
                     >
                         Delete
-                    </Button>
+                    </SspartButton>
                 ) : (
                     <Box />
                 )}
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
-                    <Button onClick={onClose} disabled={submitting}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         onClick={handleSubmit}
                         disabled={
                             submitting ||
@@ -304,10 +299,9 @@ export function ScriptModal({
                             !name.trim() ||
                             !bodySh.trim() ||
                             !bodyPs1.trim()
-                        }
-                    >
+                        }>
                         {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add script'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </DialogActions>
             <ConfirmActionModal

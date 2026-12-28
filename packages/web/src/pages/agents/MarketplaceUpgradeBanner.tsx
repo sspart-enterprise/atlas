@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import UpgradeRounded from '@mui/icons-material/UpgradeRounded';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { useToast } from '../../hooks/useToast.js';
 import { AcceptUpgradeModal } from '../marketplace/AcceptUpgradeModal.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IAgent;
@@ -70,7 +70,12 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
                 border: `1px solid ${COLOR.warning.text}`,
             }}
         >
-            <UpgradeRounded sx={{ color: COLOR.warning.text }} />
+            <SspartIcon
+                name='arrow-up'
+                size={24}
+                style={{
+                    color: COLOR.warning.text
+                }} />
             <Box sx={{ flex: 1 }}>
                 <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.warning.text }}>
                     Marketplace upgrade available
@@ -80,23 +85,17 @@ export function MarketplaceUpgradeBanner({ agent }: Props) {
                     want — your local edits stay intact for anything you skip.
                 </Typography>
             </Box>
-            <Button
-                variant="contained"
-                color="warning"
-                onClick={() => setReviewing(true)}
-                disabled={busy}
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-            >
+            <SspartButton tone='warning' onClick={() => setReviewing(true)} disabled={busy}>
                 Review upgrade
-            </Button>
-            <Button
-                startIcon={<LinkOffRounded sx={{ fontSize: 16 }} />}
+            </SspartButton>
+            <SspartButton
+                tone='warning'
+                variant='ghost'
+                icon='unlink'
                 onClick={() => setConfirmDetach(true)}
-                disabled={busy}
-                sx={{ textTransform: 'none', color: COLOR.warning.text }}
-            >
+                disabled={busy}>
                 Detach
-            </Button>
+            </SspartButton>
             <ConfirmActionModal
                 open={confirmDetach}
                 title={`Detach ${agent.name}?`}

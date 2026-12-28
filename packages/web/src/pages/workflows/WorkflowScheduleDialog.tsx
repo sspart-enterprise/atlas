@@ -1,4 +1,3 @@
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -6,6 +5,7 @@ import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import type { IWorkflow } from '@atlas/shared';
 import { WorkflowTriggerFields } from './WorkflowTriggerFields.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -35,9 +35,9 @@ export function WorkflowScheduleDialog({ open, workflow, onChange, onClose }: Pr
                 <WorkflowTriggerFields workflow={workflow} onChange={onChange} />
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
-                <Button variant="contained" onClick={onClose}>
+                <SspartButton onClick={onClose}>
                     Done
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

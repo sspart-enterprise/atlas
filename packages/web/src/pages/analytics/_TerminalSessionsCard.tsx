@@ -2,7 +2,6 @@ import { Fragment, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
-import IconButton from '@mui/material/IconButton';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
@@ -10,6 +9,9 @@ import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
 import { CLI_SHORT_LABEL, type AgentCli } from '@atlas/shared';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 // "Manual terminal sessions" surface — the dedicated section that puts a
 // face on the orange accent we use elsewhere on /analytics for terminal
@@ -400,36 +402,26 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                         >
                                             {formatCostUsd(s.total_cost_usd)}
                                         </Typography>
-                                        <IconButton
-                                            aria-label={
+                                        <SspartIconButton
+                                            icon={<Box
+                                                component="span"
+                                                aria-hidden="true"
+                                                sx={{
+                                                    display: 'inline-flex',
+                                                    transition: 'transform 150ms ease',
+
+                                                    transform: isOpen
+                                                        ? 'rotate(180deg)'
+                                                        : 'rotate(0deg)'
+                                                }}>
+                                                <SspartIcon name='down' size={18} />
+                                            </Box>}
+                                            label={
                                                 isOpen ? 'Collapse subagents' : 'Expand subagents'
                                             }
                                             onClick={() => toggleExpanded(s.session_id)}
                                             disabled={!hasSubagents}
-                                            size="small"
-                                            sx={{
-                                                color: hasSubagents
-                                                    ? COLOR.text.secondary
-                                                    : COLOR.text.tertiary,
-                                                width: 28,
-                                                height: 28,
-                                            }}
-                                        >
-                                            <Box
-                                                component="span"
-                                                className="material-symbols-rounded"
-                                                aria-hidden="true"
-                                                sx={{
-                                                    fontSize: 18,
-                                                    transition: 'transform 150ms ease',
-                                                    transform: isOpen
-                                                        ? 'rotate(180deg)'
-                                                        : 'rotate(0deg)',
-                                                }}
-                                            >
-                                                expand_more
-                                            </Box>
-                                        </IconButton>
+                                            size="small" />
                                     </Box>
                                     {isOpen && hasSubagents && (
                                         <SubagentPanel cli={s.cli} subagents={s.subagents} />

@@ -12,6 +12,8 @@ import { InMotionRow } from './InMotionRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import type { AgentSummary } from '../../api/types.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface IInMotionPanelProps {
     rows: QueueItem[];
     agents: AgentSummary[];
@@ -126,16 +128,13 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                 <Box sx={{ py: 4, textAlign: 'center' }}>
                     <Box
                         component="span"
-                        className="material-symbols-rounded"
                         aria-hidden="true"
                         sx={{
-                            fontSize: 48,
-                            color: COLOR.text.secondary,
                             display: 'block',
-                            mb: 1,
-                        }}
-                    >
-                        hourglass_empty
+                            color: COLOR.text.secondary,
+                            mb: 1
+                        }}>
+                        <SspartIcon name='hourglass' size={48} />
                     </Box>
                     <Typography
                         sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.secondary, mb: 0.5 }}

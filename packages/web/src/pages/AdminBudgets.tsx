@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -23,6 +22,7 @@ import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
@@ -63,9 +63,9 @@ export function AdminBudgets() {
                 title="Budgets"
                 subtitle="Monthly spend caps. Over a cap, new work waits; running work finishes."
                 actions={
-                    <Button variant="contained" onClick={() => setEditing('new')}>
+                    <SspartButton onClick={() => setEditing('new')}>
                         Add budget
-                    </Button>
+                    </SspartButton>
                 }
             />
             {budgets.length === 0 ? (
@@ -74,9 +74,9 @@ export function AdminBudgets() {
                     title="No budgets yet"
                     description="Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit."
                     actions={
-                        <Button variant="contained" onClick={() => setEditing('new')}>
+                        <SspartButton onClick={() => setEditing('new')}>
                             Add budget
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : (
@@ -128,12 +128,13 @@ export function AdminBudgets() {
                                             />
                                         </TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <Button size="small" onClick={() => setEditing(b)}>
+                                            <SspartButton tone='neutral' variant='ghost' size="small" onClick={() => setEditing(b)}>
                                                 Edit
-                                            </Button>
-                                            <Button
+                                            </SspartButton>
+                                            <SspartButton
+                                                tone='error'
+                                                variant='ghost'
                                                 size="small"
-                                                color="error"
                                                 disabled={remove.isPending}
                                                 onClick={() =>
                                                     remove.mutate(
@@ -155,10 +156,9 @@ export function AdminBudgets() {
                                                                 }),
                                                         }
                                                     )
-                                                }
-                                            >
+                                                }>
                                                 Remove
-                                            </Button>
+                                            </SspartButton>
                                         </TableCell>
                                     </TableRow>
                                 );

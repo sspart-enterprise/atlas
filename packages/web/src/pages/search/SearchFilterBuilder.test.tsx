@@ -298,7 +298,7 @@ describe('SearchFilterBuilder', () => {
         // We click every inner X by filtering on the text content `close`.
         const closeButtons: Element[] = [];
         xButtons.forEach((el) => {
-            if (el.textContent === 'close') closeButtons.push(el);
+            if (el.getAttribute('aria-label')?.startsWith('Remove')) closeButtons.push(el);
         });
         expect(closeButtons.length).toBeGreaterThan(0);
         closeButtons.forEach((b) => fireEvent.click(b));
@@ -318,7 +318,7 @@ describe('SearchFilterBuilder', () => {
             />
         );
         const closeIcons = Array.from(container.querySelectorAll('[role="button"]')).filter(
-            (el) => el.textContent === 'close'
+            (el) => el.getAttribute('aria-label')?.startsWith('Remove')
         );
         if (closeIcons[0]) {
             fireEvent.keyDown(closeIcons[0], { key: 'Enter' });
@@ -484,7 +484,7 @@ describe('SearchFilterBuilder', () => {
             />
         );
         const buttons = Array.from(container.querySelectorAll('[role="button"]'));
-        const close = buttons.find((el) => el.textContent === 'close')!;
+        const close = buttons.find((el) => el.getAttribute('aria-label')?.startsWith('Remove'))!;
         const pill = buttons.find((el) => el.querySelector('[role="button"]') !== null)!;
         fireEvent.keyDown(close, { key: 'a' });
         fireEvent.keyDown(pill, { key: 'Tab' });

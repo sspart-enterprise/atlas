@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -23,6 +22,9 @@ import {
 } from '../../hooks/useScimTokens.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { CopyField } from './SamlForm.js';
+
+import { SspartButton } from '@sspart/ui/button';
+import Box from '@mui/material/Box';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -72,20 +74,18 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
             </DialogContent>
             <DialogActions>
                 {secret ? (
-                    <Button variant="contained" onClick={close}>
+                    <SspartButton onClick={close}>
                         Done
-                    </Button>
+                    </SspartButton>
                 ) : (
                     <>
-                        <Button onClick={close}>Cancel</Button>
-                        <Button
+                        <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                        <SspartButton
                             type="submit"
                             form="scim-token-form"
-                            variant="contained"
-                            disabled={!label.trim() || create.isPending}
-                        >
+                            disabled={!label.trim() || create.isPending}>
                             Create
-                        </Button>
+                        </SspartButton>
                     </>
                 )}
             </DialogActions>
@@ -136,13 +136,9 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                                         {t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}
                                     </TableCell>
                                     <TableCell align="right">
-                                        <Button
-                                            size="small"
-                                            color="error"
-                                            onClick={() => setRevoking(t)}
-                                        >
+                                        <SspartButton tone='error' variant='ghost' size="small" onClick={() => setRevoking(t)}>
                                             Revoke
-                                        </Button>
+                                        </SspartButton>
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -150,13 +146,18 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                     </Table>
                 )}
                 {revoke.error && <Alert severity="error">{revoke.error.message}</Alert>}
-                <Button
-                    variant="outlined"
-                    sx={{ alignSelf: 'flex-start' }}
-                    onClick={() => setCreating(true)}
-                >
-                    New token
-                </Button>
+                <Box
+                    sx={{
+                        alignSelf: 'flex-start'
+                    }}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => setCreating(true)}
+                    >
+                        New token
+                    </SspartButton>
+                </Box>
             </Stack>
             <NewTokenDialog open={creating} onClose={() => setCreating(false)} />
             <ConfirmActionModal

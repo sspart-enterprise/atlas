@@ -3,17 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { cliIcon } from '../utils/cliIcons.js';
-import DashboardCustomizeRounded from '@mui/icons-material/DashboardCustomizeRounded';
-import Tooltip from '@mui/material/Tooltip';
-import IconButton from '@mui/material/IconButton';
+import { SspartIcon } from '@sspart/ui/icon';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
@@ -29,6 +25,8 @@ import {
 } from '../components/TerminalFilters.js';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { PageHeader } from '../components/PageHeader.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
@@ -142,31 +140,14 @@ export function Terminal() {
                 }
                 actions={
                     <>
-                        <Tooltip title="Open multi-pane workspace">
-                            <IconButton
-                                onClick={() => navigate('/terminal/layout')}
-                                sx={{
-                                    border: `1px solid ${COLOR.border.base}`,
-                                    borderRadius: '8px',
-                                    p: 0.5,
-                                }}
-                            >
-                                <DashboardCustomizeRounded sx={{ fontSize: 20 }} />
-                            </IconButton>
-                        </Tooltip>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddRounded />}
-                            onClick={() => setDialogOpen(true)}
-                            sx={{
-                                textTransform: 'none',
-                                fontWeight: 600,
-                                background: COLOR.brand.fill,
-                                '&:hover': { background: COLOR.brand.fillHover },
-                            }}
-                        >
+                        <SspartIconButton
+                            icon='grid'
+                            label="Open multi-pane workspace"
+                            variant='outline'
+                            onClick={() => navigate('/terminal/layout')} />
+                        <SspartButton icon='plus' onClick={() => setDialogOpen(true)}>
                             Start Session
-                        </Button>
+                        </SspartButton>
                     </>
                 }
             />
@@ -254,14 +235,9 @@ function NoSessions({ onStart }: { onStart: () => void }) {
             title="No sessions yet"
             description="Start your AI CLI in a fresh worktree on your runner."
             actions={
-                <Button
-                    variant="contained"
-                    startIcon={<AddRounded />}
-                    onClick={onStart}
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton icon='plus' onClick={onStart}>
                     New session
-                </Button>
+                </SspartButton>
             }
         />
     );
@@ -274,7 +250,7 @@ interface SessionCardProps {
 }
 
 function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
-    const CliIcon = cliIcon(session.cli);
+    const cliGlyph = cliIcon(session.cli);
     return (
         <Card
             sx={{
@@ -315,7 +291,7 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                                 flexShrink: 0,
                             }}
                         >
-                            <CliIcon sx={{ fontSize: 18 }} />
+                            <SspartIcon name={cliGlyph} size={18} />
                         </Box>
                         <Typography variant='subtitle2' noWrap sx={{ flex: 1, minWidth: 0 }} component='h6'>
                             {session.title}

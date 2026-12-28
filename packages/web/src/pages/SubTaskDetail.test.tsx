@@ -351,14 +351,10 @@ describe('SubTaskDetail page', () => {
         );
         renderPage('T3');
         await screen.findByText('Description');
-        // Each EditableMarkdownCard renders a Button whose label text is
-        // "Edit" preceded by a material-symbols-rounded glyph that JSDOM
-        // serialises as the literal word "edit". Matching `/^editEdit$/`
-        // selects only the markdown-card affordances and skips the
-        // EditableTitle IconButton (aria-label="Edit title").
+        // Only the markdown cards' own Edit, not "Edit title".
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         expect(editButtons.length).toBeGreaterThanOrEqual(1);
         fireEvent.click(editButtons[0]!);
         // Textarea now visible. The Description card seeds its placeholder
@@ -396,7 +392,7 @@ describe('SubTaskDetail page', () => {
         await screen.findByText('Description');
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         fireEvent.click(editButtons[0]!);
         const textarea = await screen.findByPlaceholderText(/Describe what this sub-task does/i);
         fireEvent.change(textarea, { target: { value: 'After save' } });
@@ -895,7 +891,7 @@ describe('SubTaskDetail page', () => {
         // Open edit on the Acceptance criteria card — second "edit" button
         const editButtons = screen
             .getAllByRole('button')
-            .filter((b) => /^editEdit$/.test(b.textContent ?? ''));
+            .filter((b) => b.textContent === 'Edit');
         if (editButtons.length >= 2) {
             fireEvent.click(editButtons[1]!);
             const textarea = await screen.findByPlaceholderText(

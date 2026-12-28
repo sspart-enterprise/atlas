@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
-import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
 import { useSnoozeReminder } from '../../hooks/useReminders.js';
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
-import { COLOR } from '../../theme/colors.js';
 import { snoozeOptions } from './snooze.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 export function snoozedToast(nextFireAt: string, timeZone: string | null | undefined): string {
     const opts: Intl.DateTimeFormatOptions = { weekday: 'short', hour: 'numeric', minute: '2-digit' };
@@ -54,16 +52,13 @@ export function ReminderSnoozeButton({
 
     return (
         <>
-            <IconButton
+            <SspartIconButton
+                icon='clock'
+                label="Snooze reminder"
                 size="small"
-                aria-label="Snooze reminder"
                 aria-haspopup="menu"
                 onClick={(e) => setAnchor(e.currentTarget)}
-                disabled={snooze.isPending}
-                sx={{ color: COLOR.text.secondary, '&:hover': { color: COLOR.text.primary } }}
-            >
-                <SnoozeRounded sx={{ fontSize: 20 }} />
-            </IconButton>
+                disabled={snooze.isPending} />
             <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
                 {snoozeOptions(tz).map((o) => (
                     <MenuItem key={o.label} onClick={() => pick(o.minutes)} sx={{ fontSize: 14 }}>

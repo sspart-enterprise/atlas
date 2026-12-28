@@ -266,7 +266,6 @@ export default defineConfig(({ mode }) => ({
       '@tanstack/react-query',
       '@mui/material',
       '@mui/material/styles',
-      '@mui/icons-material',
     ],
   },
 }));

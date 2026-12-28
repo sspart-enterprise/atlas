@@ -15,6 +15,8 @@ import { ShowMoreButton, usePaged } from './ShowMore.js';
 import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface Props {
     rows: ITaskListItem[];
     projects: IProject[];
@@ -101,14 +103,12 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     flexShrink: 0,
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 20, color: COLOR.brand.fg }}
-                                >
-                                    flag
-                                </Box>
+                                <SspartIcon
+                                    name='flag'
+                                    size={20}
+                                    style={{
+                                        color: COLOR.brand.fg
+                                    }} />
                             </Box>
                             <Box
                                 sx={{

@@ -9,6 +9,8 @@ import { StatusPill } from './StatusPill.js';
 import { itemPath } from '../../utils/itemPath.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 interface IAwaitingYouRowProps {
     row: AwaitingItem;
 }
@@ -117,17 +119,12 @@ export function AwaitingYouRow({ row }: IAwaitingYouRowProps) {
                 <StatusPill status={row.status} />
                 {duration && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 14,
-                                color: overdue ? COLOR.warning.fg : COLOR.text.secondary,
-                            }}
-                        >
-                            schedule
-                        </Box>
+                        <SspartIcon
+                            name='clock'
+                            size={14}
+                            style={{
+                                color: overdue ? COLOR.warning.fg : COLOR.text.secondary
+                            }} />
                         <Typography
                             sx={{
                                 fontFamily: MONO_FONT,

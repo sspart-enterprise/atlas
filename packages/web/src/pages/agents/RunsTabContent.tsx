@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { useNavigate } from 'react-router-dom';
 import type { IAgent, IAgentRun, RunStatus } from '@atlas/shared';
@@ -17,12 +15,15 @@ import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { SimulatedBadge } from '../../components/index.js';
 import { isSimulatedRun } from '../../utils/isSimulatedRun.js';
 import { useSettings } from '../../hooks/useSettings.js';
-import { TOUCH } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { relativeTime } from './agentViewModel.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     agent: IAgent;
@@ -99,14 +100,12 @@ export function RunsTabContent({ agent, runs }: Props) {
                             mb: 1.25,
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 28, color: COLOR.text.secondary }}
-                        >
-                            history
-                        </Box>
+                        <SspartIcon
+                            name='history'
+                            size={28}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     </Box>
                     <Typography
                         sx={{ fontSize: 16, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}
@@ -126,29 +125,13 @@ export function RunsTabContent({ agent, runs }: Props) {
                         This agent is installed and configured, but hasn&apos;t been triggered. It
                         runs when a workflow reaches it.
                     </Typography>
-                    <Button
-                        variant="contained"
-                        startIcon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                play_arrow
-                            </Box>
-                        }
+                    <SspartButton
+                        icon='play'
                         onClick={() =>
                             toast.show({ message: 'Run now: pick a Task from the Queue' })
-                        }
-                        sx={{
-                            textTransform: 'none',
-                            bgcolor: COLOR.brand.fill,
-                            '&:hover': { bgcolor: COLOR.brand.fillHover },
-                        }}
-                    >
+                        }>
                         Run now
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         );
@@ -268,14 +251,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 12 }}
-                                >
-                                    schedule
-                                </Box>
+                                <SspartIcon name='clock' size={12} />
                                 {scope.kind === 'freedom' ? 'Freedom run' : 'Project scope'}
                             </Box>
                         )}
@@ -285,9 +261,12 @@ export function RunsTabContent({ agent, runs }: Props) {
 
                 const deleteButton = (
                     <Tooltip title="Delete run">
-                        <IconButton
+                        <SspartIconButton
+                            icon='trash'
+                            label={`Delete run ${run.id.slice(0, 8)}`}
+                            tooltip={false}
+                            tone='error'
                             size="small"
-                            aria-label={`Delete run ${run.id.slice(0, 8)}`}
                             // Stop the row-level navigate on click; the delete
                             // affordance is meant to *replace* open-the-run for
                             // this one tap.
@@ -295,43 +274,17 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 e.stopPropagation();
                                 setPendingDelete(run);
                             }}
-                            onKeyDown={(e) => e.stopPropagation()}
-                            sx={{
-                                p: 0.25,
-                                color: COLOR.text.secondary,
-                                // Comfortable 40px touch target on mobile
-                                // (TOUCH.iconButton) with a faint chip fill so
-                                // the destructive action reads as a distinct
-                                // button rather than a near-twin of the
-                                // open-row chevron beside it. Reverts to a
-                                // compact transparent icon in the desktop grid.
-                                minWidth: { xs: TOUCH.iconButton, md: 0 },
-                                minHeight: { xs: TOUCH.iconButton, md: 0 },
-                                bgcolor: { xs: COLOR.neutral.bg, md: 'transparent' },
-                                '&:hover': { color: COLOR.error.fg },
-                            }}
-                        >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18 }}
-                            >
-                                delete
-                            </Box>
-                        </IconButton>
+                            onKeyDown={(e) => e.stopPropagation()} />
                     </Tooltip>
                 );
 
                 const chevron = (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.text.secondary, flexShrink: 0 }}
-                    >
-                        chevron_right
-                    </Box>
+                    <SspartIcon
+                        name='chev'
+                        size={18}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                 );
 
                 // Mobile: a stacked list-item card. Status + actions on the top
@@ -504,16 +457,15 @@ export function RunsTabContent({ agent, runs }: Props) {
                     ) : null}
                 </DialogContent>
                 <DialogActions sx={{ px: 1.5, pb: 1 }}>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={() => setPendingDelete(null)}
-                        disabled={deleteRun.isPending}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                        disabled={deleteRun.isPending}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        color="error"
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         disabled={deleteRun.isPending}
                         onClick={() => {
                             if (!pendingDelete) return;
@@ -532,11 +484,9 @@ export function RunsTabContent({ agent, runs }: Props) {
                                     });
                                 },
                             });
-                        }}
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        }}>
                         {deleteRun.isPending ? 'Deleting…' : 'Delete run'}
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
         </Box>

@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import type { IScratchPad } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad.js';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -210,30 +209,16 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                     />
                     <Tooltip title="Delete tile" arrow>
                         <span>
-                            <IconButton
+                            <SspartIconButton
+                                icon='trash'
+                                label="Delete tile"
+                                tone='error'
                                 size="small"
-                                aria-label="Delete tile"
                                 onClick={() => setShowDeleteModal(true)}
-                                disabled={!tile}
-                                sx={{
-                                    color: COLOR.text.secondary,
-                                    '&:hover': { color: COLOR.error.fg },
-                                }}
-                            >
-                                <DeleteOutlineRounded sx={{ fontSize: 20 }} />
-                            </IconButton>
+                                disabled={!tile} />
                         </span>
                     </Tooltip>
-                    <Tooltip title="Close" arrow>
-                        <IconButton
-                            size="small"
-                            aria-label="Close"
-                            onClick={flushAndClose}
-                            sx={{ color: COLOR.text.secondary }}
-                        >
-                            <CloseRounded sx={{ fontSize: 20 }} />
-                        </IconButton>
-                    </Tooltip>
+                    <SspartIconButton icon='x' label="Close" size="small" onClick={flushAndClose} />
                 </Box>
 
                 <Box

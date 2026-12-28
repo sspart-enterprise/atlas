@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
@@ -11,6 +10,7 @@ import TextField from '@mui/material/TextField';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -163,14 +163,14 @@ export function Setup() {
                         severity="error"
                         action={
                             alreadyDone ? (
-                                <Button
+                                <SspartButton
+                                    tone='neutral'
+                                    variant='ghost'
                                     component={RouterLink}
                                     to="/login"
-                                    color="inherit"
-                                    size="small"
-                                >
+                                    size="small">
                                     Sign in
-                                </Button>
+                                </SspartButton>
                             ) : undefined
                         }
                     >
@@ -179,10 +179,10 @@ export function Setup() {
                 )}
 
                 <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-                    {step > 0 && <Button onClick={back}>Back</Button>}
-                    <Button type="submit" variant="contained" disabled={!canAdvance}>
+                    {step > 0 && <SspartButton tone='neutral' variant='ghost' onClick={back}>Back</SspartButton>}
+                    <SspartButton type="submit" disabled={!canAdvance}>
                         {step === 2 ? 'Finish setup' : 'Next'}
-                    </Button>
+                    </SspartButton>
                 </Stack>
             </Stack>
         </AuthCard>

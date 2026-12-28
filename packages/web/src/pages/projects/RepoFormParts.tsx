@@ -1,18 +1,15 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
-import ErrorOutline from '@mui/icons-material/ErrorOutlined';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
@@ -81,11 +78,16 @@ export function CredentialSelect({
             {credentials.length === 0 ? (
                 <Alert
                     severity="warning"
-                    icon={<InfoOutlined sx={{ color: COLOR.warning.fg }} />}
+                    icon={<SspartIcon
+                        name='info'
+                        size={24}
+                        style={{
+                            color: COLOR.warning.fg
+                        }} />}
                     action={
-                        <Button size="small" onClick={onManage} sx={{ textTransform: 'none' }}>
+                        <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
                             Add credential →
-                        </Button>
+                        </SspartButton>
                     }
                     sx={{
                         mb: 1.5,
@@ -111,9 +113,12 @@ export function CredentialSelect({
                         return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                 {c.host === 'github' && (
-                                    <GitHubIcon
-                                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                                    />
+                                    <SspartIcon
+                                        name='branch'
+                                        size={16}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />
                                 )}
                                 <Typography
                                     sx={{
@@ -153,9 +158,12 @@ export function CredentialSelect({
                                 }}
                             >
                                 {c.host === 'github' && (
-                                    <GitHubIcon
-                                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                                    />
+                                    <SspartIcon
+                                        name='branch'
+                                        size={16}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />
                                 )}
                                 <Box sx={{ flex: 1, minWidth: 0 }}>
                                     <Typography
@@ -200,7 +208,12 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
         <>
             <Alert
                 severity="error"
-                icon={<ErrorOutline sx={{ color: COLOR.error.fg }} />}
+                icon={<SspartIcon
+                    name='alert'
+                    size={24}
+                    style={{
+                        color: COLOR.error.fg
+                    }} />}
                 sx={{
                     bgcolor: 'rgba(220,38,38,.06)',
                     border: `1px solid rgba(220,38,38,.18)`,
@@ -325,9 +338,19 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                         }}
                     >
                         {c.ok ? (
-                            <CheckCircleOutline sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
+                            <SspartIcon
+                                name='check-circle'
+                                size={18}
+                                style={{
+                                    color: COLOR.brand.fg
+                                }} />
                         ) : (
-                            <ErrorOutline sx={{ color: COLOR.error.fg, fontSize: 18 }} />
+                            <SspartIcon
+                                name='alert'
+                                size={18}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />
                         )}
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography
@@ -392,9 +415,12 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                               : ['Pick a different folder', 'Verify the path still exists on disk']
                     ).map((t) => (
                         <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <RadioButtonUnchecked
-                                sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                            />
+                            <SspartIcon
+                                name='circle'
+                                size={14}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                             <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 {t}
                             </Typography>

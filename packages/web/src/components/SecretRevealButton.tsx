@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Batch-9 audit (enterprise-secrets read model). Small helper that pairs
 // with the on-demand reveal endpoints:
@@ -146,34 +146,20 @@ export function SecretRevealButton({
                     {revealedValue}
                 </Box>
                 <Tooltip title="Copy to clipboard">
-                    <IconButton
+                    <SspartIconButton
+                        icon="copy"
+                        label="Copy revealed secret"
+                        tooltip={false}
                         size="small"
-                        onClick={copyToClipboard}
-                        aria-label="Copy revealed secret"
-                    >
-                        <span
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            style={{ fontSize: 18 }}
-                        >
-                            content_copy
-                        </span>
-                    </IconButton>
+                        onClick={copyToClipboard} />
                 </Tooltip>
                 <Tooltip title="Re-mask now">
-                    <IconButton
+                    <SspartIconButton
+                        icon="eyeoff"
+                        label="Re-mask secret"
+                        tooltip={false}
                         size="small"
-                        onClick={() => onExpireRef.current?.()}
-                        aria-label="Re-mask secret"
-                    >
-                        <span
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            style={{ fontSize: 18 }}
-                        >
-                            visibility_off
-                        </span>
-                    </IconButton>
+                        onClick={() => onExpireRef.current?.()} />
                 </Tooltip>
                 <Typography
                     variant='caption2'
@@ -201,15 +187,15 @@ export function SecretRevealButton({
             >
                 ••••••••••••
             </Typography>
-            <Button
+            <SspartButton
+                tone='neutral'
+                variant='outline'
                 size="small"
-                variant="outlined"
                 onClick={onReveal}
                 disabled={isRevealing}
-                aria-label="Reveal secret"
-            >
+                aria-label="Reveal secret">
                 {isRevealing ? 'Revealing…' : 'Reveal'}
-            </Button>
+            </SspartButton>
         </Box>
     );
 }

@@ -3,6 +3,8 @@ import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider, useToast } from '../hooks/useToast.js';
 import { Toast } from './Toast.js';
+import type { SspartIconName } from '@sspart/ui/icon';
+import { iconsNamed } from '../test-utils/icons.js';
 
 function Trigger({
     message,
@@ -74,13 +76,13 @@ describe('Toast', () => {
         expect(screen.getByText('extra')).toBeInTheDocument();
     });
 
-    it.each([
-        ["Couldn't save APL-1", 'ErrorOutlineRounded'],
-        ['Could not load tasks', 'ErrorOutlineRounded'],
-        ['Jira sync failed', 'ErrorOutlineRounded'],
-        ['Clipboard blocked', 'ErrorOutlineRounded'],
-        ['Branch copied', 'LinkRounded'],
-        ['Setup scripts saved for web', 'FolderOpenRounded'],
+    it.each<[string, SspartIconName]>([
+        ["Couldn't save APL-1", 'alert'],
+        ['Could not load tasks', 'alert'],
+        ['Jira sync failed', 'alert'],
+        ['Clipboard blocked', 'alert'],
+        ['Branch copied', 'link'],
+        ['Setup scripts saved for web', 'folder-open'],
     ])('"%s" shows the %s icon', async (message, icon) => {
         render(
             <ToastProvider>
@@ -90,7 +92,7 @@ describe('Toast', () => {
         );
         await userEvent.click(screen.getByRole('button', { name: 'fire' }));
         await screen.findByText(message);
-        expect(document.querySelector(`[data-testid="${icon}Icon"]`)).not.toBeNull();
+        expect(iconsNamed(icon)).toHaveLength(1);
     });
 });
 

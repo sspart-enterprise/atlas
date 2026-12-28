@@ -1,6 +1,5 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -37,6 +36,7 @@ import {
     TileGrid,
     stopRowClick,
 } from './_chrome.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const pctTick = (v: number) => `${v}%`;
 
@@ -281,9 +281,14 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                         title="Agents"
                         sub="Every agent that took a workflow step in this window, in name order. This is a comparison, not a ranking: a reviewer that sends work back is doing its job, so “Sent back” is never shown as failure."
                     />
-                    <Button component={RouterLink} to="/agents/performance" variant="outlined" size="small" sx={{ textTransform: 'none', flexShrink: 0 }}>
-                        Fleet performance
-                    </Button>
+                    <Box
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/agents/performance" size="small">
+                            Fleet performance
+                        </SspartButton>
+                    </Box>
                 </Box>
                 <Box component="ul" aria-label="First attempt legend" sx={{ listStyle: 'none', m: 0, mb: 0.5, p: 0, display: 'flex', gap: 0.75, flexWrap: 'wrap', fontSize: 12, color: COLOR.text.secondary }}>
                     <Box component="li" sx={{ fontWeight: 600 }}>First attempt:</Box>

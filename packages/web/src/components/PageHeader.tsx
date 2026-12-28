@@ -43,7 +43,7 @@ const PAGE_SUBTITLE_SX = {
 } as const;
 
 interface PageHeaderProps {
-    /** The page's sidenav glyph (Material Symbols name). */
+    /** The page's sidenav glyph (see `theme/icons.ts`). */
     icon?: string;
     title: ReactNode;
     subtitle?: ReactNode;

@@ -4,6 +4,9 @@ import { COLOR } from '../theme/colors.js';
 import type { AgentCli, CliSessionStatus, IProject } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 export type StatusFilterKey = 'all' | CliSessionStatus;
 export type CliFilterKey = 'all' | AgentCli;
 
@@ -99,20 +102,14 @@ export function TerminalFilters({
                         onClick={() => onStatusChange(c.key)}
                         accentColor={c.accent}
                         icon={
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 16,
-                                    color:
-                                        status === c.key
-                                            ? (c.accent?.fg ?? COLOR.brand.onFill)
-                                            : (c.accent?.bg ?? COLOR.text.secondary),
-                                }}
-                            >
-                                {c.icon}
-                            </Box>
+                            <SspartIcon
+                                name={iconFor(c.icon)}
+                                size={16}
+                                style={{
+                                    color: status === c.key
+                                        ? (c.accent?.fg ?? COLOR.brand.onFill)
+                                        : (c.accent?.bg ?? COLOR.text.secondary)
+                                }} />
                         }
                     />
                 ))}

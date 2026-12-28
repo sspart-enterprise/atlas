@@ -8,6 +8,7 @@ import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { makeOrgSettings } from '../../test-utils/factories.js';
 import { CredentialModal } from './CredentialModal.js';
 import type { ICredential } from '@atlas/shared';
+import { iconsNamed } from '../../test-utils/icons.js';
 
 const APP_CONFIG = '{"id":12345678,"slug":"atlas-bot"}';
 const APP_PEM = '-----BEGIN RSA PRIVATE KEY-----\nx\n-----END RSA PRIVATE KEY-----\n';
@@ -438,8 +439,7 @@ describe('CredentialModal — token visibility toggle', () => {
         expect(tokenField.type).toBe('password');
         // The visibility toggle is the IconButton inside the Token field's end adornment.
         // Find it via the test id of the icon component MUI auto-injects.
-        const toggleBtn = document
-            .querySelector('svg[data-testid="VisibilityOutlinedIcon"]')
+        const toggleBtn = iconsNamed('eye')[0]
             ?.closest('button');
         expect(toggleBtn).toBeTruthy();
         await userEvent.click(toggleBtn as HTMLElement);

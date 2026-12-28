@@ -5,8 +5,6 @@ import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
@@ -38,6 +36,8 @@ function repoCountLabel(n: number): string {
 }
 
 import { relativeTime } from '../../utils/time.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
@@ -99,7 +99,12 @@ export function ProjectCard({
                             flexShrink: 0,
                         }}
                     >
-                        <FolderOpenRounded sx={{ color: COLOR.brand.fg, fontSize: 18 }} />
+                        <SspartIcon
+                            name='folder-open'
+                            size={18}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                     <Typography
                         variant='h6'
@@ -138,9 +143,12 @@ export function ProjectCard({
             {/* Every repo the project holds, none primary (ADR 0018) */}
             <Tooltip title={repos.map((r) => r.git_url || r.git_path).join('\n')}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 2, minWidth: 0 }}>
-                    <LinkRounded
-                        sx={{ fontSize: 14, color: COLOR.text.secondary, flexShrink: 0 }}
-                    />
+                    <SspartIcon
+                        name='link'
+                        size={14}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                     <Typography
                         sx={{
                             fontFamily: MONO_FONT,

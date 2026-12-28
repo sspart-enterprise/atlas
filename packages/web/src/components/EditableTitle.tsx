@@ -2,12 +2,10 @@ import { useState, useEffect, type KeyboardEvent } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import EditOutlined from '@mui/icons-material/EditOutlined';
 import { COLOR } from '../theme/colors.js';
 import { PAGE_TITLE_SX } from './PageHeader.js';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     value: string;
@@ -78,24 +76,19 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
                         },
                     }}
                 />
-                <IconButton
+                <SspartIconButton
+                    icon='check'
+                    label="Save title"
+                    tone='brand'
                     size="small"
                     onClick={() => void save()}
-                    disabled={saving || !draft.trim()}
-                    aria-label="Save title"
-                    sx={{ color: COLOR.brand.fg }}
-                >
-                    <CheckRounded sx={{ fontSize: 22 }} />
-                </IconButton>
-                <IconButton
+                    disabled={saving || !draft.trim()} />
+                <SspartIconButton
+                    icon='x'
+                    label="Cancel title edit"
                     size="small"
                     onClick={cancel}
-                    disabled={saving}
-                    aria-label="Cancel title edit"
-                    sx={{ color: COLOR.text.secondary }}
-                >
-                    <CloseRounded sx={{ fontSize: 22 }} />
-                </IconButton>
+                    disabled={saving} />
             </Box>
         );
     }
@@ -123,20 +116,18 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
             >
                 {value}
             </Typography>
-            <IconButton
-                className="edit-affordance"
-                size="small"
-                onClick={startEdit}
+            <Box
                 sx={{
                     opacity: 0,
-                    transition: 'opacity 120ms ease',
-                    color: COLOR.text.secondary,
-                    '&:hover': { color: COLOR.text.primary },
-                }}
-                aria-label="Edit title"
-            >
-                <EditOutlined sx={{ fontSize: 18 }} />
-            </IconButton>
+                    transition: 'opacity 120ms ease'
+                }}>
+                <SspartIconButton
+                    icon='edit'
+                    label="Edit title"
+                    className="edit-affordance"
+                    size="small"
+                    onClick={startEdit} />
+            </Box>
         </Box>
     );
 }

@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
-
 import { useCreateAgentTest, useUpdateAgentTest } from '../../hooks/useAgentTests.js';
+
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, StarterTest } from '../../api/types.js';
@@ -15,6 +14,7 @@ import { InfoPanel } from '../../components/InfoPanel.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { applyChecks, checksFrom, EMPTY_CHECKS, type ChecksForm } from './testChecks.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // The create / edit / adopt form for one agent test.
 //
@@ -291,7 +291,7 @@ export function TestForm({
                 </Section>
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.25 }}>
-                    <Button variant="contained" disabled={!canSubmit || pending} onClick={submit}>
+                    <SspartButton disabled={!canSubmit || pending} onClick={submit}>
                         {editing
                             ? updateTest.isPending
                                 ? 'Saving…'
@@ -299,7 +299,7 @@ export function TestForm({
                             : createTest.isPending
                               ? 'Creating…'
                               : 'Create test'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </InfoPanel>

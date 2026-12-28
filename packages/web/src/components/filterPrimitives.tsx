@@ -8,6 +8,8 @@ import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
 interface FilterPillProps {
@@ -146,14 +148,12 @@ export function DropdownChip<T extends string | null>({
                 >
                     {current?.label ?? 'any'}
                 </Typography>
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                >
-                    arrow_drop_down
-                </Box>
+                <SspartIcon
+                    name='down'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             </Box>
             <Menu
                 anchorEl={anchor}
@@ -182,11 +182,13 @@ export function DropdownChip<T extends string | null>({
                         {o.value === value && (
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, color: COLOR.brand.fg, ml: 'auto' }}
-                            >
-                                check
+                                sx={{
+                                    display: 'inline-flex',
+                                    color: COLOR.brand.fg,
+                                    ml: 'auto'
+                                }}>
+                                <SspartIcon name='check' size={16} />
                             </Box>
                         )}
                     </MenuItem>
@@ -244,14 +246,12 @@ export function SearchPillTextField({
                 input: {
                     startAdornment: (
                         <InputAdornment position="start">
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                search
-                            </Box>
+                            <SspartIcon
+                                name='search'
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </InputAdornment>
                     ),
                     endAdornment: (
@@ -332,17 +332,12 @@ export function SortableHeader<K extends string>({
                 {label}
             </Typography>
             {sortKey && (
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{
-                        fontSize: 14,
-                        color: active ? COLOR.text.secondary : COLOR.text.tertiary,
-                    }}
-                >
-                    {active && dir === 'asc' ? 'arrow_drop_up' : 'arrow_drop_down'}
-                </Box>
+                <SspartIcon
+                    name={active && dir === 'asc' ? 'chev-up' : 'down'}
+                    size={14}
+                    style={{
+                        color: active ? COLOR.text.secondary : COLOR.text.tertiary
+                    }} />
             )}
         </ButtonBase>
     );

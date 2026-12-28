@@ -3,16 +3,16 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
-import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -105,7 +105,13 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                         '&:hover': { borderColor: COLOR.border.strong },
                     }}
                 >
-                    <FileUploadRounded sx={{ fontSize: 36, color: COLOR.text.secondary, mb: 0.5 }} />
+                    <SspartIcon
+                        name='upload'
+                        size={36}
+                        style={{
+                            color: COLOR.text.secondary,
+                            marginBottom: 4
+                        }} />
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         {file ? file.name : 'Click to choose a .zip file'}
                     </Typography>
@@ -165,23 +171,12 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
-                <Button onClick={handleClose} sx={{ textTransform: 'none' }} disabled={uploading}>
+                <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={uploading}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={handleSubmit}
-                    disabled={!file || uploading}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleSubmit} disabled={!file || uploading}>
                     {uploading ? 'Importing…' : slugTaken ? 'Import at new slug' : 'Import'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

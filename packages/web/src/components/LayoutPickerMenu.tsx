@@ -9,11 +9,11 @@ import {
 } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -295,21 +295,14 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
 
     return (
         <>
-            <Tooltip title="Choose layout">
-                <IconButton
-                    size="small"
-                    onClick={(e) => setAnchor(e.currentTarget)}
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    sx={{
-                        border: `1px solid ${COLOR.border.base}`,
-                        borderRadius: '6px',
-                        p: 0.25,
-                    }}
-                >
-                    <ShapeIcon kind={value} size={28} />
-                </IconButton>
-            </Tooltip>
+            <SspartIconButton
+                icon={<ShapeIcon kind={value} size={28} />}
+                label="Choose layout"
+                variant='outline'
+                size="small"
+                onClick={(e) => setAnchor(e.currentTarget)}
+                aria-haspopup="menu"
+                aria-expanded={open} />
             <Popover
                 open={open}
                 anchorEl={anchor}

@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Divider from '@mui/material/Divider';
-import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
 import { COLOR } from '../theme/colors.js';
+import { SspartIconButton } from '@sspart/ui/button';
 
 export interface RowActionMenuItem {
     label: string;
@@ -39,17 +38,14 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
 
     return (
         <>
-            <IconButton
+            <SspartIconButton
+                icon='more'
+                label={ariaLabel}
                 size="small"
-                aria-label={ariaLabel}
                 onClick={(e) => {
                     e.stopPropagation();
                     setAnchor(e.currentTarget);
-                }}
-                sx={{ color: COLOR.text.secondary }}
-            >
-                <MoreVertRounded sx={{ fontSize: 18 }} />
-            </IconButton>
+                }} />
             <Menu
                 anchorEl={anchor}
                 open={Boolean(anchor)}

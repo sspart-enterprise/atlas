@@ -7,6 +7,9 @@ import { SDLC_ROLES, SDLC_ROLE_LABELS } from '@atlas/shared';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { COLOR } from '../../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 export type FilterKey = 'all' | AgentCategory | 'favorites';
 export type SortKey = 'category-role' | 'role' | 'last-run' | 'queue-depth';
 
@@ -129,12 +132,13 @@ export function AgentFilterChips({
                         icon={
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
-                                sx={{ fontSize: 16, opacity: active === chip.key ? 1 : 0.7 }}
-                            >
-                                {chip.icon}
-                            </Box>
+                                sx={{
+                                    display: 'inline-flex',
+                                    opacity: active === chip.key ? 1 : 0.7
+                                }}>
+<SspartIcon name={iconFor(chip.icon)} size={16} />
+</Box>
                         }
                         accentColor={{ bg: chip.activeBg, fg: chip.activeFg }}
                     />

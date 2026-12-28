@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { BRANCH_PREFIX_RE_SOURCE, type IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     project: IProject;
@@ -63,13 +63,11 @@ export function BranchPrefixCard({ project }: Props) {
                     disabled={update.isPending}
                     sx={{ minWidth: 280 }}
                 />
-                <Button
-                    variant="contained"
+                <SspartButton
                     onClick={() => void save()}
-                    disabled={!dirty || !valid || update.isPending}
-                >
+                    disabled={!dirty || !valid || update.isPending}>
                     Save
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

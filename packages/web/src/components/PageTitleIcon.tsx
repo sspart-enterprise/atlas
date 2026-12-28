@@ -1,6 +1,9 @@
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
 /**
  * The icon in front of a page's title — the same glyph the page has in the
  * sidenav, so a page and its nav entry read as one. Sized in `em` so it
@@ -12,18 +15,19 @@ export function PageTitleIcon({ name }: { name: string }) {
     return (
         <Box
             component="span"
-            className="material-symbols-rounded"
             aria-hidden="true"
             sx={{
+                display: 'inline-flex',
                 fontSize: '1em',
-                verticalAlign: '-0.14em',
-                mr: '0.25em',
-                color: COLOR.brand.fg,
+
                 // The glyph is ligature text: keep it out of a copied title.
                 userSelect: 'none',
-            }}
-        >
-            {name}
+
+                color: COLOR.brand.fg,
+                verticalAlign: '-0.14em',
+                mr: '0.25em'
+            }}>
+            <SspartIcon name={iconFor(name)} size={24} />
         </Box>
     );
 }

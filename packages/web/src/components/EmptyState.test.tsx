@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { EmptyState } from './EmptyState.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 describe('EmptyState', () => {
     it('renders title, description, and actions', () => {
@@ -28,11 +29,10 @@ describe('EmptyState', () => {
         expect(screen.getByText('Empty')).toBeInTheDocument();
     });
 
-    // W11 Task 14: a string icon renders the Material Symbol span, hidden from screen readers.
-    it('a string icon renders an aria-hidden Material Symbol span', () => {
-        const { container } = renderWithProviders(<EmptyState icon="history" title="No runs yet" />);
-        const span = container.querySelector('.material-symbols-rounded');
-        expect(span).toHaveTextContent('history');
+    // W11 Task 14: a string icon renders that icon, hidden from screen readers.
+    it('a string icon renders an aria-hidden icon', () => {
+        renderWithProviders(<EmptyState icon="history" title="No runs yet" />);
+        const [span] = iconsNamed('history');
         expect(span).toHaveAttribute('aria-hidden', 'true');
     });
 });

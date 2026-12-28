@@ -113,7 +113,7 @@ Procedural-memory editor backed by the `agent_memory` table.
 - `DuplicateAgentModal` — open/close at page level.
 - `RunNowDialog` — opens from the hero "Run now" button. No pickers: Cancel / Preview prompt / Run now for a no-item run → `POST /api/run` → navigates to the new run's detail page. Shows the same `CliUnavailableAlert` as the hero.
 - `EditAgentColorModal` — opens from the sidebar Color row. Wraps the shared `AccentColorPicker` and saves via `PATCH /agents/:id` with `{ accent_color }`.
-- `GlyphPickerModal` — opens from the sidebar Glyph row. 16-icon Material Symbols grid; saves via `PATCH /agents/:id` with `{ glyph }`.
+- `GlyphPickerModal` — opens from the sidebar Glyph row. 16-icon grid; saves via `PATCH /agents/:id` with `{ glyph }`.
 - `DeleteAgentModal` — opens from the ⋯ menu's Delete. Custom MUI Dialog (replaces the old `window.confirm`); calls `DELETE /agents/:id` on confirm.
 
 ## Hooks used

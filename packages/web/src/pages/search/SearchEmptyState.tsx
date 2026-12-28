@@ -1,9 +1,11 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
 import type { FilterState } from './searchViewModel.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -27,14 +29,12 @@ export function SearchEmptyState({
     return (
         <EmptyState
             icon={
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 28, color: COLOR.text.secondary }}
-                >
-                    travel_explore
-                </Box>
+                <SspartIcon
+                    name='globe'
+                    size={28}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
             }
             title="No Items Match"
             description="The query parses cleanly but no tasks, sub-tasks, prompts, or conversations match."
@@ -62,73 +62,31 @@ export function SearchEmptyState({
             actions={
                 <>
                     {filters.status !== 'any' ? (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
                             onClick={onDropStatus}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    filter_alt_off
-                                </Box>
-                            }
-                            sx={{ textTransform: 'none', fontSize: 12.5 }}
+                            icon='filter'
                         >
                             Drop the Status Filter
-                        </Button>
+                        </SspartButton>
                     ) : null}
                     {filters.projectIds.length > 0 ? (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             size="small"
                             onClick={onDropProject}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    swap_horiz
-                                </Box>
-                            }
-                            sx={{ textTransform: 'none', fontSize: 12.5 }}
+                            icon='swap'
                         >
                             Try a Different Project
-                        </Button>
+                        </SspartButton>
                     ) : null}
                     {canCreateTask ? (
-                        <Button
-                            variant="contained"
-                            size="small"
-                            onClick={onCreateTask}
-                            startIcon={
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    add
-                                </Box>
-                            }
-                            sx={{
-                                textTransform: 'none',
-                                fontSize: 12.5,
-                                background: COLOR.brand.fill,
-                                boxShadow: 'none',
-                                '&:hover': {
-                                    background: COLOR.brand.fillHover,
-                                    boxShadow: 'none',
-                                },
-                            }}
-                        >
+                        <SspartButton size="small" onClick={onCreateTask} icon='plus'>
                             Create a Task
-                        </Button>
+                        </SspartButton>
                     ) : null}
                 </>
             }

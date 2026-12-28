@@ -1,12 +1,12 @@
 import Popover from '@mui/material/Popover';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import Send from '@mui/icons-material/Send';
 import { Link as RouterLink } from 'react-router-dom';
 import { usePreferences, isExternalChannelConnected, PROVIDER_LABEL } from '../hooks/usePreferences.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
 import { COLOR } from '../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 interface INotificationStatusPopoverProps {
     anchorEl: HTMLElement | null;
@@ -47,7 +47,12 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Send sx={{ fontSize: 16, color: COLOR.text.secondary }} />
+                <SspartIcon
+                    name='send'
+                    size={16}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Typography sx={{ fontSize: 14, fontWeight: 600, color: COLOR.text.primary }}>
                     {connected ? `Sending via ${provider}` : 'No external channel'}
                 </Typography>
@@ -75,25 +80,25 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                     : `${unread} unread notification${unread === 1 ? '' : 's'}`}
             </Typography>
             <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-                <Button
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     component={RouterLink}
                     to="/notifications?tab=in-app"
                     onClick={onClose}
                     size="small"
-                    variant="outlined"
-                    sx={{ textTransform: 'none' }}
                 >
                     Open notifications
-                </Button>
-                <Button
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     component={RouterLink}
                     to="/settings?tab=notifications"
                     onClick={onClose}
-                    size="small"
-                    sx={{ textTransform: 'none' }}
-                >
+                    size="small">
                     Preferences
-                </Button>
+                </SspartButton>
             </Box>
         </Popover>
     );

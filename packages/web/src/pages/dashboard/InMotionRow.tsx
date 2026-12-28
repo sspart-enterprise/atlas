@@ -9,6 +9,9 @@ import { itemPath } from '../../utils/itemPath.js';
 import type { AgentSummary } from '../../api/types.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../../theme/icons.js';
+
 interface IInMotionRowProps {
     row: QueueItem;
     agent: AgentSummary | undefined;
@@ -16,7 +19,7 @@ interface IInMotionRowProps {
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
-// Material Symbols glyph by agent name. Agent glyphs aren't stored on IAgent
+// Glyph by agent name. Agent glyphs aren't stored on IAgent
 // (agents are a fixed, seeded set keyed by name), so the mapping lives here.
 const GLYPH_BY_AGENT_NAME: Record<string, string> = {
     'PO Writer': 'description',
@@ -86,14 +89,7 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                         mt: '2px',
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, lineHeight: 1 }}
-                    >
-                        {glyph}
-                    </Box>
+                    <SspartIcon name={iconFor(glyph)} size={16} />
                 </Box>
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Box
@@ -166,14 +162,12 @@ export function InMotionRow({ row, agent }: IInMotionRowProps) {
                 <StatusPill status={row.status} />
                 {duration && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 14, color: COLOR.brand.fg }}
-                        >
-                            schedule
-                        </Box>
+                        <SspartIcon
+                            name='clock'
+                            size={14}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                         <Typography
                             sx={{
                                 fontFamily: MONO_FONT,

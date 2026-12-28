@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -12,6 +11,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
+import { SspartButton } from '@sspart/ui/button';
 
 /** The API's own classification, so a badge and a count never disagree. */
 type ChildState = ForeachChildState;
@@ -157,25 +157,23 @@ export function ForeachPanel({
                 {mayAct && atStep && (
                     <Box sx={{ display: 'flex', gap: 1 }}>
                         {waiting > 0 && (
-                            <Button
-                                variant="outlined"
-                                color="error"
+                            <SspartButton
+                                tone='error'
+                                variant='outline'
                                 disabled={cancelWaiting.isPending}
-                                onClick={() => run(cancelWaiting, 'cancel waiting runs')}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                onClick={() => run(cancelWaiting, 'cancel waiting runs')}>
                                 {`Cancel all waiting (${waiting})`}
-                            </Button>
+                            </SspartButton>
                         )}
                         {failed > 0 && (
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 disabled={retryFailed.isPending}
                                 onClick={() => run(retryFailed, 'retry failed')}
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
                             >
                                 {`Retry failed (${failed})`}
-                            </Button>
+                            </SspartButton>
                         )}
                     </Box>
                 )}

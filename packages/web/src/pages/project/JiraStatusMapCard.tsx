@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IJiraStatusMap, IProject, IssueStatus } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -184,25 +184,19 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
                 {project.jira_status_map && (
-                    <Button
-                        color="error"
+                    <SspartButton
+                        tone='error'
+                        variant='ghost'
                         size="small"
                         onClick={() => save(null)}
                         disabled={update.isPending}
-                        sx={{ textTransform: 'none' }}
                     >
                         Clear mapping
-                    </Button>
+                    </SspartButton>
                 )}
-                <Button
-                    variant="contained"
-                    size="small"
-                    onClick={submit}
-                    disabled={!dirty || update.isPending}
-                    sx={{ textTransform: 'none' }}
-                >
+                <SspartButton size="small" onClick={submit} disabled={!dirty || update.isPending}>
                     Save mapping
-                </Button>
+                </SspartButton>
             </Box>
         </Box>
     );

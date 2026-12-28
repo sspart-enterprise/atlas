@@ -3,7 +3,6 @@ import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-d
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import { useToast } from '../hooks/useToast.js';
@@ -32,6 +31,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -125,19 +126,17 @@ function BulkBar({
                             </option>
                         ))}
                     </Box>
-                    <Button
-                        variant="contained"
+                    <SspartButton
                         size="small"
                         disabled={!workflowId || pending}
-                        onClick={() => onQueue(workflowId)}
-                    >
+                        onClick={() => onQueue(workflowId)}>
                         Queue
-                    </Button>
+                    </SspartButton>
                 </>
             )}
-            <Button size="small" onClick={onClear}>
+            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onClear}>
                 Clear
-            </Button>
+            </SspartButton>
         </Box>
     );
 }
@@ -291,23 +290,12 @@ export function Tasks() {
                         {/* Phones: no Kanban, and the FAB creates. */}
                         {!isMobile && <ViewModeToggle value={viewMode} onChange={setViewMode} />}
                         {!isMobile && canCreate && (
-                            <Button
-                                variant="contained"
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 18 }}
-                                    >
-                                        add
-                                    </Box>
-                                }
+                            <SspartButton
+                                icon='plus'
                                 onClick={() => navigate('/tasks/new')}
-                                disabled={projects.length === 0}
-                            >
+                                disabled={projects.length === 0}>
                                 New task
-                            </Button>
+                            </SspartButton>
                         )}
                     </>
                 }
@@ -355,13 +343,13 @@ export function Tasks() {
                     description="Tasks belong to a project. Admins add projects; members join one."
                     actions={
                         currentUser?.org_role === 'admin' ? (
-                            <Button variant="contained" onClick={() => setNewProjectOpen(true)}>
+                            <SspartButton onClick={() => setNewProjectOpen(true)}>
                                 New project
-                            </Button>
+                            </SspartButton>
                         ) : (
-                            <Button variant="outlined" onClick={() => navigate('/projects')}>
+                            <SspartButton tone='neutral' variant='outline' onClick={() => navigate('/projects')}>
                                 Projects
-                            </Button>
+                            </SspartButton>
                         )
                     }
                 />

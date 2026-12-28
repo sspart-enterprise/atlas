@@ -8,6 +8,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent, makeSubTask, makeTask } from '../test-utils/factories.js';
 import { TaskDetail } from './TaskDetail.js';
 import { makeUser } from '../test-utils/factories.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -242,7 +243,7 @@ describe('TaskDetail page', () => {
         fireEvent.click(trigger);
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Link an item' }));
         const dlg = await screen.findByRole('dialog');
-        fireEvent.click(within(dlg).getByTestId('CloseRoundedIcon').closest('button')!);
+        fireEvent.click(iconsNamed('x', dlg)[0]!.closest('button')!);
     });
 
     it('opens the AddRelatedMenu Add-blocked-by picker', async () => {
@@ -254,7 +255,7 @@ describe('TaskDetail page', () => {
         fireEvent.click(trigger);
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Add dependency' }));
         const dlg = await screen.findByRole('dialog');
-        fireEvent.click(within(dlg).getByTestId('CloseRoundedIcon').closest('button')!);
+        fireEvent.click(iconsNamed('x', dlg)[0]!.closest('button')!);
     });
 
     it('opens IssueDeleteAction kebab and the confirm dialog', async () => {
@@ -310,10 +311,7 @@ describe('TaskDetail page', () => {
         renderTask('E4');
         await screen.findByText('Task One');
 
-        // EditableMarkdownCard's button text is `editEdit` (material-symbols
-        // span text + button label). EditableTitle has a separate
-        // aria-label="Edit title" button. Filter to just the markdown card
-        // Edit by excluding the title affordance.
+        // Only the markdown cards' own Edit, not "Edit title".
         const allEditButtons = screen
             .getAllByRole('button', { name: /Edit/i })
             .filter((b) => b.getAttribute('aria-label') !== 'Edit title');

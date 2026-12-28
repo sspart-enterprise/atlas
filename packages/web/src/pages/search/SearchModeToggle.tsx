@@ -2,6 +2,8 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 export type SearchMode = 'filters' | 'query';
 
 interface Props {
@@ -49,17 +51,12 @@ export function SearchModeToggle({ mode, onChange }: Props) {
                             },
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{
-                                fontSize: 16,
-                                color: active ? COLOR.text.primary : COLOR.text.secondary,
-                            }}
-                        >
-                            {m === 'filters' ? 'tune' : 'code'}
-                        </Box>
+                        <SspartIcon
+                            name={m === 'filters' ? 'sliders' : 'code'}
+                            size={16}
+                            style={{
+                                color: active ? COLOR.text.primary : COLOR.text.secondary
+                            }} />
                         <Typography
                             component="span"
                             sx={{

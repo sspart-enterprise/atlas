@@ -1,14 +1,9 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import type {
     GitProviderId,
     IProject,
@@ -32,6 +27,9 @@ import { COLOR } from '../theme/colors.js';
 import { formatDate, relativeTime } from '../utils/time.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartIconButton } from '@sspart/ui/button';
 
 // The pickers open on a click: kept out of the detail pages' first-visit bundle.
 const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
@@ -141,22 +139,13 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
     };
     return (
         <Tooltip title={copied ? 'Copied' : 'Copy'} placement="top">
-            <IconButton
+            <SspartIconButton
+                icon={copied ? 'check' : 'copy'}
+                label={copied ? 'Copied' : `Copy ${label}`}
+                tooltip={false}
+                tone='brand'
                 size="small"
-                onClick={handleClick}
-                aria-label={copied ? 'Copied' : `Copy ${label}`}
-                sx={{
-                    p: 0.125,
-                    color: copied ? COLOR.brand.fg : COLOR.text.secondary,
-                    '&:hover': { color: COLOR.text.primary },
-                }}
-            >
-                {copied ? (
-                    <CheckRounded sx={{ fontSize: 14 }} />
-                ) : (
-                    <ContentCopyRounded sx={{ fontSize: 14 }} />
-                )}
-            </IconButton>
+                onClick={handleClick} />
         </Tooltip>
     );
 }
@@ -301,20 +290,21 @@ export function DetailsRailCard({
             >
                 <StatusChip status={status} size="sm" />
                 {runLocked ? (
-                    <LockOutlined
-                        titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: COLOR.text.secondary }}
-                    />
+                    <SspartIcon
+                        name='lock'
+                        size={13}
+                        style={{
+                            color: COLOR.text.secondary
+                        }}
+                        title="Locked while a workflow run works this item" />
                 ) : (
                     statusEditable && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )
                 )}
             </InfoRow>
@@ -338,20 +328,21 @@ export function DetailsRailCard({
                     />
                 )}
                 {runLocked ? (
-                    <LockOutlined
-                        titleAccess="Locked while a workflow run works this item"
-                        sx={{ fontSize: 13, color: COLOR.text.secondary }}
-                    />
+                    <SspartIcon
+                        name='lock'
+                        size={13}
+                        style={{
+                            color: COLOR.text.secondary
+                        }}
+                        title="Locked while a workflow run works this item" />
                 ) : (
                     assigneeEditable && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )
                 )}
             </InfoRow>
@@ -388,14 +379,12 @@ export function DetailsRailCard({
                 >
                     <PriorityChip priority={priority} size="sm" />
                     {onPriorityPick && (
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                        >
-                            arrow_drop_down
-                        </Box>
+                        <SspartIcon
+                            name='down'
+                            size={16}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />
                     )}
                 </InfoRow>
             )}
@@ -513,9 +502,12 @@ export function DetailsRailCard({
                                     title="Workspace folder — one checkout per repo"
                                     placement="top"
                                 >
-                                    <InfoOutlined
-                                        sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                                    />
+                                    <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
+                                        name='info'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} /></Box>
                                 </Tooltip>
                             )}
                             <CopyValueButton value={worktreePath} label="path" />

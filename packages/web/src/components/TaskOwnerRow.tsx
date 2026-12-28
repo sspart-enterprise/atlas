@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Box from '@mui/material/Box';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
@@ -7,6 +6,8 @@ import { useProjectMembers, useUsers } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
 import { AgentChip } from './AgentChip.js';
 import { InfoRow } from './InfoPanel.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 interface Props {
     projectId: string;
@@ -48,14 +49,12 @@ export function TaskOwnerRow({ projectId, ownerUserId, onChange }: Props) {
                     </Typography>
                 )}
                 {onChange && (
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 16, color: COLOR.text.secondary }}
-                    >
-                        arrow_drop_down
-                    </Box>
+                    <SspartIcon
+                        name='down'
+                        size={16}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                 )}
             </InfoRow>
             {anchor && onChange && (

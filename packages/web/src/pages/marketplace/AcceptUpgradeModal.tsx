@@ -3,7 +3,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Checkbox from '@mui/material/Checkbox';
@@ -14,6 +13,7 @@ import { api } from '../../api/api.js';
 import { DiffViewer, JsonDiff } from '../../components/DiffViewer.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -166,30 +166,21 @@ export function AcceptUpgradeModal({
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25, gap: 0.5 }}>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }} disabled={submitting}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
                     Cancel
-                </Button>
-                <Button
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
                     onClick={() => setConfirmDismiss(true)}
-                    sx={{ textTransform: 'none' }}
-                    disabled={submitting}
-                >
+                    disabled={submitting}>
                     Dismiss upgrade
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => setConfirmAccept(true)}
-                    disabled={submitting || selected.size === 0}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    disabled={submitting || selected.size === 0}>
                     {submitting ? 'Applying…' : `Accept selected (${selected.size})`}
-                </Button>
+                </SspartButton>
             </DialogActions>
             <ConfirmActionModal
                 open={confirmAccept}

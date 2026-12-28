@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Switch from '@mui/material/Switch';
 import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import type { IProjectGuardrail } from '@atlas/shared';
@@ -24,8 +22,12 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { ProjectGuardrailScriptsTab } from './projectGuardrails/ProjectGuardrailScriptsTab.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
-import { iconOr } from '../theme/icons.js';
 import { useProjectRole } from '../hooks/useTeam.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+import { iconFor } from '../theme/icons.js';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 function RuleCard({
     rule,
@@ -76,14 +78,12 @@ function RuleCard({
                         flexShrink: 0,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 22, color: COLOR.brand.fg }}
-                    >
-                        {iconOr(rule.icon, 'shield')}
-                    </Box>
+                    <SspartIcon
+                        name={iconFor(rule.icon, 'shield')}
+                        size={22}
+                        style={{
+                            color: COLOR.brand.fg
+                        }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography
@@ -143,36 +143,28 @@ function RuleCard({
                     />
                 )}
                 {canEdit && (
-                    <IconButton
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='edit'
+                            size={18}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label={`Edit ${rule.title}`}
                         size="small"
-                        aria-label={`Edit ${rule.title}`}
-                        onClick={() => onEdit(rule)}
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                        >
-                            edit
-                        </Box>
-                    </IconButton>
+                        onClick={() => onEdit(rule)} />
                 )}
                 {canEdit && (
-                    <IconButton
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='trash'
+                            size={18}
+                            style={{
+                                color: COLOR.error.fg
+                            }} />}
+                        label={`Delete ${rule.title}`}
                         size="small"
-                        aria-label={`Delete ${rule.title}`}
-                        onClick={() => setConfirmOpen(true)}
-                    >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18, color: COLOR.error.fg }}
-                        >
-                            delete
-                        </Box>
-                    </IconButton>
+                        onClick={() => setConfirmOpen(true)} />
                 )}
             </Box>
             <ConfirmActionModal
@@ -255,16 +247,16 @@ function RuleDialog({
                     >
                         {editing ? 'Edit guard-rail' : 'Add guard-rail'}
                     </Typography>
-                    <IconButton onClick={onClose} size="small" aria-label="Close">
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 20, color: COLOR.text.secondary }}
-                        >
-                            close
-                        </Box>
-                    </IconButton>
+                    <SspartIconButton
+                        icon={<SspartIcon
+                            name='x'
+                            size={20}
+                            style={{
+                                color: COLOR.text.secondary
+                            }} />}
+                        label="Close"
+                        onClick={onClose}
+                        size="small" />
                 </Box>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                     <TextField
@@ -283,19 +275,16 @@ function RuleDialog({
                     />
                 </Box>
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
-                    <Button variant="outlined" onClick={onClose} sx={{ textTransform: 'none' }}>
+                    <SspartButton tone='neutral' variant='outline' onClick={onClose}>
                         Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
+                    </SspartButton>
+                    <SspartButton
                         onClick={() => void submit()}
                         disabled={
                             !title.trim() || !body.trim() || create.isPending || update.isPending
-                        }
-                        sx={{ textTransform: 'none' }}
-                    >
+                        }>
                         {editing ? 'Save changes' : 'Add rule'}
-                    </Button>
+                    </SspartButton>
                 </Box>
             </Box>
         </Dialog>
@@ -373,31 +362,14 @@ export function ProjectGuardrailsBody({
                             active
                         </Typography>
                         {canAdmin && (
-                            <Button
-                                variant="contained"
-                                onClick={openAdd}
-                                startIcon={
-                                    <Box
-                                        component="span"
-                                        className="material-symbols-rounded"
-                                        aria-hidden="true"
-                                        sx={{ fontSize: 16 }}
-                                    >
-                                        add
-                                    </Box>
-                                }
+                            <Box
                                 sx={{
-                                    height: 32,
-                                    textTransform: 'none',
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                    fontSize: 12.5,
-                                    whiteSpace: 'nowrap',
                                     flexShrink: 0,
-                                    alignSelf: { xs: 'flex-end', sm: 'auto' },
-                                }}
-                            >
-                                Add rule
-                            </Button>
+                                    alignSelf: { xs: 'flex-end', sm: 'auto' }
+                                }}>
+                                <SspartButton onClick={openAdd} icon='plus'>Add rule
+                                                                </SspartButton>
+                            </Box>
                         )}
                     </Box>
 
@@ -433,14 +405,12 @@ export function ProjectGuardrailsBody({
                                 alignSelf: 'center',
                             }}
                         >
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 20, color: COLOR.text.primary }}
-                            >
-                                shield
-                            </Box>
+                            <SspartIcon
+                                name='shield'
+                                size={20}
+                                style={{
+                                    color: COLOR.text.primary
+                                }} />
                         </Box>
                         <Typography
                             sx={{
@@ -465,18 +435,13 @@ export function ProjectGuardrailsBody({
                             >
                                 Every task and sub-task under {projectName ?? 'this project'}{' '}
                                 inherits these rules. The{' '}
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{
-                                        fontSize: 14,
+                                <SspartIcon
+                                    name='shield'
+                                    size={14}
+                                    style={{
                                         color: COLOR.brand.fg,
-                                        verticalAlign: 'middle',
-                                    }}
-                                >
-                                    shield
-                                </Box>{' '}
+                                        verticalAlign: 'middle'
+                                    }} />{' '}
                                 icon appears next to the rule anywhere it's listed.
                             </Box>
                         </Typography>
@@ -491,18 +456,13 @@ export function ProjectGuardrailsBody({
                         >
                             Every task and sub-task under {projectName ?? 'this project'} inherits
                             these rules. The{' '}
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{
-                                    fontSize: 14,
+                            <SspartIcon
+                                name='shield'
+                                size={14}
+                                style={{
                                     color: COLOR.brand.fg,
-                                    verticalAlign: 'middle',
-                                }}
-                            >
-                                shield
-                            </Box>{' '}
+                                    verticalAlign: 'middle'
+                                }} />{' '}
                             icon appears next to the rule anywhere it's listed.
                         </Typography>
                         <Box
@@ -569,16 +529,13 @@ export function ProjectGuardrailsBody({
                         >
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
                                 sx={{
-                                    fontSize: 48,
-                                    color: COLOR.text.secondary,
                                     display: 'block',
-                                    mb: 1.5,
-                                }}
-                            >
-                                shield
+                                    color: COLOR.text.secondary,
+                                    mb: 1.5
+                                }}>
+                                <SspartIcon name='shield' size={48} />
                             </Box>
                             <Typography
                                 sx={{
@@ -597,9 +554,9 @@ export function ProjectGuardrailsBody({
                                 project-specific.
                             </Typography>
                             {canAdmin && (
-                                <Button variant="contained" onClick={openAdd}>
+                                <SspartButton onClick={openAdd}>
                                     Add first rule
-                                </Button>
+                                </SspartButton>
                             )}
                         </Box>
                     ) : (

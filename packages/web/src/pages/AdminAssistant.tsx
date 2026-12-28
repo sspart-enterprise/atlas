@@ -1,7 +1,6 @@
 import { Suspense, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -22,6 +21,7 @@ import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
@@ -150,24 +150,21 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                 <Alert severity={test.data.ok ? 'success' : 'error'}>{test.data.message}</Alert>
             )}
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={!dirty || !valid || save.isPending}
-                >
+                <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
-                </Button>
+                </SspartButton>
                 {saved.configured && (
                     <>
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             disabled={dirty || test.isPending}
-                            onClick={() => test.mutate()}
-                        >
+                            onClick={() => test.mutate()}>
                             {test.isPending ? 'Testing…' : 'Test'}
-                        </Button>
-                        <Button
-                            color="error"
+                        </SspartButton>
+                        <SspartButton
+                            tone='error'
+                            variant='ghost'
                             disabled={clear.isPending}
                             onClick={() =>
                                 clear.mutate(undefined, {
@@ -176,10 +173,9 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                                             message: 'The assistant is off',
                                         }),
                                 })
-                            }
-                        >
+                            }>
                             Turn off
-                        </Button>
+                        </SspartButton>
                         {dirty && (
                             <Typography
                                 variant='caption'

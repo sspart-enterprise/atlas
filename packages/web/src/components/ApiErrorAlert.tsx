@@ -1,12 +1,12 @@
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { ApiErrorKind } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
 import { hintOf } from '../utils/apiErrorToast.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     /** The thrown value from a useMutation/useQuery onError or a try/catch. */
@@ -43,15 +43,15 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 title: 'Credentials not configured',
                 detail: "This integration doesn't have credentials yet. Open Admin → Service credentials to add them.",
                 cta: (
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         component={RouterLink}
                         to="/admin/credentials"
-                        variant="outlined"
                         size="small"
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
                         Open Credentials
-                    </Button>
+                    </SspartButton>
                 ),
             };
         case 'credentials_invalid':
@@ -59,15 +59,15 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 title: "Credentials aren't working",
                 detail: 'The token Atlas has on file was rejected by the upstream service. Re-enter it in Admin → Service credentials.',
                 cta: (
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         component={RouterLink}
                         to="/admin/credentials"
-                        variant="outlined"
                         size="small"
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
                         Open Credentials
-                    </Button>
+                    </SspartButton>
                 ),
             };
         case 'rate_limited':
@@ -164,9 +164,9 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
                   </>
               ),
               cta: hint.link && (
-                  <Button component={RouterLink} to={hint.link.href} variant="outlined" size="small" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                  <SspartButton tone='neutral' variant='outline' component={RouterLink} to={hint.link.href} size="small">
                       {hint.link.label}
-                  </Button>
+                  </SspartButton>
               ),
           }
         : copyForKind(error.kind, error.message, error.details);
@@ -200,9 +200,9 @@ export function RetryAlert({
             contextLabel={label}
             actionSlot={
                 onRetry ? (
-                    <Button size="small" onClick={onRetry}>
+                    <SspartButton tone='neutral' variant='ghost' size="small" onClick={onRetry}>
                         Retry
-                    </Button>
+                    </SspartButton>
                 ) : undefined
             }
         />

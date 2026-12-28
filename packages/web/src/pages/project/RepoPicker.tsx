@@ -3,21 +3,21 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Collapse from '@mui/material/Collapse';
 import Skeleton from '@mui/material/Skeleton';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors REPO_LIST_CAP on the server.
@@ -70,13 +70,13 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                 severity="info"
                 sx={{ mb: 1.5 }}
                 action={
-                    <Button size="small" onClick={onPaste} sx={{ textTransform: 'none' }}>
+                    <SspartButton tone='neutral' variant='ghost' size="small" onClick={onPaste}>
                         Paste URL
-                    </Button>
+                    </SspartButton>
                 }
             >This credential's host has no repository list in Atlas. Paste the repository
-                                URL instead.
-                            </Alert>
+                                                URL instead.
+                                            </Alert>
         );
     }
 
@@ -144,15 +144,21 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                                     aria-expanded={isOpen(owner)}
                                 >
                                     {isOpen(owner) ? (
-                                        <ExpandMoreRounded
-                                            fontSize="small"
-                                            sx={{ mr: 0.5, color: COLOR.text.secondary }}
-                                        />
+                                        <SspartIcon
+                                            name='down'
+                                            size={20}
+                                            style={{
+                                                marginRight: 4,
+                                                color: COLOR.text.secondary
+                                            }} />
                                     ) : (
-                                        <ChevronRightRounded
-                                            fontSize="small"
-                                            sx={{ mr: 0.5, color: COLOR.text.secondary }}
-                                        />
+                                        <SspartIcon
+                                            name='chev'
+                                            size={20}
+                                            style={{
+                                                marginRight: 4,
+                                                color: COLOR.text.secondary
+                                            }} />
                                     )}
                                     <ListItemText
                                         primary={owner}

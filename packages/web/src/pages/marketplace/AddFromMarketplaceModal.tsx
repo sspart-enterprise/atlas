@@ -3,7 +3,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
@@ -11,6 +10,7 @@ import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
 import { useMarketplaceAgentFull } from '../../hooks/useMarketplace.js';
+import { SspartButton } from '@sspart/ui/button';
 
 interface Props {
     open: boolean;
@@ -138,23 +138,12 @@ export function AddFromMarketplaceModal({
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }} disabled={busy}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={() => onConfirm(trimmed)}
-                    disabled={!canSubmit}
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                </SspartButton>
+                <SspartButton onClick={() => onConfirm(trimmed)} disabled={!canSubmit}>
                     {busy ? 'Adding…' : isRename ? 'Install at new slug' : 'Add to my agents'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

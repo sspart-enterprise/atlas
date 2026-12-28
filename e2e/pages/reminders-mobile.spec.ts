@@ -131,7 +131,7 @@ async function layoutChecks(page: Page): Promise<void> {
 
     // The expand chevron and the ⋮ button never touch.
     const hist = row(page, OLD);
-    const chevron = await hist.getByTestId(/ExpandMoreRoundedIcon/).boundingBox();
+    const chevron = await hist.locator('svg').last().boundingBox();
     const kebab = await hist.getByRole('button', { name: `Actions for ${OLD}` }).boundingBox();
     expect(chevron && kebab).toBeTruthy();
     expect(intersects(chevron!, kebab!), `chevron ${JSON.stringify(chevron)} kebab ${JSON.stringify(kebab)}`).toBe(false);

@@ -3,11 +3,12 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+
+import { SspartButton } from '@sspart/ui/button';
 
 interface PreviewData {
     prompt: string;
@@ -182,54 +183,21 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
-                <Button
-                    onClick={onClose}
-                    sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                >
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Close
-                </Button>
-                <Button
-                    variant="outlined"
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     onClick={handleCopy}
                     disabled={data === null}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            content_copy
-                        </Box>
-                    }
-                    sx={{ textTransform: 'none' }}
+                    icon='copy'
                 >
                     Copy
-                </Button>
-                <Button
-                    variant="contained"
-                    onClick={handleDownload}
-                    disabled={data === null}
-                    startIcon={
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 18 }}
-                        >
-                            download
-                        </Box>
-                    }
-                    sx={{
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fill, boxShadow: 'none' },
-                    }}
-                >
+                </SspartButton>
+                <SspartButton onClick={handleDownload} disabled={data === null} icon='download'>
                     Download .md
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

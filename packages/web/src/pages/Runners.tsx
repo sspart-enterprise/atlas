@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
@@ -31,6 +30,7 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
@@ -75,14 +75,12 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button
-                    variant="contained"
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
+                <SspartButton
                     disabled={labelsBad || slotsBad || update.isPending}
-                    onClick={() => update.mutate({ id: r.id, data: { labels, max_parallel_jobs: n } }, { onSuccess: onClose })}
-                >
+                    onClick={() => update.mutate({ id: r.id, data: { labels, max_parallel_jobs: n } }, { onSuccess: onClose })}>
                     Save
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );
@@ -150,14 +148,23 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
             </TableCell>
             <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {scope === 'all' && !r.revoked_at && (
-                    <Button size="small" onClick={() => setEditing(true)}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
+                        size="small"
+                        onClick={() => setEditing(true)}>
                         Edit
-                    </Button>
+                    </SspartButton>
                 )}
                 {!r.revoked_at && (
-                    <Button size="small" color="error" disabled={revoke.isPending} onClick={() => setConfirmRevoke(true)}>
+                    <SspartButton
+                        tone='error'
+                        variant='ghost'
+                        size="small"
+                        disabled={revoke.isPending}
+                        onClick={() => setConfirmRevoke(true)}>
                         Revoke
-                    </Button>
+                    </SspartButton>
                 )}
                 <ConfirmActionModal
                     open={confirmRevoke}
@@ -222,9 +229,12 @@ function NoRunners({ scope }: { scope: 'mine' | 'all' }) {
                 title="No runners connected"
                 description="People add their own runners from My runners. A shared runner keeps Tasks moving when their machines are off. The install guide (docs/guide/install.md, section 6) covers Docker and systemd."
                 actions={
-                    <Button variant="outlined" onClick={() => scrollTo(ADD_SHARED_RUNNER_ID)}>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => scrollTo(ADD_SHARED_RUNNER_ID)}>
                         Add a shared runner
-                    </Button>
+                    </SspartButton>
                 }
             />
         );
@@ -235,15 +245,13 @@ function NoRunners({ scope }: { scope: 'mine' | 'all' }) {
             title="No runners yet"
             description="A runner does the work on your machine, with your own git, CLI logins and toolchains."
             actions={
-                <Button
-                    variant="contained"
+                <SspartButton
                     onClick={() => {
                         scrollTo(RUNNER_INSTALL_COMMANDS_ID);
                         navigator.clipboard?.writeText(runnerInstallLines().join('\n')).catch(() => undefined);
-                    }}
-                >
+                    }}>
                     Copy install commands
-                </Button>
+                </SspartButton>
             }
         />
     );

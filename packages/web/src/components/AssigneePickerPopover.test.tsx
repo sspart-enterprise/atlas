@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { AssigneePickerPopover } from './AssigneePickerPopover.js';
 import { makeUser } from '../test-utils/factories.js';
+import { iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -103,9 +104,8 @@ describe('AssigneePickerPopover', () => {
             { timeout: 5000 }
         );
         // The Owner row has the check span when assigneeAgentId is null
-        const checkSpans = document.querySelectorAll('.material-symbols-rounded');
+        const checkSpans = iconsNamed('check');
         expect(checkSpans.length).toBeGreaterThan(0);
-        expect(Array.from(checkSpans).some((s) => s.textContent === 'check')).toBe(true);
     });
 
     it('assigneeAgentId === agent id — check icon shown on that agent row', async () => {
@@ -130,7 +130,7 @@ describe('AssigneePickerPopover', () => {
             },
             { timeout: 5000 }
         );
-        const checkSpans = document.querySelectorAll('.material-symbols-rounded');
+        const checkSpans = iconsNamed('check');
         // Only one check icon (on the Coder row), not on the Owner row
         expect(checkSpans.length).toBe(1);
     });

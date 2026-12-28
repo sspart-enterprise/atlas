@@ -2,10 +2,8 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
@@ -13,12 +11,6 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import AddRounded from '@mui/icons-material/AddRounded';
-import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
-import AssistantRounded from '@mui/icons-material/AssistantRounded';
-import BuildRounded from '@mui/icons-material/BuildRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import SendRounded from '@mui/icons-material/SendRounded';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
@@ -39,6 +31,10 @@ import {
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -98,22 +94,17 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
             </Box>
             {approval.status === 'pending' && (
                 <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                    <Button
-                        size="small"
-                        variant="contained"
-                        disabled={decide.isPending}
-                        onClick={() => act('approve')}
-                    >
+                    <SspartButton size="small" disabled={decide.isPending} onClick={() => act('approve')}>
                         Approve
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
                         size="small"
-                        variant="outlined"
                         disabled={decide.isPending}
-                        onClick={() => act('reject')}
-                    >
+                        onClick={() => act('reject')}>
                         Reject
-                    </Button>
+                    </SspartButton>
                 </Stack>
             )}
             {approval.result && (
@@ -161,7 +152,7 @@ function AttachmentView({ file }: { file: IChatAttachment }) {
         <Chip
             size="small"
             variant="outlined"
-            icon={<AttachFileRounded sx={{ fontSize: 14 }} />}
+            icon={<SspartIcon name='attach' size={14} />}
             label={file.filename}
             component="a"
             href={url}
@@ -222,7 +213,7 @@ function Bubble({ message }: { message: IChatMessage }) {
                             key={t.id}
                             size="small"
                             variant="outlined"
-                            icon={<BuildRounded sx={{ fontSize: 14 }} />}
+                            icon={<SspartIcon name='wrench' size={14} />}
                             label={t.name}
                         />
                     ))}
@@ -349,7 +340,7 @@ function Thread({ id }: { id: string }) {
                         <Chip
                             key={f.id}
                             size="small"
-                            icon={<AttachFileRounded sx={{ fontSize: 14 }} />}
+                            icon={<SspartIcon name='attach' size={14} />}
                             label={f.filename}
                             onDelete={() => setFiles((all) => all.filter((x) => x.id !== f.id))}
                         />
@@ -379,13 +370,13 @@ function Thread({ id }: { id: string }) {
                     }}
                 />
                 <Tooltip title="Attach an image or file (up to 10 MB)">
-                    <IconButton
-                        aria-label="Attach"
+                    <SspartIconButton
+                        icon='attach'
+                        label="Attach"
+                        tooltip={false}
+                        loading={upload.isPending}
                         onClick={() => picker.current?.click()}
-                        disabled={waiting}
-                    >
-                        {upload.isPending ? <CircularProgress size={18} /> : <AttachFileRounded />}
-                    </IconButton>
+                        disabled={waiting} />
                 </Tooltip>
                 <TextField
                     fullWidth
@@ -409,13 +400,11 @@ function Thread({ id }: { id: string }) {
                     }}
                     slotProps={{ htmlInput: { 'aria-label': 'Message' } }}
                 />
-                <IconButton
-                    aria-label="Send"
+                <SspartIconButton
+                    icon='send'
+                    label="Send"
                     onClick={submit}
-                    disabled={(!text.trim() && !files.length) || waiting || upload.isPending}
-                >
-                    <SendRounded />
-                </IconButton>
+                    disabled={(!text.trim() && !files.length) || waiting || upload.isPending} />
             </Stack>
         </Stack>
     );
@@ -455,19 +444,19 @@ export function Chat() {
                 subtitle="Ask the Atlas Assistant to do things in Atlas for you, with images and files too. It also answers in Telegram (your notification bot), and in Slack or Teams when your org has added the Atlas app."
                 hideActionsOnMobile
                 actions={
-                    <Button
-                        variant="contained"
-                        startIcon={<AddRounded sx={{ fontSize: 16 }} />}
-                        onClick={newChat}
-                        disabled={!settings?.configured}
-                    >
+                    <SspartButton icon='plus' onClick={newChat} disabled={!settings?.configured}>
                         New chat
-                    </Button>
+                    </SspartButton>
                 }
             />
             {settings && !settings.configured ? (
                 <HeroEmptyState
-                    icon={<AssistantRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
+                    icon={<SspartIcon
+                        name='sparkle'
+                        size={30}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />}
                     title="The assistant is not set up yet"
                     description={
                         user?.org_role === 'admin'
@@ -477,26 +466,27 @@ export function Chat() {
                     {...(user?.org_role === 'admin'
                         ? {
                               primaryAction: (
-                                  <Button
-                                      variant="contained"
-                                      component={RouterLink}
-                                      to="/admin/assistant"
-                                  >
+                                  <SspartButton component={RouterLink} to="/admin/assistant">
                                       Set up the assistant
-                                  </Button>
+                                  </SspartButton>
                               ),
                           }
                         : {})}
                 />
             ) : !isLoading && conversations.length === 0 ? (
                 <HeroEmptyState
-                    icon={<AssistantRounded sx={{ fontSize: 30, color: COLOR.text.secondary }} />}
+                    icon={<SspartIcon
+                        name='sparkle'
+                        size={30}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />}
                     title="No chats yet"
                     description="Start one and tell the assistant what you need."
                     primaryAction={
-                        <Button variant="contained" onClick={newChat}>
+                        <SspartButton onClick={newChat}>
                             New chat
-                        </Button>
+                        </SspartButton>
                     }
                 />
             ) : (
@@ -532,16 +522,15 @@ export function Chat() {
                                 />
                                 {c.source === 'web' && (
                                     <Tooltip title="Delete chat">
-                                        <IconButton
+                                        <SspartIconButton
+                                            icon='trash'
+                                            label={`Delete ${c.title}`}
+                                            tooltip={false}
                                             size="small"
-                                            aria-label={`Delete ${c.title}`}
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setDeleting({ id: c.id, title: c.title });
-                                            }}
-                                        >
-                                            <DeleteOutlineRounded fontSize="small" />
-                                        </IconButton>
+                                            }} />
                                     </Tooltip>
                                 )}
                             </ListItemButton>

@@ -10,6 +10,8 @@ import {
     EXAMPLE_QUERIES,
 } from './searchViewModel.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 const MONO = '"JetBrains Mono", monospace';
 
 const KIND_COLOR: Record<string, string> = {
@@ -124,14 +126,12 @@ export function SearchQueryInput({
                             flexShrink: 0,
                         }}
                     >
-                        <Box
-                            component="span"
-                            className="material-symbols-rounded"
-                            aria-hidden="true"
-                            sx={{ fontSize: 16, color: COLOR.brand.fg }}
-                        >
-                            code
-                        </Box>
+                        <SspartIcon
+                            name='code'
+                            size={16}
+                            style={{
+                                color: COLOR.brand.fg
+                            }} />
                     </Box>
                     <Box>
                         <Typography
@@ -227,14 +227,12 @@ export function SearchQueryInput({
                         py: 0.75,
                     }}
                 >
-                    <Box
-                        component="span"
-                        className="material-symbols-rounded"
-                        aria-hidden="true"
-                        sx={{ fontSize: 18, color: COLOR.text.secondary, flexShrink: 0 }}
-                    >
-                        search
-                    </Box>
+                    <SspartIcon
+                        name='search'
+                        size={18}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />
                     <Box sx={{ position: 'relative', flex: 1 }}>
                         {/* Syntax overlay */}
                         <Box
@@ -444,15 +442,13 @@ export function SearchQueryInput({
                         >
                             <Box
                                 component="span"
-                                className="material-symbols-rounded"
                                 aria-hidden="true"
                                 sx={{
-                                    fontSize: 14,
+                                    display: 'inline-flex',
                                     color: COLOR.text.secondary,
-                                    mt: '2px',
-                                }}
-                            >
-                                play_circle
+                                    mt: '2px'
+                                }}>
+                                <SspartIcon name='play' size={14} />
                             </Box>
                             <Box sx={{ minWidth: 0 }}>
                                 <Typography
@@ -493,14 +489,12 @@ export function SearchQueryInput({
                     flexWrap: 'wrap',
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 14, color: COLOR.text.secondary }}
-                >
-                    visibility
-                </Box>
+                <SspartIcon
+                    name='eye'
+                    size={14}
+                    style={{
+                        color: COLOR.text.secondary
+                    }} />
                 <Typography sx={{ fontFamily: MONO, fontSize: 11.5, color: COLOR.text.secondary }}>
                     Showing{' '}
                     <Box component="b" sx={{ color: COLOR.text.primary, fontWeight: 600 }}>

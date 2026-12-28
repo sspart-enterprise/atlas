@@ -8,15 +8,15 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
-import FileUploadRounded from '@mui/icons-material/FileUploadRounded';
 import type { IWorkflowImportResult } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
 import { useImportWorkflow } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -108,7 +108,13 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                         '&:hover': { borderColor: COLOR.border.strong },
                     }}
                 >
-                    <FileUploadRounded sx={{ fontSize: 36, color: COLOR.text.secondary, mb: 0.5 }} />
+                    <SspartIcon
+                        name='upload'
+                        size={36}
+                        style={{
+                            color: COLOR.text.secondary,
+                            marginBottom: 4
+                        }} />
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                         {file ? file.name : 'Click to choose a .zip file'}
                     </Typography>
@@ -126,21 +132,14 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-                <Button variant="outlined" onClick={onClose} disabled={pending}>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>
                     Cancel
-                </Button>
-                <Button
-                    variant="contained"
+                </SspartButton>
+                <SspartButton
                     onClick={() => void handleImport().catch(() => undefined)}
-                    disabled={!projectId || !file || pending}
-                    sx={{
-                        bgcolor: COLOR.brand.fill,
-                        boxShadow: 'none',
-                        '&:hover': { bgcolor: COLOR.brand.fillHover, boxShadow: 'none' },
-                    }}
-                >
+                    disabled={!projectId || !file || pending}>
                     {pending ? 'Importing…' : 'Import'}
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

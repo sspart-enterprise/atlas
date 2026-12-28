@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -10,6 +9,7 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
 import { keyActivate } from '../../utils/keyActivate.js';
+import { SspartButton } from '@sspart/ui/button';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -79,13 +79,13 @@ export function DiffFileList({
                     <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
                         {files.filter((f) => selected[f.path]).length} of {files.length} selected
                     </Typography>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         size="small"
-                        onClick={() => onToggleAll(!allChecked)}
-                        sx={{ textTransform: 'none' }}
-                    >
+                        onClick={() => onToggleAll(!allChecked)}>
                         {allChecked ? 'Uncheck all' : 'Check all'}
-                    </Button>
+                    </SspartButton>
                 </Stack>
             )}
 

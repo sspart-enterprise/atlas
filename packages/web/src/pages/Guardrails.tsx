@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -23,10 +22,11 @@ import { GuardrailModal } from './guardrails/GuardrailModal.js';
 import { GuardrailScriptsTab } from './guardrails/GuardrailScriptsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { MOBILE_SHELL } from '../theme/tokens.js';
-
 import { relativeTime } from '../utils/time.js';
+
 import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
+import { SspartButton } from '@sspart/ui/button';
 
 export function Guardrails() {
     useSetPageTitle('Guard-rails');
@@ -262,28 +262,21 @@ export function Guardrails() {
                                 justifyContent: { xs: 'flex-end', md: 'flex-start' },
                             }}
                         >
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 onClick={() => void handleDiscard()}
                                 disabled={dirtyCount === 0 || saveAll.isPending || discarding}
-                                sx={{ textTransform: 'none' }}
                             >
                                 Discard
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="success"
+                            </SspartButton>
+                            <SspartButton
+                                tone='success'
                                 onClick={() => void handleSaveAll()}
                                 disabled={saveAll.isPending}
-                                startIcon={
-                                    saveAll.isPending ? (
-                                        <CircularProgress size={14} color="inherit" />
-                                    ) : undefined
-                                }
-                                sx={{ textTransform: 'none', fontWeight: 600 }}
-                            >
+                                loading={saveAll.isPending}>
                                 {saveAll.isPending ? 'Saving…' : 'Save Guard-rails'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 </>

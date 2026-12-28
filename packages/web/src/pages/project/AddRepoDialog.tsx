@@ -4,9 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -15,8 +13,6 @@ import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import Link from '@mui/material/Link';
-import CloseRounded from '@mui/icons-material/CloseRounded';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
@@ -43,6 +39,10 @@ import {
     inputSx,
 } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -267,9 +267,17 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                         Tasks in this project can then pick it alongside the others.
                     </Typography>
                 </Box>
-                <IconButton onClick={onClose} size="small" disabled={busy} aria-label="Close">
-                    <CloseRounded sx={{ color: COLOR.text.secondary }} />
-                </IconButton>
+                <SspartIconButton
+                    icon={<SspartIcon
+                        name='x'
+                        size={24}
+                        style={{
+                            color: COLOR.text.secondary
+                        }} />}
+                    label="Close"
+                    onClick={onClose}
+                    size="small"
+                    disabled={busy} />
             </Box>
 
             <Box sx={{ p: 2 }}>
@@ -465,7 +473,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                 '&:before': { display: 'none' },
                             }}
                         >
-                            <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                            <AccordionSummary expandIcon={<SspartIcon name='down' size={24} />}>
                                 <Typography sx={{ fontSize: 13 }}>Advanced</Typography>
                             </AccordionSummary>
                             <AccordionDetails>
@@ -507,52 +515,34 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 )}
 
                 <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <Button
-                        onClick={onClose}
-                        disabled={busy}
-                        sx={{ textTransform: 'none', color: COLOR.text.secondary }}
-                    >
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                         Cancel
-                    </Button>
+                    </SspartButton>
                     {connectError ? (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => setConnectError(null)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Edit details
-                        </Button>
+                        </SspartButton>
                     ) : job.status === 'error' ? (
-                        <Button
-                            variant="outlined"
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
                             onClick={() => setCloneId(null)}
-                            sx={{ textTransform: 'none' }}
                         >
                             Edit details
-                        </Button>
+                        </SspartButton>
                     ) : (
                         !cloneId && (
-                            <Button
-                                variant="contained"
-                                onClick={() => void submit()}
-                                disabled={!canSubmit}
-                                sx={{
-                                    textTransform: 'none',
-                                    fontWeight: 600,
-                                    bgcolor: COLOR.brand.fill,
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        bgcolor: COLOR.brand.fillHover,
-                                        boxShadow: 'none',
-                                    },
-                                }}
-                            >
+                            <SspartButton onClick={() => void submit()} disabled={!canSubmit}>
                                 {mode === 'link'
                                     ? 'Link repo'
                                     : mode === 'clone'
                                       ? 'Clone repo'
                                       : 'Verify & add'}
-                            </Button>
+                            </SspartButton>
                         )
                     )}
                 </Box>

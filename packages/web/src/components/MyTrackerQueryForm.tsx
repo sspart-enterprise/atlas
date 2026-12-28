@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
+import { SspartButton } from '@sspart/ui/button';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -85,9 +85,15 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                 />
             )}
             {presets?.map((p) => (
-                <Button key={p.label} size="small" sx={{ mt: 0.25, textTransform: 'none' }} onClick={() => setQuery(p.query)}>
-                    {p.label}
-                </Button>
+                <Box
+                    key={p.label}
+                    sx={{
+                        mt: 0.25
+                    }}>
+                    <SspartButton tone='neutral' variant='ghost' size="small" onClick={() => setQuery(p.query)}>
+                        {p.label}
+                    </SspartButton>
+                </Box>
             ))}
             <TextField
                 select
@@ -109,26 +115,25 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                 ))}
             </TextField>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
-                <Button
+                <SspartButton
                     size="small"
-                    variant="contained"
                     disabled={!trimmed || unchanged || busy !== null}
-                    onClick={() => void run('save', () => onSave(trimmed, workflowId || null), () => toast.show({ message: 'Your query is saved' }))}
-                >
+                    onClick={() => void run('save', () => onSave(trimmed, workflowId || null), () => toast.show({ message: 'Your query is saved' }))}>
                     Save
-                </Button>
-                <Button
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
                     size="small"
-                    variant="outlined"
                     disabled={!trimmed || busy !== null}
-                    onClick={() => void run('test', () => onTest(trimmed), setTested)}
-                >
+                    onClick={() => void run('test', () => onTest(trimmed), setTested)}>
                     {busy === 'test' ? 'Testing…' : 'Test'}
-                </Button>
+                </SspartButton>
                 {saved !== null && (
-                    <Button
+                    <SspartButton
+                        tone='error'
+                        variant='ghost'
                         size="small"
-                        color="error"
                         disabled={busy !== null}
                         onClick={() =>
                             void run('remove', onRemove, () => {
@@ -136,10 +141,9 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                                 setWorkflowId('');
                                 toast.show({ message: 'Your query is removed' });
                             })
-                        }
-                    >
+                        }>
                         Remove
-                    </Button>
+                    </SspartButton>
                 )}
                 {tested && (
                     <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>

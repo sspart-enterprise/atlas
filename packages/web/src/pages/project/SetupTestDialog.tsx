@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -15,6 +14,7 @@ import { useProject } from '../../hooks/useProjects.js';
 import { useSetupTestStream } from '../../hooks/useSetupTestStream.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+import { SspartButton } from '@sspart/ui/button';
 
 /** "Test on my runner": the repo's saved setup script in a scratch checkout on my runner, streamed. */
 export function SetupTestDialog({ projectId, repo, onClose }: { projectId: string; repo: IProjectRepo; onClose: () => void }) {
@@ -71,10 +71,10 @@ export function SetupTestDialog({ projectId, repo, onClose }: { projectId: strin
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Close</Button>
-                <Button variant="contained" disabled={!runnerId || running} onClick={() => start.mutate()}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Close</SspartButton>
+                <SspartButton disabled={!runnerId || running} onClick={() => start.mutate()}>
                     Run test
-                </Button>
+                </SspartButton>
             </DialogActions>
         </Dialog>
     );

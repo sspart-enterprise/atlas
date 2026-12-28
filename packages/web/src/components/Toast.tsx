@@ -1,10 +1,9 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import FolderOpenRounded from '@mui/icons-material/FolderOpenRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -13,10 +12,31 @@ const FAILURE = /\b(couldn'?t|could not|cannot|can'?t|failed|blocked|error)\b/i;
 
 function iconForMessage(message: string) {
     if (FAILURE.test(message))
-        return <ErrorOutlineRounded sx={{ fontSize: 16, color: COLOR.error.fg }} />;
+        return (
+            <SspartIcon
+                name='alert'
+                size={16}
+                style={{
+                    color: COLOR.error.fg
+                }} />
+        );
     if (/copied/i.test(message))
-        return <LinkRounded sx={{ fontSize: 16, color: COLOR.success.fg }} />;
-    return <FolderOpenRounded sx={{ fontSize: 16, color: COLOR.success.fg }} />;
+        return (
+            <SspartIcon
+                name='link'
+                size={16}
+                style={{
+                    color: COLOR.success.fg
+                }} />
+        );
+    return (
+        <SspartIcon
+            name='folder-open'
+            size={16}
+            style={{
+                color: COLOR.success.fg
+            }} />
+    );
 }
 
 export function Toast() {

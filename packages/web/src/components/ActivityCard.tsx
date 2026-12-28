@@ -4,21 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
-import PersonRounded from '@mui/icons-material/PersonRounded';
-import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
-import FiberManualRecordRounded from '@mui/icons-material/FiberManualRecordRounded';
-import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
-import LinkRounded from '@mui/icons-material/LinkRounded';
-import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
-import BlockRounded from '@mui/icons-material/BlockRounded';
 import {
     STATUS_LABELS,
     type IActivityItem,
@@ -28,7 +17,6 @@ import {
     type IssueStatus,
     type IAgentRun,
 } from '@atlas/shared';
-import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { useActivity } from '../hooks/useActivity.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -40,6 +28,10 @@ import { relativeTime, formatAbsolute } from '../utils/time.js';
 import { InitialAvatar } from './InitialAvatar.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import type { AgentSummary } from '../api/types.js';
+
+import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 interface Props {
     issueType: IssueType;
@@ -242,32 +234,13 @@ function CommentRow({
                                 gap: 0.125,
                             }}
                         >
-                            <IconButton
+                            <SspartIconButton icon='edit' label="Edit comment" size="small" onClick={beginEdit} />
+                            <SspartIconButton
+                                icon='trash'
+                                label="Delete comment"
+                                tone='error'
                                 size="small"
-                                onClick={beginEdit}
-                                aria-label="Edit comment"
-                                sx={{ color: COLOR.text.secondary }}
-                            >
-                                <Box
-                                    component="span"
-                                    className="material-symbols-rounded"
-                                    aria-hidden="true"
-                                    sx={{ fontSize: 16 }}
-                                >
-                                    edit
-                                </Box>
-                            </IconButton>
-                            <IconButton
-                                size="small"
-                                onClick={() => setConfirmingDelete(true)}
-                                aria-label="Delete comment"
-                                sx={{
-                                    color: COLOR.text.secondary,
-                                    '&:hover': { color: COLOR.error.fg },
-                                }}
-                            >
-                                <DeleteOutlineRounded sx={{ fontSize: 16 }} />
-                            </IconButton>
+                                onClick={() => setConfirmingDelete(true)} />
                         </Box>
                     ) : null}
                 </Box>
@@ -300,20 +273,13 @@ function CommentRow({
                             >
                                 Markdown
                             </Box>
-                            <Button
+                            <SspartButton
+                                tone='neutral'
+                                variant='ghost'
                                 size="small"
-                                onClick={() => setShowPreview((p) => !p)}
-                                sx={{
-                                    textTransform: 'none',
-                                    minWidth: 0,
-                                    px: 0.5,
-                                    height: 22,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                }}
-                            >
+                                onClick={() => setShowPreview((p) => !p)}>
                                 {showPreview ? 'Back to editor' : 'Preview'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                         {showPreview ? (
                             <Box
@@ -355,28 +321,25 @@ function CommentRow({
                             />
                         )}
                         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-                            <Button
-                                variant="outlined"
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
                                 size="small"
                                 onClick={cancelEdit}
                                 disabled={updateComment.isPending}
-                                sx={{ height: 28, textTransform: 'none', fontSize: 12 }}
                             >
                                 Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
+                            </SspartButton>
+                            <SspartButton
                                 size="small"
                                 onClick={() => void saveEdit()}
                                 disabled={
                                     updateComment.isPending ||
                                     !draft.trim() ||
                                     draft.trim() === comment.body
-                                }
-                                sx={{ height: 28, textTransform: 'none', fontSize: 12 }}
-                            >
+                                }>
                                 {updateComment.isPending ? 'Saving…' : 'Save'}
-                            </Button>
+                            </SspartButton>
                         </Box>
                     </Box>
                 )}
@@ -400,22 +363,19 @@ function CommentRow({
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
-                    <Button
+                    <SspartButton
+                        tone='neutral'
+                        variant='ghost'
                         onClick={() => setConfirmingDelete(false)}
-                        disabled={deleteComment.isPending}
-                        sx={{ textTransform: 'none' }}
-                    >
+                        disabled={deleteComment.isPending}>
                         Cancel
-                    </Button>
-                    <Button
+                    </SspartButton>
+                    <SspartButton
+                        tone='error'
                         onClick={() => void confirmDelete()}
-                        disabled={deleteComment.isPending}
-                        variant="contained"
-                        color="error"
-                        sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
+                        disabled={deleteComment.isPending}>
                         {deleteComment.isPending ? 'Deleting…' : 'Delete'}
-                    </Button>
+                    </SspartButton>
                 </DialogActions>
             </Dialog>
         </Box>
@@ -442,18 +402,33 @@ function EventRow({
         actor?.name ?? personName(event.actor_user_id) ?? (system ? 'Atlas' : ownerName);
     const actorColor = actor?.accent_color ?? ownerAccent;
 
-    let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: COLOR.text.secondary }} />;
+    let icon = <SspartIcon
+        name='dot'
+        size={14}
+        style={{
+            color: COLOR.text.secondary
+        }} />;
     let body: React.ReactNode = null;
 
     if (event.event_type === 'created') {
-        icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: COLOR.brand.fg }} />;
+        icon = <SspartIcon
+            name='dot'
+            size={14}
+            style={{
+                color: COLOR.brand.fg
+            }} />;
         body = (
             <>
                 <strong>{actorName}</strong> created the item
             </>
         );
     } else if (event.event_type === 'status_changed') {
-        icon = <SwapHorizRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
+        icon = <SspartIcon
+            name='swap'
+            size={16}
+            style={{
+                color: COLOR.text.secondary
+            }} />;
         const fromLabel = event.from_value
             ? (STATUS_LABELS[event.from_value as keyof typeof STATUS_LABELS] ?? event.from_value)
             : '—';
@@ -486,7 +461,12 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'assigned') {
-        icon = <PersonRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
+        icon = <SspartIcon
+            name='user'
+            size={16}
+            style={{
+                color: COLOR.text.secondary
+            }} />;
         const fromAgent = event.from_value ? agentsById.get(event.from_value) : null;
         const toAgent = event.to_value ? agentsById.get(event.to_value) : null;
         const fromName = event.from_value ? (fromAgent?.name ?? 'unknown') : ownerName;
@@ -498,7 +478,12 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'field_updated') {
-        icon = <EditNoteRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
+        icon = <SspartIcon
+            name='note'
+            size={16}
+            style={{
+                color: COLOR.text.secondary
+            }} />;
         const label = humanFieldLabel(event.field);
         const before = truncateValue(event.from_value);
         const after = truncateValue(event.to_value);
@@ -523,14 +508,24 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'comment_added') {
-        icon = <ChatBubbleOutlineRounded sx={{ fontSize: 16, color: COLOR.text.secondary }} />;
+        icon = <SspartIcon
+            name='msg'
+            size={16}
+            style={{
+                color: COLOR.text.secondary
+            }} />;
         body = (
             <>
                 <strong>{actorName}</strong> added a comment
             </>
         );
     } else if (event.event_type === 'link_created') {
-        icon = <LinkRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />;
+        icon = <SspartIcon
+            name='link'
+            size={16}
+            style={{
+                color: COLOR.brand.fg
+            }} />;
         // `detail` carries direction + relation like "depends_on → ATL-3" or
         // "depends_on ← ATL-2" so we can show what side of the link this is.
         const other = event.to_value ?? 'another item';
@@ -551,7 +546,12 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'link_deleted') {
-        icon = <LinkOffRounded sx={{ fontSize: 16, color: COLOR.warning.fg }} />;
+        icon = <SspartIcon
+            name='unlink'
+            size={16}
+            style={{
+                color: COLOR.warning.fg
+            }} />;
         const other = event.to_value ?? 'another item';
         body = (
             <>
@@ -573,7 +573,12 @@ function EventRow({
         // A04 — Owner-initiated reset of the per-CLI round counter. The
         // server writes `to_value` = current assignee id, `from_value` =
         // previous count. actor is null → renders as "Owner".
-        icon = <RestartAltRounded sx={{ fontSize: 16, color: COLOR.brand.fg }} />;
+        icon = <SspartIcon
+            name='undo'
+            size={16}
+            style={{
+                color: COLOR.brand.fg
+            }} />;
         const subjectAgent = event.to_value ? agentsById.get(event.to_value) : null;
         const subjectName = subjectAgent?.name ?? 'the assigned agent';
         const prev = event.from_value;
@@ -591,7 +596,12 @@ function EventRow({
             </>
         );
     } else if (event.event_type === 'deleted') {
-        icon = <DeleteOutlineRounded sx={{ fontSize: 16, color: COLOR.error.fg }} />;
+        icon = <SspartIcon
+            name='trash'
+            size={16}
+            style={{
+                color: COLOR.error.fg
+            }} />;
         body = (
             <>
                 <strong>{actorName}</strong> deleted this item
@@ -602,7 +612,12 @@ function EventRow({
         // Server writes `actor_agent_id` = the agent that was meant to run,
         // `detail` = comma-separated "ATL-12 (in_progress), ATL-15 (in_review)"
         // blocker list. from_value / to_value / field unused.
-        icon = <BlockRounded sx={{ fontSize: 16, color: COLOR.warning.fg }} />;
+        icon = <SspartIcon
+            name='block'
+            size={16}
+            style={{
+                color: COLOR.warning.fg
+            }} />;
         body = (
             <>
                 Dispatch blocked for <strong>{actorName}</strong>
@@ -739,9 +754,14 @@ function useNewest<T>(list: T[]): { visible: T[]; earlier: number; showEarlier: 
 function ShowEarlier({ count, onClick }: { count: number; onClick: () => void }) {
     if (count === 0) return null;
     return (
-        <Button size="small" onClick={onClick} sx={{ alignSelf: 'flex-start' }}>
-            Show {Math.min(count, ACTIVITY_PAGE * 4)} earlier · {count} hidden
-        </Button>
+        <Box
+            sx={{
+                alignSelf: 'flex-start'
+            }}>
+            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onClick}>
+                {`Show ${Math.min(count, ACTIVITY_PAGE * 4)} earlier · ${count} hidden`}
+            </SspartButton>
+        </Box>
     );
 }
 
@@ -885,18 +905,11 @@ export function ConversationCard({
                         }}
                     />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        <Button
-                            variant="contained"
+                        <SspartButton
                             onClick={() => void submit()}
-                            disabled={createComment.isPending || !draft.trim()}
-                            sx={{
-                                height: 32,
-                                textTransform: 'none',
-                                fontSize: 12.5,
-                            }}
-                        >
+                            disabled={createComment.isPending || !draft.trim()}>
                             Post
-                        </Button>
+                        </SspartButton>
                     </Box>
                 </Box>
             )}

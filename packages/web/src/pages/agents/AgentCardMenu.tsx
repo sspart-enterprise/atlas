@@ -8,6 +8,8 @@ import Divider from '@mui/material/Divider';
 import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 
+import { SspartIcon } from '@sspart/ui/icon';
+
 export interface AgentCardMenuActions {
     onOpen?: () => void;
     onEdit?: () => void;
@@ -59,14 +61,7 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                     '&:hover': { background: COLOR.neutral.bg, color: COLOR.text.primary },
                 }}
             >
-                <Box
-                    component="span"
-                    className="material-symbols-rounded"
-                    aria-hidden="true"
-                    sx={{ fontSize: 20 }}
-                >
-                    more_vert
-                </Box>
+                <SspartIcon name='more' size={20} />
             </Box>
 
             <Menu
@@ -90,14 +85,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onOpen ? (
                     <MenuItem onClick={run(actions.onOpen)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                open_in_new
-                            </Box>
+                            <SspartIcon
+                                name='external'
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
@@ -111,14 +104,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onEdit ? (
                     <MenuItem onClick={run(actions.onEdit)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                edit
-                            </Box>
+                            <SspartIcon
+                                name='edit'
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
@@ -132,14 +123,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onDuplicate ? (
                     <MenuItem onClick={run(actions.onDuplicate)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                content_copy
-                            </Box>
+                            <SspartIcon
+                                name='copy'
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
@@ -153,14 +142,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onExport ? (
                     <MenuItem onClick={run(actions.onExport)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                download
-                            </Box>
+                            <SspartIcon
+                                name='download'
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
@@ -175,14 +162,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onPause ? (
                     <MenuItem onClick={run(actions.onPause)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.text.secondary }}
-                            >
-                                {actions.paused ? 'play_arrow' : 'pause'}
-                            </Box>
+                            <SspartIcon
+                                name={actions.paused ? 'play' : 'pause'}
+                                size={18}
+                                style={{
+                                    color: COLOR.text.secondary
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{
@@ -197,14 +182,12 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                 {actions.onDelete ? (
                     <MenuItem onClick={run(actions.onDelete)}>
                         <ListItemIcon>
-                            <Box
-                                component="span"
-                                className="material-symbols-rounded"
-                                aria-hidden="true"
-                                sx={{ fontSize: 18, color: COLOR.error.fg }}
-                            >
-                                delete
-                            </Box>
+                            <SspartIcon
+                                name='trash'
+                                size={18}
+                                style={{
+                                    color: COLOR.error.fg
+                                }} />
                         </ListItemIcon>
                         <ListItemText
                             slotProps={{

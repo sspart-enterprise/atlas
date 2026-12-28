@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -17,6 +16,7 @@ import { SamlForm } from './admin-sso/SamlForm.js';
 import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SspartButton } from '@sspart/ui/button';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -116,14 +116,14 @@ function OidcForm({ org }: { org: IOrgSettings }) {
             {save.isSuccess && !save.isPending && (
                 <Alert severity="success">Single sign-on saved.</Alert>
             )}
-            <Button
-                type="submit"
-                variant="contained"
-                sx={{ alignSelf: 'flex-start' }}
-                disabled={!ready || save.isPending}
-            >
-                Save
-            </Button>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartButton type="submit" disabled={!ready || save.isPending}>
+                    Save
+                </SspartButton>
+            </Box>
         </Stack>
     );
 }
