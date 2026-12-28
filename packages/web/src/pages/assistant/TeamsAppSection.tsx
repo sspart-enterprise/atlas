@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -7,6 +6,7 @@ import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useC
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -60,10 +60,9 @@ export function TeamsAppSection() {
                     slotProps={{ htmlInput: { readOnly: true } }}
                 />
                 {!https && (
-                    <Alert severity="warning">
-                        Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
-                        address people use.
-                    </Alert>
+                    <SspartAlert tone="warning">Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
+                                                address people use.
+                                            </SspartAlert>
                 )}
                 <TextField
                     label="Microsoft App ID"
@@ -85,7 +84,7 @@ export function TeamsAppSection() {
                     onChange={(e) => setTenant(e.target.value)}
                     slotProps={{ htmlInput: { placeholder: data?.tenant_id ?? '' } }}
                 />
-                {save.error && <Alert severity="error">{save.error.message}</Alert>}
+                {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Teams bot'}

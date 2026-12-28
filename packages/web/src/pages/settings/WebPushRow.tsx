@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
 import { usePushSubscription } from '../../hooks/usePushSubscription.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 export function WebPushRow() {
     const toast = useToast();
@@ -81,19 +81,14 @@ export function WebPushRow() {
                 </Box>
             )}
             {error && (
-                <Alert
-                    severity="warning"
+                <Box
                     sx={{
-                        mt: 0.5,
-                        fontSize: 12,
-                        bgcolor: 'rgba(199,83,47,.06)',
-                        border: `1px solid rgba(199,83,47,.18)`,
-                        color: COLOR.text.primary,
-                        '& .MuiAlert-message': { fontSize: 12 },
-                    }}
-                >
-                    {error}
-                </Alert>
+                        mt: 0.5
+                    }}>
+                    <SspartAlert tone="warning">
+                        {error}
+                    </SspartAlert>
+                </Box>
             )}
         </Box>
     );

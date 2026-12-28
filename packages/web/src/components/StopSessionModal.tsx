@@ -7,12 +7,8 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionStopResponse } from '@atlas/shared';
@@ -23,7 +19,6 @@ import {
 } from '../hooks/useCliSessions.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     loadDiffPrefs,
@@ -32,6 +27,10 @@ import {
     type DiffViewMode,
 } from './diff/diffViewPrefs.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -213,12 +212,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     }}
                 >
                     {branch && (
-                        <Chip
-                            size="small"
-                            variant="outlined"
-                            label={branch}
-                            sx={{ fontFamily: font.mono }}
-                        />
+                        <SspartBadge variant='outline'>{branch}</SspartBadge>
                     )}
                     {ahead > 0 && (
                         <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
@@ -241,18 +235,23 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                             p: 2,
                         }}
                     >
-                        <CircularProgress size={18} />
+                        <SspartSpinner size='small' inline />
                         <Typography variant='caption' component='p'>Inspecting worktree…</Typography>
                     </Stack>
                 ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
                     <Box sx={{ p: 1.5, width: '100%' }}>
-                        <Alert severity="info">
-                            No changes to review, so nothing will be pushed. The local worktree is
-                            removed.
-                        </Alert>
+                        <SspartAlert>No changes to review, so nothing will be pushed. The local worktree is
+                                                        removed.
+                                                    </SspartAlert>
                     </Box>
                 ) : (
-                    <Suspense fallback={<Skeleton variant="rectangular" sx={{ flex: 1, m: 1 }} />}>
+                    <Suspense fallback={<Box
+                        sx={{
+                            flex: 1,
+                            m: 1
+                        }}>
+                        <SspartSkeleton variant='rect' />
+                    </Box>}>
                         <StopSessionReviewPanel
                             sessionId={sessionId}
                             summary={diff.data}

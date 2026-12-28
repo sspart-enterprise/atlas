@@ -5,7 +5,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import Tooltip from '@mui/material/Tooltip';
 import { useNavigate } from 'react-router-dom';
 import type { IAgent, IAgentRun, RunStatus } from '@atlas/shared';
 import { useToast } from '../../hooks/useToast.js';
@@ -20,10 +19,11 @@ import { font } from '@sspart/core/tokens';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { relativeTime } from './agentViewModel.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     agent: IAgent;
@@ -260,7 +260,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                 );
 
                 const deleteButton = (
-                    <Tooltip title="Delete run">
+                    <SspartTooltip title="Delete run">
                         <SspartIconButton
                             icon='trash'
                             label={`Delete run ${run.id.slice(0, 8)}`}
@@ -275,7 +275,7 @@ export function RunsTabContent({ agent, runs }: Props) {
                                 setPendingDelete(run);
                             }}
                             onKeyDown={(e) => e.stopPropagation()} />
-                    </Tooltip>
+                    </SspartTooltip>
                 );
 
                 const chevron = (

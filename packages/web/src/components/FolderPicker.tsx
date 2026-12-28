@@ -6,8 +6,6 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import CircularProgress from '@mui/material/CircularProgress';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { api, FsListResponse } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
@@ -15,6 +13,8 @@ import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -187,38 +187,31 @@ export function FolderPicker(props: Props) {
 
     const statAdornment = (() => {
         if (stat === 'checking') {
-            return (
-                <CircularProgress
-                    size={14}
-                    aria-label="Checking folder"
-                    sx={{ color: COLOR.text.secondary }}
-                />
-            );
+            return <SspartSpinner size='small' label="Checking folder" inline />;
         }
         if (stat === 'exists') {
             return (
-                <Tooltip title="Folder exists">
+                <SspartTooltip title="Folder exists">
                     <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
                         name='check'
                         size={18}
                         style={{
                             color: COLOR.success.fg
                         }} /></Box>
-                </Tooltip>
+                </SspartTooltip>
             );
         }
         if (stat === 'missing' || stat === 'not_a_directory') {
             return (
-                <Tooltip
-                    title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}
-                >
+                <SspartTooltip
+                    title={stat === 'missing' ? 'Folder not found' : 'Path is not a directory'}>
                     <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
                         name='alert'
                         size={18}
                         style={{
                             color: COLOR.warning.fg
                         }} /></Box>
-                </Tooltip>
+                </SspartTooltip>
             );
         }
         return null;
@@ -302,7 +295,7 @@ export function FolderPicker(props: Props) {
                             bgcolor: COLOR.neutral.bg,
                         }}
                     >
-                        <Tooltip title="Up">
+                        <SspartTooltip title="Up">
                             <span>
                                 <SspartIconButton
                                     icon='arrow-up'
@@ -316,7 +309,7 @@ export function FolderPicker(props: Props) {
                                             !listing.path.match(/^[A-Za-z]:\\?$/))
                                     } />
                             </span>
-                        </Tooltip>
+                        </SspartTooltip>
                         <SspartIconButton icon='home' label="Home" size="small" onClick={() => void goHome()} />
                         <Typography
                             sx={{
@@ -344,7 +337,7 @@ export function FolderPicker(props: Props) {
                                     height: 200,
                                 }}
                             >
-                                <CircularProgress size={20} aria-label="Loading folders" />
+                                <SspartSpinner size='small' label="Loading folders" inline />
                             </Box>
                         ) : listError ? (
                             <Box

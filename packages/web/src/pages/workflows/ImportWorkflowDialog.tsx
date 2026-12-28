@@ -8,7 +8,6 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
 import type { IWorkflowImportResult } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
@@ -17,6 +16,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -128,7 +128,7 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
                 {importWorkflow.error && (
-                    <Alert severity="error">{importWorkflow.error.message}</Alert>
+                    <SspartAlert tone="error">{importWorkflow.error.message}</SspartAlert>
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>

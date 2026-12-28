@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import { COLOR } from '../theme/colors.js';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 type SemanticColor = 'success' | 'warning' | 'error' | 'info';
 
@@ -41,7 +41,7 @@ export function LiveDot({
 }: Props) {
     const fill = hex ?? SEMANTIC_COLORS[color];
     return (
-        <Tooltip title={label} placement="top" arrow>
+        <SspartTooltip title={label} placement="top">
             <Box
                 role="img"
                 aria-label={label}
@@ -95,6 +95,6 @@ export function LiveDot({
                     </>
                 )}
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

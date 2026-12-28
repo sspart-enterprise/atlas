@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useAgents } from '../../hooks/useAgents.js';
@@ -12,8 +11,9 @@ import { font } from '@sspart/core/tokens';
 import { formatDate } from '../../utils/time.js';
 import { AgentChips } from '../workflows/AgentChips.js';
 import { INPUT_KIND_LABEL, deliveryLabel, templateAgentIds } from '../workflows/labels.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const GRID_SX = {
     display: 'grid',
@@ -151,7 +151,7 @@ function CardSkeletons() {
     return (
         <Box sx={GRID_SX}>
             {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} variant="rectangular" height={180} sx={{ borderRadius: 2 }} />
+                <SspartSkeleton key={i} variant='rect' height={180} />
             ))}
         </Box>
     );

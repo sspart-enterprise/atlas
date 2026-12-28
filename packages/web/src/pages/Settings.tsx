@@ -2,7 +2,6 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import CircularProgress from '@mui/material/CircularProgress';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
@@ -12,8 +11,9 @@ import { JiraTab } from './settings/JiraTab.js';
 import { ConnectionsTab } from './settings/ConnectionsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 const TAB_KEYS = ['profile', 'notifications', 'connections', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
@@ -57,7 +57,7 @@ export function Settings() {
     if (isLoading) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

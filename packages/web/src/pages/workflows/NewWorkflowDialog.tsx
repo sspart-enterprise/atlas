@@ -8,7 +8,6 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRoles } from '../../hooks/useTeam.js';
@@ -28,6 +27,7 @@ import {
     templateAgentIds,
 } from './labels.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const BLANK = 'blank';
 
@@ -235,7 +235,7 @@ export function NewWorkflowDialog({
                         {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
                     </Typography>
                 )}
-                {error && <Alert severity="error">{error.message}</Alert>}
+                {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>

@@ -7,7 +7,6 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import Skeleton from '@mui/material/Skeleton';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -68,6 +67,8 @@ import type { IProject, IProjectRepo } from '@atlas/shared';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 type TabKey =
     'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
@@ -228,9 +229,19 @@ export function ProjectDetail() {
     if (projectsLoading) {
         return withDelete(
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Skeleton variant="text" width={200} height={20} sx={{ mb: 1.5 }} />
-                <Skeleton variant="rectangular" height={80} sx={{ borderRadius: '12px', mb: 2.5 }} />
-                <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartSkeleton width={200} height={20} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 2.5
+                    }}>
+                    <SspartSkeleton variant='rect' height={80} />
+                </Box>
+                <SspartSkeleton variant='rect' height={400} />
             </Box>
         );
     }

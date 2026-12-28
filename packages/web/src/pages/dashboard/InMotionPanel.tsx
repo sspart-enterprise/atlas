@@ -4,15 +4,15 @@ import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
 import { InMotionRow } from './InMotionRow.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import type { AgentSummary } from '../../api/types.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface IInMotionPanelProps {
     rows: QueueItem[];
@@ -116,12 +116,13 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
             {isLoading ? (
                 <Box sx={{ pt: 1 }}>
                     {[1, 2, 3].map((i) => (
-                        <Skeleton
+                        <Box
                             key={i}
-                            variant="rectangular"
-                            height={64}
-                            sx={{ mb: 1, borderRadius: '8px' }}
-                        />
+                            sx={{
+                                mb: 1
+                            }}>
+                            <SspartSkeleton variant='rect' height={64} />
+                        </Box>
                     ))}
                 </Box>
             ) : filtered.length === 0 ? (

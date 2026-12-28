@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { COLOR } from '../../theme/colors.js';
 import { HistoryTabContent } from './HistoryTabContent.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 function HistoryTabSkeleton() {
     return (
@@ -15,26 +15,11 @@ function HistoryTabSkeleton() {
             }}
         >
             <Box sx={{ display: 'flex', gap: 0.75, mb: 2 }}>
-                <Skeleton
-                    variant="rectangular"
-                    width={120}
-                    height={28}
-                    sx={{ borderRadius: '6px' }}
-                />
-                <Skeleton
-                    variant="rectangular"
-                    width={100}
-                    height={28}
-                    sx={{ borderRadius: '6px' }}
-                />
-                <Skeleton
-                    variant="rectangular"
-                    width={100}
-                    height={28}
-                    sx={{ borderRadius: '6px' }}
-                />
+                <SspartSkeleton variant='rect' width={120} height={28} />
+                <SspartSkeleton variant='rect' width={100} height={28} />
+                <SspartSkeleton variant='rect' width={100} height={28} />
             </Box>
-            <Skeleton variant="rectangular" height={200} sx={{ borderRadius: '10px' }} />
+            <SspartSkeleton variant='rect' height={200} />
         </Box>
     );
 }

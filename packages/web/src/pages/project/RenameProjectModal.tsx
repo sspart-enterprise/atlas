@@ -3,15 +3,15 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -159,16 +159,14 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                         }}
                     />
                     {error && (
-                        <Alert
-                            severity="error"
+                        <Box
                             sx={{
-                                mt: 1,
-                                py: 0.25,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
-                            }}
-                        >
-                            {error}
-                        </Alert>
+                                mt: 1
+                            }}>
+                            <SspartAlert tone="error">
+                                {error}
+                            </SspartAlert>
+                        </Box>
                     )}
                 </Box>
 

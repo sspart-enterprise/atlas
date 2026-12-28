@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { SearchTextInput } from '../components/index.js';
@@ -29,6 +28,7 @@ import {
 } from './search/searchViewModel.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 // P14 — the page now sources hits from `GET /api/search` (Postgres FTS +
 // filter pushdown) instead of building a client-side corpus from every
@@ -227,9 +227,13 @@ export function Search() {
             )}
 
             {isError || transcriptsFailed ? (
-                <Alert severity="error" sx={{ mb: 1 }}>
-                    Search failed, so some matches may be missing. Try again.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">Search failed, so some matches may be missing. Try again.
+                                        </SspartAlert>
+                </Box>
             ) : null}
 
             {results.length === 0 ? (

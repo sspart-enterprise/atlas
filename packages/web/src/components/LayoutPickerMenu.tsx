@@ -10,10 +10,10 @@ import {
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Popover from '@mui/material/Popover';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -360,7 +360,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                     const idx = startIndex + offset;
                                     const selected = kind === value;
                                     return (
-                                        <Tooltip key={kind} title={LAYOUT_LABELS[kind]}>
+                                        <SspartTooltip key={kind} title={LAYOUT_LABELS[kind]}>
                                             <ButtonBase
                                                 ref={(el: HTMLButtonElement | null) => {
                                                     itemRefs.current[idx] = el;
@@ -397,7 +397,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                     />
                                                 </Box>
                                             </ButtonBase>
-                                        </Tooltip>
+                                        </SspartTooltip>
                                     );
                                 })}
                             </Box>

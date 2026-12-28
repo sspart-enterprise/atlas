@@ -3,8 +3,6 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
 import Radio from '@mui/material/Radio';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,6 +19,8 @@ import { FormHeading } from '../../components/FormHeading.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -375,29 +375,19 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                 {view === 'confirm' && (
                     <>
-                        <Alert
-                            icon={<SspartIcon
-                                name='warning'
-                                size={24}
-                                style={{
-                                    color: COLOR.warning.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: 'rgba(199,83,47,.08)',
-                                border: `1px solid rgba(199,83,47,.22)`,
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 12, lineHeight: 1.55 },
-                            }}
-                        >
-                            <strong>
-                                Both options permanently wipe every task, sub-task, agent run,
-                                comment, and notification for this project.
-                            </strong>{' '}
-                            They differ only in whether the workspace folder on disk is kept.
-                            Re-adding the repo later starts a fresh empty project — the history does
-                            not come back.
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert tone="warning" icon='warning'>
+                                <strong>
+                                    Both options permanently wipe every task, sub-task, agent run,
+                                    comment, and notification for this project.
+                                </strong>{' '}They differ only in whether the workspace folder on disk is kept.
+                                                            Re-adding the repo later starts a fresh empty project — the history does
+                                                            not come back.
+                                                        </SspartAlert>
+                        </Box>
 
                         <Typography
                             sx={{
@@ -536,32 +526,19 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 />
                                 {mode === 'purge' && (
                                     <Box sx={{ mt: 1 }}>
-                                        <Alert
-                                            icon={
-                                                <SspartIcon
-                                                    name='warning'
-                                                    size={24}
-                                                    style={{
-                                                        color: COLOR.error.fg
-                                                    }} />
-                                            }
+                                        <Box
                                             sx={{
-                                                bgcolor: 'rgba(220,38,38,.06)',
-                                                border: `1px solid rgba(220,38,38,.18)`,
-                                                color: COLOR.text.primary,
-                                                mb: 1,
-                                                '& .MuiAlert-message': { fontSize: 12 },
-                                            }}
-                                        >
-                                            Type{' '}
-                                            <Box
-                                                component="span"
-                                                sx={{ fontFamily: MONO, fontWeight: 600 }}
-                                            >
-                                                {project.name}
-                                            </Box>{' '}
-                                            to confirm.
-                                        </Alert>
+                                                mb: 1
+                                            }}>
+                                            <SspartAlert tone="error" icon='warning'>Type{' '}
+                                                <Box
+                                                    component="span"
+                                                    sx={{ fontFamily: MONO, fontWeight: 600 }}
+                                                >
+                                                    {project.name}
+                                                </Box>{' '}to confirm.
+                                                                                        </SspartAlert>
+                                        </Box>
                                         <TextField
                                             slotProps={{
                                                 htmlInput: {
@@ -586,16 +563,14 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                         </Box>
 
                         {submitError && (
-                            <Alert
-                                severity="error"
+                            <Box
                                 sx={{
-                                    mt: 1.5,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
-                                {submitError}
-                            </Alert>
+                                    mt: 1.5
+                                }}>
+                                <SspartAlert tone="error">
+                                    {submitError}
+                                </SspartAlert>
+                            </Box>
                         )}
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
@@ -676,10 +651,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                                     color: COLOR.brand.fg
                                                 }} />
                                         ) : active ? (
-                                            <CircularProgress
-                                                size={16}
-                                                sx={{ color: COLOR.error.fg }}
-                                            />
+                                            <SspartSpinner size='small' inline />
                                         ) : (
                                             <SspartIcon
                                                 name='circle'
@@ -748,7 +720,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                             <SspartButton
                                 tone='error'
                                 disabled
-                                icon={<CircularProgress size={14} color="inherit" />}>
+                                icon={<SspartSpinner size='small' inline />}>
                                 Deleting…
                             </SspartButton>
                         </Box>
@@ -757,57 +729,47 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                 {view === 'success' && (
                     <>
-                        <Alert
-                            icon={<SspartIcon
-                                name='check-circle'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            {job.mode === 'purge' ? (
-                                <>
-                                    <strong>
-                                        Removed in {Math.max(1, Math.round(elapsedMs / 1000))}s
-                                    </strong>
-                                    <Box
-                                        sx={{
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            mt: 0.25,
-                                        }}
-                                    >
-                                        Repo folders inside the workspace deleted, project
-                                        unregistered. All issues, runs, comments, and notifications
-                                        wiped from Atlas.
-                                    </Box>
-                                </>
-                            ) : (
-                                <>
-                                    <strong>
-                                        Unregistered in {Math.max(1, Math.round(elapsedMs / 1000))}s
-                                        · workspace folder kept on disk
-                                    </strong>
-                                    <Box
-                                        sx={{
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            mt: 0.25,
-                                        }}
-                                    >
-                                        All issues, runs, comments, and notifications for this
-                                        project have been wiped. Re-adding the repo starts a fresh
-                                        empty project.
-                                    </Box>
-                                </>
-                            )}
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert tone='success' icon='check-circle'>
+                                {job.mode === 'purge' ? (
+                                    <>
+                                        <strong>Removed in{' '}{Math.max(1, Math.round(elapsedMs / 1000))}s
+                                                                                </strong>
+                                        <Box
+                                            sx={{
+                                                fontSize: 12,
+                                                color: COLOR.text.secondary,
+                                                mt: 0.25,
+                                            }}
+                                        >
+                                            Repo folders inside the workspace deleted, project
+                                            unregistered. All issues, runs, comments, and notifications
+                                            wiped from Atlas.
+                                        </Box>
+                                    </>
+                                ) : (
+                                    <>
+                                        <strong>Unregistered in{' '}{Math.max(1, Math.round(elapsedMs / 1000))}s
+                                                                                    · workspace folder kept on disk
+                                                                                </strong>
+                                        <Box
+                                            sx={{
+                                                fontSize: 12,
+                                                color: COLOR.text.secondary,
+                                                mt: 0.25,
+                                            }}
+                                        >
+                                            All issues, runs, comments, and notifications for this
+                                            project have been wiped. Re-adding the repo starts a fresh
+                                            empty project.
+                                        </Box>
+                                    </>
+                                )}
+                            </SspartAlert>
+                        </Box>
 
                         <Typography
                             sx={{
@@ -852,26 +814,17 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
 
                 {view === 'error' && (
                     <>
-                        <Alert
-                            severity="error"
-                            icon={<SspartIcon
-                                name='alert'
-                                size={24}
-                                style={{
-                                    color: COLOR.error.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: 'rgba(220,38,38,.06)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            <strong>Delete failed</strong>
-                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                See the output below.
-                            </Box>
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert tone="error" icon='alert'>
+                                <strong>Delete failed</strong>
+                                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                                    See the output below.
+                                </Box>
+                            </SspartAlert>
+                        </Box>
 
                         <Typography
                             sx={{

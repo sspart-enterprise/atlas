@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -26,8 +25,9 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -441,10 +441,14 @@ export function TaskNew() {
                 )}
 
                 {projectId && repos.length === 0 && (
-                    <Alert severity="info" sx={{ mb: 2 }}>
-                        This project has no repos yet. Add one on the project&apos;s Repos tab
-                        before creating a Task for it.
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 2
+                        }}>
+                        <SspartAlert>This project has no repos yet. Add one on the project's Repos tab
+                                                    before creating a Task for it.
+                                                </SspartAlert>
+                    </Box>
                 )}
 
                 <Box sx={{ mb: 2 }}>

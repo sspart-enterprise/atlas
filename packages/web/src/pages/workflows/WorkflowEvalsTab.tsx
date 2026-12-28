@@ -1,13 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
-
 import { useAgentTestBatches, useRunAgentTest } from '../../hooks/useAgentTests.js';
+
 import { useToast } from '../../hooks/useToast.js';
 import type { AgentTest, AgentTestBatch, ParkedFixture } from '../../api/types.js';
 import { COLOR } from '../../theme/colors.js';
@@ -15,6 +12,7 @@ import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner, SspartAlert } from '@sspart/ui/feedback';
 
 // Workflow evals (ADR 0023 phase 3, ATL-173).
 //
@@ -49,10 +47,7 @@ function verdictOf(batch: AgentTestBatch | undefined): { label: string; color: s
 function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflowId: string }) {
     if (parked.length === 0) return null;
     return (
-        <Alert severity="warning" sx={{ mb: 1.25 }}>
-            <AlertTitle>
-                {parked.length} {parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you
-            </AlertTitle>
+        <Box sx={{ mb: 1.25 }}><SspartAlert tone="warning" title={`${parked.length} ${parked.length === 1 ? 'fixture is' : 'fixtures are'} waiting on you`}>
             <Typography sx={{ fontSize: 12, mb: 0.75 }}>
                 Every fixture parks once by design. Across a set this is the slowest part of the exercise — and the
                 answers are visible to each other here, so two of them cannot contradict.
@@ -82,7 +77,7 @@ function ParkedInbox({ parked, workflowId }: { parked: ParkedFixture[]; workflow
                     </Box>
                 ))}
             </Box>
-        </Alert>
+        </SspartAlert></Box>
     );
 }
 
@@ -148,7 +143,7 @@ export function WorkflowEvalsTab({ workflowId }: { workflowId: string }) {
         refetchInterval: 15_000,
     });
 
-    if (isLoading) return <CircularProgress size={20} />;
+    if (isLoading) return <SspartSpinner size='small' inline />;
 
     return (
         <Box>

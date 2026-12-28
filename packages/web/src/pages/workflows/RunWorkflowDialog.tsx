@@ -6,13 +6,13 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
 import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface ReadyItem {
     id: string;
@@ -76,7 +76,7 @@ export function RunWorkflowDialog({
                         No ready tasks in this project. Move a task to Ready to run it here.
                     </Typography>
                 )}
-                {start.error && <Alert severity="error">{start.error.message}</Alert>}
+                {start.error && <SspartAlert tone="error">{start.error.message}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton

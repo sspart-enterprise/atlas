@@ -2,13 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Collapse from '@mui/material/Collapse';
-import Skeleton from '@mui/material/Skeleton';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
@@ -16,8 +14,10 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors REPO_LIST_CAP on the server.
@@ -66,17 +66,19 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
 
     if (list.data && !list.data.supported) {
         return (
-            <Alert
-                severity="info"
-                sx={{ mb: 1.5 }}
-                action={
-                    <SspartButton tone='neutral' variant='ghost' size="small" onClick={onPaste}>
-                        Paste URL
-                    </SspartButton>
-                }
-            >This credential's host has no repository list in Atlas. Paste the repository
-                                                URL instead.
-                                            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert
+                    action={
+                        <SspartButton tone='neutral' variant='ghost' size="small" onClick={onPaste}>
+                            Paste URL
+                        </SspartButton>
+                    }>This credential's host has no repository list in Atlas. Paste the repository
+                                                                    URL instead.
+                                                                </SspartAlert>
+            </Box>
         );
     }
 
@@ -118,15 +120,20 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                 {list.isPending ? (
                     <Box sx={{ p: 1 }}>
                         {[0, 1, 2].map((i) => (
-                            <Skeleton key={i} height={28} />
+                            <SspartSkeleton key={i} height={28} />
                         ))}
                     </Box>
                 ) : list.isError ? (
-                    <Alert severity="error" sx={{ m: 0.5 }}>
-                        {list.error instanceof Error
-                            ? list.error.message
-                            : 'Could not list repositories'}
-                    </Alert>
+                    <Box
+                        sx={{
+                            m: 0.5
+                        }}>
+                        <SspartAlert tone="error">
+                            {list.error instanceof Error
+                                ? list.error.message
+                                : 'Could not list repositories'}
+                        </SspartAlert>
+                    </Box>
                 ) : groups.length === 0 ? (
                     <Typography sx={{ p: 1, fontSize: 13, color: COLOR.text.secondary }}>
                         {q

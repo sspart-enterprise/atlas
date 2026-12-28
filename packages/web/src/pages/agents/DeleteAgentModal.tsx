@@ -4,11 +4,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
 import type { IAgent } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     open: boolean;
@@ -59,18 +59,7 @@ export function DeleteAgentModal({ open, agent, busy = false, onConfirm, onClose
                     Removes this agent from Atlas. Its prompt, checklist, allowed tools, memory, and
                     run history are wiped. This cannot be undone.
                 </Typography>
-                <Alert
-                    severity="warning"
-                    sx={{
-                        bgcolor: 'rgba(199,83,47,.08)',
-                        border: `1px solid rgba(199,83,47,.22)`,
-                        color: COLOR.text.primary,
-                        '& .MuiAlert-message': { fontSize: 12, lineHeight: 1.5 },
-                    }}
-                >
-                    Queued runs assigned to <strong>{agent.name}</strong> are dropped — they will
-                    not re-route to another agent automatically.
-                </Alert>
+                <SspartAlert tone="warning">Queued runs assigned to{' '}<strong>{agent.name}</strong>{' '}are dropped — they will not re-route to another agent automatically.</SspartAlert>
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>

@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import Skeleton from '@mui/material/Skeleton';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
@@ -26,8 +24,10 @@ import { WorkflowQueueCard } from './queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from './queue/UnassignedTasks.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const GRID_SX = {
     display: 'grid',
@@ -116,32 +116,30 @@ export function Queue() {
             />
 
             {waitingOwners.length > 0 && (
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                    {waitingOwners.map((w) => (
-                        <Box key={w.id} sx={{ mb: 0.5 }}>
-                            {w.text}
-                            <FixHint hint={w.hint} />
-                        </Box>
-                    ))}
-                    Their queued Tasks start when one of their runners, or a shared runner the project allows, is
-                    online and free (
-                    <Link component={RouterLink} to="/runners">
-                        My runners
-                    </Link>
-                    ).
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>
+                        {waitingOwners.map((w) => (
+                            <Box key={w.id} sx={{ mb: 0.5 }}>
+                                {w.text}
+                                <FixHint hint={w.hint} />
+                            </Box>
+                        ))}Their queued Tasks start when one of their runners, or a shared runner the project allows, is
+                                            online and free (
+                                            <Link component={RouterLink} to="/runners">
+                            My runners
+                        </Link>).
+                                        </SspartAlert>
+                </Box>
             )}
             {error ? (
-                <Alert severity="error">Couldn&apos;t load the queue: {error.message}</Alert>
+                <SspartAlert tone="error">Couldn't load the queue:{' '}{error.message}</SspartAlert>
             ) : isLoading ? (
                 <Box sx={GRID_SX}>
                     {Array.from({ length: 2 }).map((_, i) => (
-                        <Skeleton
-                            key={i}
-                            variant="rounded"
-                            height={220}
-                            sx={{ borderRadius: '12px' }}
-                        />
+                        <SspartSkeleton key={i} variant='rect' height={220} />
                     ))}
                 </Box>
             ) : entries.length === 0 ? (

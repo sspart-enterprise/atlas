@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -47,6 +46,7 @@ import { DeleteAgentModal } from './agents/DeleteAgentModal.js';
 import { CATEGORY_LABEL, getRuntimeStats } from './agents/agentViewModel.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -379,22 +379,17 @@ export function Agents() {
                             }}
                         >
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-                                <Skeleton
-                                    variant="rectangular"
-                                    width={36}
-                                    height={36}
-                                    sx={{ borderRadius: '8px' }}
-                                />
-                                <Skeleton variant="text" width="40%" height={18} />
+                                <SspartSkeleton variant='rect' width={36} height={36} />
+                                <SspartSkeleton width="40%" height={18} />
                             </Box>
-                            <Skeleton variant="text" width="90%" height={14} />
-                            <Skeleton variant="text" width="60%" height={14} sx={{ mb: 1 }} />
-                            <Skeleton
-                                variant="rectangular"
-                                width="100%"
-                                height={60}
-                                sx={{ borderRadius: '8px' }}
-                            />
+                            <SspartSkeleton width="90%" height={14} />
+                            <Box
+                                sx={{
+                                    mb: 1
+                                }}>
+                                <SspartSkeleton width="60%" height={14} />
+                            </Box>
+                            <SspartSkeleton variant='rect' width="100%" height={60} />
                         </Box>
                     ))}
                 </Box>

@@ -12,7 +12,6 @@ import InputLabel from '@mui/material/InputLabel';
 import Radio from '@mui/material/Radio';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import RadioGroup from '@mui/material/RadioGroup';
-import Alert from '@mui/material/Alert';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
@@ -22,10 +21,11 @@ import { font } from '@sspart/core/tokens';
 import { GIT_PROVIDER_LABELS, type CredentialHost, type ICredential } from '@atlas/shared';
 import { FormHeading } from '../../components/FormHeading.js';
 import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -540,24 +540,13 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             </Box>
                         </RadioGroup>
 
-                        <Alert
-                            icon={<SspartIcon
-                                name='info'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: COLOR.neutral.bg,
-                                color: COLOR.text.primary,
-                                fontSize: 12,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
-                            PATs are easiest for GitHub — generate one with <strong>repo</strong>{' '}
-                            scope.
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert icon='info'>PATs are easiest for GitHub — generate one with{' '}<strong>repo</strong>{' '}scope.
+                                                        </SspartAlert>
+                        </Box>
 
                         <Box sx={{ mt: 2.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                             <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
@@ -889,20 +878,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             sx={{ mb: 1.5 }}
                         />
 
-                        <Alert
-                            icon={<SspartIcon
-                                name='info'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
-                            sx={{
-                                bgcolor: COLOR.neutral.bg,
-                                color: COLOR.text.primary,
-                                fontSize: 12,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
+                        <SspartAlert icon='info'>
                             {chosenKind === 'app' ? (
                                 <>
                                     Atlas reads <strong>app-config.json</strong> and the{' '}
@@ -959,7 +935,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     .
                                 </>
                             )}
-                        </Alert>
+                        </SspartAlert>
 
                         {error != null && error !== '' && (
                             <Box sx={{ mt: 1.5 }}>
@@ -1040,22 +1016,9 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
                 {view === 'saved' && savedCred && (
                     <>
-                        <Alert
-                            icon={<SspartIcon
-                                name='check-circle'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
-                            sx={{
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 12 },
-                            }}
-                        >
-                            <strong>Encrypted at rest.</strong> Available in the New Project picker
-                            as {GIT_PROVIDER_LABELS[savedCred.host]} · {savedCred.label}.
-                        </Alert>
+                        <SspartAlert tone='success' icon='check-circle'>
+                            <strong>Encrypted at rest.</strong>{' '}Available in the New Project picker as{' '}{GIT_PROVIDER_LABELS[savedCred.host]}{' '}·{' '}{savedCred.label}.
+                                                    </SspartAlert>
 
                         <Box
                             sx={{

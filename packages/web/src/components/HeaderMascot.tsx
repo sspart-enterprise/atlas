@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import type { LottieComponentProps, LottieRefCurrentProps } from 'lottie-react';
 import { useActiveRuns } from '../hooks/useActiveRuns.js';
 import { useSspartMode } from '@sspart/ui/theme';
 import { MOTION } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import type { Mode as ThemeMode } from '@sspart/core/tokens';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // 2026-06-12 — lottie-web is ~116 KB gzipped; the mascot is decorative.
 // Defer the import so the shell paints immediately with the fallback
@@ -289,7 +289,7 @@ export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
         : 'none';
 
     return (
-        <Tooltip title={tooltipLabel} placement="bottom" arrow>
+        <SspartTooltip title={tooltipLabel} placement="bottom">
             <Box
                 aria-label={tooltipLabel}
                 role="img"
@@ -328,6 +328,6 @@ export function HeaderMascot({ size = 40 }: HeaderMascotProps) {
                     />
                 )}
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

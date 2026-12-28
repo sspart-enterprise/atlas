@@ -22,9 +22,7 @@ import {
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import {
@@ -68,6 +66,7 @@ import {
 } from './graph.js';
 import { tidyGraph } from './layout.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
 const WorkflowRunsTab = lazy(() =>
@@ -86,7 +85,7 @@ const TAB_LOADING = (
         data-testid="wf-tab-loading"
         sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 320 }}
     >
-        <CircularProgress size={24} aria-label="Loading" />
+        <SspartSpinner label="Loading" inline />
     </Box>
 );
 
@@ -145,7 +144,7 @@ function graphErrorsOf(err: unknown): IWorkflowGraphError[] {
 function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
     if (errors.length === 0) return null;
     return (
-        <Alert severity="error" sx={{ mb: 1.5 }} data-testid="graph-errors">
+        <Box sx={{ mb: 1.5 }} data-testid="graph-errors"><SspartAlert tone="error">
             <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Fix before saving</Typography>
             <Box component="ul" sx={{ m: 0, pl: 2 }}>
                 {errors.map((e, i) => (
@@ -154,7 +153,7 @@ function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
                     </Box>
                 ))}
             </Box>
-        </Alert>
+        </SspartAlert></Box>
     );
 }
 
@@ -467,10 +466,14 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 <>
                     <GraphErrors errors={errors} />
                     {phone && (
-                        <Alert severity="info" sx={{ mb: 1.5 }}>
-                            The canvas is read-only on a phone. Open this workflow on a tablet or
-                            desktop to edit it.
-                        </Alert>
+                        <Box
+                            sx={{
+                                mb: 1.5
+                            }}>
+                            <SspartAlert>The canvas is read-only on a phone. Open this workflow on a tablet or
+                                                            desktop to edit it.
+                                                        </SspartAlert>
+                        </Box>
                     )}
                     <Box
                         sx={{
@@ -583,7 +586,7 @@ export function WorkflowBuilder() {
     if (isLoading) {
         return (
             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

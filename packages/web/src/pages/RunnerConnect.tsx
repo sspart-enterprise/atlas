@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
-import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
 import InputAdornment from '@mui/material/InputAdornment';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -24,11 +22,13 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
 import { SspartButton } from '@sspart/ui/button';
 
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
 function ReplacesShared({ name }: { name: string }) {
     const { data: runners = [] } = useRunners('all');
     if (!runners.some((r) => r.user_id === null && r.name === name)) return null;
-    return <Alert severity="warning">This replaces existing shared runner {name}: its old process is disconnected.</Alert>;
+    return <SspartAlert tone="warning">This replaces existing shared runner{' '}{name}: its old process is disconnected.</SspartAlert>;
 }
 
 const OS_LABELS: Record<string, string> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
@@ -138,7 +138,7 @@ export function RunnerConnect() {
                                 input: {
                                     endAdornment: request.isFetching ? (
                                         <InputAdornment position="end">
-                                            <CircularProgress size={18} aria-label="Looking up the code" />
+                                            <SspartSpinner size='small' label="Looking up the code" inline />
                                         </InputAdornment>
                                     ) : undefined,
                                 },
@@ -153,8 +153,8 @@ export function RunnerConnect() {
                                 },
                             }}
                         />
-                        {request.error && <Alert severity="error">{request.error.message}</Alert>}
-                        {denied && <Alert severity="info">Denied. The runner will not connect.</Alert>}
+                        {request.error && <SspartAlert tone="error">{request.error.message}</SspartAlert>}
+                        {denied && <SspartAlert>Denied. The runner will not connect.</SspartAlert>}
 
                         {found && (
                             <>
@@ -197,7 +197,7 @@ export function RunnerConnect() {
                                     />
                                 )}
                                 {shared && <ReplacesShared name={found.name} />}
-                                {approve.error && <Alert severity="error">{approve.error.message}</Alert>}
+                                {approve.error && <SspartAlert tone="error">{approve.error.message}</SspartAlert>}
                                 <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
                                     <SspartButton tone='neutral' variant='outline' disabled={approve.isPending} onClick={() => decide(false)}>
                                         Deny

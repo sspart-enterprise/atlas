@@ -1,17 +1,13 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IJiraSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
@@ -39,6 +35,10 @@ import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -132,7 +132,8 @@ export function ProjectJiraCard({ project }: Props) {
                 {canAdmin && (
                     <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
                         {/* The span carries the hover: a disabled button gets no pointer events. */}
-                        <Tooltip title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
+                        <SspartTooltip
+                            title="Runs this project's sources now, each with its owner's Jira connection. Other projects sync on the next poll.">
                             <Box component="span" sx={{ display: 'inline-flex' }}>
                                 <SspartButton
                                     tone='neutral'
@@ -145,14 +146,13 @@ export function ProjectJiraCard({ project }: Props) {
                                     {sync.isPending ? 'Syncing…' : 'Sync now'}
                                 </SspartButton>
                             </Box>
-                        </Tooltip>
-                        <Tooltip
+                        </SspartTooltip>
+                        <SspartTooltip
                             title={
                                 connected
                                     ? ''
                                     : 'Connect Atlassian in Settings → Connections first — a source syncs as you.'
-                            }
-                        >
+                            }>
                             <Box component="span" sx={{ display: 'inline-flex' }}>
                                 <SspartButton
                                     tone='neutral'
@@ -165,35 +165,42 @@ export function ProjectJiraCard({ project }: Props) {
                                     Add source
                                 </SspartButton>
                             </Box>
-                        </Tooltip>
+                        </SspartTooltip>
                     </Box>
                 )}
             </Box>
 
             {cfg && !connected && (
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                    Connect Atlassian in{' '}
-                    <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}
-                    to add sources or your own queries. Each source syncs as the person who added
-                    it.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Atlassian in{' '}
+                        <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to add sources or your own queries. Each source syncs as the person who added
+                                            it.
+                                        </SspartAlert>
+                </Box>
             )}
 
             {cfg && connected && !cfg.enabled && (
-                <Alert severity="warning" sx={{ mb: 1.5 }}>
-                    Your Jira import is switched off, so the sources you own are not polled and no
-                    progress reaches Jira from your account. Turn it on in{' '}
-                    <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="warning">Your Jira import is switched off, so the sources you own are not polled and no
+                                            progress reaches Jira from your account. Turn it on in{' '}
+                        <RouterLink to="/settings?tab=jira">Settings → Jira</RouterLink>.
+                                        </SspartAlert>
+                </Box>
             )}
 
             {isLoading && (
-                <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />
+                <SspartSkeleton variant='rect' height={64} />
             )}
             {error && (
-                <Alert severity="error">
+                <SspartAlert tone="error">
                     {error instanceof Error ? error.message : 'Could not load the sources'}
-                </Alert>
+                </SspartAlert>
             )}
 
             {shown?.length === 0 && (
@@ -252,12 +259,7 @@ export function ProjectJiraCard({ project }: Props) {
                                     : `· Syncs as ${s.owner_name ?? 'nobody'}`}
                             </Typography>
                             {s.repo_ids.map((id) => (
-                                <Chip
-                                    key={id}
-                                    label={repoName(id)}
-                                    size="small"
-                                    sx={{ fontFamily: MONO, fontSize: 11 }}
-                                />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
                         {s.personal && canWrite && (
@@ -458,7 +460,7 @@ function JiraSourceDialog({
                         </MenuItem>
                     ))}
                 </TextField>
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>

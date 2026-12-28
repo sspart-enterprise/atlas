@@ -148,7 +148,7 @@ describe('AdminAudit', () => {
         );
         fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-03-01' } });
         expect(await screen.findByRole('alert')).toHaveTextContent('Audit log unavailable');
-        expect(screen.queryByRole('progressbar')).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
     });
 
     it('a filtered empty log offers Clear filters, which resets action, From and To', async () => {

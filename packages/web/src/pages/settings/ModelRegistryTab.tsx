@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
@@ -17,6 +15,8 @@ import { useCliAvailability } from '../../hooks/useCliAvailability.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -66,32 +66,19 @@ export function ModelRegistryTab() {
     if (isLoading) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     return (
         <Box>
-            <Alert
-                icon={<SspartIcon
-                    name='info'
-                    size={24}
-                    style={{
-                        color: COLOR.brand.fg
-                    }} />}
+            <Box
                 sx={{
-                    mb: 2,
-                    bgcolor: COLOR.neutral.bg,
-                    color: COLOR.text.primary,
-                    border: `1px solid rgba(0,122,201,.12)`,
-                    '& .MuiAlert-message': { fontSize: 12 },
-                }}
-            >
-                List every model you want available to your agents, scoped to the CLI that exposes
-                it. The <strong>Add Agent</strong> dialog and per-agent model pickers only show what
-                you&apos;ve added here.
-            </Alert>
+                    mb: 2
+                }}>
+                <SspartAlert icon='info'>List every model you want available to your agents, scoped to the CLI that exposes it. The{' '}<strong>Add Agent</strong>{' '}dialog and per-agent model pickers only show what you've added here.</SspartAlert>
+            </Box>
 
             {AGENT_CLIS.map((cli) => (
                 <CliCard key={cli} cli={cli} models={modelsByCli[cli]} />

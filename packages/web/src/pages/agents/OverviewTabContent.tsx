@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
@@ -19,8 +18,9 @@ import { useCliModels } from '../../hooks/useCliModels.js';
 import { FormSection, FormRow } from '../../components/FormSection.js';
 import { api } from '../../api/api.js';
 import { QualityChecklistCard } from './QualityChecklistCard.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     agent: IAgent;
@@ -378,9 +378,8 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                   )
                                   .join('\n');
                     return (
-                        <Tooltip
+                        <SspartTooltip
                             key={row.id}
-                            arrow
                             title={
                                 <Box sx={{ whiteSpace: 'pre-line', fontSize: 11.5 }}>
                                     <strong>{row.result}</strong>
@@ -388,8 +387,7 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                     {detail}
                                     {sha && `\n[${sha}]`}
                                 </Box>
-                            }
-                        >
+                            }>
                             <Box
                                 sx={{
                                     width: 14,
@@ -399,7 +397,7 @@ function CommitDisciplineTile({ agentId }: { agentId: string }) {
                                     border: '1px solid rgba(0,0,0,0.08)',
                                 }}
                             />
-                        </Tooltip>
+                        </SspartTooltip>
                     );
                 })}
             </Box>

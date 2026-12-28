@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import InputBase from '@mui/material/InputBase';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -16,6 +14,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -236,39 +236,28 @@ export function SharedSecretsTab() {
     if (isLoading || !data) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={24} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
 
     return (
         <Box>
-            <Alert
-                icon={<SspartIcon
-                    name='info'
-                    size={24}
-                    style={{
-                        color: COLOR.brand.fg
-                    }} />}
+            <Box
                 sx={{
-                    mb: 2,
-                    bgcolor: COLOR.neutral.bg,
-                    color: COLOR.text.primary,
-                    border: `1px solid rgba(0,122,201,.12)`,
-                    '& .MuiAlert-message': { fontSize: 12 },
-                }}
-            >
-                Shared across every project. The setup runner merges these with the project&apos;s
-                own secrets — project values win on collision — before substituting{' '}
-                <Box
-                    component="code"
-                    sx={{ fontFamily: MONO, bgcolor: COLOR.neutral.bg, px: 0.25 }}
-                >
-                    ${'{variable.KEY}'}
-                </Box>{' '}
-                placeholders in the per-project setup script. Values are encrypted at rest with
-                AES-256-GCM.
-            </Alert>
+                    mb: 2
+                }}>
+                <SspartAlert icon='info'>Shared across every project. The setup runner merges these with the project's
+                                    own secrets — project values win on collision — before substituting{' '}
+                    <Box
+                        component="code"
+                        sx={{ fontFamily: MONO, bgcolor: COLOR.neutral.bg, px: 0.25 }}
+                    >
+                        ${'{variable.KEY}'}
+                    </Box>{' '}placeholders in the per-project setup script. Values are encrypted at rest with
+                                    AES-256-GCM.
+                                </SspartAlert>
+            </Box>
 
             <Box
                 sx={{
@@ -317,9 +306,14 @@ export function SharedSecretsTab() {
             </Box>
 
             {invalid.length > 0 && (
-                <Alert severity="warning" sx={{ mb: 1 }}>
-                    {invalid.join(' · ')}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="warning">
+                        {invalid.join(' · ')}
+                    </SspartAlert>
+                </Box>
             )}
 
             <Box

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -13,6 +11,8 @@ import { DiffFileList } from './diff/DiffFileList.js';
 import { DiffFilePane } from './diff/DiffFilePane.js';
 import { DiffToolbar } from './diff/DiffToolbar.js';
 import type { DiffViewMode } from './diff/diffViewPrefs.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // 2026-08-04 — Terminal finalize diff, the two-pane body of the Stop modal.
 //
@@ -83,9 +83,7 @@ export function StopSessionReviewPanel({
     if (error) {
         return (
             <Box sx={{ p: 1, width: '100%' }}>
-                <Alert severity="error">
-                    Could not load the diff. {error.message} — you can still stop the session.
-                </Alert>
+                <SspartAlert tone="error">Could not load the diff.{' '}{error.message}{' '}— you can still stop the session.</SspartAlert>
             </Box>
         );
     }
@@ -93,8 +91,8 @@ export function StopSessionReviewPanel({
     if (isLoading || !summary) {
         return (
             <Stack spacing={0.5} sx={{ p: 1, width: '100%' }}>
-                <Skeleton variant="rectangular" height={24} />
-                <Skeleton variant="rectangular" height={200} />
+                <SspartSkeleton variant='rect' height={24} />
+                <SspartSkeleton variant='rect' height={200} />
             </Stack>
         );
     }

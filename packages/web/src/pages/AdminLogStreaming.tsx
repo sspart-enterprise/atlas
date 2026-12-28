@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -43,19 +41,21 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../theme/icons.js';
+
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
 
 // The label carries the state, so colour is only a second cue.
-const HEALTH: Record<LogSinkHealth, { label: string; color: 'success' | 'error' | 'default' }> = {
-    ok: { label: 'Delivering', color: 'success' },
-    failing: { label: 'Failing', color: 'error' },
-    off: { label: 'Off', color: 'default' },
-    new: { label: 'No events yet', color: 'default' },
+const HEALTH: Record<LogSinkHealth, { label: string; tone: 'success' | 'error' | 'neutral' }> = {
+    ok: { label: 'Delivering', tone: 'success' },
+    failing: { label: 'Failing', tone: 'error' },
+    off: { label: 'Off', tone: 'neutral' },
+    new: { label: 'No events yet', tone: 'neutral' },
 };
 
 const Icon = ({ name }: { name: string }) => (
@@ -259,7 +259,7 @@ function SinkDialog({
                             </Typography>
                         )}
                     </FormControl>
-                    {mutation.error && <Alert severity="error">{mutation.error.message}</Alert>}
+                    {mutation.error && <SspartAlert tone="error">{mutation.error.message}</SspartAlert>}
                 </Stack>
             </DialogContent>
             <DialogActions>
@@ -310,7 +310,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                     Events the receiver rejected five times. Retry puts them back in the queue;
                     discard deletes them.
                 </Typography>
-                {error && <Alert severity="error">{error.message}</Alert>}
+                {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
                 {!isLoading && data.length === 0 && (
                     <Typography variant='caption' component='p'>No dead letters.</Typography>
                 )}
@@ -370,9 +370,14 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                     </Stack>
                 )}
                 {act.error && (
-                    <Alert severity="error" sx={{ mt: 1 }}>
-                        {act.error.message}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {act.error.message}
+                        </SspartAlert>
+                    </Box>
                 )}
             </DialogContent>
             <DialogActions>
@@ -491,14 +496,7 @@ export function AdminLogStreaming() {
                                             {target(s)}
                                         </TableCell>
                                         <TableCell>
-                                            <Chip
-                                                size="small"
-                                                label={h.label}
-                                                color={h.color}
-                                                variant={
-                                                    h.color === 'default' ? 'outlined' : 'filled'
-                                                }
-                                            />
+                                            <SspartBadge tone={h.tone}>{h.label}</SspartBadge>
                                             {s.health === 'failing' && s.last_error && (
                                                 <Typography
                                                     variant='caption2'
@@ -587,9 +585,14 @@ export function AdminLogStreaming() {
                 </Box>
             )}
             {update.error && (
-                <Alert severity="error" sx={{ mt: 1 }}>
-                    {update.error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {update.error.message}
+                    </SspartAlert>
+                </Box>
             )}
             {editing && (
                 <SinkDialog

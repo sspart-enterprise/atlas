@@ -4,7 +4,6 @@ import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { COLOR } from '../theme/colors.js';
@@ -29,8 +28,9 @@ import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
 // every dialog load when opened. The Performance tab alone pulled in the
@@ -159,7 +159,7 @@ export function AgentDetail() {
     if (isLoading) {
         return (
             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -324,7 +324,7 @@ export function AgentDetail() {
                     <Suspense
                         fallback={
                             <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
-                                <CircularProgress size={24} />
+                                <SspartSpinner inline />
                             </Box>
                         }
                     >

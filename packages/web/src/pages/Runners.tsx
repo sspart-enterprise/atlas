@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -31,12 +28,14 @@ import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
-function statusOf(r: IRunner): { label: string; color: 'success' | 'default' | 'error' } {
-    if (r.revoked_at) return { label: 'Revoked', color: 'error' };
-    return r.status === 'online' ? { label: 'Online', color: 'success' } : { label: 'Offline', color: 'default' };
+function statusOf(r: IRunner): { label: string; tone: 'success' | 'neutral' | 'error' } {
+    if (r.revoked_at) return { label: 'Revoked', tone: 'error' };
+    return r.status === 'online' ? { label: 'Online', tone: 'success' } : { label: 'Offline', tone: 'neutral' };
 }
 
 /** Org admins only: labels steer workflows to this runner; Tasks at once is `max_parallel_jobs`. */
@@ -53,7 +52,7 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
             <DialogTitle>Edit runner {r.name}</DialogTitle>
             <DialogContent>
                 <Stack spacing={1} sx={{ pt: 0.5 }}>
-                    {update.error && <Alert severity="error">{update.error.message}</Alert>}
+                    {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
                     <TextField
                         label="Labels"
                         size="small"
@@ -95,7 +94,7 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
     return (
         <TableRow data-testid={`runner-row-${r.name}`}>
             {scope === 'all' && (
-                <TableCell sx={{ fontSize: 13 }}>{r.user_id === null ? <Chip size="small" label="Shared" color="primary" /> : r.user_display_name}</TableCell>
+                <TableCell sx={{ fontSize: 13 }}>{r.user_id === null ? <SspartBadge tone='brand'>Shared</SspartBadge> : r.user_display_name}</TableCell>
             )}
             <TableCell>
                 <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover" sx={{ fontSize: 13, fontWeight: 500 }}>
@@ -105,21 +104,21 @@ function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
                 {r.labels.length > 0 && (
                     <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap', mt: 0.25 }}>
                         {r.labels.map((l) => (
-                            <Chip key={l} size="small" label={l} variant="outlined" />
+                            <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                         ))}
                     </Stack>
                 )}
             </TableCell>
             <TableCell>
-                <Chip size="small" label={status.label} color={status.color} variant={status.color === 'default' ? 'outlined' : 'filled'} />
+                <SspartBadge tone={status.tone}>{status.label}</SspartBadge>
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>{r.os ?? '—'}</TableCell>
             <TableCell>
                 {caps ? (
                     <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap' }}>
-                        {caps.simulated && <Chip size="small" label="simulated" variant="outlined" />}
+                        {caps.simulated && <SspartBadge variant='outline'>simulated</SspartBadge>}
                         {CLIS.filter((c) => caps[c]).map((c) => (
-                            <Chip key={c} size="small" label={c} variant="outlined" />
+                            <SspartBadge key={c} variant='outline'>{c}</SspartBadge>
                         ))}
                     </Stack>
                 ) : (
@@ -267,7 +266,7 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
     if (isLoading || !runners) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />}
+                {error ? <SspartAlert tone="error">{error.message}</SspartAlert> : <SspartSpinner inline />}
             </Box>
         );
     }
@@ -285,9 +284,12 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
             />
             {scope === 'mine' ? <AddRunner /> : <AddSharedRunner />}
             {scope === 'mine' && !online && runners.length > 0 && (
-                <Alert severity="info" sx={{ mb: 1 }}>
-                    No runner online. Start <Box component="code">atlas-runner run</Box> on your machine.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert>No runner online. Start{' '}<Box component="code">atlas-runner run</Box>{' '}on your machine.</SspartAlert>
+                </Box>
             )}
             {runners.length === 0 && <NoRunners scope={scope} />}
             {runners.length > 0 && (

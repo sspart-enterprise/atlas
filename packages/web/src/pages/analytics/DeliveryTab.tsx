@@ -1,4 +1,3 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -48,6 +47,7 @@ import {
     hoursTooltip,
     stopRowClick,
 } from './_chrome.js';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
 
@@ -174,7 +174,7 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
 export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const { data: d, error } = useAnalyticsDelivery(window);
     const navigate = useNavigate();
-    if (error) return <Alert severity="error">Could not load delivery analytics: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load delivery analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!d) return <TabSkeleton />;
 
     const unit = d.period.bucket;

@@ -1,5 +1,4 @@
 import { useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
@@ -11,6 +10,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -51,16 +51,25 @@ export function ConnectionsTab() {
     return (
         <Box>
             {err && (
-                <Alert severity="error" sx={{ mb: 2 }}>
-                    {ERRORS[err] ?? ERRORS['oauth_failed']}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartAlert tone="error">
+                        {ERRORS[err] ?? ERRORS['oauth_failed']}
+                    </SspartAlert>
+                </Box>
             )}
             {done && !err && (
-                <Alert severity="success" sx={{ mb: 2 }}>
-                    {COPY[done as OAuthProvider]?.title ?? 'Account'} connected.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartAlert tone="success">
+                        {COPY[done as OAuthProvider]?.title ?? 'Account'}{' '}connected.</SspartAlert>
+                </Box>
             )}
-            {error && <Alert severity="error">{error.message}</Alert>}
+            {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             {data?.map((c) => <ConnectionCard key={c.provider} c={c} />)}
         </Box>
     );

@@ -3,8 +3,6 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -19,6 +17,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../../theme/icons.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const MONO = font.mono;
 
@@ -410,10 +410,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                             py: 2,
                         }}
                     >
-                        <CircularProgress
-                            size={24}
-                            sx={{ color: COLOR.brand.fg, mr: 1 }}
-                        />
+                        <Box
+                            sx={{
+                                mr: 1
+                            }}>
+                            <SspartSpinner inline />
+                        </Box>
                         <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             Creating{' '}
                             <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600 }}>
@@ -426,25 +428,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
 
                 {view === 'success' && (
                     <Box sx={{ mt: 1.5 }}>
-                        <Alert
-                            icon={<SspartIcon
-                                name='check-circle'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
-                            sx={{
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            <strong>{trimmedName}</strong> is ready.
-                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                        <SspartAlert tone='success' icon='check-circle'>
+                            <strong>{trimmedName}</strong>{' '}is ready.<Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 It starts paused — review the prompt and checklist, then flip status
                                 to Active.
                             </Box>
-                        </Alert>
+                        </SspartAlert>
                         <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                             <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Stay here
@@ -458,25 +447,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
 
                 {view === 'error' && (
                     <Box sx={{ mt: 1.5 }}>
-                        <Alert
-                            severity="error"
-                            icon={<SspartIcon
-                                name='alert'
-                                size={24}
-                                style={{
-                                    color: COLOR.error.fg
-                                }} />}
-                            sx={{
-                                bgcolor: 'rgba(220,38,38,.06)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
+                        <SspartAlert tone="error" icon='alert'>
                             <strong>Could not duplicate</strong>
                             <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                 {error ?? 'The server rejected the request.'}
                             </Box>
-                        </Alert>
+                        </SspartAlert>
                         <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                             <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                                 Close

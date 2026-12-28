@@ -55,8 +55,8 @@ describe('AgentDetail', () => {
 
             renderAgentDetail();
 
-            // The CircularProgress component renders as a role=progressbar.
-            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            // The spinner is a named status.
+            expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
         });
     });
 
@@ -246,7 +246,7 @@ describe('AgentDetail', () => {
             );
             await userEvent.click(screen.getByRole('button', { name: /pause/i }));
             // PATCH fired — no assertion on the toast (toast DOM varies); just assert no unhandled error
-            expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+            expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
         });
 
         it('deletes agent and navigates away when Delete is confirmed', async () => {

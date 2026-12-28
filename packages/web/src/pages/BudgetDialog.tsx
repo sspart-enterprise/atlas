@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -13,6 +12,7 @@ import { useProjects } from '../hooks/useProjects.js';
 import { useAdminUsers } from '../hooks/useTeam.js';
 import { useToast } from '../hooks/useToast.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const SCOPE_LABEL: Record<BudgetScope, string> = { org: 'Organisation', project: 'Project', user: 'User' };
 
@@ -85,7 +85,7 @@ export function BudgetDialog({ budget, onClose }: { budget: IBudget | null; onCl
                         onChange={(e) => setAmount(e.target.value)}
                         slotProps={{ htmlInput: { min: 0, step: 'any' } }}
                     />
-                    {set.error && <Alert severity="error">{set.error.message}</Alert>}
+                    {set.error && <SspartAlert tone="error">{set.error.message}</SspartAlert>}
                 </Stack>
             </DialogContent>
             <DialogActions>

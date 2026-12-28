@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -8,6 +7,7 @@ import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -142,9 +142,13 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                 Ready status; to ignore Jira's status, don't save one (or use Clear mapping).
             </Typography>
             {!project.jira_status_map && (
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                    Not set: Jira's status is ignored and every issue the JQL finds imports.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Not set: Jira's status is ignored and every issue the JQL finds imports.
+                                        </SspartAlert>
+                </Box>
             )}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {ROWS.map((r) => (

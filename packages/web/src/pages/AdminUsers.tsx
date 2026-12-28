@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -26,6 +24,8 @@ import { font } from '@sspart/core/tokens';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -85,7 +85,7 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                         onChange={(e) => setPassword(e.target.value)}
                         helperText="Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."
                     />
-                    {create.error && <Alert severity="error">{create.error.message}</Alert>}
+                    {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
                 </Stack>
             </DialogContent>
             <DialogActions>
@@ -125,9 +125,14 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
                     sx={{ mt: 0.5 }}
                 />
                 {update.error && (
-                    <Alert severity="error" sx={{ mt: 1 }}>
-                        {update.error.message}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {update.error.message}
+                        </SspartAlert>
+                    </Box>
                 )}
             </DialogContent>
             <DialogActions>
@@ -258,7 +263,7 @@ export function AdminUsers() {
     if (!me || isLoading || !users) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

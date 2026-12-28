@@ -1,7 +1,6 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -14,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import { COLOR } from '../../theme/colors.js';
 import { InitialAvatar } from '../../components/InitialAvatar.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
@@ -210,16 +210,9 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                             {row.name}
                                         </Box>
                                         {row.team && (
-                                            <Chip
-                                                size="small"
-                                                label={row.team}
-                                                aria-label={`Team ${row.team}`}
-                                                sx={{
-                                                    bgcolor: COLOR.neutral.bg,
-                                                    color: COLOR.text.secondary,
-                                                    height: 22,
-                                                }}
-                                            />
+                                            <Box component="span" role="img" aria-label={`Team ${row.team}`}>
+                        <SspartBadge>{row.team}</SspartBadge>
+                    </Box>
                                         )}
                                     </Stack>
                                 </TableCell>

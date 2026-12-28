@@ -6,7 +6,6 @@ import Typography from '@mui/material/Typography';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import Skeleton from '@mui/material/Skeleton';
 import Pagination from '@mui/material/Pagination';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
@@ -28,6 +27,9 @@ import {
     MONO,
     MetricMarquee,
 } from './analytics/_chrome.js';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -94,9 +96,19 @@ export function AnalyticsTask() {
     if (summary.isPending) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
-                <Skeleton variant="rounded" height={180} sx={{ mb: 2 }} />
-                <Skeleton variant="rounded" height={320} sx={{ mb: 2 }} />
-                <Skeleton variant="rounded" height={420} />
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={180} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={320} />
+                </Box>
+                <SspartSkeleton variant='rect' height={420} />
             </Box>
         );
     }
@@ -321,16 +333,7 @@ export function AnalyticsTask() {
                             }}
                         />
                     ) : (
-                        <Chip
-                            label="Showing all kinds"
-                            sx={{
-                                background: 'transparent',
-                                border: `1px solid ${COLOR.border.base}`,
-                                color: COLOR.text.secondary,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                            }}
-                        />
+                        <SspartBadge size='medium'>Showing all kinds</SspartBadge>
                     )}
                 </Box>
                 <Box sx={{ overflowX: 'auto' }}>
@@ -458,7 +461,12 @@ export function AnalyticsTask() {
                             </Box>
                         ))}
                         {children.isPending && (
-                            <Skeleton variant="rounded" height={48} sx={{ my: 0.25 }} />
+                            <Box
+                                sx={{
+                                    my: 0.25
+                                }}>
+                                <SspartSkeleton variant='rect' height={48} />
+                            </Box>
                         )}
                         {!children.isPending && (children.data?.rows.length ?? 0) === 0 && (
                             <Typography

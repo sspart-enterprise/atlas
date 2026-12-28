@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import type { INotification, NotificationDeliveryStatus, IUserPreferences } from '@atlas/shared';
 import { useResendNotification, useCancelNotification } from '../../hooks/useNotifications.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -16,10 +15,11 @@ import { COLOR } from '../../theme/colors.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
 import { timeOfDay, relativeDay } from './timeFormat.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -324,7 +324,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                   : null;
     if (!spec) return null;
     return (
-        <Tooltip title={spec.label}>
+        <SspartTooltip title={spec.label}>
             <span>
                 <SspartIconButton
                     icon={spec.icon}
@@ -333,7 +333,7 @@ function RowAction({ row, size }: { row: INotification; size: 'small' | 'medium'
                     onClick={spec.onClick}
                     disabled={spec.busy} />
             </span>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 

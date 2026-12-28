@@ -8,8 +8,6 @@ import TableBody from '@mui/material/TableBody';
 import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
 import { EmptyState } from '../../components/EmptyState.js';
@@ -20,6 +18,8 @@ import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { durationLabel } from './labels.js';
 import { safeHref } from '../../utils/safeHref.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const HEAD_SX = {
     fontSize: 11,
@@ -56,8 +56,8 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
     const navigate = useNavigate();
     const { data: runs, isLoading, error } = useWorkflowRuns(workflowId);
 
-    if (error) return <Alert severity="error">Couldn&apos;t load runs: {error.message}</Alert>;
-    if (isLoading) return <Skeleton variant="rounded" height={160} />;
+    if (error) return <SspartAlert tone="error">Couldn't load runs:{' '}{error.message}</SspartAlert>;
+    if (isLoading) return <SspartSkeleton variant='rect' height={160} />;
     if (!runs || runs.length === 0) {
         const { description, action } = emptyCopy(workflowId, inputKind, canRun);
         return <EmptyState icon="history" variant="dashed" title="No runs yet" description={description} actions={action} />;

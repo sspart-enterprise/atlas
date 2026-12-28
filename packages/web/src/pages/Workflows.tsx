@@ -2,8 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
-import Alert from '@mui/material/Alert';
 import type { IWorkflow } from '@atlas/shared';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useProjects } from '../hooks/useProjects.js';
@@ -18,8 +16,10 @@ import { ImportWorkflowDialog } from './workflows/ImportWorkflowDialog.js';
 import { INPUT_KIND_LABEL, graphAgentIds, triggerLabel } from './workflows/labels.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // It pulls the shared workflow schemas (zod): kept out of the list's first-visit bundle.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -246,16 +246,11 @@ export function Workflows() {
             />
 
             {error ? (
-                <Alert severity="error">Couldn&apos;t load workflows: {error.message}</Alert>
+                <SspartAlert tone="error">Couldn't load workflows:{' '}{error.message}</SspartAlert>
             ) : isLoading ? (
                 <Box sx={GRID_SX}>
                     {Array.from({ length: 3 }).map((_, i) => (
-                        <Skeleton
-                            key={i}
-                            variant="rounded"
-                            height={168}
-                            sx={{ borderRadius: '12px' }}
-                        />
+                        <SspartSkeleton key={i} variant='rect' height={168} />
                     ))}
                 </Box>
             ) : !workflows || workflows.length === 0 ? (

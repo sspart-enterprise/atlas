@@ -5,12 +5,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
 // Used by both Atlas-level and project-level Scripts tabs.
@@ -148,9 +147,14 @@ export function ScriptModal({
             </DialogTitle>
             <DialogContent dividers>
                 {error ? (
-                    <Alert severity="error" sx={{ mb: 1 }}>
-                        {error}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {error}
+                        </SspartAlert>
+                    </Box>
                 ) : null}
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     <TextField
@@ -186,11 +190,11 @@ export function ScriptModal({
                             </Typography>
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                 {slugSuggestions.map((s) => (
-                                    <Chip
+                                    <SspartButton
                                         key={s.id}
-                                        label={s.id}
                                         size="small"
-                                        variant={id === s.id ? 'filled' : 'outlined'}
+                                        tone="neutral"
+                                        variant={id === s.id ? 'solid' : 'outline'}
                                         disabled={submitting}
                                         onClick={() => {
                                             setId(s.id);
@@ -199,11 +203,9 @@ export function ScriptModal({
                                             if (!bodySh.trim()) setBodySh(s.body_sh);
                                             if (!bodyPs1.trim()) setBodyPs1(s.body_ps1);
                                         }}
-                                        sx={{
-                                            fontFamily:
-                                                'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                        }}
-                                    />
+                                    >
+                                        {s.id}
+                                    </SspartButton>
                                 ))}
                             </Box>
                         </Box>

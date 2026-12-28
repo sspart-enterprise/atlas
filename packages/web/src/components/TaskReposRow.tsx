@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -10,10 +9,9 @@ import { COLOR } from '../theme/colors.js';
 import { InfoRow } from './InfoPanel.js';
 import { RepoSelect } from './RepoSelect.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartBadge } from '@sspart/ui/data';
 
 interface Props {
     projectId: string;
@@ -62,12 +60,7 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                     }}
                 >
                     {current.map((id) => (
-                        <Chip
-                            key={id}
-                            label={nameOf(id)}
-                            size="small"
-                            sx={{ fontFamily: MONO, fontSize: 11.5 }}
-                        />
+                        <SspartBadge key={id}>{nameOf(id)}</SspartBadge>
                     ))}
                 </Box>
                 {editable && (

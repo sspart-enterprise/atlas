@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
@@ -21,8 +20,9 @@ import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -211,7 +211,7 @@ export function AdminAudit() {
                 </Typography>
             ) : isLoading || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : entries.length === 0 && (action || fromDay || toDay) ? (
                 <EmptyState

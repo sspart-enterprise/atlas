@@ -7,7 +7,6 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -20,11 +19,12 @@ import {
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { FormHeading } from '../../components/FormHeading.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     open: boolean;
@@ -277,12 +277,14 @@ export function GuardrailModal({
                 </Box>
 
                 {error && (
-                    <Alert
-                        severity="error"
-                        sx={{ mt: 1, fontSize: 12, '& .MuiAlert-message': { fontSize: 12 } }}
-                    >
-                        {error}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {error}
+                        </SspartAlert>
+                    </Box>
                 )}
             </Box>
 

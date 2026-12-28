@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -8,6 +7,7 @@ import { AtlasApiError } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
@@ -42,8 +42,8 @@ export function Login() {
     return (
         <AuthCard title={config ? `Sign in to ${config.org_name}` : 'Sign in'}>
             <Stack spacing={1}>
-                {urlError && <Alert severity="error">{urlError}</Alert>}
-                {loginError && <Alert severity="error">{loginError}</Alert>}
+                {urlError && <SspartAlert tone="error">{urlError}</SspartAlert>}
+                {loginError && <SspartAlert tone="error">{loginError}</SspartAlert>}
                 {sso && (
                     <SspartButton
                         href={config?.saml_enabled ? '/api/auth/saml/start' : '/api/auth/oidc/start'}

@@ -1,7 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow, IAnalyticsCostEfficiencyRow } from '@atlas/shared';
 import Table from '@mui/material/Table';
@@ -38,6 +36,8 @@ import {
     usdTooltip,
 } from './_chrome.js';
 import { totalSpend } from './_insight.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const MonthlyLadder = lazy(() => import('./_MonthlyLadder.js'));
 const SpendByAgentCard = lazy(() => import('./_SpendByAgentCard.js'));
@@ -139,7 +139,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
         [s],
     );
 
-    if (error) return <Alert severity="error">Could not load spend: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load spend:{' '}{(error as Error).message}</SspartAlert>;
     if (!s) return <TabSkeleton />;
 
     const terminal = s.terminalSummary ?? EMPTY_TERMINAL;
@@ -150,7 +150,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
     const models = s.byModel ?? [];
     const totalAgentCost = s.byAgent.reduce((n, a) => n + a.total_cost_usd, 0);
     const unpriced = s.cache_savings_unpriced_tokens ?? 0;
-    const fallback = <Skeleton variant="rounded" height={360} />;
+    const fallback = <SspartSkeleton variant='rect' height={360} />;
     const ce = s.cost_efficiency;
 
     return (

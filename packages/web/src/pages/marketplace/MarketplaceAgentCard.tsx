@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -11,9 +10,10 @@ import { COLOR } from '../../theme/colors.js';
 import { AddFromMarketplaceModal } from './AddFromMarketplaceModal.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../../theme/icons.js';
+
 import { SspartButton } from '@sspart/ui/button';
+import { SspartBadge } from '@sspart/ui/data';
 
 interface Props {
     agent: IMarketplaceAgentSummary;
@@ -239,22 +239,9 @@ export function MarketplaceAgentCard({
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 1 }}>
                 {hasUpgrade ? (
-                    <Chip
-                        icon={<SspartIcon name='arrow-up' size={14} />}
-                        label={`Upgrade v${agent.installed_version} → v${agent.version}`}
-                        size="small"
-                        color="warning"
-                        variant="filled"
-                        sx={{ fontWeight: 500 }}
-                    />
+                    <SspartBadge tone='warning' icon='arrow-up'>{`Upgrade v${agent.installed_version} → v${agent.version}`}</SspartBadge>
                 ) : isInstalled ? (
-                    <Chip
-                        icon={<SspartIcon name='check-circle' size={14} />}
-                        label="Installed"
-                        size="small"
-                        variant="outlined"
-                        sx={{ fontWeight: 500, color: COLOR.text.secondary }}
-                    />
+                    <SspartBadge variant='outline' icon='check-circle'>Installed</SspartBadge>
                 ) : isAdmin ? (
                     <SspartButton
                         size="small"

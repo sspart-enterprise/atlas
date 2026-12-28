@@ -1,8 +1,8 @@
-import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 /**
  * Marks an item an agent test run made (ADR 0023 amendment).
@@ -13,7 +13,7 @@ import { SspartIcon } from '@sspart/ui/icon';
  */
 export function TestItemTag() {
     return (
-        <Tooltip title="Created by an agent test run" arrow placement="top">
+        <SspartTooltip title="Created by an agent test run" placement="top">
             <Box
                 component="span"
                 role="img"
@@ -38,6 +38,6 @@ export function TestItemTag() {
                 <SspartIcon name='flask' size={12} />
                 Test
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { useProjectAgentRuns } from '../../hooks/useAgents.js';
@@ -16,8 +15,9 @@ import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -225,7 +225,7 @@ export function HistoryTabContent({ projectId }: Props) {
                     p: 2.5,
                 }}
             >
-                <Skeleton variant="rectangular" height={200} sx={{ borderRadius: '10px' }} />
+                <SspartSkeleton variant='rect' height={200} />
             </Box>
         );
     }

@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import type { ProjectCounts } from '../../api/types.js';
 import { KpiTile } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -17,8 +16,9 @@ import type { IAgentRun, RunStatus } from '@atlas/shared';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { itemPath, agentRunPath } from '../../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     counts: ProjectCounts;
@@ -345,7 +345,7 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                         onRetry={() => void refetchRuns()}
                     />
                 ) : runsPending ? (
-                    <Skeleton variant="rectangular" height={180} sx={{ borderRadius: '10px' }} />
+                    <SspartSkeleton variant='rect' height={180} />
                 ) : recentRuns.length === 0 ? (
                     <Box
                         sx={{

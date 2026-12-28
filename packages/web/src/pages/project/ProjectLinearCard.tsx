@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
@@ -10,7 +9,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -45,7 +43,9 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -187,10 +187,12 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 </Box>
             )}
             {canWrite && !linearConnected && shown?.some((s) => s.personal) && (
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                    Connect Linear in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to sync
-                    your own filter: it runs as you.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Linear in{' '}<RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to sync your own filter: it runs as you.</SspartAlert>
+                </Box>
             )}
             {conn && !configured && !orgAdmin && (
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
@@ -198,8 +200,8 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 </Typography>
             )}
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {shown?.length === 0 && (
                 <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
                     No Linear sources yet.
@@ -221,15 +223,15 @@ export function ProjectLinearCard({ project }: { project: IProject }) {
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                            <Chip label={s.team_key} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
+                            <SspartBadge>{s.team_key}</SspartBadge>
                             <Typography component="span" sx={{ fontSize: 13 }}>
                                 {s.team_name}
                             </Typography>
                             {s.labels.map((l) => (
-                                <Chip key={l} label={l} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                             ))}
                             {s.repo_ids.map((id) => (
-                                <Chip key={id} label={repoName(id)} size="small" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
@@ -368,7 +370,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                     fullWidth
                     autoFocus
                 />
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton
@@ -514,7 +516,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
                     label="Personal: each member adds their own filter, run as them"
                 />
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>

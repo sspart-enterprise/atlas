@@ -1,7 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -17,12 +15,13 @@ import { useBudgets, useSetBudget } from '../hooks/useBudgets.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAdminUsers } from '../hooks/useTeam.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
@@ -44,7 +43,7 @@ export function AdminBudgets() {
     if (!me || isLoading || !budgets) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -104,15 +103,12 @@ export function AdminBudgets() {
                                                 sx={mono}
                                             >{`${usd(b.spent_usd)} · ${pct}%`}</Box>
                                             {b.spent_usd >= b.monthly_usd && (
-                                                <Chip
-                                                    label="Over budget"
-                                                    size="small"
+                                                <Box
                                                     sx={{
-                                                        ml: 0.5,
-                                                        bgcolor: COLOR.error.bg,
-                                                        color: COLOR.error.text,
-                                                    }}
-                                                />
+                                                        ml: 0.5
+                                                    }}>
+                                                    <SspartBadge tone='error'>Over budget</SspartBadge>
+                                                </Box>
                                             )}
                                         </TableCell>
                                         <TableCell>

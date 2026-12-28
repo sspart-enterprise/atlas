@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
 import LinearProgress from '@mui/material/LinearProgress';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +16,8 @@ import { FormHeading } from '../../components/FormHeading.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -334,22 +334,16 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                     py: 3,
                                 }}
                             >
-                                <CircularProgress
-                                    size={24}
-                                    sx={{ color: COLOR.brand.fg }}
-                                />
+                                <SspartSpinner inline />
                             </Box>
                         ) : statusQuery.isError ? (
-                            <Alert
-                                severity="error"
+                            <Box
                                 sx={{
-                                    mt: 2,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
-                                Could not read git status. Is the workspace folder still on disk?
-                            </Alert>
+                                    mt: 2
+                                }}>
+                                <SspartAlert tone="error">Could not read git status. Is the workspace folder still on disk?
+                                                                </SspartAlert>
+                            </Box>
                         ) : (
                             <>
                                 <Box
@@ -408,73 +402,48 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                 </Box>
 
                                 {uncommitted > 0 && (
-                                    <Alert
-                                        icon={<SspartIcon
-                                            name='warning'
-                                            size={24}
-                                            style={{
-                                                color: '#C7532F'
-                                            }} />}
+                                    <Box
                                         sx={{
-                                            mt: 1.5,
-                                            bgcolor: 'rgba(199,83,47,.06)',
-                                            border: `1px solid rgba(199,83,47,.18)`,
-                                            color: COLOR.text.primary,
-                                            '& .MuiAlert-message': { fontSize: 12 },
-                                        }}
-                                    >
-                                        <Box component="span" sx={{ fontWeight: 600 }}>
-                                            {uncommitted} uncommitted files
-                                        </Box>{' '}
-                                        will be stashed to{' '}
-                                        <Box component="span" sx={{ fontFamily: MONO }}>
-                                            .git/atlas-stash/
-                                        </Box>{' '}
-                                        before pulling. Restore them afterwards with{' '}
-                                        <Box component="span" sx={{ fontFamily: MONO }}>
-                                            git stash pop
-                                        </Box>
-                                        .
-                                    </Alert>
+                                            mt: 1.5
+                                        }}>
+                                        <SspartAlert tone="warning" icon='warning'>
+                                            <Box component="span" sx={{ fontWeight: 600 }}>
+                                                {uncommitted}{' '}uncommitted files</Box>{' '}will be stashed to{' '}
+                                            <Box component="span" sx={{ fontFamily: MONO }}>
+                                                .git/atlas-stash/
+                                            </Box>{' '}before pulling. Restore them afterwards with{' '}
+                                            <Box component="span" sx={{ fontFamily: MONO }}>
+                                                git stash pop
+                                            </Box>.
+                                                                                </SspartAlert>
+                                    </Box>
                                 )}
                             </>
                         )}
 
                         {submitError &&
                         submitError.startsWith('Original credential was deleted') ? (
-                            <Alert
-                                severity="error"
-                                icon={<SspartIcon
-                                    name='warning'
-                                    size={24}
-                                    style={{
-                                        color: COLOR.error.fg
-                                    }} />}
+                            <Box
                                 sx={{
-                                    mt: 1.5,
-                                    bgcolor: 'rgba(220,38,38,.06)',
-                                    border: `1px solid rgba(220,38,38,.18)`,
-                                    color: COLOR.text.primary,
-                                    '& .MuiAlert-message': { fontSize: 13 },
-                                }}
-                            >
-                                <strong>Original credential was deleted</strong>
-                                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                    Re-attach a credential in Admin → Service credentials before
-                                    pulling.
-                                </Box>
-                            </Alert>
+                                    mt: 1.5
+                                }}>
+                                <SspartAlert tone="error" icon='warning'>
+                                    <strong>Original credential was deleted</strong>
+                                    <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                                        Re-attach a credential in Admin → Service credentials before
+                                        pulling.
+                                    </Box>
+                                </SspartAlert>
+                            </Box>
                         ) : submitError ? (
-                            <Alert
-                                severity="error"
+                            <Box
                                 sx={{
-                                    mt: 1.5,
-                                    fontSize: 12,
-                                    '& .MuiAlert-message': { fontSize: 12 },
-                                }}
-                            >
-                                {submitError}
-                            </Alert>
+                                    mt: 1.5
+                                }}>
+                                <SspartAlert tone="error">
+                                    {submitError}
+                                </SspartAlert>
+                            </Box>
                         ) : null}
 
                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
@@ -566,10 +535,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                                     color: COLOR.brand.fg
                                                 }} />
                                         ) : active ? (
-                                            <CircularProgress
-                                                size={16}
-                                                sx={{ color: COLOR.brand.fg }}
-                                            />
+                                            <SspartSpinner size='small' inline />
                                         ) : (
                                             <SspartIcon
                                                 name='circle'
@@ -635,7 +601,7 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                             <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
                                 Closing disabled — pull in progress
                             </Typography>
-                            <SspartButton disabled icon={<CircularProgress size={14} color="inherit" />}>
+                            <SspartButton disabled icon={<SspartSpinner size='small' inline />}>
                                 Pulling…
                             </SspartButton>
                         </Box>
@@ -644,43 +610,34 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                 {view === 'success' && (
                     <>
-                        <Alert
-                            icon={<SspartIcon
-                                name='check-circle'
-                                size={24}
-                                style={{
-                                    color: COLOR.brand.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            <strong>
-                                {job.commitsPulled === null
-                                    ? 'Pull complete'
-                                    : job.commitsPulled > 0
-                                      ? `Fast-forwarded ${job.commitsPulled} commit${job.commitsPulled === 1 ? '' : 's'}`
-                                      : 'Already up to date'}
-                                {filesChanged > 0 &&
-                                    ` · ${filesChanged} file${filesChanged === 1 ? '' : 's'} changed`}
-                                {` · ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
-                            </strong>
-                            {job.stashPath && (
-                                <Box
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                        mt: 0.25,
-                                    }}
-                                >
-                                    Your stashed files are kept in {job.stashPath}
-                                </Box>
-                            )}
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert tone='success' icon='check-circle'>
+                                <strong>
+                                    {job.commitsPulled === null
+                                        ? 'Pull complete'
+                                        : job.commitsPulled > 0
+                                          ? `Fast-forwarded ${job.commitsPulled} commit${job.commitsPulled === 1 ? '' : 's'}`
+                                          : 'Already up to date'}
+                                    {filesChanged > 0 &&
+                                        ` · ${filesChanged} file${filesChanged === 1 ? '' : 's'} changed`}
+                                    {` · ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
+                                </strong>
+                                {job.stashPath && (
+                                    <Box
+                                        sx={{
+                                            fontFamily: MONO,
+                                            fontSize: 12,
+                                            color: COLOR.text.secondary,
+                                            mt: 0.25,
+                                        }}
+                                    >Your stashed files are kept in{' '}{job.stashPath}
+                                    </Box>
+                                )}
+                            </SspartAlert>
+                        </Box>
 
                         <Typography
                             sx={{
@@ -722,27 +679,18 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
 
                 {view === 'error' && (
                     <>
-                        <Alert
-                            severity="error"
-                            icon={<SspartIcon
-                                name='alert'
-                                size={24}
-                                style={{
-                                    color: COLOR.error.fg
-                                }} />}
+                        <Box
                             sx={{
-                                mt: 2,
-                                bgcolor: 'rgba(220,38,38,.06)',
-                                color: COLOR.text.primary,
-                                '& .MuiAlert-message': { fontSize: 13 },
-                            }}
-                        >
-                            <strong>{activeStep?.label} failed</strong>
-                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                Possible cause: diverged history, missing branch, or auth failure.
-                                See stderr below.
-                            </Box>
-                        </Alert>
+                                mt: 2
+                            }}>
+                            <SspartAlert tone="error" icon='alert'>
+                                <strong>{activeStep?.label}{' '}failed</strong>
+                                <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                                    Possible cause: diverged history, missing branch, or auth failure.
+                                    See stderr below.
+                                </Box>
+                            </SspartAlert>
+                        </Box>
 
                         <Typography
                             sx={{

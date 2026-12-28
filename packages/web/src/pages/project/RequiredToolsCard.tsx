@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
@@ -14,6 +13,7 @@ import { useRunners } from '../../hooks/useRunners.js';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -41,9 +41,14 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                 Tasks in this project only run on runners that have these. Runners report what they have on their page.
             </Typography>
             {update.error && (
-                <Alert severity="error" sx={{ mb: 1 }}>
-                    {update.error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {update.error.message}
+                    </SspartAlert>
+                </Box>
             )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
                 <Autocomplete

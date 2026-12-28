@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
@@ -30,6 +29,7 @@ import { useProject } from '../../hooks/useProjects.js';
 import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -65,7 +65,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 settings and members. People on the project's team hold
                 their team role here; a direct role can raise it, and the higher one counts.
             </Typography>
-            {error && <Alert severity="error">{error.message}</Alert>}
+            {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             {canAdmin ? (
                 <TextField
                     select

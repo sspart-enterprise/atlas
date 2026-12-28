@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { setGetStartedHidden } from '../utils/getStarted.js';
@@ -10,8 +9,9 @@ import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const FEEDBACK_URL = 'https://github.com/sspartorg/atlas/issues';
 const REPO_URL = 'https://github.com/sspartorg/atlas';
@@ -101,7 +101,7 @@ export function About() {
 
             <SettingsSection title="Build">
                 {isLoading ? (
-                    <Skeleton variant="rounded" height={140} />
+                    <SspartSkeleton variant='rect' height={140} />
                 ) : (
                     about && (
                         <Box sx={GRID_SX}>

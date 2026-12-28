@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import { SspartIcon } from '@sspart/ui/icon';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 const CONFIG = {
     task: {
@@ -27,7 +27,7 @@ interface Props {
 export function KindIcon({ kind, size = 16 }: Props) {
     const cfg = CONFIG[kind];
     return (
-        <Tooltip title={cfg.label} placement="top">
+        <SspartTooltip title={cfg.label} placement="top">
             <Box
                 component="span"
                 sx={{
@@ -49,6 +49,6 @@ export function KindIcon({ kind, size = 16 }: Props) {
             >
                 <SspartIcon name={cfg.icon} size={size} />
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

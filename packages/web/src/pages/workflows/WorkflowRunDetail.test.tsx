@@ -805,7 +805,7 @@ describe('WorkflowRunDetail', () => {
                 </Routes>,
                 { initialEntries: ['/workflows/wf-1/runs/missing'] }
             );
-            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
             expect(await screen.findByText('Workflow run not found.')).toBeInTheDocument();
         });
 

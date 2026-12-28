@@ -1,20 +1,30 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import type { IssueType } from '@atlas/shared';
 import { CopyLinkButton } from '../../components/CopyLinkButton.js';
 import { EditableTitle } from '../../components/EditableTitle.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 export function IssueDetailLoading({ withBreadcrumb = false }: { withBreadcrumb?: boolean }) {
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-            {withBreadcrumb && <Skeleton variant="text" width={200} height={20} sx={{ mb: 1.5 }} />}
-            <Skeleton variant="rectangular" height={120} sx={{ borderRadius: '12px', mb: 2 }} />
-            <Skeleton variant="rectangular" height={400} sx={{ borderRadius: '12px' }} />
+            {withBreadcrumb && <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartSkeleton width={200} height={20} />
+            </Box>}
+            <Box
+                sx={{
+                    mb: 2
+                }}>
+                <SspartSkeleton variant='rect' height={120} />
+            </Box>
+            <SspartSkeleton variant='rect' height={400} />
         </Box>
     );
 }

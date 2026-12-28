@@ -1,4 +1,3 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
@@ -8,8 +7,9 @@ import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
@@ -76,28 +76,21 @@ export function CredentialSelect({
                 </Box>
             </Typography>
             {credentials.length === 0 ? (
-                <Alert
-                    severity="warning"
-                    icon={<SspartIcon
-                        name='info'
-                        size={24}
-                        style={{
-                            color: COLOR.warning.fg
-                        }} />}
-                    action={
-                        <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
-                            Add credential →
-                        </SspartButton>
-                    }
+                <Box
                     sx={{
-                        mb: 1.5,
-                        bgcolor: 'rgba(199,83,47,.06)',
-                        color: COLOR.text.primary,
-                        '& .MuiAlert-message': { fontSize: 13 },
-                    }}
-                >
-                    {emptyMessage}
-                </Alert>
+                        mb: 1.5
+                    }}>
+                    <SspartAlert
+                        tone="warning"
+                        icon='info'
+                        action={
+                            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
+                                Add credential →
+                            </SspartButton>
+                        }>
+                        {emptyMessage}
+                    </SspartAlert>
+                </Box>
             ) : (
                 <Select
                     fullWidth
@@ -206,21 +199,7 @@ interface ConnectErrorDetailsProps {
 export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDetailsProps) {
     return (
         <>
-            <Alert
-                severity="error"
-                icon={<SspartIcon
-                    name='alert'
-                    size={24}
-                    style={{
-                        color: COLOR.error.fg
-                    }} />}
-                sx={{
-                    bgcolor: 'rgba(220,38,38,.06)',
-                    border: `1px solid rgba(220,38,38,.18)`,
-                    color: COLOR.text.primary,
-                    '& .MuiAlert-message': { fontSize: 13 },
-                }}
-            >
+            <SspartAlert tone="error" icon='alert'>
                 <strong>
                     {error.error_kind === 'origin_mismatch' && 'Remote URL mismatch'}
                     {error.error_kind === 'auth_failed' && 'Credential cannot reach remote'}
@@ -243,7 +222,7 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                     {error.error_kind === 'already_registered' &&
                         `This folder is already registered as "${error.existing_project?.name ?? '—'}".`}
                 </Box>
-            </Alert>
+            </SspartAlert>
 
             <Box
                 sx={{

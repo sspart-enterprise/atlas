@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -28,6 +27,7 @@ import {
     usdTooltip,
 } from './_chrome.js';
 import { pickInsight, totalSpend } from './_insight.js';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const spend = useAnalyticsSpend(window);
@@ -59,7 +59,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     }, [s, d]);
 
     const error = spend.error ?? delivery.error ?? workflows.error;
-    if (error) return <Alert severity="error">Could not load analytics: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!s || !d || !w) return <TabSkeleton />;
 
     const insight = pickInsight(s, d, w);

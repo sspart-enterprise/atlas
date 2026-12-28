@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import type { IAgent, IAgentRun } from '@atlas/shared';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { RunsTabContent } from './RunsTabContent.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     agent: IAgent;
@@ -13,12 +13,13 @@ function RunsTabSkeleton() {
     return (
         <Box>
             {[1, 2, 3, 4, 5].map((i) => (
-                <Skeleton
+                <Box
                     key={i}
-                    variant="rectangular"
-                    height={56}
-                    sx={{ borderRadius: '8px', mb: 0.5 }}
-                />
+                    sx={{
+                        mb: 0.5
+                    }}>
+                    <SspartSkeleton variant='rect' height={56} />
+                </Box>
             ))}
         </Box>
     );

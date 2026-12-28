@@ -2,7 +2,6 @@ import { memo, useCallback, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import type { IssueStatus, IssueType, SubTaskStatus } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
@@ -14,6 +13,7 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { MobileWorkItemList } from './MobileWorkItemList.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -201,13 +201,13 @@ const WorkItemRow = memo(function WorkItemRow({
                     {row.title}
                 </Typography>
                 {row.labels?.map((l) => (
-                    <Chip
+                    <Box
                         key={l}
-                        label={l}
-                        size="small"
-                        variant="outlined"
-                        sx={{ flexShrink: 0 }}
-                    />
+                        sx={{
+                            flexShrink: 0
+                        }}>
+                        <SspartBadge variant='outline'>{l}</SspartBadge>
+                    </Box>
                 ))}
             </Box>
 

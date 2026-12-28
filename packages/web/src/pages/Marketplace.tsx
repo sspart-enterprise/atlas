@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Chip from '@mui/material/Chip';
+import { SspartChipGroup } from '@sspart/ui/inputs';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { api } from '../api/api.js';
@@ -22,6 +21,7 @@ import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflo
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const TABS = ['agents', 'workflows'] as const;
 
@@ -211,20 +211,12 @@ export function Marketplace() {
                             onChange={(e) => setQuery(e.target.value)}
                             sx={{ minWidth: 280, flex: '0 0 auto' }}
                         />
-                        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                            {CATEGORIES.map((c) => (
-                                <Chip
-                                    key={c.key}
-                                    label={c.label}
-                                    clickable
-                                    color={category === c.key ? 'primary' : 'default'}
-                                    variant={category === c.key ? 'filled' : 'outlined'}
-                                    onClick={() => setCategory(c.key)}
-                                    size="small"
-                                    sx={{ fontWeight: 500 }}
-                                />
-                            ))}
-                        </Box>
+                        <SspartChipGroup
+                            label="Category"
+                            value={[category]}
+                            onChange={([c]) => c && setCategory(c)}
+                            options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
+                        />
                     </Box>
 
                     {marketplace.isLoading ? (
@@ -241,12 +233,7 @@ export function Marketplace() {
                             }}
                         >
                             {Array.from({ length: 6 }).map((_, i) => (
-                                <Skeleton
-                                    key={i}
-                                    variant="rectangular"
-                                    height={180}
-                                    sx={{ borderRadius: 2 }}
-                                />
+                                <SspartSkeleton key={i} variant='rect' height={180} />
                             ))}
                         </Box>
                     ) : marketplace.isError ? (

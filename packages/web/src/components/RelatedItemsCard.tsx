@@ -1,8 +1,6 @@
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import Tooltip from '@mui/material/Tooltip';
 import { useNavigate } from 'react-router-dom';
 import type {
     ExternalCiState,
@@ -24,15 +22,17 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-
 import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
+
 import type { AgentSummary } from '../api/types.js';
 import { safeHref } from '../utils/safeHref.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartBadge } from '@sspart/ui/data';
 
 // Opens only from Add PR link: kept out of the detail pages' first-visit bundle.
 const AddPrLinkDialog = lazyNamed(() => import('./AddPrLinkDialog.js'), 'AddPrLinkDialog');
@@ -69,18 +69,18 @@ interface Props {
     ownerAccent?: string | undefined;
 }
 
-const PR_STATE_CHIP: Record<ExternalPrState, { label: string; bg: string; fg: string }> = {
-    open: { label: 'Open', bg: COLOR.success.bg, fg: COLOR.success.text },
-    merged: { label: 'Merged', bg: COLOR.brand.bg, fg: COLOR.brand.text },
-    closed: { label: 'Closed', bg: COLOR.error.bg, fg: COLOR.error.text },
+const PR_STATE_CHIP: Record<ExternalPrState, { label: string; tone: 'success' | 'brand' | 'warning' | 'error' }> = {
+    open: { label: 'Open', tone: 'success' },
+    merged: { label: 'Merged', tone: 'brand' },
+    closed: { label: 'Closed', tone: 'error' },
 };
 
 // CI on the PR's head commit (migration 023). No chip at all when the API saw
 // no CI — a repo without checks must not read as green.
-const CI_CHIP: Record<ExternalCiState, { label: string; bg: string; fg: string }> = {
-    success: { label: 'CI passed', bg: COLOR.success.bg, fg: COLOR.success.text },
-    pending: { label: 'CI running', bg: COLOR.warning.bg, fg: COLOR.warning.text },
-    failure: { label: 'CI failed', bg: COLOR.error.bg, fg: COLOR.error.text },
+const CI_CHIP: Record<ExternalCiState, { label: string; tone: 'success' | 'brand' | 'warning' | 'error' }> = {
+    success: { label: 'CI passed', tone: 'success' },
+    pending: { label: 'CI running', tone: 'warning' },
+    failure: { label: 'CI failed', tone: 'error' },
 };
 
 function ciTooltip(l: IItemExternalLink): string {
@@ -458,32 +458,14 @@ export function RelatedItemsCard({
                                 <SspartIcon name='external' size={14} />
                             </Box>
                             {l.pr_state && (
-                                <Chip
-                                    size="small"
-                                    label={PR_STATE_CHIP[l.pr_state].label}
-                                    sx={{
-                                        height: 20,
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        bgcolor: PR_STATE_CHIP[l.pr_state].bg,
-                                        color: PR_STATE_CHIP[l.pr_state].fg,
-                                    }}
-                                />
+                                <SspartBadge tone={PR_STATE_CHIP[l.pr_state].tone}>{PR_STATE_CHIP[l.pr_state].label}</SspartBadge>
                             )}
                             {l.ci_state && (
-                                <Tooltip title={ciTooltip(l)}>
-                                    <Chip
-                                        size="small"
-                                        label={CI_CHIP[l.ci_state].label}
-                                        sx={{
-                                            height: 20,
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                            bgcolor: CI_CHIP[l.ci_state].bg,
-                                            color: CI_CHIP[l.ci_state].fg,
-                                        }}
-                                    />
-                                </Tooltip>
+                                <SspartTooltip title={ciTooltip(l)}>
+                                    <Box component="span" sx={{ display: 'inline-flex' }}>
+                                        <SspartBadge tone={CI_CHIP[l.ci_state].tone}>{CI_CHIP[l.ci_state].label}</SspartBadge>
+                                    </Box>
+                                </SspartTooltip>
                             )}
                             {onOpenPicker && (
                                 <SspartIconButton

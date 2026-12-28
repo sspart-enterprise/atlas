@@ -3,12 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
-import CircularProgress from '@mui/material/CircularProgress';
-import Tooltip from '@mui/material/Tooltip';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { cliIcon } from '../utils/cliIcons.js';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -22,8 +19,10 @@ import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartBadge } from '@sspart/ui/data';
 
 // Standalone terminals — PTYs the Owner opened directly on a folder, with no
 // project, no worktree and no Atlas scaffolding. Deliberately its own page
@@ -32,10 +31,10 @@ import { SspartButton } from '@sspart/ui/button';
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
-const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
+const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
     paused: 'warning',
-    closed: 'default',
+    closed: 'neutral',
     errored: 'error',
 };
 
@@ -99,7 +98,7 @@ export function TerminalStandalone() {
             <Box sx={{ mt: 3 }}>
                 {isLoading ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                        <CircularProgress />
+                        <SspartSpinner size='large' inline />
                     </Box>
                 ) : sessions.length === 0 ? (
                     <NoTerminals onStart={() => setDialogOpen(true)} />
@@ -224,31 +223,16 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Chip
-                            size="small"
-                            label={session.status}
-                            color={STATUS_COLOUR[session.status]}
-                            sx={{ textTransform: 'capitalize' }}
-                        />
-                        <Chip
-                            size="small"
-                            label={session.cli}
-                            variant="outlined"
-                            sx={{ textTransform: 'capitalize' }}
-                        />
-                        <Chip
-                            size="small"
-                            variant="outlined"
-                            icon={<SspartIcon name='key' size={14} />}
-                            label={credentialLabel ?? 'machine git config'}
-                        />
+                        <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
+                        <SspartBadge variant='outline'>{session.cli}</SspartBadge>
+                        <SspartBadge variant='outline' icon='key'>{credentialLabel ?? 'machine git config'}</SspartBadge>
                     </Stack>
 
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
                         {/* The folder is the identity of a standalone session, and
                             the meaningful end of a long path is the tail — so the
                             ellipsis goes on the left, not MUI's default right. */}
-                        <Tooltip title={folder}>
+                        <SspartTooltip title={folder}>
                             <Typography
                                 variant='caption'
                                 noWrap
@@ -262,7 +246,7 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                                 component='p'>
                                 {folder}
                             </Typography>
-                        </Tooltip>
+                        </SspartTooltip>
                         <Typography
                             variant='caption'
                             noWrap

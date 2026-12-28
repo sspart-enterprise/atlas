@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { usePreferences, isExternalChannelConnected } from '../hooks/usePreferences.js';
@@ -11,8 +10,9 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { SimulatedBadge } from './SimulatedBadge.js';
 import { HeaderMascot } from './HeaderMascot.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // Opens on the bell: kept out of the startup bundle.
 const NotificationStatusPopover = lazyNamed(() => import('./NotificationStatusPopover.js'), 'NotificationStatusPopover');
@@ -107,7 +107,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
 
             {/* Live (SSE) status pill — flips amber on reconnect so the owner
                 knows queries may be stale until the stream comes back. */}
-            <Tooltip title={sseTooltip} arrow>
+            <SspartTooltip title={sseTooltip}>
                 <Box
                     aria-label={`Live updates: ${sseLabel.toLowerCase()}`}
                     sx={{
@@ -141,7 +141,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         {sseLabel}
                     </Typography>
                 </Box>
-            </Tooltip>
+            </SspartTooltip>
 
             {/* Notifications status pill */}
             <Box
@@ -213,7 +213,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
             )}
 
             {/* Shortcuts pill — opens Keyboard Shortcuts dialog (Cmd+K spotlight removed) */}
-            <Tooltip title="Ctrl + K" arrow>
+            <SspartTooltip title="Ctrl + K">
                 <Box
                     tabIndex={0}
                     role="button"
@@ -257,7 +257,7 @@ export function Topbar({ onShortcutsOpen, onMenuClick }: Props) {
                         Shortcuts
                     </Typography>
                 </Box>
-            </Tooltip>
+            </SspartTooltip>
         </Box>
     );
 }

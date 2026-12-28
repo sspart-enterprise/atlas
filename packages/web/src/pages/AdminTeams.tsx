@@ -1,9 +1,7 @@
+import Link from '@mui/material/Link';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -35,6 +33,9 @@ import {
 import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -68,7 +69,7 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
                         onChange={(e) => setIdpGroup(e.target.value)}
                         helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
                     />
-                    {error && <Alert severity="error">{error.message}</Alert>}
+                    {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
                 </Stack>
             </DialogContent>
             <DialogActions>
@@ -121,9 +122,14 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </SspartButton>
             </Box>
             {error && (
-                <Alert severity="error" sx={{ mb: 1 }}>
-                    {error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error.message}
+                    </SspartAlert>
+                </Box>
             )}
 
             <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>People</Typography>
@@ -221,7 +227,9 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
             ) : (
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {team.projects.map((p) => (
-                        <Chip key={p.id} label={p.name} component={RouterLink} to={`/projects/${p.id}?tab=members`} clickable size="small" />
+                        <Link key={p.id} component={RouterLink} to={`/projects/${p.id}?tab=members`} underline="none">
+                            <SspartBadge>{p.name}</SspartBadge>
+                        </Link>
                     ))}
                 </Box>
             )}
@@ -253,7 +261,7 @@ export function AdminTeams() {
     if (!me || isLoading || !teams) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

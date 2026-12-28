@@ -5,7 +5,6 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -39,10 +38,11 @@ import {
     inputSx,
 } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -286,9 +286,14 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 ) : cloneId ? (
                     <>
                         {job.status === 'error' ? (
-                            <Alert severity="error" sx={{ mb: 1 }}>
-                                {job.errorDetail}
-                            </Alert>
+                            <Box
+                                sx={{
+                                    mb: 1
+                                }}>
+                                <SspartAlert tone="error">
+                                    {job.errorDetail}
+                                </SspartAlert>
+                            </Box>
                         ) : (
                             <LinearProgress
                                 {...(percent !== null && job.status === 'cloning'
@@ -509,9 +514,14 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 )}
 
                 {submitError && (
-                    <Alert severity="error" sx={{ mt: 1 }}>
-                        {submitError}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {submitError}
+                        </SspartAlert>
+                    </Box>
                 )}
 
                 <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>

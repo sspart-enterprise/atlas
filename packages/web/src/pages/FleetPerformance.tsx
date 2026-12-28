@@ -1,6 +1,4 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -8,7 +6,6 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Suspense } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -30,6 +27,9 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -129,14 +129,14 @@ function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
                 {row.quality.steps}
             </TableCell>
             <TableCell sx={{ minWidth: 180 }}>
-                <Tooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
+                <SspartTooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
                     <Box>
                         <OutcomeBar fp={fp} />
                         <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
-                            {fp.applied} · {fp.rejected} · {fp.parked}
+                            {fp.applied}{' '}·{' '}{fp.rejected}{' '}·{' '}{fp.parked}
                         </Typography>
                     </Box>
-                </Tooltip>
+                </SspartTooltip>
             </TableCell>
             <TableCell align="right" sx={{ fontFamily: font.mono }}>
                 {row.quality.loops}
@@ -215,11 +215,11 @@ function FleetPerformanceBody() {
 
             {isLoading ? (
                 <Box sx={{ display: 'grid', gap: 1.5 }}>
-                    <Skeleton variant="rounded" height={120} />
-                    <Skeleton variant="rounded" height={240} />
+                    <SspartSkeleton variant='rect' height={120} />
+                    <SspartSkeleton variant='rect' height={240} />
                 </Box>
             ) : error ? (
-                <Alert severity="error">{(error as Error).message}</Alert>
+                <SspartAlert tone="error">{(error as Error).message}</SspartAlert>
             ) : !data ? null : nothing ? (
                 <EmptyState
                     variant="dashed"

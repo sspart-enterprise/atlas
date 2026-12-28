@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IAgent, IAgentMemory } from '@atlas/shared';
 import { useRegenerateAgentMemory, useSetAgentMemory } from '../../hooks/useAgents.js';
@@ -13,8 +12,9 @@ import { EditableMarkdownCard } from '../../components/EditableMarkdownCard.js';
 import { relativeTime } from './agentViewModel.js';
 import { api } from '../../api/api.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     agent: IAgent;
@@ -309,10 +309,8 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                             {row.trigger.replace('_', ' ')}
                         </Box>
                         {row.boundary_flags.length > 0 ? (
-                            <Tooltip
-                                arrow
-                                title={`Boundary violations detected: ${row.boundary_flags.join(', ')}. Memory was persisted; soft filter — review and edit the body if these are product-specific facts.`}
-                            >
+                            <SspartTooltip
+                                title={`Boundary violations detected: ${row.boundary_flags.join(', ')}. Memory was persisted; soft filter — review and edit the body if these are product-specific facts.`}>
                                 <Box
                                     sx={{
                                         display: 'inline-flex',
@@ -331,7 +329,7 @@ function RegenerationHistory({ agentId }: { agentId: string }) {
                                     <SspartIcon name='warning' size={14} />
                                     boundary
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         ) : null}
                         <Typography
                             sx={{

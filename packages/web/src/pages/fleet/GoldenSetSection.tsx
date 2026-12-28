@@ -6,15 +6,15 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-
 import type { EvalAgentScore, EvalScorecard, EvalScorecardSummary, EvalTotals } from '../../api/types.js';
+
 import { useEvalScorecard, useEvalScorecards } from '../../hooks/useEvalScorecards.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatDate, formatSpan } from '../../utils/time.js';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // Golden-set scorecards on Fleet performance (ADR 0023). Hidden, not greyed:
 // nothing renders while loading, on any error (a non-admin's 403 included) or
@@ -49,7 +49,7 @@ function Head({ children, tip, right }: { children: string; tip?: string; right?
             {children}
         </TableCell>
     );
-    return tip ? <Tooltip title={tip}>{cell}</Tooltip> : cell;
+    return tip ? <SspartTooltip title={tip}>{cell}</SspartTooltip> : cell;
 }
 
 function Detail({ card }: { card: EvalScorecard }) {

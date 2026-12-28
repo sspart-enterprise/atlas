@@ -5,9 +5,7 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Menu from '@mui/material/Menu';
 import Divider from '@mui/material/Divider';
-import Skeleton from '@mui/material/Skeleton';
 import type { IAgent } from '@atlas/shared';
-
 import {
     HISTORY_BATCHES,
     useAgentCostEstimate,
@@ -19,6 +17,7 @@ import {
     useRunAgentSuite,
     useRunAgentTest,
 } from '../../hooks/useAgentTests.js';
+
 import { useProjects } from '../../hooks/useProjects.js';
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -38,10 +37,11 @@ import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { relativeTime } from '../../utils/time.js';
 import { SANDBOX_LABEL, TestForm, type TestFormSource } from './TestForm.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // Agent tests (ADR 0023).
 //
@@ -188,7 +188,7 @@ function BatchRow({ batch }: { batch: AgentTestBatch }) {
 /** Mounted only while a row is open, so a closed row costs no request. */
 function TestHistory({ testId }: { testId: string }) {
     const { data: batches } = useAgentTestBatches(testId);
-    if (!batches) return <Skeleton variant="rounded" height={48} />;
+    if (!batches) return <SspartSkeleton variant='rect' height={48} />;
     if (batches.length === 0) return <Typography sx={META}>Never run.</Typography>;
     return (
         <>
@@ -804,8 +804,8 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
 
             {isLoading ? (
                 <Box sx={{ display: 'grid', gap: 0.75 }}>
-                    <Skeleton variant="rounded" height={72} />
-                    <Skeleton variant="rounded" height={72} />
+                    <SspartSkeleton variant='rect' height={72} />
+                    <SspartSkeleton variant='rect' height={72} />
                 </Box>
             ) : (tests ?? []).length === 0 ? (
                 // No action button: "New test" is already in the header row, and

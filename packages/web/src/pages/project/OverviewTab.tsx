@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import type { ProjectCounts } from '../../api/types.js';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { OverviewTabContent } from './OverviewTabContent.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     counts: ProjectCounts | undefined;
@@ -29,15 +29,10 @@ function OverviewTabSkeleton() {
                 }}
             >
                 {[1, 2, 3].map((i) => (
-                    <Skeleton
-                        key={i}
-                        variant="rectangular"
-                        height={104}
-                        sx={{ borderRadius: '10px' }}
-                    />
+                    <SspartSkeleton key={i} variant='rect' height={104} />
                 ))}
             </Box>
-            <Skeleton variant="rectangular" height={220} sx={{ borderRadius: '12px' }} />
+            <SspartSkeleton variant='rect' height={220} />
         </Box>
     );
 }

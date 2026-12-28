@@ -63,13 +63,13 @@ for (const tag of ['', ' @mobile']) {
         test(`pause, resume and snooze from the row menu${tag}`, async ({ page, request }) => {
             const { live } = await seed(request);
             await goto(page, '/reminders');
-            await expect(row(page, LIVE).getByText('active')).toBeVisible();
+            await expect(row(page, LIVE).getByText('Active')).toBeVisible();
 
             await menu(page, LIVE, 'Pause');
-            await expect(row(page, LIVE).getByText('paused', { exact: true })).toBeVisible();
+            await expect(row(page, LIVE).getByText('Paused', { exact: true })).toBeVisible();
             await expect(row(page, LIVE).getByText(/Paused · never fired/)).toBeVisible();
             await menu(page, LIVE, 'Resume');
-            await expect(row(page, LIVE).getByText('active')).toBeVisible();
+            await expect(row(page, LIVE).getByText('Active')).toBeVisible();
 
             await menu(page, LIVE, 'Snooze 1 hour');
             await expect(row(page, LIVE).getByText(/^Next in (59m|1h)$/)).toBeVisible();

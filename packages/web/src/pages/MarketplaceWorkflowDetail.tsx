@@ -2,15 +2,12 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Alert from '@mui/material/Alert';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -46,8 +43,11 @@ import {
     templateAgentIds,
 } from './workflows/labels.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartBadge } from '@sspart/ui/data';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -152,7 +152,7 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                         </MenuItem>
                     ))}
                 </TextField>
-                {importer.error && <Alert severity="error">{importer.error.message}</Alert>}
+                {importer.error && <SspartAlert tone="error">{importer.error.message}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton
@@ -236,8 +236,13 @@ export function MarketplaceWorkflowDetail() {
     if (isLoading) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 2 }} />
-                <Skeleton variant="rectangular" height={300} />
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={48} />
+                </Box>
+                <SspartSkeleton variant='rect' height={300} />
             </Box>
         );
     }
@@ -289,23 +294,11 @@ export function MarketplaceWorkflowDetail() {
                         {view.name}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                        <Chip size="small" label={INPUT_KIND_LABEL[view.delivery.input_kind]} />
-                        <Chip
-                            size="small"
-                            label={TRIGGER_LABEL[view.delivery.trigger]}
-                            variant="outlined"
-                        />
-                        <Chip
-                            size="small"
-                            label={deliveryLabel(view.delivery)}
-                            variant="outlined"
-                        />
+                        <SspartBadge>{INPUT_KIND_LABEL[view.delivery.input_kind]}</SspartBadge>
+                        <SspartBadge variant='outline'>{TRIGGER_LABEL[view.delivery.trigger]}</SspartBadge>
+                        <SspartBadge variant='outline'>{deliveryLabel(view.delivery)}</SspartBadge>
                         {view.publishedAt && (
-                            <Chip
-                                size="small"
-                                label={`Published ${formatDate(view.publishedAt)}`}
-                                variant="outlined"
-                            />
+                            <SspartBadge variant='outline'>{`Published ${formatDate(view.publishedAt)}`}</SspartBadge>
                         )}
                     </Box>
                 </Box>
@@ -342,11 +335,7 @@ export function MarketplaceWorkflowDetail() {
                 <Box sx={{ height: { xs: 420, md: 560 } }}>
                     <Suspense
                         fallback={
-                            <Skeleton
-                                variant="rounded"
-                                height="100%"
-                                sx={{ borderRadius: '12px' }}
-                            />
+                            <SspartSkeleton variant='rect' height="100%" />
                         }
                     >
                         <WorkflowGraphPreview
@@ -360,14 +349,19 @@ export function MarketplaceWorkflowDetail() {
                 <Box>
                     <Typography sx={SECTION_LABEL_SX}>Agents</Typography>
                     {missingCliAgents.length > 0 && missingCliAgents[0] && (
-                        <Alert severity="warning" sx={{ mb: 1.5 }}>
-                            {missingCliAgents.length === 1
-                                ? `${agentLabel(missingCliAgents[0].id, namesById)} runs on ${missingCliAgents[0].cli}. `
-                                : `${missingCliAgents.length} of these agents run on a CLI that isn't installed. `}
-                            {cliUnavailableMessage(missingCliAgents[0].missing, {
-                                beforeInstall: true,
-                            })}
-                        </Alert>
+                        <Box
+                            sx={{
+                                mb: 1.5
+                            }}>
+                            <SspartAlert tone="warning">
+                                {missingCliAgents.length === 1
+                                    ? `${agentLabel(missingCliAgents[0].id, namesById)} runs on ${missingCliAgents[0].cli}. `
+                                    : `${missingCliAgents.length} of these agents run on a CLI that isn't installed. `}
+                                {cliUnavailableMessage(missingCliAgents[0].missing, {
+                                    beforeInstall: true,
+                                })}
+                            </SspartAlert>
+                        </Box>
                     )}
                     <Box
                         component="ul"

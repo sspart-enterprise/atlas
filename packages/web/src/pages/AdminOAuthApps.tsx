@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import type { IOAuthApps, OAuthProvider } from '@atlas/shared';
@@ -10,10 +8,11 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useOAuthApps, useUpdateOAuthApps } from '../hooks/useConnections.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -103,7 +102,7 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                         helperText="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
                     />
                 )}
-                {save.error && <Alert severity="error">{save.error.message}</Alert>}
+                {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
                 <Box>
                     <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                         Save
@@ -130,7 +129,7 @@ export function AdminOAuthApps() {
             />
             {!user || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <>

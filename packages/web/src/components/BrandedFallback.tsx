@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 // Loading-fallback rule: show the Atlas logo with a spinner. No
 // extra wordmark text here — the Atlas mark is the only branding.
@@ -22,7 +22,7 @@ export function BrandedFallback() {
             }}
         >
             <AtlasLogo size={56} sx={{ opacity: 0.92 }} />
-            <CircularProgress size={20} thickness={3} sx={{ color: COLOR.text.secondary }} />
+            <SspartSpinner size='small' inline />
         </Box>
     );
 }

@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import type {
@@ -28,8 +27,9 @@ import { formatDate, relativeTime } from '../utils/time.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // The pickers open on a click: kept out of the detail pages' first-visit bundle.
 const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
@@ -138,7 +138,7 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
         }
     };
     return (
-        <Tooltip title={copied ? 'Copied' : 'Copy'} placement="top">
+        <SspartTooltip title={copied ? 'Copied' : 'Copy'} placement="top">
             <SspartIconButton
                 icon={copied ? 'check' : 'copy'}
                 label={copied ? 'Copied' : `Copy ${label}`}
@@ -146,7 +146,7 @@ function CopyValueButton({ value, label }: { value: string; label: string }) {
                 tone='brand'
                 size="small"
                 onClick={handleClick} />
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 
@@ -498,17 +498,14 @@ export function DetailsRailCard({
                                 {worktreePath}
                             </Typography>
                             {(repoIds?.length ?? 0) > 1 && (
-                                <Tooltip
-                                    title="Workspace folder — one checkout per repo"
-                                    placement="top"
-                                >
+                                <SspartTooltip title="Workspace folder — one checkout per repo" placement="top">
                                     <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
                                         name='info'
                                         size={14}
                                         style={{
                                             color: COLOR.text.secondary
                                         }} /></Box>
-                                </Tooltip>
+                                </SspartTooltip>
                             )}
                             <CopyValueButton value={worktreePath} label="path" />
                         </>

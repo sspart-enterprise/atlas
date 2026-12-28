@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -11,12 +9,13 @@ import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useSettings, useUpdateSso } from '../hooks/useSettings.js';
-import { COLOR } from '../theme/colors.js';
 import { SamlForm } from './admin-sso/SamlForm.js';
 import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -112,9 +111,9 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                 onChange={(e) => setGroupsScope(e.target.value)}
                 helperText="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
             />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {save.isSuccess && !save.isPending && (
-                <Alert severity="success">Single sign-on saved.</Alert>
+                <SspartAlert tone="success">Single sign-on saved.</SspartAlert>
             )}
             <Box
                 sx={{
@@ -171,7 +170,7 @@ export function AdminSso() {
             />
             {!user || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

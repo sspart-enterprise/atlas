@@ -2,8 +2,6 @@ import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import Tooltip from '@mui/material/Tooltip';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Dialog from '@mui/material/Dialog';
@@ -15,8 +13,6 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import Divider from '@mui/material/Divider';
-import Skeleton from '@mui/material/Skeleton';
-import Alert from '@mui/material/Alert';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -34,16 +30,18 @@ import { useNow } from '../hooks/useNow.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { RefreshButton } from '../components/index.js';
-import { STATUS_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { snoozeOptions } from './reminders/snooze.js';
 import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartBadge } from '@sspart/ui/data';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -208,11 +206,11 @@ export function Reminders() {
             />
 
             {error ? (
-                <Alert severity="error">Could not load reminders: {error.message}</Alert>
+                <SspartAlert tone="error">Could not load reminders:{' '}{error.message}</SspartAlert>
             ) : isLoading ? (
                 <Box aria-busy="true" aria-label="Loading reminders" sx={{ display: 'grid', gap: 0.75 }}>
                     {[0, 1].map((i) => (
-                        <Skeleton key={i} variant="rounded" height={64} />
+                        <SspartSkeleton key={i} variant='rect' height={64} />
                     ))}
                 </Box>
             ) : active.length === 0 ? (
@@ -249,9 +247,9 @@ export function Reminders() {
                         </Typography>
                     </Box>
                     {historyQuery.error ? (
-                        <Alert severity="error">Could not load history: {historyQuery.error.message}</Alert>
+                        <SspartAlert tone="error">Could not load history:{' '}{historyQuery.error.message}</SspartAlert>
                     ) : historyQuery.isLoading ? (
-                        <Skeleton variant="rounded" height={72} />
+                        <SspartSkeleton variant='rect' height={72} />
                     ) : history.length === 0 ? (
                         <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                             No finished reminders yet.
@@ -406,19 +404,12 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
     ) : null;
     const schedule = (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-            <Chip
-                label={reminder.schedule_kind}
-                size="small"
+            <Box
                 sx={{
-                    height: 20,
-                    fontSize: 11,
-                    fontWeight: 500,
-                    textTransform: 'capitalize',
-                    flexShrink: 0,
-                    background: COLOR.neutral.bg,
-                    color: COLOR.text.secondary,
-                }}
-            />
+                    flexShrink: 0
+                }}>
+                <SspartBadge>{reminder.schedule_kind}</SspartBadge>
+            </Box>
             <Typography
                 sx={{
                     fontSize: 13,
@@ -645,7 +636,7 @@ function TimeLine({ reminder, timeZone }: { reminder: IReminder; timeZone: strin
         at = updated_at;
     }
     return (
-        <Tooltip title={formatAt(at, timeZone)} arrow placement="top">
+        <SspartTooltip title={formatAt(at, timeZone)} placement="top">
             <Typography
                 component="span"
                 sx={{
@@ -661,7 +652,7 @@ function TimeLine({ reminder, timeZone }: { reminder: IReminder; timeZone: strin
             >
                 {text}
             </Typography>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 
@@ -680,7 +671,7 @@ function FireLog({ id, reminderId, timeZone }: { id: string; reminderId: number;
             sx={{ borderTop: `1px solid ${COLOR.border.base}`, px: 1.5, py: 1.5 }}
         >
             {isLoading ? (
-                <Skeleton variant="text" width="60%" />
+                <SspartSkeleton width="60%" />
             ) : isError ? (
                 <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>Could not load the fire log.</Typography>
             ) : !data || data.length === 0 ? (
@@ -808,7 +799,7 @@ function FailureReason({ reason }: { reason: string }) {
 function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assistant: boolean }) {
     if (assistant) {
         return (
-            <Tooltip title="Asks the Atlas Assistant; the reply arrives in your chat" arrow>
+            <SspartTooltip title="Asks the Atlas Assistant; the reply arrives in your chat">
                 <Box component="span" sx={{ display: 'inline-flex' }}><SspartIcon
                     name='sparkle'
                     size={16}
@@ -816,7 +807,7 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
                         color: COLOR.text.secondary
                     }}
                     title="Asks the Atlas Assistant" /></Box>
-            </Tooltip>
+            </SspartTooltip>
         );
     }
     const label =
@@ -826,7 +817,7 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
               ? 'External Notification'
               : 'In-app';
     return (
-        <Tooltip title={label} arrow>
+        <SspartTooltip title={label}>
             <Box
                 role="img"
                 aria-label={label}
@@ -845,45 +836,22 @@ function ChannelIcons({ channel, assistant }: { channel: ReminderChannel; assist
                     <SspartIcon name='send' size={16} />
                 )}
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 
-// Reminder statuses borrow the item-status dot tokens: live = done (green),
-// paused = waiting (amber), completed = ready (blue), cancelled = draft (grey).
-// Only the dot carries the hue: the pastel chip fills/foregrounds don't reach
-// AA at 11px and don't flip for dark mode, so the text sits on a neutral fill.
-const STATUS_TOKEN: Record<ReminderStatus, keyof typeof STATUS_PALETTE> = {
-    active: 'done',
-    paused: 'waiting_for_info',
-    completed: 'ready',
-    cancelled: 'draft',
-};
+const STATUS_TONE = {
+    active: 'success',
+    paused: 'warning',
+    completed: 'info',
+    cancelled: 'neutral',
+} as const satisfies Record<ReminderStatus, string>;
 
 function StatusChip({ status }: { status: ReminderStatus }) {
-    const dot = STATUS_PALETTE[STATUS_TOKEN[status]]?.dot;
     return (
-        <Chip
-            label={status}
-            size="small"
-            icon={
-                <Box
-                    component="span"
-                    aria-hidden
-                    sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: dot, flexShrink: 0 }}
-                />
-            }
-            sx={{
-                height: 22,
-                fontSize: 11,
-                fontWeight: 600,
-                textTransform: 'capitalize',
-                flexShrink: 0,
-                background: COLOR.neutral.bg,
-                color: COLOR.text.primary,
-                '& .MuiChip-icon': { ml: 0.5, mr: -0.125 },
-            }}
-        />
+        <SspartBadge variant="dot" tone={STATUS_TONE[status]}>
+            {status[0]!.toUpperCase() + status.slice(1)}
+        </SspartBadge>
     );
 }
 

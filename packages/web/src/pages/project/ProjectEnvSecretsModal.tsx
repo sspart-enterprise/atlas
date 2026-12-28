@@ -5,8 +5,6 @@ import Typography from '@mui/material/Typography';
 import InputBase from '@mui/material/InputBase';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
 import type { IProject } from '@atlas/shared';
 import {
     useProjectEnv,
@@ -21,6 +19,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -536,48 +536,18 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
 
                 <Box sx={{ px: 2, pb: 1.5 }}>
                     {noWorkspace ? (
-                        <Alert
-                            severity="warning"
-                            sx={{
-                                py: 0.25,
-                                alignItems: 'center',
-                                bgcolor: 'rgba(199,83,47,.10)',
-                                color: COLOR.text.primary,
-                                border: `1px solid rgba(199,83,47,.20)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
-                            }}
-                        >
-                            This project has no repos yet, so nothing on disk to inject into. Add a
-                            repo before managing secrets.
-                        </Alert>
+                        <SspartAlert tone="warning">This project has no repos yet, so nothing on disk to inject into. Add a
+                                                        repo before managing secrets.
+                                                    </SspartAlert>
                     ) : (
-                        <Alert
-                            icon={
-                                <SspartIcon
-                                    name='lock'
-                                    size={16}
-                                    style={{
-                                        color: COLOR.success.fg
-                                    }} />
-                            }
-                            sx={{
-                                py: 0.25,
-                                alignItems: 'center',
-                                bgcolor: 'rgba(49,171,70,.08)',
-                                color: COLOR.text.primary,
-                                border: `1px solid rgba(49,171,70,.18)`,
-                                '& .MuiAlert-message': { fontSize: 12, py: 0.25 },
-                            }}
-                        >
-                            Encrypted at rest with AES-256-GCM. Merged with{' '}
+                        <SspartAlert tone='success' icon='lock'>Encrypted at rest with AES-256-GCM. Merged with{' '}
                             {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
-                            the setup runner substitutes{' '}
+                                                        the setup runner substitutes{' '}
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
-                            </Box>{' '}
-                            placeholders in this {repo ? 'repo' : 'project'}&apos;s setup script.
-                            Never echoed to logs.
-                        </Alert>
+                            </Box>{' '}placeholders in this{' '}{repo ? 'repo' : 'project'}'s setup script.
+                                                        Never echoed to logs.
+                                                    </SspartAlert>
                     )}
                 </Box>
 
@@ -714,10 +684,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             </Box>
                         ) : isLoading ? (
                             <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}>
-                                <CircularProgress
-                                    size={20}
-                                    sx={{ color: COLOR.brand.fg }}
-                                />
+                                <SspartSpinner size='small' inline />
                             </Box>
                         ) : filteredRows.length === 0 ? (
                             <Box

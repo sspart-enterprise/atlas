@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import type { IAgent, IAgentRun } from '@atlas/shared';
 import type { QualificationVerdict } from '../api/types.js';
 import { COLOR } from '../theme/colors.js';
@@ -43,6 +42,8 @@ import { keyActivate } from '../utils/keyActivate.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     agent: IAgent;
@@ -196,7 +197,7 @@ export function AgentCard({
                             {agent.name}
                         </Typography>
                         {upgradeAvailable && (
-                            <Tooltip title="Marketplace upgrade available" arrow>
+                            <SspartTooltip title="Marketplace upgrade available">
                                 <Box
                                     sx={{
                                         flexShrink: 0,
@@ -213,7 +214,7 @@ export function AgentCard({
                                 >
                                     Upgrade
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                         {/* What this agent's own tests say. It is here because
                             "which of my 24 agents is unproven" was otherwise a
@@ -226,7 +227,7 @@ export function AgentCard({
                             the Owner's (favourites, then category, then name)
                             and stays that way. */}
                         {qualification && qualification !== 'qualified' && (
-                            <Tooltip title={QUALIFICATION_HINT[qualification]} arrow>
+                            <SspartTooltip title={QUALIFICATION_HINT[qualification]}>
                                 <Box
                                     sx={{
                                         flexShrink: 0,
@@ -252,10 +253,10 @@ export function AgentCard({
                                 >
                                     {QUALIFICATION_CHIP[qualification]}
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                         {cliWarning && (
-                            <Tooltip title={cliWarning} arrow>
+                            <SspartTooltip title={cliWarning}>
                                 <Box
                                     sx={{
                                         flexShrink: 0,
@@ -272,7 +273,7 @@ export function AgentCard({
                                 >
                                     CLI missing
                                 </Box>
-                            </Tooltip>
+                            </SspartTooltip>
                         )}
                     </Box>
                     <Typography sx={{ fontSize: 11.5, color: COLOR.text.secondary, mt: '2px' }}>
@@ -282,10 +283,8 @@ export function AgentCard({
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
                     {onToggleFavorite ? (
-                        <Tooltip
-                            title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}
-                            arrow
-                        >
+                        <SspartTooltip
+                            title={isFavorite ? `Remove ${agent.name} from favorites` : `Add ${agent.name} to favorites`}>
                             <Box
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -314,7 +313,7 @@ export function AgentCard({
                             >
                                 <SspartIcon name='star' size={18} />
                             </Box>
-                        </Tooltip>
+                        </SspartTooltip>
                     ) : null}
                     {menuActions ? (
                         <AgentCardMenu actions={{ ...menuActions, paused: isPaused }} name={agent.name} />

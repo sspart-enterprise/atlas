@@ -1,5 +1,4 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import Alert from '@mui/material/Alert';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
@@ -13,6 +12,7 @@ import type { IOrgSettings } from '@atlas/shared';
 import { useUpdateSso } from '../../hooks/useSettings.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import Box from '@mui/material/Box';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 export function CopyField({ label, value }: { label: string; value: string }) {
     return (
@@ -176,8 +176,8 @@ export function SamlForm({ org }: { org: IOrgSettings }) {
                     Lets people start from the Okta or Microsoft app tile. Off: sign-in must start at Atlas. Off is safer.
                 </FormHelperText>
             </FormControl>
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
-            {save.isSuccess && !save.isPending && <Alert severity="success">Single sign-on saved.</Alert>}
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
+            {save.isSuccess && !save.isPending && <SspartAlert tone="success">Single sign-on saved.</SspartAlert>}
             <Box
                 sx={{
                     alignSelf: 'flex-start'

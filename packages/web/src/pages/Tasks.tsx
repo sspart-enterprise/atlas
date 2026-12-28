@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
-import Skeleton from '@mui/material/Skeleton';
 import { useToast } from '../hooks/useToast.js';
 import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
 import {
@@ -31,8 +30,9 @@ import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -321,12 +321,7 @@ export function Tasks() {
             {isLoading ? (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {[1, 2, 3, 4, 5].map((i) => (
-                        <Skeleton
-                            key={i}
-                            variant="rectangular"
-                            height={60}
-                            sx={{ borderRadius: '8px' }}
-                        />
+                        <SspartSkeleton key={i} variant='rect' height={60} />
                     ))}
                 </Box>
             ) : projectsError || (tasksError && scopedTasks.length === 0) ? (

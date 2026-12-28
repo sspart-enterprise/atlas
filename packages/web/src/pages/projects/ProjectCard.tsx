@@ -2,9 +2,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
@@ -38,6 +36,9 @@ function repoCountLabel(n: number): string {
 import { relativeTime } from '../../utils/time.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
@@ -122,26 +123,13 @@ export function ProjectCard({
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
-                    <Chip
-                        size="small"
-                        label={displayId}
-                        sx={{
-                            bgcolor: COLOR.neutral.bg,
-                            color: COLOR.text.secondary,
-                            fontFamily: MONO_FONT,
-                            fontSize: '0.6875rem',
-                            fontWeight: 600,
-                            height: 22,
-                            minWidth: 56,
-                            '& .MuiChip-label': { px: 0.75 },
-                        }}
-                    />
+                    <SspartBadge>{displayId}</SspartBadge>
                     <ProjectRowMenu projectId={project.id} onDelete={onDelete} />
                 </Box>
             </Box>
 
             {/* Every repo the project holds, none primary (ADR 0018) */}
-            <Tooltip title={repos.map((r) => r.git_url || r.git_path).join('\n')}>
+            <SspartTooltip title={repos.map((r) => r.git_url || r.git_path).join('\n')}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 2, minWidth: 0 }}>
                     <SspartIcon
                         name='link'
@@ -173,7 +161,7 @@ export function ProjectCard({
                         {repoCountLabel(repos.length)}
                     </Typography>
                 </Box>
-            </Tooltip>
+            </SspartTooltip>
 
             {/* Counters */}
             <Stack
@@ -187,17 +175,9 @@ export function ProjectCard({
                 <Counter value={taskCount} label="tasks" />
                 <Counter value={subTaskCount} label="sub-tasks" />
                 {project.team_name && (
-                    <Chip
-                        size="small"
-                        label={project.team_name}
-                        aria-label={`Team ${project.team_name}`}
-                        sx={{
-                            ml: 'auto !important',
-                            bgcolor: COLOR.neutral.bg,
-                            color: COLOR.text.secondary,
-                            height: 22,
-                        }}
-                    />
+                    <Box component="span" role="img" aria-label={`Team ${project.team_name}`}>
+                        <SspartBadge>{project.team_name}</SspartBadge>
+                    </Box>
                 )}
             </Stack>
 

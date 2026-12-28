@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
@@ -10,7 +9,6 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -46,6 +44,10 @@ import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -186,10 +188,12 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 </Box>
             )}
             {canWrite && !asanaConnected && shown?.some((s) => s.personal) && (
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                    Connect Asana in <RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink> to sync
-                    your own query: it runs as you.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert>Connect Asana in{' '}<RouterLink to="/settings?tab=connections">Settings → Connections</RouterLink>{' '}to sync your own query: it runs as you.</SspartAlert>
+                </Box>
             )}
             {conn && !configured && !orgAdmin && (
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
@@ -197,8 +201,8 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                 </Typography>
             )}
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {shown?.length === 0 && (
                 <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
                     No Asana sources yet.
@@ -224,10 +228,10 @@ export function ProjectAsanaCard({ project }: { project: IProject }) {
                                 {s.section_name ? `${s.asana_project_name} › ${s.section_name}` : s.asana_project_name}
                             </Typography>
                             {s.tags.map((t) => (
-                                <Chip key={t} label={t} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={t} variant='outline'>{t}</SspartBadge>
                             ))}
                             {s.repo_ids.map((id) => (
-                                <Chip key={id} label={repoName(id)} size="small" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={id}>{repoName(id)}</SspartBadge>
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
@@ -436,7 +440,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                     helperText="Leave empty to use the token's first workspace."
                     fullWidth
                 />
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton
@@ -611,7 +615,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
                     label="Personal: each member adds their own query, run as them"
                 />
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>

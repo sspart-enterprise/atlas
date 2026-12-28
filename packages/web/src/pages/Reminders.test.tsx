@@ -364,7 +364,7 @@ describe('Reminders page — mobile card', () => {
         renderWithProviders(<Reminders />);
         const card = (await screen.findAllByTestId('reminder-row'))[0]!;
         expect(within(card).getByText('Daily standup')).toBeInTheDocument();
-        expect(within(card).getByText('active')).toBeInTheDocument();
+        expect(within(card).getByText('Active')).toBeInTheDocument();
         expect(within(card).getByText('Daily at 09:00')).toBeInTheDocument();
         expect(within(card).getByRole('img', { name: 'In-app + External Notification' })).toBeInTheDocument();
         expect(within(card).getByText('Next in 1h')).toBeInTheDocument();

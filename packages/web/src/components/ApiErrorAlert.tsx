@@ -1,5 +1,3 @@
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -7,6 +5,7 @@ import type { ApiErrorKind } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
 import { hintOf } from '../utils/apiErrorToast.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     /** The thrown value from a useMutation/useQuery onError or a try/catch. */
@@ -136,14 +135,10 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
     // sees *something* rather than the alert silently failing closed.
     if (!(error instanceof AtlasApiError)) {
         return (
-            <Alert
-                severity="error"
-                sx={{ '& .MuiAlert-message': { fontSize: 12.5 }, ...sx }}
-                action={actionSlot}
-            >
+            <Box sx={sx ?? {}}><SspartAlert tone="error" action={actionSlot}>
                 {contextLabel ? `${contextLabel}: ` : ''}
                 {error === null || error === undefined ? 'Unknown error' : String(error)}
-            </Alert>
+            </SspartAlert></Box>
         );
     }
 
@@ -171,16 +166,11 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
           }
         : copyForKind(error.kind, error.message, error.details);
     return (
-        <Alert
-            severity="error"
-            sx={{ '& .MuiAlert-message': { fontSize: 12.5, width: '100%' }, ...sx }}
-            action={cta ?? actionSlot}
-        >
-            <AlertTitle sx={{ fontSize: 13.5, fontWeight: 600, mb: 0.25 }}>
-                {contextLabel ? `${contextLabel} — ${title}` : title}
-            </AlertTitle>
-            <Box sx={{ fontSize: 12.5, lineHeight: 1.55 }}>{detail}</Box>
-        </Alert>
+        <Box sx={sx ?? {}}>
+            <SspartAlert tone="error" title={contextLabel ? `${contextLabel} — ${title}` : title} action={cta ?? actionSlot}>
+                {detail}
+            </SspartAlert>
+        </Box>
     );
 }
 

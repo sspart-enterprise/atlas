@@ -2,8 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -25,9 +23,9 @@ import { PageHeader } from '../components/PageHeader.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 export function Credentials() {
     useSetPageTitle('Service credentials');
@@ -76,7 +74,7 @@ export function Credentials() {
                     justifyContent: 'center',
                 }}
             >
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -119,26 +117,14 @@ export function Credentials() {
                 <CredentialsEmptyState onAdd={openAdd} />
             ) : (
                 <>
-                    <Alert
-                        icon={<SspartIcon
-                            name='lock'
-                            size={24}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />}
+                    <Box
                         sx={{
-                            mb: 2,
-                            bgcolor: COLOR.neutral.bg,
-                            color: COLOR.text.primary,
-                            border: `1px solid rgba(0,122,201,.12)`,
-                            alignItems: 'center',
-                            '& .MuiAlert-icon': { alignSelf: 'center', py: 0 },
-                            '& .MuiAlert-message': { fontSize: 13 },
-                        }}
-                    >
-                        Credentials are encrypted with AES-256-GCM at rest and decrypted in-memory
-                        only for the duration of a clone.
-                    </Alert>
+                            mb: 2
+                        }}>
+                        <SspartAlert icon='lock'>Credentials are encrypted with AES-256-GCM at rest and decrypted in-memory
+                                                    only for the duration of a clone.
+                                                </SspartAlert>
+                    </Box>
                     <CredentialsTable
                         rows={rows}
                         onEdit={openEdit}

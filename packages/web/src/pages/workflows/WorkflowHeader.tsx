@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tooltip from '@mui/material/Tooltip';
 import type { IWorkflow } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { usePublishWorkflow, useUpgradeWorkflow } from '../../hooks/useWorkflows.js';
@@ -11,11 +10,12 @@ import { INPUT_KIND_LABEL, deliveryLabel, triggerLabel } from './labels.js';
 import { WorkflowScheduleDialog } from './WorkflowScheduleDialog.js';
 import { Breadcrumb } from '../../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../../components/PageHeader.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     workflow: IWorkflow;
@@ -186,7 +186,7 @@ export function WorkflowHeader({
                     </SspartButton>
                 )}
                 {canRun && (
-                    <Tooltip title={runDisabledReason ?? ''}>
+                    <SspartTooltip title={runDisabledReason ?? ''}>
                         <Box component="span">
                             <SspartButton
                                 tone='neutral'
@@ -198,10 +198,10 @@ export function WorkflowHeader({
                                 Run now
                             </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
                 {canEdit && wf.upgrade_available && (
-                    <Tooltip title="This workflow's marketplace source has a newer version">
+                    <SspartTooltip title="This workflow's marketplace source has a newer version">
                         <Box component="span">
                             <SspartButton
                                 onClick={() => void handleUpgrade()}
@@ -210,9 +210,9 @@ export function WorkflowHeader({
                                 {upgrade.isPending ? 'Upgrading…' : 'Upgrade available'}
                             </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
-                <Tooltip title={dirty ? 'Save your changes before exporting' : ''}>
+                <SspartTooltip title={dirty ? 'Save your changes before exporting' : ''}>
                     <Box component="span">
                         <SspartButton
                             tone='neutral'
@@ -224,15 +224,14 @@ export function WorkflowHeader({
                             Export
                         </SspartButton>
                     </Box>
-                </Tooltip>
+                </SspartTooltip>
                 {canEdit && canPublish && (
-                    <Tooltip
+                    <SspartTooltip
                         title={
                             dirty
                                 ? 'Save your changes before publishing'
                                 : 'Lists it in your own marketplace on this Atlas. Nothing leaves this machine.'
-                        }
-                    >
+                        }>
                         <Box component="span">
                             <SspartButton
                                 tone='neutral'
@@ -244,7 +243,7 @@ export function WorkflowHeader({
                                 {publish.isPending ? 'Publishing…' : 'Publish'}
                             </SspartButton>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 )}
                 {canEdit && (
                     <SspartIconButton icon={<Icon name="delete" />} label="Delete workflow" onClick={onDelete} />

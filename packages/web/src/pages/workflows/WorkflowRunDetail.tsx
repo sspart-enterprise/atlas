@@ -3,9 +3,7 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
-import CircularProgress from '@mui/material/CircularProgress';
 import type {
     IWorkflowGraph,
     IWorkflowRunDetail,
@@ -46,6 +44,8 @@ import { agentRunPath } from '../../utils/itemPath.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 /**
  * How a gate verdict reads at a glance.
@@ -338,58 +338,77 @@ function ChildRow({ child, onOpen }: { child: IWorkflowRunSummary; onOpen: () =>
 function SimulatedBanner({ run }: { run: IWorkflowRunDetail }) {
     if (!run.steps.some((s) => s.outcome_summary?.startsWith('Simulated run'))) return null;
     return (
-        <Alert severity="warning" sx={{ mb: 1.5 }}>Simulated run: its agent steps did not call a real AI CLI. The runner was started with{' '}
-            <Box component="code">ATLAS_AI_ENABLED=false</Box>; restart it without that to do real work.
-                    </Alert>
+        <Box
+            sx={{
+                mb: 1.5
+            }}>
+            <SspartAlert tone="warning">Simulated run: its agent steps did not call a real AI CLI. The runner was started with{' '}
+                <Box component="code">ATLAS_AI_ENABLED=false</Box>; restart it without that to do real work.
+                                    </SspartAlert>
+        </Box>
     );
 }
 
 function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: string | null }) {
     if (run.status === 'waiting_for_owner') {
         return (
-            <Alert severity="warning" sx={{ mb: 1.5 }}>
-                {run.park_reason && (
-                    <Box component="span" sx={{ display: 'block', fontWeight: 600, mb: 0.25 }}>
-                        {run.park_reason}
-                    </Box>
-                )}
-                {run.park_hint && (
-                    <Box sx={{ mb: 0.5 }}>
-                        <FixHint hint={run.park_hint} />
-                    </Box>
-                )}The run is waiting for you.{' '}
-                {run.item_id ? (
-                    <>
-                        Reply on the item to continue
-                        {itemPath && (
-                            <>
-                                {' — '}
-                                <Link component={RouterLink} to={itemPath}>
-                                    open {run.item_id}
-                                </Link>
-                            </>
-                        )}
-                        .
-                    </>
-                ) : (
-                    'Resume it when you are ready.'
-                )}
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="warning">
+                    {run.park_reason && (
+                        <Box component="span" sx={{ display: 'block', fontWeight: 600, mb: 0.25 }}>
+                            {run.park_reason}
+                        </Box>
+                    )}
+                    {run.park_hint && (
+                        <Box sx={{ mb: 0.5 }}>
+                            <FixHint hint={run.park_hint} />
+                        </Box>
+                    )}The run is waiting for you.{' '}
+                    {run.item_id ? (
+                        <>
+                            Reply on the item to continue
+                            {itemPath && (
+                                <>
+                                    {' — '}
+                                    <Link component={RouterLink} to={itemPath}>open{' '}{run.item_id}
+                                    </Link>
+                                </>
+                            )}
+                            .
+                        </>
+                    ) : (
+                        'Resume it when you are ready.'
+                    )}
+                </SspartAlert>
+            </Box>
         );
     }
     if (run.status === 'completed' && run.pr_url) {
         return (
-            <Alert severity="success" sx={{ mb: 1.5 }}>Delivered —{' '}
-                <Link href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
-                    open the pull request
-                </Link>
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="success">Delivered —{' '}
+                    <Link href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
+                        open the pull request
+                    </Link>
+                </SspartAlert>
+            </Box>
         );
     }
     if (run.status === 'error') {
         return (
-            <Alert severity="error" sx={{ mb: 1.5 }}>The run stopped on an error. Check the failed step's log.
-                            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="error">The run stopped on an error. Check the failed step's log.
+                                                </SspartAlert>
+            </Box>
         );
     }
     return null;
@@ -709,7 +728,7 @@ export function WorkflowRunDetail() {
     if (isLoading) {
         return (
             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

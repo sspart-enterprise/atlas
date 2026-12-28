@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { GUARDRAIL_CATEGORIES, type GuardrailCategory, type IGuardrailRule } from '@atlas/shared';
@@ -23,10 +22,11 @@ import { GuardrailScriptsTab } from './guardrails/GuardrailScriptsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { MOBILE_SHELL } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
-
 import { PageHeader } from '../components/PageHeader.js';
+
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 export function Guardrails() {
     useSetPageTitle('Guard-rails');
@@ -146,7 +146,7 @@ export function Guardrails() {
     if (isLoading || !data) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }

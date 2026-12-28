@@ -1,7 +1,6 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { HeroActionCard } from '../../components/HeroActionCard.js';
 import { COLOR } from '../../theme/colors.js';
@@ -10,6 +9,7 @@ import { useAgents } from '../../hooks/useAgents.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const NewProjectModal = lazyNamed(
     () => import('../projects/NewProjectModal.js'),
@@ -38,12 +38,6 @@ export function DashboardEmptyState({
     // hint shows — the pre-F-007 behaviour — so it never flashes in late.
     const noCredentials = (credentials?.length ?? 0) === 0;
     const noAgents = agents?.length === 0;
-    const alertSx = {
-        bgcolor: COLOR.neutral.bg,
-        color: COLOR.text.primary,
-        textAlign: 'left',
-        '& .MuiAlert-message': { fontSize: 13, lineHeight: 1.6 },
-    } as const;
     const linkSx = { color: COLOR.brand.fg, cursor: 'pointer', fontWeight: 500 } as const;
 
     return (
@@ -92,15 +86,7 @@ export function DashboardEmptyState({
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
                         {noCredentials && (
-                            <Alert
-                                icon={<SspartIcon
-                                    name='info'
-                                    size={24}
-                                    style={{
-                                        color: COLOR.brand.fg
-                                    }} />}
-                                sx={alertSx}
-                            >
+                            <SspartAlert>
                                 <Box component="span" sx={{ fontWeight: 600 }}>
                                     No credentials yet?
                                 </Box>{' '}
@@ -114,18 +100,10 @@ export function DashboardEmptyState({
                                 </Box>{' '}
                                 first. Atlas encrypts them with AES-256-GCM and never writes them to
                                 disk in plaintext.
-                            </Alert>
+                            </SspartAlert>
                         )}
                         {noAgents && (
-                            <Alert
-                                icon={<SspartIcon
-                                    name='info'
-                                    size={24}
-                                    style={{
-                                        color: COLOR.brand.fg
-                                    }} />}
-                                sx={alertSx}
-                            >
+                            <SspartAlert>
                                 <Box component="span" sx={{ fontWeight: 600 }}>
                                     No agents yet?
                                 </Box>{' '}
@@ -138,7 +116,7 @@ export function DashboardEmptyState({
                                     Agents → Marketplace
                                 </Box>
                                 .
-                            </Alert>
+                            </SspartAlert>
                         )}
                     </Box>
                 }

@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IRunTraceSummary } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // What the agent DID, beside what it said it did.
 //
@@ -41,9 +41,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
         </Box>
     );
     return hint ? (
-        <Tooltip title={hint}>
+        <SspartTooltip title={hint}>
             <Box>{body}</Box>
-        </Tooltip>
+        </SspartTooltip>
     ) : (
         body
     );

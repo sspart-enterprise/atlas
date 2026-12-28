@@ -3,10 +3,7 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Link from '@mui/material/Link';
-import Alert from '@mui/material/Alert';
 import type { CliSessionStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.js';
@@ -19,11 +16,13 @@ import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { formatAbsolute } from '../utils/time.js';
 import { safeHref } from '../utils/safeHref.js';
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
-const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
+const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
     paused: 'warning',
-    closed: 'default',
+    closed: 'neutral',
     errored: 'error',
 };
 
@@ -53,7 +52,7 @@ export function TerminalHistory() {
     if (!id) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Alert severity="error">Missing session id.</Alert>
+                <SspartAlert tone="error">Missing session id.</SspartAlert>
             </Box>
         );
     }
@@ -61,7 +60,7 @@ export function TerminalHistory() {
     if (sessionLoading) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress />
+                <SspartSpinner size='large' inline />
             </Box>
         );
     }
@@ -69,9 +68,8 @@ export function TerminalHistory() {
     if (sessionError || !session) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Alert severity="error">
-                    Session not found. <RouterLink to="/terminal">Back to sessions.</RouterLink>
-                </Alert>
+                <SspartAlert tone="error">Session not found.{' '}<RouterLink to="/terminal">Back to sessions.</RouterLink>
+                </SspartAlert>
             </Box>
         );
     }
@@ -116,17 +114,8 @@ export function TerminalHistory() {
                         component='h1'>
                         {session.title}
                     </Typography>
-                    <Chip
-                        size="small"
-                        label={session.cli}
-                        variant="outlined"
-                        sx={{ textTransform: 'capitalize' }}
-                    />
-                    <Chip
-                        size="small"
-                        label={session.status}
-                        color={STATUS_COLOUR[session.status]}
-                    />
+                    <SspartBadge variant='outline'>{session.cli}</SspartBadge>
+                    <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
                     {transcriptQuery.data?.jsonl_content ? (
                         <Link
                             href={api.cli.sessions.transcriptDownloadUrl(id)}
@@ -164,8 +153,7 @@ export function TerminalHistory() {
             </Box>
 
             {session.finalize_pr_url && /^https:\/\//i.test(session.finalize_pr_url) ? (
-                <Alert severity="success">
-                    Session closed. PR:{' '}
+                <SspartAlert tone="success">Session closed. PR:{' '}
                     <a
                         href={safeHref(session.finalize_pr_url)}
                         target="_blank"
@@ -173,27 +161,24 @@ export function TerminalHistory() {
                     >
                         {session.finalize_pr_url}
                     </a>
-                </Alert>
+                </SspartAlert>
             ) : session.finalize_pr_url ? (
-                <Alert severity="warning">
-                    Session closed. PR link rejected (must be https): {session.finalize_pr_url}
-                </Alert>
+                <SspartAlert tone="warning">Session closed. PR link rejected (must be https):{' '}{session.finalize_pr_url}
+                </SspartAlert>
             ) : null}
 
             {transcriptQuery.isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress />
+                    <SspartSpinner size='large' inline />
                 </Box>
             ) : transcriptQuery.isError ? (
-                <Alert severity="error">
-                    Could not load transcript:{' '}
+                <SspartAlert tone="error">Could not load transcript:{' '}
                     {(transcriptQuery.error as Error)?.message ?? 'unknown error'}
-                </Alert>
+                </SspartAlert>
             ) : !transcriptQuery.data?.jsonl_content ? (
-                <Alert severity="info">
-                    Transcript unavailable — the CLI may have removed its on-disk copy, or the
-                    session ended before any output was written. The session row is still preserved.
-                </Alert>
+                <SspartAlert>Transcript unavailable — the CLI may have removed its on-disk copy, or the
+                                        session ended before any output was written. The session row is still preserved.
+                                    </SspartAlert>
             ) : (
                 // Reuses the same master-detail viewer the agent-run detail
                 // page uses. Source maps the CLI to the viewer's per-format

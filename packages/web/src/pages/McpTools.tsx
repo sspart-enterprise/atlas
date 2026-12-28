@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Skeleton from '@mui/material/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
@@ -10,6 +9,7 @@ import { PageHeader } from '../components/PageHeader.js';
 import { Link as RouterLink } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 const GROUP_LABELS: Record<string, string> = {
     SEARCH: 'Search',
@@ -73,22 +73,25 @@ export function McpTools() {
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
                     {[0, 1, 2].map((i) => (
                         <Box key={i}>
-                            <Skeleton variant="text" width={140} height={24} sx={{ mb: 1 }} />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px', mb: 0.5 }}
-                            />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px', mb: 0.5 }}
-                            />
-                            <Skeleton
-                                variant="rectangular"
-                                height={56}
-                                sx={{ borderRadius: '8px' }}
-                            />
+                            <Box
+                                sx={{
+                                    mb: 1
+                                }}>
+                                <SspartSkeleton width={140} height={24} />
+                            </Box>
+                            <Box
+                                sx={{
+                                    mb: 0.5
+                                }}>
+                                <SspartSkeleton variant='rect' height={56} />
+                            </Box>
+                            <Box
+                                sx={{
+                                    mb: 0.5
+                                }}>
+                                <SspartSkeleton variant='rect' height={56} />
+                            </Box>
+                            <SspartSkeleton variant='rect' height={56} />
                         </Box>
                     ))}
                 </Box>

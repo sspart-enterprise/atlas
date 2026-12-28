@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // Batch-9 audit (enterprise-secrets read model). Small helper that pairs
 // with the on-demand reveal endpoints:
@@ -145,22 +145,22 @@ export function SecretRevealButton({
                 >
                     {revealedValue}
                 </Box>
-                <Tooltip title="Copy to clipboard">
+                <SspartTooltip title="Copy to clipboard">
                     <SspartIconButton
                         icon="copy"
                         label="Copy revealed secret"
                         tooltip={false}
                         size="small"
                         onClick={copyToClipboard} />
-                </Tooltip>
-                <Tooltip title="Re-mask now">
+                </SspartTooltip>
+                <SspartTooltip title="Re-mask now">
                     <SspartIconButton
                         icon="eyeoff"
                         label="Re-mask secret"
                         tooltip={false}
                         size="small"
                         onClick={() => onExpireRef.current?.()} />
-                </Tooltip>
+                </SspartTooltip>
                 <Typography
                     variant='caption2'
                     sx={{

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import { useChangePassword } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 /** Current + new + confirm. Used on Profile and as the forced first-sign-in screen. */
 export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
@@ -61,7 +61,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
                 helperText={mismatch ? 'The passwords do not match.' : ' '}
                 size="small"
             />
-            {change.error && <Alert severity="error">{change.error.message}</Alert>}
+            {change.error && <SspartAlert tone="error">{change.error.message}</SspartAlert>}
             <Box>
                 <SspartButton type="submit" disabled={!ready}>
                     {change.isPending ? 'Saving…' : 'Change password'}

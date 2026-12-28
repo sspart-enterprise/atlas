@@ -1,13 +1,10 @@
 import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
@@ -38,6 +35,10 @@ import { safeHref } from '../../utils/safeHref.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -139,7 +140,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
             </Box>
 
             {isLoading && (
-                <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />
+                <SspartSkeleton variant='rect' height={64} />
             )}
             {error && !repos && (
                 <RetryAlert
@@ -187,11 +188,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
                             >
                                 {repo.name}
                             </Typography>
-                            <Chip
-                                label={repo.default_branch}
-                                size="small"
-                                sx={{ fontFamily: MONO, fontSize: 11 }}
-                            />
+                            <SspartBadge>{repo.default_branch}</SspartBadge>
                             {repo.max_concurrent_tasks > 1 && (
                                 <Typography
                                     sx={{
@@ -306,14 +303,7 @@ export function ProjectReposCard({ project, displayId }: Props) {
 
 /** A repo on a host with no pull-request support in Atlas. */
 export function GenericGitChip() {
-    return (
-        <Chip
-            label="Generic git: push only"
-            size="small"
-            variant="outlined"
-            sx={{ fontSize: 11 }}
-        />
-    );
+    return <SspartBadge variant='outline'>Generic git: push only</SspartBadge>;
 }
 
 function EditRepoDialog({
@@ -384,12 +374,14 @@ function EditRepoDialog({
                 />
                 <Box sx={{ mt: 1 }}>
                     {mismatch && (
-                        <Alert severity="warning" sx={{ mb: 1 }}>
-                            {mismatch.label} is a {GIT_PROVIDER_LABELS[mismatch.host]} credential,
-                            but this is a {GIT_PROVIDER_LABELS[repo.provider]} repo. Pushes and pull
-                            requests stop until you pick a {GIT_PROVIDER_LABELS[repo.provider]}{' '}
-                            credential.
-                        </Alert>
+                        <Box
+                            sx={{
+                                mb: 1
+                            }}>
+                            <SspartAlert tone="warning">
+                                {mismatch.label}{' '}is a{' '}{GIT_PROVIDER_LABELS[mismatch.host]}{' '}credential, but this is a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}repo. Pushes and pull requests stop until you pick a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}credential.
+                                                        </SspartAlert>
+                        </Box>
                     )}
                     <CredentialSelect
                         // The server refuses a credential of another provider, and a member a
@@ -444,9 +436,14 @@ function EditRepoDialog({
                     This repo&apos;s setup scripts live on the Setup tab.
                 </Typography>
                 {update.isError && (
-                    <Alert severity="error" sx={{ mt: 1 }}>
-                        {update.error instanceof Error ? update.error.message : 'Could not save'}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {update.error instanceof Error ? update.error.message : 'Could not save'}
+                        </SspartAlert>
+                    </Box>
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 1.5, pb: 1.25 }}>

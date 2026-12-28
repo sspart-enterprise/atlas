@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -16,10 +14,11 @@ import {
     useUpdateEmailSettings,
 } from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -138,7 +137,7 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 onChange={(e) => setFrom(e.target.value)}
                 helperText="Notifications are sent from this address."
             />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
@@ -192,7 +191,7 @@ export function AdminEmail() {
             />
             {!user || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

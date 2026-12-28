@@ -1,7 +1,5 @@
 import { Suspense, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -17,11 +15,12 @@ import {
     useTestAssistant,
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
@@ -145,9 +144,9 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                 error={!limitOk}
                 helperText="The most one person may use in 24 hours, input and output together. Leave blank for no cap."
             />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {test.data && (
-                <Alert severity={test.data.ok ? 'success' : 'error'}>{test.data.message}</Alert>
+                <SspartAlert tone={test.data.ok ? 'success' : 'error'}>{test.data.message}</SspartAlert>
             )}
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
@@ -209,7 +208,7 @@ export function AdminAssistant() {
             />
             {!user || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <Stack spacing={2}>

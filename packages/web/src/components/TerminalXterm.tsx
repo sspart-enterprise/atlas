@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import { Terminal as XTerm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { TERMINAL_COLS, TERMINAL_ROWS } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
+import { SspartSpinner } from '@sspart/ui/feedback';
 
 // 2026-06-22 - Terminal v1. xterm.js pane + bidirectional WebSocket.
 // 2026-07-31 - Rebuilt the receive path as a raw byte pipe (writeWsFrame).
@@ -569,7 +569,7 @@ export function TerminalXterm({ sessionId, sessionLive }: Props) {
                             color: '#d4d4d4',
                         }}
                     >
-                        <CircularProgress size={18} />
+                        <SspartSpinner size='small' inline />
                         <Typography variant='caption' component='p'>Connecting to PTY…</Typography>
                     </Box>
                 )}

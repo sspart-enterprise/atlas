@@ -1,7 +1,5 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { AnalyticsWindow, IAnalyticsTrend, IssueType } from '@atlas/shared';
 import { CHART_PALETTE } from '../../theme/tokens.js';
@@ -9,8 +7,10 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // Shared chrome for the Analytics surface (tabs + drill-down pages).
 // Every colour is a theme token, so the whole surface follows light and dark
@@ -386,7 +386,7 @@ export function StatTile({
                 <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, fontWeight: 500, lineHeight: 1.35 }}>
                     {label}
                 </Typography>
-                <Tooltip title={definition} enterTouchDelay={0} leaveTouchDelay={4000}>
+                <SspartTooltip title={definition}>
                     <Box
                         component="button"
                         type="button"
@@ -403,7 +403,7 @@ export function StatTile({
                     >
                         <SspartIcon name='info' size={16} />
                     </Box>
-                </Tooltip>
+                </SspartTooltip>
             </Box>
             <Typography
                 sx={{
@@ -482,13 +482,13 @@ export function previousLabel(window: AnalyticsWindow): string {
 export function TabSkeleton() {
     return (
         <Box sx={{ display: 'grid', gap: 1 }} aria-busy="true" aria-label="Loading">
-            <Skeleton variant="rounded" height={120} />
+            <SspartSkeleton variant='rect' height={120} />
             <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' } }}>
                 {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <Skeleton key={i} variant="rounded" height={104} />
+                    <SspartSkeleton key={i} variant='rect' height={104} />
                 ))}
             </Box>
-            <Skeleton variant="rounded" height={280} />
+            <SspartSkeleton variant='rect' height={280} />
         </Box>
     );
 }

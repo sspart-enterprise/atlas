@@ -3,7 +3,6 @@ import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
-import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import Tabs from '@mui/material/Tabs';
@@ -23,11 +22,12 @@ import { COLOR } from '../theme/colors.js';
 import { ProjectGuardrailScriptsTab } from './projectGuardrails/ProjectGuardrailScriptsTab.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { useProjectRole } from '../hooks/useTeam.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../theme/icons.js';
 
+import { iconFor } from '../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 function RuleCard({
     rule,
@@ -509,12 +509,7 @@ export function ProjectGuardrailsBody({
                             }}
                         >
                             {[1, 2, 3, 4].map((i) => (
-                                <Skeleton
-                                    key={i}
-                                    variant="rectangular"
-                                    height={160}
-                                    sx={{ borderRadius: '12px' }}
-                                />
+                                <SspartSkeleton key={i} variant='rect' height={160} />
                             ))}
                         </Box>
                     ) : rules.length === 0 ? (

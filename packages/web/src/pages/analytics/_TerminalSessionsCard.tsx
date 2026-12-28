@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
@@ -10,8 +9,9 @@ import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
 import { CLI_SHORT_LABEL, type AgentCli } from '@atlas/shared';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartBadge } from '@sspart/ui/data';
 
 // "Manual terminal sessions" surface — the dedicated section that puts a
 // face on the orange accent we use elsewhere on /analytics for terminal
@@ -376,19 +376,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                                                     ` · ${s.subagents.length} subagent${s.subagents.length === 1 ? '' : 's'}`}
                                             </Typography>
                                         </Box>
-                                        <Chip
-                                            label={CLI_LABEL[s.cli]}
-                                            size="small"
-                                            sx={{
-                                                height: 20,
-                                                fontFamily: MONO,
-                                                fontSize: 10.5,
-                                                fontWeight: 600,
-                                                color: CLI_ACCENT[s.cli],
-                                                backgroundColor: `${CLI_ACCENT[s.cli]}1A`,
-                                                border: `1px solid ${CLI_ACCENT[s.cli]}44`,
-                                            }}
-                                        />
+                                        <SspartBadge>{CLI_LABEL[s.cli]}</SspartBadge>
                                         <Typography
                                             sx={{
                                                 fontFamily: MONO,

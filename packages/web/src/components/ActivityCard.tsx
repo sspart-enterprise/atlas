@@ -17,7 +17,6 @@ import {
     type IssueStatus,
     type IAgentRun,
 } from '@atlas/shared';
-import Tooltip from '@mui/material/Tooltip';
 import { useActivity } from '../hooks/useActivity.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -28,10 +27,11 @@ import { relativeTime, formatAbsolute } from '../utils/time.js';
 import { InitialAvatar } from './InitialAvatar.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import type { AgentSummary } from '../api/types.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     issueType: IssueType;
@@ -186,7 +186,7 @@ function CommentRow({
                     <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
                         {name}
                     </Typography>
-                    <Tooltip title={formatAbsolute(comment.created_at)} placement="top" arrow>
+                    <SspartTooltip title={formatAbsolute(comment.created_at)} placement="top">
                         <Typography
                             component="span"
                             sx={{
@@ -198,13 +198,9 @@ function CommentRow({
                         >
                             {relativeTime(comment.created_at)}
                         </Typography>
-                    </Tooltip>
+                    </SspartTooltip>
                     {comment.edited_at ? (
-                        <Tooltip
-                            title={`edited ${formatAbsolute(comment.edited_at)}`}
-                            placement="top"
-                            arrow
-                        >
+                        <SspartTooltip title={`edited ${formatAbsolute(comment.edited_at)}`} placement="top">
                             <Typography
                                 component="span"
                                 sx={{
@@ -220,7 +216,7 @@ function CommentRow({
                             >
                                 edited
                             </Typography>
-                        </Tooltip>
+                        </SspartTooltip>
                     ) : null}
                     {!editing && canChange ? (
                         <Box
@@ -663,7 +659,7 @@ function EventRow({
                 >
                     {body}
                 </Typography>
-                <Tooltip title={formatAbsolute(event.created_at)} placement="top" arrow>
+                <SspartTooltip title={formatAbsolute(event.created_at)} placement="top">
                     <Typography
                         component="span"
                         sx={{
@@ -677,7 +673,7 @@ function EventRow({
                     >
                         {relativeTime(event.created_at)}
                     </Typography>
-                </Tooltip>
+                </SspartTooltip>
             </Box>
         </Box>
     );

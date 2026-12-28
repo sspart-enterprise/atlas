@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Stack from '@mui/material/Stack';
 import Step from '@mui/material/Step';
@@ -11,6 +10,7 @@ import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -151,16 +151,15 @@ export function Setup() {
                                 />
                             )}
                         />
-                        <Alert severity="info">
-                            Single sign-on is set up after you sign in, under Admin → SSO. It
-                            supports OpenID Connect and SAML 2.0.
-                        </Alert>
+                        <SspartAlert>Single sign-on is set up after you sign in, under Admin → SSO. It
+                                                        supports OpenID Connect and SAML 2.0.
+                                                    </SspartAlert>
                     </>
                 )}
 
                 {errorCopy && (
-                    <Alert
-                        severity="error"
+                    <SspartAlert
+                        tone="error"
                         action={
                             alreadyDone ? (
                                 <SspartButton
@@ -172,10 +171,9 @@ export function Setup() {
                                     Sign in
                                 </SspartButton>
                             ) : undefined
-                        }
-                    >
+                        }>
                         {errorCopy}
-                    </Alert>
+                    </SspartAlert>
                 )}
 
                 <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>

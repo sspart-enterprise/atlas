@@ -1,9 +1,9 @@
-import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     size?: 'sm' | 'md';
@@ -16,7 +16,7 @@ export function SimulatedBadge({ size = 'md', trial = false }: Props) {
         ? 'This is a trial stack. Agent output is simulated, nothing is pushed anywhere, and it only listens on this machine. For a real install see docs/guide/install.md.'
         : "This output came from simulated mode. Set ATLAS_AI_ENABLED=true in the repo's root .env (or .env.prod for `pnpm run prod`) and restart the API to use the real CLI.";
     return (
-        <Tooltip title={tip} arrow placement="top">
+        <SspartTooltip title={tip} placement="top">
             <Box
                 role="img"
                 aria-label={trial ? 'Trial mode' : 'Simulated mode'}
@@ -46,6 +46,6 @@ export function SimulatedBadge({ size = 'md', trial = false }: Props) {
                     {trial ? 'Trial' : 'Simulated'}
                 </Typography>
             </Box>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

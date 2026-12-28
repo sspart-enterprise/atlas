@@ -4,17 +4,17 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import type { ISubTask } from '@atlas/shared';
 import { useReorderSubTasks } from '../../hooks/useTasks.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
+import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     taskId: string;
@@ -103,9 +103,14 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                     ))}
                 </Box>
                 {reorder.error && (
-                    <Alert severity="error" sx={{ mt: 1 }}>
-                        {reorder.error.message}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mt: 1
+                        }}>
+                        <SspartAlert tone="error">
+                            {reorder.error.message}
+                        </SspartAlert>
+                    </Box>
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>

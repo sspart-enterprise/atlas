@@ -1,11 +1,9 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { AnalyticsWindow, IAnalyticsWorkflows } from '@atlas/shared';
@@ -37,6 +35,7 @@ import {
     stopRowClick,
 } from './_chrome.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 
 const pctTick = (v: number) => `${v}%`;
 
@@ -60,7 +59,7 @@ const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as 
 export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const { data: w, error } = useAnalyticsWorkflows(window);
     const navigate = useNavigate();
-    if (error) return <Alert severity="error">Could not load workflow analytics: {(error as Error).message}</Alert>;
+    if (error) return <SspartAlert tone="error">Could not load workflow analytics:{' '}{(error as Error).message}</SspartAlert>;
     if (!w) return <TabSkeleton />;
 
     const finished = w.runs.completed + w.runs.cancelled + w.runs.error;
@@ -328,14 +327,15 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                         </TableCell>
                                         <TableCell align="right" sx={NUM_SX}>{a.steps}</TableCell>
                                         <TableCell sx={{ minWidth: 160 }}>
-                                            <Tooltip title={OUTCOMES.map((o) => `${o.label}: ${a.first_pass[o.key]}`).join(' · ')}>
+                                            <SspartTooltip
+                                                title={OUTCOMES.map((o) => `${o.label}: ${a.first_pass[o.key]}`).join(' · ')}>
                                                 <Box>
                                                     <OutcomeBar fp={a.first_pass} />
                                                     <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
-                                                        {a.first_pass.applied} · {a.first_pass.rejected} · {a.first_pass.parked}
+                                                        {a.first_pass.applied}{' '}·{' '}{a.first_pass.rejected}{' '}·{' '}{a.first_pass.parked}
                                                     </Typography>
                                                 </Box>
-                                            </Tooltip>
+                                            </SspartTooltip>
                                         </TableCell>
                                         <TableCell align="right" sx={NUM_SX}>{a.loops}</TableCell>
                                         <TableCell align="right" sx={NUM_SX}>{a.gate_catch}</TableCell>

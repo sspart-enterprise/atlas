@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { notificationLinkUrl, type INotification, type NotificationKind } from '@atlas/shared';
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
@@ -15,6 +14,7 @@ import { ReminderSnoozeButton } from '../reminders/ReminderSnoozeButton.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 type Filter = 'all' | NotificationKind;
 
@@ -61,28 +61,18 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
     return (
         <Box>
             {needsYouCount > 0 && (
-                <Alert
-                    icon={<SspartIcon
-                        name='warning'
-                        size={24}
-                        style={{
-                            color: COLOR.warning.fg
-                        }} />}
+                <Box
                     sx={{
-                        mb: 1.5,
-                        bgcolor: COLOR.warning.bg,
-                        border: `1px solid ${COLOR.warning.mark}`,
-                        color: COLOR.warning.text,
-                        '& .MuiAlert-message': { fontSize: 13 },
-                    }}
-                >
-                    <strong>
-                        {needsYouCount === 1
-                            ? '1 item needs you.'
-                            : `${needsYouCount} items need you.`}
-                    </strong>{' '}
-                    Tap any row below to open it.
-                </Alert>
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="warning" icon='warning'>
+                        <strong>
+                            {needsYouCount === 1
+                                ? '1 item needs you.'
+                                : `${needsYouCount} items need you.`}
+                        </strong>{' '}Tap any row below to open it.
+                                        </SspartAlert>
+                </Box>
             )}
 
             <Box sx={{ mb: 1.5 }}>

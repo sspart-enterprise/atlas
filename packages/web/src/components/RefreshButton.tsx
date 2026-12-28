@@ -1,8 +1,8 @@
-import Tooltip from '@mui/material/Tooltip';
 import Box from '@mui/material/Box';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     onRefresh: () => void;
@@ -18,7 +18,7 @@ export function RefreshButton({
     size = 'small',
 }: Props) {
     return (
-        <Tooltip title={isFetching ? 'Refreshing…' : tooltipLabel}>
+        <SspartTooltip title={isFetching ? 'Refreshing…' : tooltipLabel}>
             <span>
                 <SspartIconButton
                     icon={<Box
@@ -40,6 +40,6 @@ export function RefreshButton({
                     onClick={onRefresh}
                     disabled={isFetching} />
             </span>
-        </Tooltip>
+        </SspartTooltip>
     );
 }

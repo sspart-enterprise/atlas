@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -23,6 +21,8 @@ import { RequiredToolsCard } from './RequiredToolsCard.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -50,24 +50,22 @@ export function SetupTab({ projectId }: Props) {
 
     if (isError) {
         return (
-            <Alert severity="error">
-                Could not load this project&apos;s repos. Refresh to try again.
-            </Alert>
+            <SspartAlert tone="error">Could not load this project's repos. Refresh to try again.
+                            </SspartAlert>
         );
     }
     if (isLoading || !repos) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress size={20} aria-label="Loading repos" />
+                <SspartSpinner size='small' label="Loading repos" inline />
             </Box>
         );
     }
     if (repos.length === 0) {
         return (
-            <Alert severity="info">
-                This project has no repos yet. Setup scripts belong to a repo — add one on the Repos
-                tab.
-            </Alert>
+            <SspartAlert>This project has no repos yet. Setup scripts belong to a repo — add one on the Repos
+                                tab.
+                            </SspartAlert>
         );
     }
 
@@ -325,11 +323,15 @@ function SetupScriptsDialog({
                 </Typography>
 
                 {update.isError && (
-                    <Alert severity="error" sx={{ mb: 1 }}>
-                        Could not save:{' '}
-                        {update.error instanceof Error ? update.error.message : 'unknown error'}.
-                        Your edits are still here.
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="error">Could not save:{' '}
+                            {update.error instanceof Error ? update.error.message : 'unknown error'}.
+                                                    Your edits are still here.
+                                                </SspartAlert>
+                    </Box>
                 )}
 
                 <TextField

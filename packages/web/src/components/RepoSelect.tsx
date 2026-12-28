@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
 import ListItemText from '@mui/material/ListItemText';
@@ -8,6 +7,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import type { IProjectRepo } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
+import { SspartBadge } from '@sspart/ui/data';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -35,12 +35,7 @@ export function RepoSelect({ repos, value, onChange }: Props) {
                 renderValue={(ids) => (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25 }}>
                         {ids.map((id) => (
-                            <Chip
-                                key={id}
-                                label={nameOf(id)}
-                                size="small"
-                                sx={{ fontFamily: MONO, fontSize: 11.5 }}
-                            />
+                            <SspartBadge key={id}>{nameOf(id)}</SspartBadge>
                         ))}
                     </Box>
                 )}

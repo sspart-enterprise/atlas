@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
@@ -14,6 +12,8 @@ import { buildSplitRows, buildUnifiedRows } from './diffRows.js';
 import { SplitDiffView, UnifiedDiffView, MAX_ROWS_PER_FILE } from './DiffViews.js';
 import type { DiffViewMode } from './diffViewPrefs.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // 2026-08-04 — Terminal finalize diff, right pane. Owns the per-file patch
 // query and every pane-level state (loading / error / binary / too-large /
@@ -137,15 +137,14 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     if (file.binary) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="info">Binary file — no text diff to show.</Alert>
+                <SspartAlert>Binary file — no text diff to show.</SspartAlert>
             </Box>
         );
     } else if (file.too_large) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="warning">
-                    File is too large to diff. Review it in your editor.
-                </Alert>
+                <SspartAlert tone="warning">File is too large to diff. Review it in your editor.
+                                    </SspartAlert>
             </Box>
         );
     } else if (gated) {
@@ -175,25 +174,32 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     } else if (query.isPending) {
         body = (
             <Box sx={{ p: 0.75 }}>
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.25 }} />
-                <Skeleton variant="rectangular" height={16} sx={{ mb: 0.25 }} />
-                <Skeleton variant="rectangular" height={16} width="70%" />
+                <Box
+                    sx={{
+                        mb: 0.25
+                    }}>
+                    <SspartSkeleton variant='rect' height={16} />
+                </Box>
+                <Box
+                    sx={{
+                        mb: 0.25
+                    }}>
+                    <SspartSkeleton variant='rect' height={16} />
+                </Box>
+                <SspartSkeleton variant='rect' width="70%" height={16} />
             </Box>
         );
     } else if (query.isError) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="error">
-                    Could not load this diff. {(query.error as Error)?.message ?? ''}
-                </Alert>
+                <SspartAlert tone="error">Could not load this diff.{' '}{(query.error as Error)?.message ?? ''}
+                </SspartAlert>
             </Box>
         );
     } else if (query.data?.truncated) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="warning">
-                    Diff truncated by the server ({query.data.byte_size} bytes).
-                </Alert>
+                <SspartAlert tone="warning">Diff truncated by the server ({query.data.byte_size}{' '}bytes).</SspartAlert>
             </Box>
         );
     } else if (!rows || rows.length === 0) {
@@ -207,9 +213,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     } else if (rows.length > MAX_ROWS_PER_FILE) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="warning">
-                    Diff truncated at {MAX_ROWS_PER_FILE.toLocaleString()} lines.
-                </Alert>
+                <SspartAlert tone="warning">Diff truncated at{' '}{MAX_ROWS_PER_FILE.toLocaleString()}{' '}lines.</SspartAlert>
             </Box>
         );
     } else {

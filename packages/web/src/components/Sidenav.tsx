@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Divider from '@mui/material/Divider';
 import { COLOR } from '../theme/colors.js';
@@ -13,9 +12,10 @@ import { UserMenu } from './UserMenu.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { AtlasLogo } from './AtlasLogo.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../theme/icons.js';
+
 import { SspartIconButton } from '@sspart/ui/button';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // The artwork is 11 kB: loads after the shell paints.
 const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
@@ -291,11 +291,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                             const count =
                                 item.countKey !== undefined ? counts[item.countKey] : undefined;
                             return (
-                                <Tooltip
-                                    key={item.key}
-                                    title={collapsed ? item.label : ''}
-                                    placement="right"
-                                >
+                                <SspartTooltip key={item.key} title={collapsed ? item.label : ''} placement="right">
                                     <Box
                                         data-testid={`nav-item-${item.key}`}
                                         // The active row was signalled only by colour and a
@@ -454,7 +450,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                                             </>
                                         )}
                                     </Box>
-                                </Tooltip>
+                                </SspartTooltip>
                             );
                         })}
                     </Box>

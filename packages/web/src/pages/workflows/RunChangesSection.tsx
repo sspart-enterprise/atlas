@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
@@ -12,6 +10,8 @@ import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
 import { StopSessionReviewPanel } from '../../components/StopSessionReviewPanel.js';
 import { loadDiffPrefs, saveDiffPrefs, type DiffPrefs } from '../../components/diff/diffViewPrefs.js';
 import { COLOR } from '../../theme/colors.js';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -34,7 +34,7 @@ function RepoBody({ runId, repo }: { runId: string; repo: WorkflowRunRepoDiff })
     if (!repo.summary) {
         return (
             <Box sx={{ p: 1 }}>
-                <Alert severity="info">{repo.reason}</Alert>
+                <SspartAlert>{repo.reason}</SspartAlert>
             </Box>
         );
     }
@@ -102,14 +102,14 @@ export function RunChangesSection({ runId }: { runId: string }) {
     if (!near || isLoading) {
         body = (
             <Stack spacing={0.5} sx={{ p: 1 }}>
-                <Skeleton variant="rectangular" height={24} />
-                <Skeleton variant="rectangular" height={200} />
+                <SspartSkeleton variant='rect' height={24} />
+                <SspartSkeleton variant='rect' height={200} />
             </Stack>
         );
     } else if (error) {
         body = (
             <Box sx={{ p: 1 }}>
-                <Alert severity="error">Could not load the changes. {error.message}</Alert>
+                <SspartAlert tone="error">Could not load the changes.{' '}{error.message}</SspartAlert>
             </Box>
         );
     } else if (!active) {

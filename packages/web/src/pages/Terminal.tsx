@@ -3,11 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
-import CircularProgress from '@mui/material/CircularProgress';
 import { cliIcon } from '../utils/cliIcons.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
@@ -28,12 +26,15 @@ import { PageHeader } from '../components/PageHeader.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
+import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
+
 const MONO_FONT = '"JetBrains Mono", monospace';
 
-const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'default' | 'error'> = {
+const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
     paused: 'warning',
-    closed: 'default',
+    closed: 'neutral',
     errored: 'error',
 };
 
@@ -172,7 +173,7 @@ export function Terminal() {
             <Box sx={{ mt: 3 }}>
                 {isLoading ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                        <CircularProgress />
+                        <SspartSpinner size='large' inline />
                     </Box>
                 ) : sessions.length === 0 ? (
                     <NoSessions onStart={() => setDialogOpen(true)} />
@@ -307,25 +308,10 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                             flexWrap: 'wrap',
                         }}
                     >
-                        <Chip
-                            size="small"
-                            label={session.status}
-                            color={STATUS_COLOUR[session.status]}
-                            sx={{ textTransform: 'capitalize' }}
-                        />
-                        <Chip
-                            size="small"
-                            label={session.cli}
-                            variant="outlined"
-                            sx={{ textTransform: 'capitalize' }}
-                        />
+                        <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
+                        <SspartBadge variant='outline'>{session.cli}</SspartBadge>
                         {session.item_id ? (
-                            <Chip
-                                size="small"
-                                variant="outlined"
-                                label={session.item_id}
-                                sx={{ fontFamily: MONO_FONT }}
-                            />
+                            <SspartBadge variant='outline'>{session.item_id}</SspartBadge>
                         ) : null}
                     </Stack>
 

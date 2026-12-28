@@ -3,9 +3,6 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Tooltip from '@mui/material/Tooltip';
-import Alert from '@mui/material/Alert';
-import Skeleton from '@mui/material/Skeleton';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import {
@@ -35,6 +32,9 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import type { SspartIconSlot } from '@sspart/ui/icon';
 
+import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+
 const MONO = '"JetBrains Mono", monospace';
 
 /** Phone header action: icon only, named for screen readers (RefreshButton pattern). */
@@ -50,12 +50,12 @@ function HeaderIconButton({
     disabled?: boolean;
 }) {
     return (
-        <Tooltip title={label}>
+        <SspartTooltip title={label}>
             {/* The span lets the tooltip work while the button is disabled. */}
             <span>
                 <SspartIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} />
             </span>
-        </Tooltip>
+        </SspartTooltip>
     );
 }
 const TAB_KEYS = ['external', 'in-app'] as const;
@@ -272,7 +272,7 @@ export function Notifications() {
             </Box>
 
             {feed.error ? (
-                <Alert severity="error">Could not load notifications: {feed.error.message}</Alert>
+                <SspartAlert tone="error">Could not load notifications:{' '}{feed.error.message}</SspartAlert>
             ) : feed.isLoading ? (
                 <Box
                     aria-busy="true"
@@ -280,7 +280,7 @@ export function Notifications() {
                     sx={{ display: 'grid', gap: 1 }}
                 >
                     {[0, 1, 2].map((i) => (
-                        <Skeleton key={i} variant="rounded" height={72} />
+                        <SspartSkeleton key={i} variant='rect' height={72} />
                     ))}
                 </Box>
             ) : (

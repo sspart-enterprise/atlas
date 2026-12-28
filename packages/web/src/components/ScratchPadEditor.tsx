@@ -3,14 +3,14 @@ import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IScratchPad } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { useUpdateScratchPad, useDeleteScratchPad } from '../hooks/useScratchPad.js';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -207,7 +207,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                         variant="standard"
                         fullWidth
                     />
-                    <Tooltip title="Delete tile" arrow>
+                    <SspartTooltip title="Delete tile">
                         <span>
                             <SspartIconButton
                                 icon='trash'
@@ -217,7 +217,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                                 onClick={() => setShowDeleteModal(true)}
                                 disabled={!tile} />
                         </span>
-                    </Tooltip>
+                    </SspartTooltip>
                     <SspartIconButton icon='x' label="Close" size="small" onClick={flushAndClose} />
                 </Box>
 

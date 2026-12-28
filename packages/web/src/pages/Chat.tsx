@@ -1,15 +1,12 @@
+import Link from '@mui/material/Link';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -35,6 +32,9 @@ import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -78,7 +78,7 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                         ? 'Run a script on your runner'
                         : `Allow ${approval.tool_name}`}
                 </Typography>
-                <Chip size="small" label={APPROVAL_LABEL[approval.status]} />
+                <SspartBadge>{APPROVAL_LABEL[approval.status]}</SspartBadge>
             </Stack>
             <Box
                 component="pre"
@@ -149,15 +149,9 @@ function AttachmentView({ file }: { file: IChatAttachment }) {
         );
     }
     return (
-        <Chip
-            size="small"
-            variant="outlined"
-            icon={<SspartIcon name='attach' size={14} />}
-            label={file.filename}
-            component="a"
-            href={url}
-            clickable
-        />
+        <Link href={url} underline="none">
+            <SspartBadge variant="outline" icon="attach">{file.filename}</SspartBadge>
+        </Link>
     );
 }
 
@@ -209,13 +203,7 @@ function Bubble({ message }: { message: IChatMessage }) {
             {message.tool_calls && message.tool_calls.length > 0 && (
                 <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
                     {message.tool_calls.map((t) => (
-                        <Chip
-                            key={t.id}
-                            size="small"
-                            variant="outlined"
-                            icon={<SspartIcon name='wrench' size={14} />}
-                            label={t.name}
-                        />
+                        <SspartBadge key={t.id} variant='outline' icon='wrench'>{t.name}</SspartBadge>
                     ))}
                 </Stack>
             )}
@@ -276,7 +264,7 @@ function Thread({ id }: { id: string }) {
     if (isLoading || !data) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={28} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -321,15 +309,11 @@ function Thread({ id }: { id: string }) {
                     />
                 )}
                 {waiting && !streaming && (
-                    <CircularProgress
-                        size={18}
-                        sx={{ color: COLOR.brand.fg }}
-                        aria-label="Assistant is thinking"
-                    />
+                    <SspartSpinner size='small' label="Assistant is thinking" inline />
                 )}
                 <div ref={end} />
             </Stack>
-            {sendMessage.error && <Alert severity="error">{sendMessage.error.message}</Alert>}
+            {sendMessage.error && <SspartAlert tone="error">{sendMessage.error.message}</SspartAlert>}
             {files.length > 0 && (
                 <Stack
                     direction="row"
@@ -337,13 +321,10 @@ function Thread({ id }: { id: string }) {
                     sx={{ px: { xs: 1, md: 1.5 }, pt: 1, flexWrap: 'wrap' }}
                 >
                     {files.map((f) => (
-                        <Chip
+                        <SspartBadge
                             key={f.id}
-                            size="small"
-                            icon={<SspartIcon name='attach' size={14} />}
-                            label={f.filename}
-                            onDelete={() => setFiles((all) => all.filter((x) => x.id !== f.id))}
-                        />
+                            icon='attach'
+                            onDelete={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>{f.filename}</SspartBadge>
                     ))}
                 </Stack>
             )}
@@ -369,7 +350,7 @@ function Thread({ id }: { id: string }) {
                         e.target.value = '';
                     }}
                 />
-                <Tooltip title="Attach an image or file (up to 10 MB)">
+                <SspartTooltip title="Attach an image or file (up to 10 MB)">
                     <SspartIconButton
                         icon='attach'
                         label="Attach"
@@ -377,7 +358,7 @@ function Thread({ id }: { id: string }) {
                         loading={upload.isPending}
                         onClick={() => picker.current?.click()}
                         disabled={waiting} />
-                </Tooltip>
+                </SspartTooltip>
                 <TextField
                     fullWidth
                     multiline
@@ -521,7 +502,7 @@ export function Chat() {
                                     slotProps={{ primary: { noWrap: true } }}
                                 />
                                 {c.source === 'web' && (
-                                    <Tooltip title="Delete chat">
+                                    <SspartTooltip title="Delete chat">
                                         <SspartIconButton
                                             icon='trash'
                                             label={`Delete ${c.title}`}
@@ -531,7 +512,7 @@ export function Chat() {
                                                 e.stopPropagation();
                                                 setDeleting({ id: c.id, title: c.title });
                                             }} />
-                                    </Tooltip>
+                                    </SspartTooltip>
                                 )}
                             </ListItemButton>
                         ))}

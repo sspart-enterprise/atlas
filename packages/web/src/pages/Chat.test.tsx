@@ -357,7 +357,7 @@ describe('Chat — thread', () => {
         await userEvent.type(composer(), '{Enter}');
         await waitFor(() => expect(sent).toEqual([{ content: 'line one\nline two' }]));
         await waitFor(() => expect(composer()).toHaveValue(''));
-        expect(screen.getByRole('progressbar', { name: 'Assistant is thinking' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Assistant is thinking' })).toBeInTheDocument();
 
         // While waiting, nothing more goes out.
         await userEvent.type(composer(), 'again');
@@ -368,7 +368,7 @@ describe('Chat — thread', () => {
         // Streaming text replaces the spinner while it lasts.
         act(() => push({ type: 'chat_delta', conversationId: 'c1', chatDelta: 'Looking' }));
         expect(await screen.findByText('Looking')).toBeInTheDocument();
-        expect(screen.queryByRole('progressbar', { name: 'Assistant is thinking' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Assistant is thinking' })).not.toBeInTheDocument();
 
         // A tool-calling assistant message is mid-turn: still waiting.
         act(() =>
@@ -385,7 +385,7 @@ describe('Chat — thread', () => {
             })
         );
         expect(await screen.findByText('list_queue')).toBeInTheDocument();
-        expect(screen.getByRole('progressbar', { name: 'Assistant is thinking' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Assistant is thinking' })).toBeInTheDocument();
         expect(sendBtn()).toBeDisabled();
 
         act(() =>
@@ -403,7 +403,7 @@ describe('Chat — thread', () => {
         expect(await screen.findByText('Nothing queued')).toBeInTheDocument();
         await waitFor(() =>
             expect(
-                screen.queryByRole('progressbar', { name: 'Assistant is thinking' })
+                screen.queryByRole('status', { name: 'Assistant is thinking' })
             ).not.toBeInTheDocument()
         );
         expect(sendBtn()).toBeEnabled();

@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { useDeferredMount } from '../../hooks/useDeferredMount.js';
 import { TasksTabContent } from './TasksTabContent.js';
 import type { AgentSummary } from '../../api/types.js';
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 interface Props {
     projectId: string;
@@ -22,10 +22,10 @@ function TasksTabSkeleton() {
     return (
         <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1.5 }}>
-                <Skeleton variant="text" width={160} height={20} />
-                <Skeleton variant="text" width={100} height={20} />
+                <SspartSkeleton width={160} height={20} />
+                <SspartSkeleton width={100} height={20} />
             </Box>
-            <Skeleton variant="rectangular" height={240} sx={{ borderRadius: '10px' }} />
+            <SspartSkeleton variant='rect' height={240} />
         </Box>
     );
 }

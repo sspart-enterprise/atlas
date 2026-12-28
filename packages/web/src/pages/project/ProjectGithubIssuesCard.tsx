@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
@@ -8,7 +7,6 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
-import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
@@ -25,7 +23,9 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -132,8 +132,8 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                 )}
             </Box>
 
-            {isLoading && <Skeleton variant="rectangular" height={64} sx={{ borderRadius: '8px' }} />}
-            {error && <Alert severity="error">{errText(error, 'Could not load the sources')}</Alert>}
+            {isLoading && <SspartSkeleton variant='rect' height={64} />}
+            {error && <SspartAlert tone="error">{errText(error, 'Could not load the sources')}</SspartAlert>}
             {sources?.length === 0 && (
                 <Typography sx={{ py: 2, textAlign: 'center', fontSize: 13, color: COLOR.text.secondary }}>
                     No {title} sources yet.
@@ -155,9 +155,9 @@ export function ProjectGithubIssuesCard({ project, tracker = 'github' }: { proje
                 >
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                            <Chip label={repoName(s.repo_id)} size="small" sx={{ fontFamily: MONO, fontSize: 11 }} />
+                            <SspartBadge>{repoName(s.repo_id)}</SspartBadge>
                             {s.labels.map((l) => (
-                                <Chip key={l} label={l} size="small" variant="outlined" sx={{ fontSize: 11 }} />
+                                <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                             ))}
                         </Box>
                         <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
@@ -327,7 +327,7 @@ function SourceDialog({
                         </TextField>
                     </>
                 )}
-                {error && <Alert severity="error">{error}</Alert>}
+                {error && <SspartAlert tone="error">{error}</SspartAlert>}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>

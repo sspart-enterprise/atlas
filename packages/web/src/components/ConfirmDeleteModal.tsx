@@ -2,15 +2,15 @@ import { useState, useEffect } from 'react';
 import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
 import { COLOR } from '../theme/colors.js';
 import { FormHeading } from './FormHeading.js';
-
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartAlert } from '@sspart/ui/feedback';
 
 interface Props {
     open: boolean;
@@ -106,9 +106,14 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
                 </Box>
 
                 {error && (
-                    <Alert severity="error" sx={{ mb: 1.5, fontSize: 13 }}>
-                        {error}
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 1.5
+                        }}>
+                        <SspartAlert tone="error">
+                            {error}
+                        </SspartAlert>
+                    </Box>
                 )}
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>

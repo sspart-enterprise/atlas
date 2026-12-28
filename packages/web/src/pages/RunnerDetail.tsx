@@ -1,9 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -31,6 +28,8 @@ import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunner
 import { WorkflowRunStatusChip } from './workflows/WorkflowRunStatusChip.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartBadge } from '@sspart/ui/data';
 
 const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
@@ -89,7 +88,7 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
     const bad = !runnerLabelsValid(labels);
     return (
         <Stack spacing={0.75} sx={{ maxWidth: 420 }}>
-            {update.error && <Alert severity="error">{update.error.message}</Alert>}
+            {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
             <TextField
                 label="Labels"
                 size="small"
@@ -145,7 +144,7 @@ export function RunnerDetail() {
     if (isLoading || !r) {
         return (
             <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                {error ? <Alert severity="error">{error.message}</Alert> : <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />}
+                {error ? <SspartAlert tone="error">{error.message}</SspartAlert> : <SspartSpinner inline />}
             </Box>
         );
     }
@@ -165,7 +164,7 @@ export function RunnerDetail() {
                     <PageTitleIcon name="dns" />
                     {r.name}
                 </Typography>
-                <Chip label={status} color={online ? 'success' : r.revoked_at ? 'error' : 'default'} variant={online ? 'filled' : 'outlined'} />
+                <SspartBadge tone={online ? 'success' : r.revoked_at ? 'error' : 'neutral'}>{status}</SspartBadge>
                 {online && (
                     <SspartButton
                         tone='neutral'
@@ -185,14 +184,23 @@ export function RunnerDetail() {
                 )}
             </Stack>
             {timedOut && (
-                <Alert severity="warning" sx={{ mb: 1.5 }} onClose={() => setTimedOut(false)}>
-                    The runner did not answer within 60 seconds. Make sure it runs the latest atlas-runner, then press Re-check again.
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="warning" onClose={() => setTimedOut(false)}>The runner did not answer within 60 seconds. Make sure it runs the latest atlas-runner, then press Re-check again.
+                                        </SspartAlert>
+                </Box>
             )}
             {probe.error && (
-                <Alert severity="error" sx={{ mb: 1.5 }}>
-                    {probe.error.message}
-                </Alert>
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="error">
+                        {probe.error.message}
+                    </SspartAlert>
+                </Box>
             )}
 
             <Section title="Machine">
@@ -270,7 +278,7 @@ export function RunnerDetail() {
                     <>
                         <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.5 }}>
                             {caps.env_keys.map((k) => (
-                                <Chip key={k} size="small" label={k} variant="outlined" sx={{ fontFamily: font.mono }} />
+                                <SspartBadge key={k} variant='outline'>{k}</SspartBadge>
                             ))}
                         </Stack>
                         <Typography sx={{ ...MUTED, fontSize: 12 }}>Values stay on this machine. Atlas only sees the names.</Typography>
@@ -292,7 +300,7 @@ export function RunnerDetail() {
                 ) : r.labels.length > 0 ? (
                     <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap' }}>
                         {r.labels.map((l) => (
-                            <Chip key={l} size="small" label={l} variant="outlined" />
+                            <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                         ))}
                     </Stack>
                 ) : (

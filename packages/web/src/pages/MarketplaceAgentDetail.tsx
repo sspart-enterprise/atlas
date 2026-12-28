@@ -3,8 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Chip from '@mui/material/Chip';
-import Skeleton from '@mui/material/Skeleton';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useToast } from '../hooks/useToast.js';
@@ -18,6 +16,8 @@ import { useMarketplaceAgentFull, useMarketplaceCatalog } from '../hooks/useMark
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartBadge } from '@sspart/ui/data';
 
 const SECTION_LABEL_SX = {
     fontSize: 11,
@@ -111,8 +111,13 @@ export function MarketplaceAgentDetail() {
     if (full.isLoading || !id) {
         return (
             <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-                <Skeleton variant="rectangular" height={48} sx={{ mb: 2 }} />
-                <Skeleton variant="rectangular" height={300} />
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartSkeleton variant='rect' height={48} />
+                </Box>
+                <SspartSkeleton variant='rect' height={300} />
             </Box>
         );
     }
@@ -188,16 +193,12 @@ export function MarketplaceAgentDetail() {
                         {agent.name}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Chip
-                            size="small"
-                            label={`v${agent.version}`}
-                            sx={{ fontFamily: '"JetBrains Mono", monospace' }}
-                        />
-                        <Chip size="small" label={agent.category} />
-                        <Chip size="small" label={agent.kind_slug} variant="outlined" />
-                        <Chip size="small" label={agent.cli} variant="outlined" />
-                        <Chip size="small" label={agent.model} variant="outlined" />
-                        <Chip size="small" label={`effort · ${agent.effort}`} variant="outlined" />
+                        <SspartBadge>{`v${agent.version}`}</SspartBadge>
+                        <SspartBadge>{agent.category}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.kind_slug}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.cli}</SspartBadge>
+                        <SspartBadge variant='outline'>{agent.model}</SspartBadge>
+                        <SspartBadge variant='outline'>{`effort · ${agent.effort}`}</SspartBadge>
                     </Box>
                 </Box>
                 <Box

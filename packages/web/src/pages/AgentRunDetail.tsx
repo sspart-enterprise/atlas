@@ -2,9 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
-import Alert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CLI_DIALECT, type ApiErrorKind, type IAgentRun, type RunStatus } from '@atlas/shared';
 import { useAgent, useAgentRun } from '../hooks/useAgents.js';
@@ -37,6 +34,8 @@ import { itemPath, DELETED_AGENT_SEGMENT } from '../utils/itemPath.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 // Run-status colour previously lived inline as `RUN_STATUS_COLOR` here,
 // pulling Mercury brand-hue slots (`ATLAS_PALETTE.green` / `.cerulean`)
@@ -364,7 +363,7 @@ export function AgentRunDetail() {
     if (agentLoading || runLoading) {
         return (
             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-                <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                <SspartSpinner inline />
             </Box>
         );
     }
@@ -584,21 +583,26 @@ export function AgentRunDetail() {
                 run?.status === 'error' &&
                 !run?.output_text &&
                 run?.outcome_summary && (
-                    <Alert severity="error" sx={{ mb: 1 }}>
-                        <AlertTitle>Run failed before the CLI started</AlertTitle>
-                        <Box
-                            component="pre"
-                            sx={{
-                                m: 0,
-                                fontFamily: '"JetBrains Mono", monospace',
-                                fontSize: 12,
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {run.outcome_summary}
-                        </Box>
-                    </Alert>
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="error" title='Run failed before the CLI started'>
+
+                            <Box
+                                component="pre"
+                                sx={{
+                                    m: 0,
+                                    fontFamily: '"JetBrains Mono", monospace',
+                                    fontSize: 12,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word',
+                                }}
+                            >
+                                {run.outcome_summary}
+                            </Box>
+                        </SspartAlert>
+                    </Box>
                 )}
 
             {/* Live header — queued/in_progress only. The event viewer below
@@ -633,22 +637,18 @@ export function AgentRunDetail() {
                 (secret values redacted) into `setup_output_text`. The
                 CLI never spawned, so there's no event timeline to
                 render — just the captured output and a hint pointing
-                at the project's Setup tab + Settings > Shared Secrets. */}
+                at the project's Setup tab + Settings &gt; Shared Secrets. */}
             {run.status === 'setup_failed' && (
                 <Box sx={{ mb: 0.75 }}>
-                    <Alert
-                        severity="warning"
+                    <Box
                         sx={{
-                            mb: 0.75,
-                            bgcolor: 'rgba(168,106,31,.08)',
-                            color: COLOR.text.primary,
-                            border: `1px solid rgba(168,106,31,.20)`,
-                        }}
-                    >
-                        The per-project setup script did not complete cleanly. The agent CLI was not
-                        spawned. Edit the project&apos;s Setup tab or check Settings &gt; Shared
-                        Secrets, then re-dispatch.
-                    </Alert>
+                            mb: 0.75
+                        }}>
+                        <SspartAlert tone="warning">The per-project setup script did not complete cleanly. The agent CLI was not
+                                                    spawned. Edit the project's Setup tab or check Settings &gt; Shared
+                                                    Secrets, then re-dispatch.
+                                                </SspartAlert>
+                    </Box>
                     <Box
                         component="pre"
                         sx={{

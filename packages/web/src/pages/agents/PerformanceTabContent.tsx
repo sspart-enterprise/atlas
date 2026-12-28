@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Skeleton from '@mui/material/Skeleton';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
-
 import { useAgentPerformance } from '../../hooks/useAgentTests.js';
 import type { AgentPerformance, FirstPass, TrendBucket } from '../../api/types.js';
+
 import { EmptyState } from '../../components/EmptyState.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { TrendSparkline } from '../../components/TrendSparkline.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartSkeleton } from '@sspart/ui/loading';
 
 // Agent performance (ADR 0023 phase 2, ATL-140).
 //
@@ -174,9 +174,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
         </Box>
     );
     return hint ? (
-        <Tooltip title={hint}>
+        <SspartTooltip title={hint}>
             <Box>{body}</Box>
-        </Tooltip>
+        </SspartTooltip>
     ) : (
         body
     );
@@ -193,15 +193,15 @@ function FirstPassBar({ fp }: { fp: FirstPass }) {
             <Box sx={{ display: 'flex', height: 10, borderRadius: '5px', overflow: 'hidden', mb: 0.75 }}>
                 {OUTCOMES.map((o) =>
                     fp[o.key] === 0 ? null : (
-                        <Tooltip key={o.key} title={`${o.label}: ${fp[o.key]} of ${n}`}>
+                        <SspartTooltip key={o.key} title={`${o.label}: ${fp[o.key]} of ${n}`}>
                             <Box data-outcome={o.key} sx={{ width: `${(fp[o.key] / n) * 100}%`, background: o.color }} />
-                        </Tooltip>
+                        </SspartTooltip>
                     ),
                 )}
             </Box>
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                 {OUTCOMES.map((o) => (
-                    <Tooltip key={o.key} title={o.hint}>
+                    <SspartTooltip key={o.key} title={o.hint}>
                         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.375 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
                             <Typography sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}>
@@ -209,7 +209,7 @@ function FirstPassBar({ fp }: { fp: FirstPass }) {
                             </Typography>
                             <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{o.label}</Typography>
                         </Box>
-                    </Tooltip>
+                    </SspartTooltip>
                 ))}
             </Box>
         </Box>
@@ -223,7 +223,7 @@ function secs(v: number | null): string {
 export function PerformanceTabContent({ agent }: { agent: IAgent }) {
     const { data, isLoading, error } = useAgentPerformance(agent.id);
 
-    if (isLoading) return <Skeleton variant="rounded" height={140} />;
+    if (isLoading) return <SspartSkeleton variant='rect' height={140} />;
     if (error) {
         return (
             <Typography sx={{ fontSize: 13, color: COLOR.error.fg }}>

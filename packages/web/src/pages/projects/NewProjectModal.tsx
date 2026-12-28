@@ -4,11 +4,11 @@ import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Alert from '@mui/material/Alert';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
@@ -251,7 +251,7 @@ export function NewProjectModal({ open, onClose }: Props) {
                         multiline
                         minRows={2}
                     />
-                    {submitError && <Alert severity="error">{submitError}</Alert>}
+                    {submitError && <SspartAlert tone="error">{submitError}</SspartAlert>}
                 </Box>
 
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2.5 }}>

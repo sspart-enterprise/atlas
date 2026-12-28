@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -19,10 +17,11 @@ import {
     useUpdateConfigRepo,
 } from '../hooks/useSettings.js';
 import { useToast } from '../hooks/useToast.js';
-import { COLOR } from '../theme/colors.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -99,11 +98,11 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                 error={!intervalOk}
                 helperText="A backup is only committed when the configuration changed. At least 5."
             />
-            {save.error && <Alert severity="error">{save.error.message}</Alert>}
+            {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {configured && saved.last_sync_at && (
-                <Alert severity={saved.last_ok ? 'success' : 'error'}>
-                    {saved.last_message} · {new Date(saved.last_sync_at).toLocaleString()}
-                </Alert>
+                <SspartAlert tone={saved.last_ok ? 'success' : 'error'}>
+                    {saved.last_message}{' '}·{' '}{new Date(saved.last_sync_at).toLocaleString()}
+                </SspartAlert>
             )}
             <Stack
                 direction="row"
@@ -188,7 +187,7 @@ export function AdminConfigRepo() {
             />
             {!user || !data ? (
                 <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
-                    <CircularProgress size={32} sx={{ color: COLOR.brand.fg }} />
+                    <SspartSpinner inline />
                 </Box>
             ) : (
                 <SettingsSection>

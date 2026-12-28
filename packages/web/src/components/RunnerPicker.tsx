@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
-import Alert from '@mui/material/Alert';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import type { IRunner } from '@atlas/shared';
 import { useRunners } from '../hooks/useRunners.js';
+
+import { SspartAlert } from '@sspart/ui/feedback';
+import Box from '@mui/material/Box';
 
 interface RunnerPickerProps {
     value: string;
@@ -35,13 +37,16 @@ export function RunnerPicker({ value, onChange, disabled = false, requiredTools 
     if (isLoading) return null;
     if (online.length === 0) {
         return (
-            <Alert severity="warning" sx={{ mb: 1.5 }}>
-                No runner online. Start <code>atlas-runner run</code> on your machine, or{' '}
-                <Link component={RouterLink} to="/runners">
-                    add a runner
-                </Link>
-                .
-            </Alert>
+            <Box
+                sx={{
+                    mb: 1.5
+                }}>
+                <SspartAlert tone="warning">No runner online. Start{' '}<code>atlas-runner run</code>{' '}on your machine, or{' '}
+                    <Link component={RouterLink} to="/runners">
+                        add a runner
+                    </Link>.
+                                </SspartAlert>
+            </Box>
         );
     }
     return (

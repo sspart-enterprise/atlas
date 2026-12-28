@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -22,9 +21,10 @@ import {
 } from '../../hooks/useScimTokens.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { CopyField } from './SamlForm.js';
-
 import { SspartButton } from '@sspart/ui/button';
+
 import Box from '@mui/material/Box';
+import { SspartAlert } from '@sspart/ui/feedback';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -43,11 +43,10 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                 {secret ? (
                     <Stack spacing={1} sx={{ pt: 0.5 }}>
                         <CopyField label="Token" value={secret} />
-                        <Alert severity="warning">
-                            Copy this token into your identity provider now. You won't see it again.
-                            To rotate, create a new token, update your identity provider, then
-                            revoke the old one.
-                        </Alert>
+                        <SspartAlert tone="warning">Copy this token into your identity provider now. You won't see it again.
+                                                        To rotate, create a new token, update your identity provider, then
+                                                        revoke the old one.
+                                                    </SspartAlert>
                     </Stack>
                 ) : (
                     <Stack
@@ -68,7 +67,7 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                             onChange={(e) => setLabel(e.target.value)}
                             slotProps={{ htmlInput: { maxLength: 100 } }}
                         />
-                        {create.error && <Alert severity="error">{create.error.message}</Alert>}
+                        {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
                     </Stack>
                 )}
             </DialogContent>
@@ -145,7 +144,7 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                         </TableBody>
                     </Table>
                 )}
-                {revoke.error && <Alert severity="error">{revoke.error.message}</Alert>}
+                {revoke.error && <SspartAlert tone="error">{revoke.error.message}</SspartAlert>}
                 <Box
                     sx={{
                         alignSelf: 'flex-start'
