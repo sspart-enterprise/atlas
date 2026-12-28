@@ -379,17 +379,25 @@ test.describe('Generate AI scaffold', () => {
             await expect
                 .poll(() => one(`SELECT status || ':' || coalesce(park_reason, '') FROM workflow_runs WHERE id = '${run_id}'`), { timeout: 60_000, intervals: [1_000] })
                 .toBe('completed:');
-            const branch = one(`SELECT branch FROM workflow_runs WHERE id = '${run_id}'`);
-            expect(branch).toBe(`atlas/wf/${run_id.slice(0, 8)}`);
-            expect(fakeGithubBranches('rgh-base')).toContain(branch);
-            const pr = fakeGhCalls().slice(prsBefore);
-            expect(pr).toEqual([expect.objectContaining({ repo: 'atlas-e2e/rgh-base', head: branch, base: 'main' })]);
-            // A second Generate reuses the project's AI Readiness workflow.
+            // The simulated agent writes no scaffold, and a run that changes nothing opens no PR.
+            expect(fakeGhCalls().slice(prsBefore)).toEqual([]);
+
+            // A second Generate reuses the project's AI Readiness workflow, here with a step that does write one.
+            const { graph } = await apiGet<{ graph: { nodes: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>> } }>(request, `/api/workflows/${workflow_id}`);
+            const agentStep = graph.nodes.find((n) => n['type'] === 'agent')?.['id'];
+            const edges = graph.edges.map((e) => (e['target'] === agentStep ? { ...e, target: 'write' } : e));
+            const nodes = [...graph.nodes, { id: 'write', type: 'script', label: 'Write', command: 'echo rules > AGENTS.md', position: { x: 0, y: 65 } }];
+            const saved = await request.patch(`${API}/api/workflows/${workflow_id}`, { data: { graph: { nodes, edges: [...edges, { id: 'e-write', source: 'write', target: agentStep, kind: 'pass' }] } } });
+            expect(saved.status(), await saved.text()).toBe(200);
             const again = await request.post(`${API}/api/projects/${projectId}/generate-ai-scaffold`, { data: { repo_id: repoId } });
             expect(again.status()).toBe(202);
-            expect(((await again.json()) as { workflow_id: string }).workflow_id).toBe(workflow_id);
-            const second = ((await again.json()) as { run_id: string }).run_id;
-            await expect.poll(() => one(`SELECT status FROM workflow_runs WHERE id = '${second}'`), { timeout: 60_000, intervals: [1_000] }).toMatch(/completed|waiting_for_owner|error/);
+            const second = (await again.json()) as { run_id: string; workflow_id: string };
+            expect(second.workflow_id).toBe(workflow_id);
+            await expect.poll(() => one(`SELECT status || ':' || coalesce(park_reason, '') FROM workflow_runs WHERE id = '${second.run_id}'`), { timeout: 60_000, intervals: [1_000] }).toBe('completed:');
+            const branch = one(`SELECT branch FROM workflow_runs WHERE id = '${second.run_id}'`);
+            expect(branch).toBe(`atlas/wf/${second.run_id.slice(0, 8)}`);
+            expect(fakeGithubBranches('rgh-base')).toContain(branch);
+            expect(fakeGhCalls().slice(prsBefore)).toEqual([expect.objectContaining({ repo: 'atlas-e2e/rgh-base', head: branch, base: 'main' })]);
         } finally {
             for (const [wf] of sql(`SELECT id FROM workflows WHERE project_id = '${projectId}'`)) {
                 sql(`DELETE FROM workflow_runs WHERE workflow_id = '${wf}'`);
