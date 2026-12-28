@@ -78,7 +78,7 @@ describe('outbox trigger (migration 029)', () => {
         await insertSink('s2', false);
         await insertSink('s3', true);
         await writeAudit({ user_id: null, action: 'team.create' });
-        const [row] = await testDb.selectFrom('audit_log').select('id').execute();
+        const [row] = await testDb.selectFrom('audit_log').select('id').orderBy('id').execute();
         expect((await outbox()).map((o) => [o.sink_id, String(o.audit_id), o.attempts, o.dead_at])).toEqual([
             ['s1', String(row?.id), 0, null],
             ['s3', String(row?.id), 0, null],

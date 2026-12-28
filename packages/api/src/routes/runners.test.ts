@@ -68,7 +68,7 @@ describe('runner registration', () => {
 
         const row = await testDb.selectFrom('runners').selectAll().executeTakeFirstOrThrow();
         expect(row).toMatchObject({ user_id: user.id, name: 'laptop', token_hash: hashRunnerToken(answer.token), status: 'offline' });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id']).orderBy('id').execute();
         expect(audit).toEqual([{ action: 'runner.register', user_id: user.id, target_id: row.id }]);
     });
 
@@ -183,7 +183,7 @@ describe('shared runners', () => {
         expect((await approve(cookie, code.user_code, true, shared(['linux', 'gpu']))).statusCode).toBe(200);
         const row = await testDb.selectFrom('runners').selectAll().where('name', '=', 'build-01').executeTakeFirstOrThrow();
         expect(row).toMatchObject({ user_id: null, labels: ['linux', 'gpu'] });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).orderBy('id').execute();
         expect(audit).toEqual([{ action: 'runner.register', user_id: admin.id, target_id: row.id, detail: { name: 'build-01', shared: true, labels: ['linux', 'gpu'] } }]);
     });
 
@@ -303,7 +303,7 @@ describe('shared runners', () => {
         expect(refused.statusCode).toBe(404);
         expect(refused.json()).toMatchObject({ error: 'Runner not found' });
         expect((await del(admin.cookie)).statusCode).toBe(204);
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id']).where('action', '=', 'runner.revoke').execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id']).where('action', '=', 'runner.revoke').orderBy('id').execute();
         expect(audit).toEqual([{ action: 'runner.revoke', user_id: admin.user.id, target_id: runnerId }]);
     });
 
@@ -318,7 +318,7 @@ describe('shared runners', () => {
         const res = await patch(admin.cookie, { labels: ['mac'], max_parallel_jobs: 6 });
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({ id, labels: ['mac'], max_parallel_jobs: 6, user_id: null });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').orderBy('id').execute();
         expect(audit).toEqual([{ action: 'runner.update', user_id: admin.user.id, target_id: id, detail: { labels: { from: ['linux'], to: ['mac'] }, max_parallel_jobs: { from: 2, to: 6 } } }]);
 
         // A no-op patch writes no audit row.
@@ -475,7 +475,7 @@ describe('Runner page (GET/PATCH /api/runners/:id, POST /api/runners/:id/probe)'
         const ok = await patch({ cookie: mia.cookie }, runnerId, { labels: ['mac', 'gpu'] });
         expect(ok.statusCode).toBe(200);
         expect(ok.json()).toMatchObject({ labels: ['mac', 'gpu'] });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'target_id', 'detail']).where('action', '=', 'runner.update').orderBy('id').execute();
         expect(audit).toEqual([{ action: 'runner.update', user_id: mia.user.id, target_id: runnerId, detail: { labels: { from: [], to: ['mac', 'gpu'] } } }]);
         expect((await patch({ cookie: mia.cookie }, runnerId, { max_parallel_jobs: 4 })).statusCode).toBe(400);
         expect((await patch({ cookie: mia.cookie }, runnerId, { labels: ['BAD LABEL'] })).statusCode).toBe(400);

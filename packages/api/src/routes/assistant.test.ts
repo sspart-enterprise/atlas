@@ -59,7 +59,7 @@ describe('Admin → AI Assistant', () => {
         expect((await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'anthropic', model: 'claude-opus-5-5' } })).json()).toMatchObject({ configured: true, model: 'claude-opus-5-5' });
         expect((await app.inject({ method: 'PUT', url: '/api/admin/assistant', payload: { provider: 'openai', model: 'gpt-5' } })).statusCode).toBe(400);
 
-        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').execute();
+        const audit = await testDb.selectFrom('audit_log').select('detail').where('action', '=', 'org.update').orderBy('id').execute();
         expect(audit.map((a) => a.detail)).toEqual([{ assistant_api_key: { from: 'unset', to: 'set' } }]);
 
         expect((await app.inject({ method: 'DELETE', url: '/api/admin/assistant' })).statusCode).toBe(204);

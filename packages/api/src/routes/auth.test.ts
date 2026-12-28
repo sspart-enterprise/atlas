@@ -84,7 +84,7 @@ describe('POST /api/auth/login (break-glass local)', () => {
         expect(cookie).toContain('SameSite=Lax');
         const row = await testDb.selectFrom('users').select('last_login_at').executeTakeFirstOrThrow();
         expect(row.last_login_at).not.toBeNull();
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).orderBy('id').execute();
         expect(audit).toEqual([{ action: 'auth.login', user_id: u.id, detail: { method: 'local' } }]);
     });
 
@@ -171,7 +171,7 @@ describe('PUT /api/admin/sso', () => {
         const org = await testDb.selectFrom('org_settings').selectAll().executeTakeFirstOrThrow();
         expect(decrypt(org.oidc_client_secret_enc as string)).toBe('sso-secret');
         expect(org.oidc_admin_group).toBe('admins-2');
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).orderBy('id').execute();
         expect(audit.map((a) => a.action)).toEqual(['sso.update', 'sso.update']);
         expect(audit[0]?.user_id).toBe(user.id);
         expect(JSON.stringify(audit)).not.toContain('sso-secret');
@@ -224,7 +224,7 @@ describe('break-glass login abuse controls', () => {
     it('audits a failed login with the email, never the password', async () => {
         await breakGlass();
         await login('admin@example.com', 'wrong password!!');
-        const rows = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).execute();
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'user_id', 'detail']).orderBy('id').execute();
         expect(rows).toEqual([{ action: 'auth.login_failed', user_id: null, detail: { email: 'admin@example.com', method: 'local' } }]);
         expect(JSON.stringify(rows)).not.toContain('wrong password');
     });

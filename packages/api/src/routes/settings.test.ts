@@ -102,7 +102,7 @@ describe('org settings: GET / PATCH /api/settings', () => {
         await testDb.updateTable('org_settings').set({ org_name: 'Old', scheduling_timezone: 'UTC' }).execute();
         const res = await app.inject({ method: 'PATCH', url: '/api/settings', payload: { org_name: 'New', scheduling_timezone: 'UTC' } });
         expect(res.statusCode).toBe(200);
-        const rows = await testDb.selectFrom('audit_log').selectAll().where('action', '=', 'org.update').execute();
+        const rows = await testDb.selectFrom('audit_log').selectAll().where('action', '=', 'org.update').orderBy('id').execute();
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ user_id: TEST_USER_ID.admin, target_type: 'org_settings' });
         expect(rows[0]!.detail).toEqual({ org_name: { from: 'Old', to: 'New' } });

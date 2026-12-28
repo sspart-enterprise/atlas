@@ -412,13 +412,13 @@ describe('override status changes are audited', () => {
     it('writes status.override when ?override moves an item', async () => {
         const res = await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status?override=1', payload: { status: 'in_progress' } });
         expect(res.statusCode).toBe(200);
-        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).execute();
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).orderBy('id').execute();
         expect(rows).toEqual([{ action: 'status.override', target_type: 'item', target_id: 'ATL-1', detail: { to: 'in_progress' } }]);
     });
 
     it('a normal transition is not an override and writes nothing', async () => {
         await app.inject({ method: 'PATCH', url: '/api/tasks/ATL-1/status', payload: { status: 'ready' } });
-        expect(await testDb.selectFrom('audit_log').select('id').execute()).toEqual([]);
+        expect(await testDb.selectFrom('audit_log').select('id').orderBy('id').execute()).toEqual([]);
     });
 });
 
@@ -426,7 +426,7 @@ describe('GET /api/tasks/:id/transcripts — audited export', () => {
     type Who = 'admin' | { cookie: string };
     const get = (who: Who, url: string) =>
         app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
-    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').execute();
+    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').orderBy('id').execute();
     const stored = ['{"type":"result","result":"one"}', '{"type":"result","result":"two"}\n[stderr] token=***', 'sub-task says hi'];
     let view: { cookie: string; user: { id: string } };
     let none: { cookie: string };

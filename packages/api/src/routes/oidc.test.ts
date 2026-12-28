@@ -90,7 +90,7 @@ describe('OIDC login', () => {
 
         const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: (session as string).split(';')[0] as string } });
         expect(me.json()).toMatchObject({ email: 'ada@example.com', has_sso: true });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).orderBy('id').execute();
         expect(audit).toEqual([{ action: 'auth.login', detail: { method: 'oidc' } }]);
     });
 

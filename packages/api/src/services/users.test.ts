@@ -78,7 +78,7 @@ describe('users', () => {
 
 describe('adminUpdateUser deactivation side effects (F15, M3)', () => {
     const req = () => ({ log: { error: vi.fn() }, principal: null, ip: null }) as never as Parameters<typeof adminUpdateUser>[0] & { log: { error: ReturnType<typeof vi.fn> } };
-    const updates = (id: string) => testDb.selectFrom('audit_log').select('detail').where('action', '=', 'user.update').where('target_id', '=', id).execute();
+    const updates = (id: string) => testDb.selectFrom('audit_log').select('detail').where('action', '=', 'user.update').where('target_id', '=', id).orderBy('id').execute();
 
     it('pauses terminals before revoking runners; a failed pause still revokes, refreshes and audits, then rethrows', async () => {
         await createUser({ email: 'boss@x.io', display_name: 'Boss', org_role: 'admin' });

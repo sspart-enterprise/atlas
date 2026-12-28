@@ -176,7 +176,7 @@ describe('the browser legs of a connection', () => {
         });
         expect(res.headers['location']).toMatch(/&connected=github$/);
         expect(String(res.headers['set-cookie'])).toMatch(/Max-Age=0/i);
-        const audit = await testDb.selectFrom('audit_log').select(['action']).where('action', '=', 'connection.add').execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action']).where('action', '=', 'connection.add').orderBy('id').execute();
         expect(audit).toHaveLength(1);
         const list = (await app.inject({ method: 'GET', url: '/api/me/connections', headers: { cookie } })).json() as Array<{ provider: string; connected: boolean; account_name: string | null }>;
         expect(list.find((c) => c.provider === 'github')).toMatchObject({ connected: true, account_name: 'me-gh' });

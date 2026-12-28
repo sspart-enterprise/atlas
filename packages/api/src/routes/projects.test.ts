@@ -1619,7 +1619,7 @@ describe('project secrets and deletion are audited', () => {
             payload: { mode: 'connect', name: 'web', folder_path: '/ws/web', repo_url: 'https://github.com/org/repo', credential_id: 'cred-1' },
         });
         expect(res.statusCode).toBe(201);
-        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'repo.add').execute();
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'repo.add').orderBy('id').execute();
         expect(rows).toEqual([
             { action: 'repo.add', target_type: 'project', target_id: 'p1', detail: { repo_id: res.json().id, name: 'web', mode: 'connect' }, user_id: TEST_USER_ID.admin },
         ]);
@@ -1634,7 +1634,7 @@ describe('PATCH /api/projects/:id shared_runners', () => {
         const patch = (payload: object, cookie?: string) =>
             app.inject({ method: 'PATCH', url: '/api/projects/p1', payload, ...(cookie ? { headers: { cookie } } : {}) });
         const column = async () => (await testDb.selectFrom('projects').select('shared_runners').where('id', '=', 'p1').executeTakeFirstOrThrow()).shared_runners;
-        const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.shared_runners').execute();
+        const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.shared_runners').orderBy('id').execute();
 
         const denied = await patch({ shared_runners: true }, pa.cookie);
         expect(denied.statusCode).toBe(403);
@@ -1654,7 +1654,7 @@ describe('PATCH /api/projects/:id shared_runners', () => {
 
 // Wave 11 (ADR 0049) and review M10: required tools, audited, never from a run token.
 describe('PATCH /api/projects/:id required_tools', () => {
-    const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.required_tools').execute();
+    const audits = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail']).where('action', '=', 'project.required_tools').orderBy('id').execute();
 
     beforeEach(async () => {
         await insertProject('p1', 'ATL');
