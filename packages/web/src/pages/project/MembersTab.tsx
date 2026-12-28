@@ -15,13 +15,12 @@ import {
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useProject } from '../../hooks/useProjects.js';
 import { COLOR } from '../../theme/colors.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSelect, SspartSwitch } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText, SspartStack } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -133,18 +132,20 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 </Box>
             )}
             {members.length === 0 ? (
-                <EmptyState
-                    icon="group"
-                    title="No members yet"
-                    description="Add people or a team to share this project."
-                    actions={
-                        canAdmin && (
-                            <SspartButton onClick={() => document.getElementById('add-member-person')?.focus()}>
-                                Add member
-                            </SspartButton>
-                        )
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='users'
+                        title="No members yet"
+                        description="Add people or a team to share this project."
+                        action={
+                            canAdmin && (
+                                <SspartButton onClick={() => document.getElementById('add-member-person')?.focus()}>
+                                    Add member
+                                </SspartButton>
+                            )
+                        } />
+                </SspartCard>
             ) : (
                 <SspartSimpleTable
                     label="Members"

@@ -12,7 +12,7 @@ import { makeAgent } from '../test-utils/factories.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { server } from '../test-setup.js';
 import { AgentDetail } from './AgentDetail.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -772,7 +772,7 @@ describe('AgentDetail — delete, back and missing runs', () => {
                     <Route path="/agents/:id" element={<AgentDetail />} />
                     <Route path="/agents" element={<div>Agents list</div>} />
                 </Routes>
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: [path] }
         );

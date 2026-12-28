@@ -5,7 +5,7 @@ import { server } from '../../test-setup.js';
 import { renderAsAdmin, renderAsMember } from '../../test-utils/renderWithProviders.js';
 import { makeOrgSettings, makeProject, makeProjectRepo } from '../../test-utils/factories.js';
 import * as apiModule from '../../api/api.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { AddRepoDialog } from './AddRepoDialog.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -40,7 +40,7 @@ async function renderDialog(onClose = vi.fn()) {
     renderAsAdmin(
         <>
             <AddRepoDialog projectId="p1" onClose={onClose} />
-            <Toast />
+            <SspartToaster />
         </>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));

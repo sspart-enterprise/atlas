@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import type { ProjectCounts } from '../../api/types.js';
-import { KpiTile } from '../../components/index.js';
+import { SspartStatCard } from '@sspart/ui/data';
 import { COLOR } from '../../theme/colors.js';
 import { runStatusPaletteEntry } from '../../theme/runStatusPalette.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
@@ -275,13 +275,11 @@ export function OverviewTabContent({ counts, projectId, onJumpToHistory }: Props
                 }}
             >
                 {kpis.map((k) => (
-                    <KpiTile
+                    <SspartStatCard
                         key={k.label}
                         label={k.label}
-                        dotColor={k.dotColor}
                         value={k.value}
-                        caption={k.caption}
-                        {...(k.captionTitle !== undefined ? { captionTitle: k.captionTitle } : {})}
+                        hint={<span title={k.captionTitle}>{k.caption}</span>}
                     />
                 ))}
             </Box>

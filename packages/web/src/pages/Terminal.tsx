@@ -7,7 +7,6 @@ import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { StartSessionDialog } from '../components/StartSessionDialog.js';
@@ -20,7 +19,7 @@ import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartCard, SspartText, SspartStack } from '@sspart/ui/layout';
@@ -224,17 +223,18 @@ export function Terminal() {
 
 function NoSessions({ onStart }: { onStart: () => void }) {
     return (
-        <EmptyState
-            icon="terminal"
-            variant="dashed"
-            title="No sessions yet"
-            description="Start your AI CLI in a fresh worktree on your runner."
-            actions={
-                <SspartButton icon='plus' onClick={onStart}>
-                    New session
-                </SspartButton>
-            }
-        />
+        <SspartCard>
+            <SspartEmptyState
+                titleAs='p'
+                icon='terminal'
+                title="No sessions yet"
+                description="Start your AI CLI in a fresh worktree on your runner."
+                action={
+                    <SspartButton icon='plus' onClick={onStart}>
+                        New session
+                    </SspartButton>
+                } />
+        </SspartCard>
     );
 }
 

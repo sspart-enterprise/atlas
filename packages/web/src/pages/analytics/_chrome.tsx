@@ -40,29 +40,6 @@ export function Eyebrow({ children }: { children: ReactNode; light?: boolean }) 
     );
 }
 
-export function Card({
-    children,
-    sx,
-}: {
-    children: ReactNode;
-    sx?: Parameters<typeof Box>[0]['sx'];
-}) {
-    return (
-        <Box
-            sx={{
-                background: COLOR.bg.elevated,
-                border: `1px solid ${COLOR.border.base}`,
-                borderRadius: '14px',
-                p: { xs: 1.25, md: 2 },
-                minWidth: 0,
-                ...sx,
-            }}
-        >
-            {children}
-        </Box>
-    );
-}
-
 export function MetricMarquee({
     label,
     value,

@@ -166,7 +166,7 @@ test.describe('/projects list', () => {
         await page.route(/\/api\/projects$/, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.continue()));
         await goto(page, '/projects');
         await expect(page.getByText('No projects yet.')).toBeVisible();
-        await expect(page.getByText('Add your first project')).toBeVisible();
+        await expect(page.getByText('A project holds your Tasks')).toBeVisible();
         await page.getByRole('button', { name: 'New Project' }).click();
         await expect(page.getByRole('dialog').getByText('New project', { exact: true })).toBeVisible();
     });

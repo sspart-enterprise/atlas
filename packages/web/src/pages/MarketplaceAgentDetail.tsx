@@ -149,7 +149,7 @@ export function MarketplaceAgentDetail() {
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
-                items={[{ label: 'Marketplace', to: '/agents/marketplace' }, { label: agent.name }]}
+                items={[{ label: 'Marketplace', href: '/agents/marketplace' }, { label: agent.name }]}
             />
 
             <Box

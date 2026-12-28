@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderAsAdmin } from '../../test-utils/renderWithProviders.js';
 import { MarketplaceAgentCard } from './MarketplaceAgentCard.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../../api/api.js';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
 import { iconsNamed } from '../../test-utils/icons.js';
@@ -384,7 +384,7 @@ describe('MarketplaceAgentCard — failed installs and closing', () => {
         renderAsAdmin(
             <>
                 <MarketplaceAgentCard agent={makeSummary()} onOpen={() => {}} onAfterInstall={() => {}} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(screen.getByRole('button', { name: 'Add Coder' }));

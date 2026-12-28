@@ -2,17 +2,17 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import type { IScratchPad } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
-import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { ScratchPadEditor } from '../components/ScratchPadEditor.js';
 import { useScratchPadList, useCreateScratchPad } from '../hooks/useScratchPad.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { keyActivate } from '../utils/keyActivate.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartText } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 // P12 — Scratch Pad page. Tile-grid of free-form markdown notes that don't
 // belong to any project / agent / issue. The list is rendered as a
@@ -82,18 +82,11 @@ export function ScratchPad() {
             />
 
             {!isLoading && tiles.length === 0 ? (
-                <HeroEmptyState
-                    icon={
-                        <SspartIcon
-                            name='note'
-                            size={30}
-                            style={{
-                                color: COLOR.text.secondary
-                            }} />
-                    }
+                <SspartEmptyState
+                    size='page'
+                    icon='note'
                     title="No scratch pad tiles yet"
-                    description="Use New tile to capture a thought. Tiles autosave every 5 seconds while open."
-                />
+                    description="Use New tile to capture a thought. Tiles autosave every 5 seconds while open." />
             ) : (
                 <Box
                     sx={{

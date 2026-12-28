@@ -3,12 +3,13 @@ import Box from '@mui/material/Box';
 import type { AnalyticsWindow, IAnalyticsCostEfficiencyRow } from '@atlas/shared';
 import { useAnalyticsSpend } from '../../hooks/useAnalytics.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
-import { BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, mondayOf, trendFor, StatTile, TabSkeleton, TileGrid, WINDOW_LABEL } from './_chrome.js';
+import { BarList, bucketLabel, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, mondayOf, trendFor, StatTile, TabSkeleton, TileGrid, WINDOW_LABEL } from './_chrome.js';
 import { BucketBars } from './_charts.js';
 import { totalSpend } from './_insight.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+import { SspartCard } from '@sspart/ui/layout';
 
 const MonthlyLadder = lazy(() => import('./_MonthlyLadder.js'));
 const SpendByAgentCard = lazy(() => import('./_SpendByAgentCard.js'));
@@ -141,7 +142,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
             </TileGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Agent runs vs terminal sessions" sub="Where the window's spend went: autonomous workflow and agent runs, or sessions you drove in Terminal." />
                     {cur === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Spend appears once an agent run completes or a terminal session closes." />
@@ -154,8 +155,8 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             ]}
                         />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle title="Cost by model" sub="Spend per model and CLI in this window, agent runs and terminal sessions listed separately." />
                     {models.length === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Each model's share appears once a run or session is priced." />
@@ -172,11 +173,11 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             }))}
                         />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle title={`Spend per ${unit}`} sub={`Agent-run cost stacked with terminal-session cost, per ${unit} in your time zone.`} />
                     {series.length === 0 ? (
                         <ChartEmpty label="No spend in this window" sub="Spend appears once an agent run completes or a terminal session closes." />
@@ -191,8 +192,8 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                         format={formatCostUsd}
                     />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle title={`Tokens per ${unit}`} sub="Fresh input, output and cache reads, agent runs and terminal sessions together." />
                     {series.length === 0 ? (
                         <ChartEmpty label="No tokens in this window" sub="Token counts appear once an agent run completes or a terminal session closes." />
@@ -208,11 +209,11 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             format={formatTokenCount}
                         />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title={`Cache savings per ${unit}`}
                         sub="What cache reads saved against fresh-input prices in each bucket, agent runs and terminal sessions together, priced per model. Models with no known price add nothing."
@@ -227,8 +228,8 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             format={formatCostUsd}
                         />
                     )}
-                </Card>
-                <Card>
+                </SspartCard>
+                <SspartCard>
                     <ChartTitle
                         title="Cost per PR and per shipped Task"
                         sub="Workflow runs started in this window, every step of each run and its sub-task runs: what they cost ÷ the PRs they opened, and ÷ their Tasks that shipped in this window. A model's row is its spend in the runs it worked in, over those runs' PRs and Tasks, so models share a PR. Agent tests are left out."
@@ -243,7 +244,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
                             )}
                         </Box>
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
             <CardGrid>

@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom';
 import { server } from '../test-setup.js';
 import { renderAsAdmin, renderAsMember } from '../test-utils/renderWithProviders.js';
 import { MarketplaceAgentDetail } from './MarketplaceAgentDetail.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../api/api.js';
 import { iconsNamed } from '../test-utils/icons.js';
 
@@ -802,7 +802,7 @@ describe('MarketplaceAgentDetail — install failures and closing', () => {
                 <Routes>
                     <Route path="/marketplace/:id" element={<MarketplaceAgentDetail />} />
                 </Routes>
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/marketplace/agent-coder'] }
         );

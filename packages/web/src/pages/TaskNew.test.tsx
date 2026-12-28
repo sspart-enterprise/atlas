@@ -412,11 +412,11 @@ it('createTask throws — outer catch shows error toast', async () => {
         ...defaultHandlers,
         http.post(`${BASE}/tasks`, () => new HttpResponse(null, { status: 500 }))
     );
-    const { Toast } = await import('../components/Toast.js');
+    const { SspartToaster } = await import('@sspart/ui/feedback');
     renderWithProviders(
         <>
             <TaskNew />
-            <Toast />
+            <SspartToaster />
         </>,
         { initialEntries: ['/tasks/new'] }
     );

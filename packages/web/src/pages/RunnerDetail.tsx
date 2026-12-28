@@ -168,7 +168,7 @@ export function RunnerDetail() {
 
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
-            <Breadcrumb items={[isOwner ? { label: 'My runners', to: '/runners' } : { label: 'All runners', to: '/admin/runners' }, { label: r.name }]} />
+            <Breadcrumb items={[isOwner ? { label: 'My runners', href: '/runners' } : { label: 'All runners', href: '/admin/runners' }, { label: r.name }]} />
             <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75, mb: 2 }}>
                 <SspartText variant='h3' as='h1' sx={{
                     ...PAGE_TITLE_SX,

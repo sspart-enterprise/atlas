@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { TerminalLayout } from './TerminalLayout.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { makeProject, makeUser } from '../test-utils/factories.js';
 import { hasIcon, iconsNamed } from '../test-utils/icons.js';
 
@@ -485,7 +485,7 @@ describe('TerminalLayout', () => {
         renderWithProviders(
             <>
                 <TerminalLayout />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/terminal/layout?k=grid2x2&s=,,,'] }
         );
@@ -845,7 +845,7 @@ describe('TerminalLayout — pane kebab, layout toasts, new session', () => {
         return renderWithProviders(
             <>
                 <TerminalLayout />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: [url] }
         );

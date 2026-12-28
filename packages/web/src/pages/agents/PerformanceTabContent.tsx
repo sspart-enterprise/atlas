@@ -4,17 +4,15 @@ import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
 import { useAgentPerformance } from '../../hooks/useAgentTests.js';
 import type { AgentPerformance, FirstPass, TrendBucket } from '../../api/types.js';
-import { EmptyState } from '../../components/EmptyState.js';
 
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { TrendSparkline } from '../../components/TrendSparkline.js';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { SspartIcon } from '@sspart/ui/icon';
-import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartTooltip, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 // Agent performance (ADR 0023 phase 2, ATL-140).
 //
@@ -235,14 +233,13 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
 
     if (perf.quality.dispatches === 0) {
         return (
-            <EmptyState
-                variant="dashed"
-                icon={
-                    <SspartIcon name='activity' size={32} />
-                }
-                title="Nothing to measure yet"
-                description="No workflow steps in the last 90 days. Ad-hoc runs and tests are not counted here."
-            />
+            <SspartCard>
+                <SspartEmptyState
+                    titleAs='p'
+                    icon='activity'
+                    title="Nothing to measure yet"
+                    description="No workflow steps in the last 90 days. Ad-hoc runs and tests are not counted here." />
+            </SspartCard>
         );
     }
 

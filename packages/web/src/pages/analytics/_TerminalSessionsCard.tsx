@@ -3,14 +3,14 @@ import Box from '@mui/material/Box';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
-import { Card, ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
+import { ChartTitle, Eyebrow, CHART_COLORS, MONO } from './_chrome.js';
 import type { AnalyticsSessionSubagent } from '../../api/types.js';
 import { CLI_SHORT_LABEL, type AgentCli } from '@atlas/shared';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 // "Manual terminal sessions" surface — the dedicated section that puts a
 // face on the orange accent we use elsewhere on /analytics for terminal
@@ -115,7 +115,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
         // of the page) but in a quieter "no terminal usage yet this
         // month" shape so it doesn't read as a missing-data bug.
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Hands-on runs"
                     sub={`No terminal session has closed here yet. Sessions you start from Terminal are counted when they close.`}
@@ -131,7 +131,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                 >
                     — no terminal sessions for {monthLabel} —
                 </Box>
-            </Card>
+            </SspartCard>
         );
     }
 
@@ -139,7 +139,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
     const totalTokens = summary.input_tokens + summary.output_tokens + summary.cache_read_tokens;
 
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Hands-on runs"
                 sub={`Closed sessions for ${monthLabel}. Manual terminal usage parallels autonomous agent runs in this period.`}
@@ -399,7 +399,7 @@ export function TerminalSessionsCard({ summary, byCli, topSessions, monthLabel }
                     </Box>
                 </Box>
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

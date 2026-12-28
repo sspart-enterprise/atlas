@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { WorkflowEvalsTab } from './WorkflowEvalsTab.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -48,7 +48,7 @@ function mount({ fixtures = [], parked = [], batches = [], runFails = false, onR
     return renderWithProviders(
         <>
             <WorkflowEvalsTab workflowId="wf-1" />
-            <Toast />
+            <SspartToaster />
         </>,
     );
 }

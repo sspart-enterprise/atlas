@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IEmailSettings } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
@@ -31,7 +31,7 @@ function renderEmail(settings: IEmailSettings = saved) {
     return renderWithProviders(
         <>
             <AdminEmail />
-            <Toast />
+            <SspartToaster />
         </>,
         { initialEntries: ['/admin/email'] }
     );

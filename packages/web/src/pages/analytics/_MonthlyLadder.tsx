@@ -1,7 +1,8 @@
 import { SspartChart } from '@sspart/ui/chart';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { Card, ChartEmpty, ChartTitle } from './_chrome.js';
+import { ChartEmpty, ChartTitle } from './_chrome.js';
 import { useSeriesColors } from './_charts.js';
+import { SspartCard } from '@sspart/ui/layout';
 
 interface MomRow {
     month: string;
@@ -22,7 +23,7 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
     const hasData = momData.some((m) => m.cost > 0 || m.terminalCost > 0 || m.runs > 0);
     if (!hasData) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Trailing 12 months"
                     sub="Agent-run plus terminal-session spend per calendar month."
@@ -31,11 +32,11 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                     label="No spend in the trailing 12 months"
                     sub="Once agent runs complete or terminal sessions close, the monthly ladder fills in here."
                 />
-            </Card>
+            </SspartCard>
         );
     }
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Trailing 12 months"
                 sub="Agent-run cost stacked under terminal-session cost per calendar month, whatever window is picked above. The current month is solid; earlier months are faded."
@@ -51,7 +52,7 @@ export function MonthlyLadder({ momData }: { momData: MomRow[] }) {
                 format={formatCostUsd}
                 height={300}
             />
-        </Card>
+        </SspartCard>
     );
 }
 

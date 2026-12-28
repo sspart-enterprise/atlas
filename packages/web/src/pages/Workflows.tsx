@@ -5,7 +5,6 @@ import type { IWorkflow } from '@atlas/shared';
 import { useWorkflows } from '../hooks/useWorkflows.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProjectRoles } from '../hooks/useTeam.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
@@ -16,10 +15,10 @@ import { INPUT_KIND_LABEL, graphAgentIds, triggerLabel } from './workflows/label
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 // It pulls the shared workflow schemas (zod): kept out of the list's first-visit bundle.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -237,32 +236,31 @@ export function Workflows() {
                     ))}
                 </Box>
             ) : !workflows || workflows.length === 0 ? (
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <SspartIcon name='flow-lr' size={32} />
-                    }
-                    title="No workflows yet"
-                    description="A workflow decides which agents run on your items, in what order, and what happens when a step passes, fails or needs you. Start blank or from a template."
-                    // Mirrors the Agents empty state: authoring your own and
-                    // taking one from the catalog are both first-class here.
-                    // Labelled "Create new" rather than "New workflow" on
-                    // purpose — the page header and the FAB already expose that
-                    // exact accessible name, and a third would make
-                    // `getByRole('button', { name: 'New workflow' })` ambiguous.
-                    actions={
-                        <>
-                            {canCreate && (
-                                <SspartButton tone='neutral' variant='outline' onClick={() => setNewOpen(true)}>
-                                    Create new
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flow-lr'
+                        title="No workflows yet"
+                        description="A workflow decides which agents run on your items, in what order, and what happens when a step passes, fails or needs you. Start blank or from a template."
+                        // Mirrors the Agents empty state: authoring your own and
+                        // taking one from the catalog are both first-class here.
+                        // Labelled "Create new" rather than "New workflow" on
+                        // purpose — the page header and the FAB already expose that
+                        // exact accessible name, and a third would make
+                        // `getByRole('button', { name: 'New workflow' })` ambiguous.
+                        action={
+                            <>
+                                {canCreate && (
+                                    <SspartButton tone='neutral' variant='outline' onClick={() => setNewOpen(true)}>
+                                        Create new
+                                    </SspartButton>
+                                )}
+                                <SspartButton onClick={() => navigate('/agents/marketplace?tab=workflows')}>
+                                    Browse marketplace
                                 </SspartButton>
-                            )}
-                            <SspartButton onClick={() => navigate('/agents/marketplace?tab=workflows')}>
-                                Browse marketplace
-                            </SspartButton>
-                        </>
-                    }
-                />
+                            </>
+                        } />
+                </SspartCard>
             ) : (
                 <Box sx={GRID_SX}>
                     {workflows.map((wf) => (

@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import {
@@ -17,7 +16,7 @@ import {
 } from '../hooks/useTeam.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartAlert, SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog } from '@sspart/ui/overlays';
@@ -283,16 +282,18 @@ export function AdminTeams() {
                 }
             />
             {teams.length === 0 ? (
-                <EmptyState
-                    icon="category"
-                    title="No teams yet"
-                    description="A team shares its projects with its members, and can follow an IdP group."
-                    actions={
-                        <SspartButton onClick={() => setCreating(true)}>
-                            New team
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='grid'
+                        title="No teams yet"
+                        description="A team shares its projects with its members, and can follow an IdP group."
+                        action={
+                            <SspartButton onClick={() => setCreating(true)}>
+                                New team
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
                 <SspartStack spacing={1.5}>
                     {teams.map((t) => (

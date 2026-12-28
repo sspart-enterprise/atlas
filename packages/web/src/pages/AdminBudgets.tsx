@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import type { IBudget } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useBudgets, useSetBudget } from '../hooks/useBudgets.js';
@@ -13,9 +12,11 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
+import { SspartSpinner, SspartProgress, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
+
+import { SspartCard } from '@sspart/ui/layout';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
@@ -61,16 +62,18 @@ export function AdminBudgets() {
                 }
             />
             {budgets.length === 0 ? (
-                <EmptyState
-                    icon="target"
-                    title="No budgets yet"
-                    description="Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit."
-                    actions={
-                        <SspartButton onClick={() => setEditing('new')}>
-                            Add budget
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='target'
+                        title="No budgets yet"
+                        description="Spend is not capped. Set an org, project or person budget to stop new work at a monthly limit."
+                        action={
+                            <SspartButton onClick={() => setEditing('new')}>
+                                Add budget
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
                 <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
                     <SspartSimpleTable

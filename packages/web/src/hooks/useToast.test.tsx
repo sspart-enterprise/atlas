@@ -1,77 +1,37 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
-import { ToastProvider, useToast } from './useToast.js';
+import { describe, expect, it, vi } from 'vitest';
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SspartToaster } from '@sspart/ui/feedback';
+import { getToasts } from '@sspart/ui/feedback-store';
+import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { useToast } from './useToast.js';
 
 describe('useToast', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
-
-    it('throws when used outside ToastProvider', () => {
-        expect(() => renderHook(() => useToast())).toThrow(/ToastProvider/);
+    it.each([
+        ["Couldn't save APL-1", 'error'],
+        ['Could not load tasks', 'error'],
+        ['Jira sync failed', 'error'],
+        ['Clipboard blocked', 'error'],
+        ['Branch copied', 'success'],
+        ['Setup scripts saved for web', 'success'],
+    ])('"%s" is a %s', (message, tone) => {
+        useToast().show({ message });
+        expect(getToasts()).toMatchObject([{ message, tone }]);
     });
 
-    it('shows and dismisses toasts', () => {
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <ToastProvider>{children}</ToastProvider>
-        );
-        const { result } = renderHook(() => useToast(), { wrapper });
-        expect(result.current.toasts).toEqual([]);
-        act(() => result.current.show({ message: 'Saved' }));
-        expect(result.current.toasts).toHaveLength(1);
-        expect(result.current.toasts[0]?.message).toBe('Saved');
-        const id = result.current.toasts[0]!.id;
-        act(() => result.current.dismiss(id));
-        expect(result.current.toasts).toEqual([]);
+    it('a given tone wins over the wording', () => {
+        useToast().show({ message: 'Someone else saved this', tone: 'warning' });
+        expect(getToasts()[0]?.tone).toBe('warning');
     });
 
-    it('auto-dismisses after timeout', () => {
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <ToastProvider>{children}</ToastProvider>
-        );
-        const { result } = renderHook(() => useToast(), { wrapper });
-        act(() => result.current.show({ message: 'x', detail: 'y' }));
-        act(() => {
-            vi.advanceTimersByTime(5000);
-        });
-        expect(result.current.toasts).toEqual([]);
-    });
-
-    // A toast shown just before the provider goes away used to leave its 4s
-    // auto-dismiss timer running. It fired into an unmounted tree, and under
-    // jsdom teardown `window` is already gone — so it threw
-    // `ReferenceError: window is not defined` from a bare `Timeout._onTimeout`,
-    // failing whichever test happened to be running 4s later rather than the
-    // one that showed the toast. Every test passed; the run still exited 1.
-    it('cancels a pending auto-dismiss when the provider unmounts', () => {
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <ToastProvider>{children}</ToastProvider>
-        );
-        const { result, unmount } = renderHook(() => useToast(), { wrapper });
-        act(() => result.current.show({ message: 'leaks?' }));
-        expect(vi.getTimerCount()).toBe(1);
-
-        unmount();
-
-        expect(vi.getTimerCount()).toBe(0);
-        // Nothing is left to fire, so advancing past the dismiss window is a
-        // no-op rather than a setState on an unmounted provider.
-        expect(() => {
-            act(() => {
-                vi.advanceTimersByTime(10_000);
-            });
-        }).not.toThrow();
-    });
-
-    it('stores detail and action when provided', () => {
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <ToastProvider>{children}</ToastProvider>
-        );
-        const { result } = renderHook(() => useToast(), { wrapper });
+    it('shows the message, its detail and an action that dismisses it', async () => {
         const onClick = vi.fn();
-        act(() =>
-            result.current.show({ message: 'm', detail: 'd', action: { label: 'Undo', onClick } })
-        );
-        expect(result.current.toasts[0]?.detail).toBe('d');
-        expect(result.current.toasts[0]?.action?.label).toBe('Undo');
+        renderWithProviders(<SspartToaster />);
+        act(() => useToast().show({ message: 'Saved', detail: 'extra', action: { label: 'Undo', onClick } }));
+        expect(screen.getByText('Saved')).toBeInTheDocument();
+        expect(screen.getByText('extra')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(onClick).toHaveBeenCalled();
+        expect(getToasts()).toEqual([]);
     });
 });

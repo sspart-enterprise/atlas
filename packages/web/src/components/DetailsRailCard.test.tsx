@@ -8,7 +8,7 @@ import { makeUser, makeAgent, makeProject, makeProjectRepo } from '../test-utils
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { DetailsRailCard } from './DetailsRailCard.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { AtlasApiError } from '../api/api.js';
 
 describe('DetailsRailCard', () => {
@@ -381,7 +381,7 @@ describe('DetailsRailCard', () => {
                         repoIds={repoIds}
                         onRepoIdsChange={onRepoIdsChange}
                     />
-                    <Toast />
+                    <SspartToaster />
                 </>
             );
         }

@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject } from '../../test-utils/factories.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { ProjectEnvSecretsModal } from './ProjectEnvSecretsModal.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -367,7 +367,7 @@ describe('ProjectEnvSecretsModal — form interactions', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -386,7 +386,7 @@ describe('ProjectEnvSecretsModal — form interactions', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -410,7 +410,7 @@ describe('ProjectEnvSecretsModal — form interactions', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -507,7 +507,7 @@ describe('ProjectEnvSecretsModal — clipboard failure', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -521,7 +521,7 @@ describe('ProjectEnvSecretsModal — clipboard failure', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -555,7 +555,7 @@ describe('ProjectEnvSecretsModal — import invalid JSON structure', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -574,7 +574,7 @@ describe('ProjectEnvSecretsModal — import invalid JSON structure', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -592,7 +592,7 @@ describe('ProjectEnvSecretsModal — import invalid JSON structure', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -616,7 +616,7 @@ describe('ProjectEnvSecretsModal — onSave guard with errors', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -682,7 +682,7 @@ describe('ProjectEnvSecretsModal — copy with empty-key row', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -741,7 +741,7 @@ describe('ProjectEnvSecretsModal — import skipped non-string values only', () 
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -788,7 +788,7 @@ function mountStored() {
     return renderWithProviders(
         <>
             <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-            <Toast />
+            <SspartToaster />
         </>
     );
 }
@@ -829,7 +829,7 @@ describe('ProjectEnvSecretsModal — revealing stored secrets', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -860,7 +860,7 @@ describe('ProjectEnvSecretsModal — revealing stored secrets', () => {
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));
@@ -999,7 +999,7 @@ describe('ProjectEnvSecretsModal — stored rows: export, copy and failure detai
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
     }
@@ -1094,7 +1094,7 @@ describe('ProjectEnvSecretsModal — stored rows: export, copy and failure detai
         renderWithProviders(
             <>
                 <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await waitFor(() => screen.getByDisplayValue('DATABASE_URL'));

@@ -389,11 +389,11 @@ export function AgentRunDetail() {
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2, pb: { xs: 9, md: 2 } }}>
             <Breadcrumb
                 items={[
-                    { label: 'Agents', to: '/agents' },
+                    { label: 'Agents', href: '/agents' },
                     ...(agent
                         ? [
-                              { label: agent.name, to: `/agents/${agent.id}` },
-                              { label: 'Runs', to: `/agents/${agent.id}?tab=runs` },
+                              { label: agent.name, href: `/agents/${agent.id}` },
+                              { label: 'Runs', href: `/agents/${agent.id}?tab=runs` },
                           ]
                         : [{ label: agentName }]),
                     { label: runId.slice(0, 8), mono: true },

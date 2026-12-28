@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import type { ILogSink } from '@atlas/shared';
 import { server } from '../test-setup.js';
 import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -77,7 +77,7 @@ function renderStreaming(sinks: ILogSink[]) {
     renderWithProviders(
         <>
             <AdminLogStreaming />
-            <Toast />
+            <SspartToaster />
         </>,
     );
     return calls;

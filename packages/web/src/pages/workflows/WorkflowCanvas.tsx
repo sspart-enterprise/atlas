@@ -177,7 +177,7 @@ export function WorkflowCanvas({
                         pannable
                         zoomable
                         nodeColor={COLOR.text.tertiary}
-                        maskColor={COLOR.text.tertiary}
+                        maskColor={`color-mix(in srgb, ${COLOR.text.tertiary} 15%, transparent)`}
                     />
                     <Controls showInteractive={false} />
                     {children}

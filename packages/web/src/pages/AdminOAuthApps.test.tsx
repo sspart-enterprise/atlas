@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IOAuthApps } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
@@ -44,7 +44,7 @@ function renderApps(role: 'admin' | 'member' = 'admin', onPut?: (body: unknown) 
     renderWithProviders(
         <>
             <AdminOAuthApps />
-            <Toast />
+            <SspartToaster />
         </>,
         { user: makeUser({ org_role: role }) },
     );

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IBudget } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
 import { renderWithProviders, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeProject, makeUser } from '../test-utils/factories.js';
@@ -26,7 +26,7 @@ function mount(budgets: IBudget[], sent: unknown[] = []) {
             return new HttpResponse(null, { status: 204 });
         }),
     );
-    return renderWithProviders(<><AdminBudgets /><Toast /></>, { initialEntries: ['/admin/budgets'] });
+    return renderWithProviders(<><AdminBudgets /><SspartToaster /></>, { initialEntries: ['/admin/budgets'] });
 }
 
 describe('AdminBudgets', () => {

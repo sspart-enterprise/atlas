@@ -74,9 +74,9 @@ export function IssueDetailShell({
             <Breadcrumb
                 items={breadcrumbs.map((step, i) => ({
                     label: step.label,
-                    to: step.href,
-                    mono: step.mono,
-                    icon: i === lastIndex ? <KindIcon kind={issueType} size={14} /> : undefined,
+                    ...(step.href ? { href: step.href } : {}),
+                    mono: !!step.mono,
+                    ...(i === lastIndex && { icon: <KindIcon kind={issueType} size={14} /> }),
                 }))}
                 after={<CopyLinkButton />}
             />

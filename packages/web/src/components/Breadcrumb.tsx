@@ -1,85 +1,18 @@
-import { Fragment, type ReactNode } from 'react';
-import Box from '@mui/material/Box';
-import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
-import { SspartIcon } from '@sspart/ui/icon';
-import { SspartText } from '@sspart/ui/layout';
+import type { ReactNode } from 'react';
+import { SspartBreadcrumbs, SspartStack, type SspartCrumb } from '@sspart/ui/layout';
+import { RouterLink } from './RouterLink.js';
 
-import { TextLink } from './RouterLink.js';
-
-export interface BreadcrumbItem {
-    label: string;
-    to?: string | undefined;
-    /** Small glyph before the label (e.g. the item kind on a task page). */
-    icon?: ReactNode;
-    /** Monospace label, for IDs. */
-    mono?: boolean | undefined;
-}
-
-interface Props {
-    items: BreadcrumbItem[];
-    /** Trailing control on the breadcrumb line (e.g. copy link). */
-    after?: ReactNode;
-}
+export type BreadcrumbItem = SspartCrumb;
 
 /**
- * The one breadcrumb style: "Parent › Page", 13 px, above a page's title.
- * Only pages with a parent show one (a sub-page or a detail page); top-level
- * pages don't — the sidenav already says where you are. Earlier items are
- * real links (keyboard reachable); the last is the current page.
+ * The trail above a page's title. Only pages with a parent show one (a sub-page or a detail page);
+ * on top-level pages the sidenav already says where you are.
  */
-export function Breadcrumb({ items, after }: Props) {
+export function Breadcrumb({ items, after }: { items: BreadcrumbItem[]; after?: ReactNode }) {
     return (
-        <Box
-            component="nav"
-            aria-label="Breadcrumb"
-            sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5, mb: 1 }}
-        >
-            {items.map((item, idx) => {
-                const isLast = idx === items.length - 1;
-                const family = item.mono ? font.mono : undefined;
-                return (
-                    <Fragment key={`${item.label}-${idx}`}>
-                        {item.icon && (
-                            <Box component="span" sx={{ display: 'inline-flex', mr: -0.25 }}>
-                                {item.icon}
-                            </Box>
-                        )}
-                        {item.to && !isLast ? (
-                            <TextLink
-                                to={item.to}
-                                underline="hover"
-                                sx={{
-                                    fontSize: 13,
-                                    fontFamily: family,
-                                    color: COLOR.text.secondary,
-                                }}>
-                                {item.label}
-                            </TextLink>
-                        ) : (
-                            <SspartText
-                                variant='body3'
-                                tone='secondary'
-                                as='span'
-                                sx={{
-                                    fontFamily: family
-                                }}
-                                aria-current={isLast ? 'page' : undefined}>
-                                {item.label}
-                            </SspartText>
-                        )}
-                        {!isLast && (
-                            <SspartIcon
-                                name='chev'
-                                size={14}
-                                style={{
-                                    color: COLOR.text.tertiary
-                                }} />
-                        )}
-                    </Fragment>
-                );
-            })}
+        <SspartStack direction="row" spacing={0.5} sx={{ alignItems: 'center', mb: 1 }}>
+            <SspartBreadcrumbs items={items} LinkComponent={RouterLink} />
             {after}
-        </Box>
+        </SspartStack>
     );
 }

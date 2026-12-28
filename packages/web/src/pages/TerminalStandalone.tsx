@@ -6,7 +6,6 @@ import { cliIcon } from '../utils/cliIcons.js';
 import { useCliSessions } from '../hooks/useCliSessions.js';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { StartStandaloneSessionDialog } from '../components/StartStandaloneSessionDialog.js';
@@ -15,7 +14,7 @@ import { formatCostUsd } from '../utils/formatCost.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartSpinner, SspartTooltip, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartCard, SspartText, SspartStack } from '@sspart/ui/layout';
@@ -140,17 +139,18 @@ export function TerminalStandalone() {
 
 function NoTerminals({ onStart }: { onStart: () => void }) {
     return (
-        <EmptyState
-            icon="folder_open"
-            variant="dashed"
-            title="No standalone terminals yet"
-            description="Open your AI CLI in any folder on your runner, outside a project."
-            actions={
-                <SspartButton icon='plus' onClick={onStart}>
-                    New terminal
-                </SspartButton>
-            }
-        />
+        <SspartCard>
+            <SspartEmptyState
+                titleAs='p'
+                icon='folder-open'
+                title="No standalone terminals yet"
+                description="Open your AI CLI in any folder on your runner, outside a project."
+                action={
+                    <SspartButton icon='plus' onClick={onStart}>
+                        New terminal
+                    </SspartButton>
+                } />
+        </SspartCard>
     );
 }
 

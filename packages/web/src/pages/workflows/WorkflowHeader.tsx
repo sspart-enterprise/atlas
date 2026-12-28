@@ -107,7 +107,7 @@ export function WorkflowHeader({
             <Box sx={{ minWidth: 0 }}>
                 <Breadcrumb
                     items={[
-                        { label: 'Workflows', to: '/workflows' },
+                        { label: 'Workflows', href: '/workflows' },
                         { label: wf.name || 'Untitled workflow' },
                     ]}
                 />

@@ -13,7 +13,7 @@ import {
     stubReactFlowDom,
 } from '../test-utils/workflowFixtures.js';
 import type { IPublishedWorkflowDetail } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { MarketplaceWorkflowDetail } from './MarketplaceWorkflowDetail.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -225,7 +225,7 @@ describe('MarketplaceWorkflowDetail — edges', () => {
         );
         renderWithProviders(
             <>
-                <Toast />
+                <SspartToaster />
                 <Routes>
                     <Route
                         path="/agents/marketplace/workflows/:templateId"

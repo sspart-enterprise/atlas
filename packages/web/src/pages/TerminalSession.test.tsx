@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { TerminalSession } from './TerminalSession.js';
@@ -202,7 +202,7 @@ describe('TerminalSession — header copy + branch fallback', () => {
                 <Routes>
                     <Route path="/terminal/:id" element={<TerminalSession />} />
                 </Routes>
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/terminal/sess-1'] }
         );

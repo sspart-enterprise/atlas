@@ -5,7 +5,6 @@ import { notificationLinkUrl, type INotification, type NotificationKind } from '
 import { useMarkNotificationRead } from '../../hooks/useNotifications.js';
 import { useNow } from '../../hooks/useNow.js';
 import { COLOR } from '../../theme/colors.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
 import { NotificationCard, PillRow } from './NotificationCard.js';
@@ -14,7 +13,9 @@ import { ReminderSnoozeButton } from '../reminders/ReminderSnoozeButton.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartCard } from '@sspart/ui/layout';
 
 type Filter = 'all' | NotificationKind;
 
@@ -105,20 +106,22 @@ export function InAppFeedTabContent({ allRows: pageRows, agents }: Props) {
             </Box>
 
             {filtered.length === 0 ? (
-                <EmptyState
-                    icon="notifications"
-                    title="Nothing here"
-                    description="When a workflow needs you or a Task changes, it shows up here."
-                    actions={
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            component={RouterLink}
-                            to="/settings?tab=notifications">
-                            Notification settings
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='bell'
+                        title="Nothing here"
+                        description="When a workflow needs you or a Task changes, it shows up here."
+                        action={
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                component={RouterLink}
+                                to="/settings?tab=notifications">
+                                Notification settings
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {filtered.map((row) => (

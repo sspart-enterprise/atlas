@@ -7,7 +7,6 @@ import type { IUser } from '@atlas/shared';
 import { CURRENT_USER_KEY } from '../hooks/useAuth.js';
 import { makeUser } from './factories.js';
 import { AtlasTheme } from '../theme/AtlasTheme.js';
-import { ToastProvider } from '../hooks/useToast.js';
 
 interface ProvidersProps {
     children: ReactNode;
@@ -16,7 +15,7 @@ interface ProvidersProps {
 }
 
 // Mirrors the production provider stack: ThemeProvider → QueryClientProvider
-// → MemoryRouter → ToastProvider. A fresh QueryClient per render keeps tests
+// → MemoryRouter. A fresh QueryClient per render keeps tests
 // isolated from each other's caches; pass a shared one explicitly when a test
 // needs to verify cache invalidation across mutations.
 function makeTestQueryClient() {
@@ -45,7 +44,7 @@ function AllProviders({ children, initialEntries, queryClient }: ProvidersProps)
         <AtlasTheme>
             <QueryClientProvider client={client}>
                 <MemoryRouter {...routerProps}>
-                    <ToastProvider>{children}</ToastProvider>
+                    {children}
                 </MemoryRouter>
             </QueryClientProvider>
         </AtlasTheme>

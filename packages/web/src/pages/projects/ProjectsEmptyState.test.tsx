@@ -18,7 +18,7 @@ describe('ProjectsEmptyState', () => {
         renderWithProviders(<ProjectsEmptyState onNewProject={vi.fn()} />);
         expect(screen.queryByText(/Paste a GitHub/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Point Atlas at a git URL/)).not.toBeInTheDocument();
-        expect(screen.getByText(/You.ll add its repos/)).toBeInTheDocument();
+        expect(screen.getByText(/then add its\s+repos/)).toBeInTheDocument();
     });
 
     it('"Admin → Service credentials" is a real, focusable link', () => {

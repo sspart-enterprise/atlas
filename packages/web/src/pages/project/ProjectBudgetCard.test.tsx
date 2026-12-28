@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { IBudget } from '@atlas/shared';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeUser } from '../../test-utils/factories.js';
@@ -28,7 +28,7 @@ function mount(role: 'admin' | 'member', budget: IBudget | null, sent: unknown[]
             return new HttpResponse(null, { status: 204 });
         }),
     );
-    renderWithProviders(<><ProjectBudgetCard projectId="p1" /><Toast /></>);
+    renderWithProviders(<><ProjectBudgetCard projectId="p1" /><SspartToaster /></>);
     return () => fetched;
 }
 

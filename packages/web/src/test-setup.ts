@@ -4,6 +4,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import React from 'react';
 import { _resetSseHubForTest } from './hooks/sse-hub.js';
+import { toast } from '@sspart/ui/feedback-store';
 import { addIcons } from '@sspart/ui/icon';
 import { MORE_ICONS } from '@sspart/ui/icons-more';
 import { markdownReady } from './components/MarkdownPreview.js';
@@ -46,6 +47,7 @@ beforeAll(() => {
 
 afterEach(() => {
     cleanup();
+    toast.dismiss();
     server.resetHandlers();
     MockEventSource.reset();
     // sse-hub is module-scoped: clear its subscriber set and drop any

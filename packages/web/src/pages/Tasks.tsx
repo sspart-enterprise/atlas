@@ -26,13 +26,14 @@ import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 import { TextLink } from '../components/RouterLink.js';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -337,22 +338,24 @@ export function Tasks() {
                     onRetry={() => void (projectsError ? refetchProjects() : refetchTasks())}
                 />
             ) : projects.length === 0 ? (
-                <EmptyState
-                    icon="flag"
-                    title="No projects yet"
-                    description="Tasks belong to a project. Admins add projects; members join one."
-                    actions={
-                        currentUser?.org_role === 'admin' ? (
-                            <SspartButton onClick={() => setNewProjectOpen(true)}>
-                                New project
-                            </SspartButton>
-                        ) : (
-                            <SspartButton tone='neutral' variant='outline' onClick={() => navigate('/projects')}>
-                                Projects
-                            </SspartButton>
-                        )
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flag'
+                        title="No projects yet"
+                        description="Tasks belong to a project. Admins add projects; members join one."
+                        action={
+                            currentUser?.org_role === 'admin' ? (
+                                <SspartButton onClick={() => setNewProjectOpen(true)}>
+                                    New project
+                                </SspartButton>
+                            ) : (
+                                <SspartButton tone='neutral' variant='outline' onClick={() => navigate('/projects')}>
+                                    Projects
+                                </SspartButton>
+                            )
+                        } />
+                </SspartCard>
             ) : viewMode === 'kanban' && !isMobile ? (
                 <WorkItemKanban
                     items={

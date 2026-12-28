@@ -200,7 +200,7 @@ export function TaskNew() {
             <PageHeader
                 icon="flag"
                 title="New task"
-                breadcrumbs={[{ label: 'Tasks', to: '/tasks' }, { label: 'New task' }]}
+                breadcrumbs={[{ label: 'Tasks', href: '/tasks' }, { label: 'New task' }]}
                 subtitle={
                     workflow
                         ? `${workflow.name} will start once you submit`

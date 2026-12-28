@@ -14,7 +14,6 @@ import { CHART_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import {
-    Card,
     ChartTitle,
     Eyebrow,
     Hero,
@@ -28,7 +27,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartSelect } from '@sspart/ui/inputs';
-import { SspartPagination, SspartText } from '@sspart/ui/layout';
+import { SspartPagination, SspartText, SspartCard } from '@sspart/ui/layout';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -132,8 +131,8 @@ export function AnalyticsTask() {
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
             <Breadcrumb
                 items={[
-                    { label: 'Analytics', to: '/analytics' },
-                    { label: data.task.project_name || data.task.project_id || 'Project', to: `/analytics/project/${data.task.project_id}` },
+                    { label: 'Analytics', href: '/analytics' },
+                    { label: data.task.project_name || data.task.project_id || 'Project', href: `/analytics/project/${data.task.project_id}` },
                     { label: data.task.id, mono: true },
                 ]}
             />
@@ -172,7 +171,7 @@ export function AnalyticsTask() {
 
             {/* Per-kind summary cards */}
             {byKindPie.length > 0 && (
-                <Card sx={{ mb: 2 }}>
+                <SspartCard sx={{ mb: 2 }}>
                     <ChartTitle
                         eyebrow="By item type"
                         title="Cost split across the task's sub-tasks"
@@ -269,11 +268,11 @@ export function AnalyticsTask() {
                             })}
                         </Box>
                     </Box>
-                </Card>
+                </SspartCard>
             )}
 
             {/* Paginated children table */}
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     eyebrow="Child items"
                     title="Per-item cost"
@@ -456,7 +455,7 @@ export function AnalyticsTask() {
                         size="small"
                     />
                 </Box>
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

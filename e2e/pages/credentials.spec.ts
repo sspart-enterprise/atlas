@@ -30,6 +30,6 @@ test.describe('/admin/credentials', () => {
         await goto(page, '/admin/credentials');
         // Seed has no credentials — empty state renders
         await expect(page.getByText('No credentials yet.')).toBeVisible();
-        await expect(page.getByText('Add your first credential')).toBeVisible();
+        await expect(page.getByText('Add a git credential')).toBeVisible();
     });
 });

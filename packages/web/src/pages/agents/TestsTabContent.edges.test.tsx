@@ -7,7 +7,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent } from '../../test-utils/factories.js';
 import { HISTORY_BATCHES } from '../../hooks/useAgentTests.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { TestsTabContent } from './TestsTabContent.js';
 
 // Edges of the Tests tab kept apart from TestsTabContent.test.tsx: short,
@@ -126,7 +126,7 @@ function mount({
     return renderWithProviders(
         <>
             <TestsTabContent agent={makeAgent({ id: 'agent-coder', name: 'Coder' })} />
-            <Toast />
+            <SspartToaster />
         </>,
     );
 }

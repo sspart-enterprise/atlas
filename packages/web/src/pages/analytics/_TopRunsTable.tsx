@@ -4,9 +4,9 @@ import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { formatAbsolute } from '../../utils/time.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL } from './_chrome.js';
+import { ChartEmpty, ChartTitle, CHART_COLORS, ITEM_TYPE_LABEL } from './_chrome.js';
 import { agentRunPath } from '../../utils/itemPath.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface TopRun {
     run_id: string;
@@ -31,7 +31,7 @@ export function TopRunsTable({
     const grid = '36px 1fr 120px 90px 90px 90px 110px';
     if (topRuns.length === 0) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Top runs by cost"
                     sub="Top 10 completed runs in this window, by spend."
@@ -40,11 +40,11 @@ export function TopRunsTable({
                     label="No completed runs in this window"
                     sub="Top runs are picked from agents whose runs completed within this window."
                 />
-            </Card>
+            </SspartCard>
         );
     }
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Top runs by cost"
                 sub={`Top ${topRuns.length} run${topRuns.length === 1 ? '' : 's'} by spend in this window · click an agent to open the run.`}
@@ -154,7 +154,7 @@ export function TopRunsTable({
                     })}
                 </Box>
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

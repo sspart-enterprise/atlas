@@ -266,7 +266,7 @@ export function MarketplaceWorkflowDetail() {
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb
                 items={[
-                    { label: 'Marketplace', to: '/agents/marketplace?tab=workflows' },
+                    { label: 'Marketplace', href: '/agents/marketplace?tab=workflows' },
                     { label: view.name },
                 ]}
             />

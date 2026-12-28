@@ -4,11 +4,11 @@ import type { AnalyticsWindow } from '@atlas/shared';
 import { useAnalyticsDelivery, useAnalyticsSpend, useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
-import { bucketLabel, Card, ChartTitle, FORMAT, formatRate, Hero, mondayOf, StatTile, TabSkeleton, TileGrid, trendFor } from './_chrome.js';
+import { bucketLabel, ChartTitle, FORMAT, formatRate, Hero, mondayOf, StatTile, TabSkeleton, TileGrid, trendFor } from './_chrome.js';
 import { BucketBars, wholeTick } from './_charts.js';
 import { pickInsight, totalSpend } from './_insight.js';
 import { SspartAlert } from '@sspart/ui/feedback';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const spend = useAnalyticsSpend(window);
@@ -102,7 +102,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                 />
             </TileGrid>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title={`Shipped and spent, per ${unit}`}
                     sub={`Two charts on one time axis, each on its own scale: Tasks first moved into Done, then what agent runs and terminal sessions cost in the same ${unit}.`}
@@ -144,7 +144,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
                         height={190}
                     />
                 </Box>
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

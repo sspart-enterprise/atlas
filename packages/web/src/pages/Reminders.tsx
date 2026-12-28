@@ -15,7 +15,6 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
-import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { RefreshButton } from '../components/index.js';
 import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
@@ -24,7 +23,7 @@ import { snoozedToast } from './reminders/ReminderSnoozeButton.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartAlert, SspartTooltip, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartBadge } from '@sspart/ui/data';
@@ -196,16 +195,11 @@ export function Reminders() {
                     ))}
                 </Box>
             ) : active.length === 0 ? (
-                <HeroEmptyState
-                    icon={<SspartIcon
-                        name='clock'
-                        size={30}
-                        style={{
-                            color: COLOR.text.secondary
-                        }} />}
+                <SspartEmptyState
+                    size='page'
+                    icon='clock'
                     title="No active reminders"
-                    description="Use New reminder to add one yourself, or ask Claude to set one for you."
-                />
+                    description="Use New reminder to add one yourself, or ask Claude to set one for you." />
             ) : (
                 <ReminderList rows={active} actions={actions} />
             )}

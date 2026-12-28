@@ -3,7 +3,6 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { WorkflowInputKind } from '@atlas/shared';
 import Box from '@mui/material/Box';
 import { useWorkflowRuns } from '../../hooks/useWorkflows.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { formatAbsolute, relativeTime } from '../../utils/time.js';
@@ -12,10 +11,10 @@ import { durationLabel } from './labels.js';
 import { safeHref } from '../../utils/safeHref.js';
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const MONO_SX = {
     fontFamily: font.mono,
@@ -51,7 +50,16 @@ export function WorkflowRunsTab({ workflowId, inputKind = 'item', canRun = false
     if (isLoading) return <SspartSkeleton variant='rect' height={160} />;
     if (!runs || runs.length === 0) {
         const { description, action } = emptyCopy(workflowId, inputKind, canRun);
-        return <EmptyState icon="history" variant="dashed" title="No runs yet" description={description} actions={action} />;
+        return (
+            <SspartCard>
+                <SspartEmptyState
+                    titleAs='p'
+                    icon='history'
+                    title="No runs yet"
+                    description={description}
+                    action={action} />
+            </SspartCard>
+        );
     }
 
     return (

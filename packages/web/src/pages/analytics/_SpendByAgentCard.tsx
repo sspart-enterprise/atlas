@@ -4,8 +4,8 @@ import { SspartChart } from '@sspart/ui/chart';
 import { LABEL_COLORS, type LabelColorKey } from '../../theme/tokens.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { useSspartMode } from '@sspart/ui/theme';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
-import { SspartText } from '@sspart/ui/layout';
+import { ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface AgentRow {
     agent_id: string;
@@ -45,7 +45,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
 
     if (byAgent.length === 0) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Cost share of the active fleet"
                     sub="Distribution of agent spend across the fleet in this window."
@@ -54,12 +54,12 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                     label="No agent spend in this window"
                     sub="Each completed run is attributed back to its agent — the donut fills in as soon as one lands."
                 />
-            </Card>
+            </SspartCard>
         );
     }
 
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Cost share of the active fleet"
                 sub={`${byAgent.length} agent${byAgent.length === 1 ? '' : 's'} ran in this window · ${formatCostUsd(totalAgentCost)} attributed.`}
@@ -180,7 +180,7 @@ export function SpendByAgentCard({ byAgent, totalAgentCost }: Props) {
                     })}
                 </Box>
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

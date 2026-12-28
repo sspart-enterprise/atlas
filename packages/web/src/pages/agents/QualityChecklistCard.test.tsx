@@ -6,7 +6,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { QualityChecklistCard } from './QualityChecklistCard.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -135,7 +135,7 @@ describe('QualityChecklistCard — failed saves and closing the confirm', () => 
         renderWithProviders(
             <>
                 <QualityChecklistCard agentId="agent-coder" />
-                <Toast />
+                <SspartToaster />
             </>
         );
     }

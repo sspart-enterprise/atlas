@@ -2,8 +2,8 @@ import Box from '@mui/material/Box';
 import { Link as RouterLink } from 'react-router-dom';
 import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
-import { Card, ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
-import { SspartText } from '@sspart/ui/layout';
+import { ChartEmpty, ChartTitle, CHART_COLORS } from './_chrome.js';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface ProjectRow {
     project_id: string | null;
@@ -96,7 +96,7 @@ export function ProjectCostBars({
         rows.length > 0 ? Math.max(...rows.map((r) => r.total_cost)) : topProjectMax;
     if (rows.length === 0) {
         return (
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Cost per project"
                     sub="Per-project split of agentic and terminal spend, normalised against the largest spender."
@@ -105,11 +105,11 @@ export function ProjectCostBars({
                     label="No project spend in this window"
                     sub="Runs and terminal sessions get attributed back to a project at completion — once one closes, it lands here."
                 />
-            </Card>
+            </SspartCard>
         );
     }
     return (
-        <Card>
+        <SspartCard>
             <ChartTitle
                 title="Cost per project"
                 sub={`${rows.length} project${rows.length === 1 ? '' : 's'} touched. Each bar splits agentic spend (blue) from manual terminal spend (orange); width is normalised against the largest combined spender.`}
@@ -231,7 +231,7 @@ export function ProjectCostBars({
                     );
                 })}
             </Box>
-        </Card>
+        </SspartCard>
     );
 }
 

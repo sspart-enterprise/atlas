@@ -8,12 +8,12 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatSpan } from '../../utils/time.js';
-import { BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { BarList, bucketLabel, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
 import { BucketBars, useSeriesColors, wholeTick } from './_charts.js';
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
 
@@ -156,7 +156,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
             <Tiles d={d} window={window} />
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title={`Throughput per ${unit}`}
                         sub="Items whose first move into Done falls in each bucket, stacked by kind."
@@ -174,9 +174,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="A Task counts here the first time it moves into Done." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time trend"
                         sub={`Median hours from first In progress to Done for the Tasks shipped in each ${unit}. Gaps are ${unit}s with nothing shipped.`}
@@ -194,9 +194,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="A cycle time needs a Task that moved into In progress and then into Done in this window." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time distribution"
                         sub="How many shipped Tasks took each span from first In progress to Done. A long right tail is where the slow work hides."
@@ -211,9 +211,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="Ship a Task through In progress and its cycle time lands here." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Where shipped work waited"
                         sub="Average time a shipped Task spent in each status before Done, averaged over every shipped Task, so the rows add up to the mean lead time."
@@ -235,9 +235,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="Time in status is measured over the Tasks shipped in the window." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Cycle time by priority"
                         sub="Median cycle time of the Tasks shipped at each priority. If urgent work is not faster, priority is not steering the queue."
@@ -257,9 +257,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="No cycle times yet" sub="Cycle time by priority appears once Tasks ship through In progress." />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Where shipped Tasks came from" sub="Shipped Tasks with a linked Jira issue vs Tasks created in Atlas." />
                     {sourceTotal > 0 ? (
                         <BarList
@@ -273,10 +273,10 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                     ) : (
                         <ChartEmpty label="Nothing shipped in this window" sub="The source split counts shipped Tasks." />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle
                     title="Oldest work in progress"
                     sub={`Tasks open now, oldest first, aged from their first In progress. Past ${formatSpan(d.wip.aging_after_s)} counts as aging.`}
@@ -337,9 +337,9 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                         })}
                     </Box>
                 )}
-            </Card>
+            </SspartCard>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle title="By project" sub="Tasks shipped in this window per project, with their median cycle and lead time. Open a project for its cost breakdown." />
                 {d.by_project.length === 0 ? (
                     <SspartText variant='body3' tone='secondary'>No project shipped a Task in this window.</SspartText>
@@ -363,7 +363,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                         ]}
                     />
                 )}
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

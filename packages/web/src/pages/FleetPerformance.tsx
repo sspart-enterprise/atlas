@@ -3,8 +3,7 @@ import { Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { FleetAgentRow, FleetDelivery, FleetWindowDays } from '../api/types.js';
 
-import { EmptyState } from '../components/EmptyState.js';
-import { KpiTile } from '../components/KpiTile.js';
+import { SspartStatCard } from '@sspart/ui/data';
 import { TrendSparkline } from '../components/TrendSparkline.js';
 import { useFleetPerformance } from '../hooks/useAgentTests.js';
 import { COLOR } from '../theme/colors.js';
@@ -19,14 +18,13 @@ import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
 import { RowLink } from '../components/RouterLink.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSegmented } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -61,36 +59,27 @@ function DeliveryTiles({ d }: { d: FleetDelivery }) {
                 mb: 2.5,
             }}
         >
-            <KpiTile
+            <SspartStatCard
                 label="PRs merged"
-                dotColor={COLOR.success.fill}
                 value={<Box component="span" sx={{ fontFamily: font.mono }}>{d.prs_merged}</Box>}
-                caption={`of ${d.prs_opened} opened`}
-                captionTitle="Merged as last checked on the git host. Agent-test Tasks are not counted."
+                hint={<span title="Merged as last checked on the git host. Agent-test Tasks are not counted.">{`of ${d.prs_opened} opened`}</span>}
             />
-            <KpiTile
+            <SspartStatCard
                 label="Cost per merged Task"
-                dotColor={COLOR.brand.fill}
                 value={d.cost_per_merged_task_usd === null ? '—' : formatCostUsd(d.cost_per_merged_task_usd)}
-                caption={`${d.tasks_merged} delivered · every step, failed ones too`}
-                captionTitle="What the delivered Tasks spent — every step of the Task run and its sub-task runs, including failed ones — divided by the Tasks whose every PR merged. A multi-repo Task's PRs count as one delivery."
+                hint={<span title="What the delivered Tasks spent — every step of the Task run and its sub-task runs, including failed ones — divided by the Tasks whose every PR merged. A multi-repo Task's PRs count as one delivery.">{`${d.tasks_merged} delivered · every step, failed ones too`}</span>}
             />
-            <KpiTile
+            <SspartStatCard
                 label="Median time to PR"
-                dotColor={COLOR.neutral.mark}
                 value={formatSpan(d.median_s_to_pr)}
-                caption="from run start"
+                hint="from run start"
             />
-            <KpiTile
+            <SspartStatCard
                 label="Task owner interventions per Task"
-                dotColor={COLOR.warning.fill}
                 value={iv.per_task === null ? '—' : iv.per_task.toFixed(1)}
-                caption={
-                    iv.since === null
+                hint={<span title="Times a Task's run stopped and waited for you. Park history only exists from the date shown; earlier runs are left out rather than counted as zero.">{iv.since === null
                         ? 'not recorded yet'
-                        : `${iv.parked} over ${iv.tasks} Tasks since ${formatDate(iv.since)}`
-                }
-                captionTitle="Times a Task's run stopped and waited for you. Park history only exists from the date shown; earlier runs are left out rather than counted as zero."
+                        : `${iv.parked} over ${iv.tasks} Tasks since ${formatDate(iv.since)}`}</span>}
             />
         </Box>
     );
@@ -159,7 +148,7 @@ function FleetPerformanceBody() {
             <PageHeader
                 icon="speed"
                 title="Fleet performance"
-                breadcrumbs={[{ label: 'Agents', to: '/agents' }, { label: 'Fleet performance' }]}
+                breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: 'Fleet performance' }]}
                 subtitle={
                     <>
                         Workflow steps and deliveries over the last{' '}
@@ -189,14 +178,13 @@ function FleetPerformanceBody() {
             ) : error ? (
                 <SspartAlert tone="error">{(error as Error).message}</SspartAlert>
             ) : !data ? null : nothing ? (
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <SspartIcon name='activity' size={32} />
-                    }
-                    title="Nothing to compare yet"
-                    description={`No workflow runs in the last ${days} days. Agents appear here once a workflow step runs.`}
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='activity'
+                        title="Nothing to compare yet"
+                        description={`No workflow runs in the last ${days} days. Agents appear here once a workflow step runs.`} />
+                </SspartCard>
             ) : (
                 <>
                     <DeliveryTiles d={data.delivery} />

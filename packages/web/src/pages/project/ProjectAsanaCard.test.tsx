@@ -7,7 +7,7 @@ import { makeProject, makeProjectRepo, makeUser } from '../../test-utils/factori
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ProjectAsanaCard } from './ProjectAsanaCard.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -118,7 +118,7 @@ function mock({
     );
     renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <ProjectAsanaCard project={PROJECT} />
         </>,
     );

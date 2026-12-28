@@ -13,7 +13,6 @@ import { CHART_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { formatCostUsd } from '../utils/formatCost.js';
 import {
-    Card,
     ChartTitle,
     Eyebrow,
     Hero,
@@ -25,7 +24,7 @@ import {
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
-import { SspartPagination, SspartText } from '@sspart/ui/layout';
+import { SspartPagination, SspartText, SspartCard } from '@sspart/ui/layout';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -152,7 +151,7 @@ export function AnalyticsProject() {
 
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: { xs: 3, md: 6 } }}>
-            <Breadcrumb items={[{ label: 'Analytics', to: '/analytics' }, { label: data.project.name }]} />
+            <Breadcrumb items={[{ label: 'Analytics', href: '/analytics' }, { label: data.project.name }]} />
             <SspartText variant='h3' as='h1' sx={{
                 ...PAGE_TITLE_SX,
                 mb: 1.5
@@ -187,7 +186,7 @@ export function AnalyticsProject() {
 
             {/* byKind donut */}
             {byKindPie.length > 0 && (
-                <Card sx={{ mb: 2 }}>
+                <SspartCard sx={{ mb: 2 }}>
                     <ChartTitle
                         eyebrow="Spend mix"
                         title="Cost by item type"
@@ -278,7 +277,7 @@ export function AnalyticsProject() {
                             ))}
                         </Box>
                     </Box>
-                </Card>
+                </SspartCard>
             )}
 
             {/* Manual terminal sessions — project-scoped. Renders its
@@ -297,7 +296,7 @@ export function AnalyticsProject() {
             </Box>
 
             {/* Top tasks ladder */}
-            <Card sx={{ mb: 2 }}>
+            <SspartCard sx={{ mb: 2 }}>
                 <ChartTitle
                     eyebrow="Spend by task"
                     title="Top tasks by total cost"
@@ -449,11 +448,11 @@ export function AnalyticsProject() {
                         </Box>
                     </Box>
                 )}
-            </Card>
+            </SspartCard>
 
             {/* Paginated tasks table */}
             {showAll && (
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         eyebrow="All tasks"
                         title="Full paginated list"
@@ -590,7 +589,7 @@ export function AnalyticsProject() {
                             size="small"
                         />
                     </Box>
-                </Card>
+                </SspartCard>
             )}
         </Box>
     );

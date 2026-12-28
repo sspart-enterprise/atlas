@@ -1,11 +1,11 @@
 import Box from '@mui/material/Box';
-import { EmptyState } from '../../components/EmptyState.js';
 import { COLOR } from '../../theme/colors.js';
 import type { FilterState } from './searchViewModel.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 interface Props {
     filters: FilterState;
@@ -25,66 +25,59 @@ export function SearchEmptyState({
     const canCreateTask = (filters.types[0] ?? 'task') === 'task';
 
     return (
-        <EmptyState
-            icon={
-                <SspartIcon
-                    name='globe'
-                    size={28}
-                    style={{
-                        color: COLOR.text.secondary
-                    }} />
-            }
-            title="No Items Match"
-            description="The query parses cleanly but no tasks, sub-tasks, prompts, or conversations match."
-            supplemental={
-                queryText ? (
-                    <Box
-                        sx={{
-                            display: 'inline-block',
-                            background: COLOR.neutral.bg,
-                            border: `1px solid ${COLOR.brand.muted}`,
-                            borderRadius: '8px',
-                            px: 1.25,
-                            py: 0.75,
-                        }}
-                    >
-                        <SspartText variant='caption' mono as='code'>
-                            {queryText}
-                        </SspartText>
-                    </Box>
-                ) : undefined
-            }
-            actions={
-                <>
-                    {filters.status !== 'any' ? (
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            size="small"
-                            onClick={onDropStatus}
-                            icon='filter'
-                        >
-                            Drop the Status Filter
-                        </SspartButton>
-                    ) : null}
-                    {filters.projectIds.length > 0 ? (
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            size="small"
-                            onClick={onDropProject}
-                            icon='swap'
-                        >
-                            Try a Different Project
-                        </SspartButton>
-                    ) : null}
-                    {canCreateTask ? (
-                        <SspartButton size="small" onClick={onCreateTask} icon='plus'>
-                            Create a Task
-                        </SspartButton>
-                    ) : null}
-                </>
-            }
-        />
+        <SspartCard sx={{ textAlign: 'center' }}>
+            <SspartEmptyState
+                titleAs='p'
+                icon='globe'
+                title="No Items Match"
+                description="The query parses cleanly but no tasks, sub-tasks, prompts, or conversations match."
+                action={
+                    <>
+                        {filters.status !== 'any' ? (
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                size="small"
+                                onClick={onDropStatus}
+                                icon='filter'
+                            >
+                                Drop the Status Filter
+                            </SspartButton>
+                        ) : null}
+                        {filters.projectIds.length > 0 ? (
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                size="small"
+                                onClick={onDropProject}
+                                icon='swap'
+                            >
+                                Try a Different Project
+                            </SspartButton>
+                        ) : null}
+                        {canCreateTask ? (
+                            <SspartButton size="small" onClick={onCreateTask} icon='plus'>
+                                Create a Task
+                            </SspartButton>
+                        ) : null}
+                    </>
+                } />
+            {queryText ? (
+                <Box
+                    sx={{
+                        display: 'inline-block',
+                        background: COLOR.neutral.bg,
+                        border: `1px solid ${COLOR.brand.muted}`,
+                        borderRadius: '8px',
+                        px: 1.25,
+                        py: 0.75,
+                    }}
+                >
+                    <SspartText variant='caption' mono as='code'>
+                        {queryText}
+                    </SspartText>
+                </Box>
+            ) : undefined}
+        </SspartCard>
     );
 }

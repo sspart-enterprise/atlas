@@ -5,26 +5,11 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Notifications } from './Notifications.js';
-import { useToast } from '../hooks/useToast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { makeNotification } from '../test-utils/factories.js';
 import { makePreferences, makeUser } from '../test-utils/factories.js';
 
 const BASE = 'http://localhost:3000/api';
-
-// Spy component: captures toast messages into an output element so tests can assert on them.
-// Uses a data-testid attribute so queryByTestId works without coupling to toast styling.
-function ToastSpy() {
-    const { toasts, dismiss } = useToast();
-    return (
-        <div data-testid="toast-spy">
-            {toasts.map((t) => (
-                <button key={t.id} data-testid={`toast-${t.id}`} onClick={() => dismiss(t.id)}>
-                    {t.message}
-                </button>
-            ))}
-        </div>
-    );
-}
 
 describe('Notifications page', () => {
     it('renders without crashing', () => {
@@ -208,15 +193,13 @@ describe('Notifications page', () => {
         renderWithProviders(
             <>
                 <Notifications />
-                <ToastSpy />
+                <SspartToaster />
             </>,
             { initialEntries: ['/notifications'] }
         );
         fireEvent.click(await screen.findByRole('button', { name: /mark all read/i }));
-        await waitFor(() => expect(screen.getByTestId('toast-spy').textContent).toMatch(/No unread notifications/));
-        expect(screen.getByTestId('toast-spy').textContent).not.toMatch(/Marked 0/);
-        // Let the 4s dismiss timer fire while the env is alive (see the next test).
-        await new Promise<void>((resolve) => setTimeout(resolve, 4100));
+        expect(await screen.findByText(/No unread notifications/)).toBeInTheDocument();
+        expect(screen.queryByText(/Marked 0/)).not.toBeInTheDocument();
     });
 
     it('shows singular toast "1 notification read" when handleMarkAllRead returns changed === 1', async () => {
@@ -230,7 +213,7 @@ describe('Notifications page', () => {
         renderWithProviders(
             <>
                 <Notifications />
-                <ToastSpy />
+                <SspartToaster />
             </>,
             { initialEntries: ['/notifications'] }
         );
@@ -238,23 +221,7 @@ describe('Notifications page', () => {
             expect(screen.getByRole('button', { name: /mark all read/i })).toBeInTheDocument()
         );
         fireEvent.click(screen.getByRole('button', { name: /mark all read/i }));
-        // Wait for the mutation's onSuccess to fire: the spy div should contain the singular form
-        await waitFor(
-            () => {
-                const spy = screen.getByTestId('toast-spy');
-                if (!spy.textContent?.includes('Marked 1 notification read'))
-                    throw new Error('singular toast not found');
-            },
-            { timeout: 3000 }
-        );
-        expect(screen.getByTestId('toast-spy').textContent).toMatch(/Marked 1 notification read/i);
-        // Dismiss immediately so the 4s auto-dismiss timer fires into an empty list.
-        // The setTimeout callback in useToast will call setToasts but find nothing to remove.
-        const toastBtn = screen.queryByText(/Marked 1 notification read/i);
-        if (toastBtn) fireEvent.click(toastBtn);
-        // Wait 4100ms to let the internal dismiss-timer fire while the env is still alive,
-        // preventing the "window is not defined" teardown error.
-        await new Promise<void>((resolve) => setTimeout(resolve, 4100));
+        expect(await screen.findByText(/Marked 1 notification read/i, {}, { timeout: 3000 })).toBeInTheDocument();
     });
 
     it('switches to "in-app" tab and renders InAppFeedTab content', async () => {

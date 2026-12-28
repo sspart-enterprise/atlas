@@ -8,7 +8,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject } from '../../test-utils/factories.js';
 import { makeWorkflow } from '../../test-utils/workflowFixtures.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ImportWorkflowDialog, importDetail } from './ImportWorkflowDialog.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -21,7 +21,7 @@ function mount(onClose = vi.fn()) {
     );
     renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <Routes>
                 <Route path="/workflows" element={<ImportWorkflowDialog open onClose={onClose} />} />
                 <Route path="/workflows/:id" element={<p>Builder page</p>} />

@@ -7,13 +7,13 @@ import { COLOR } from '../../theme/colors.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
 import { FirstAttempt, OUTCOMES } from '../agents/PerformanceTabContent.js';
-import { BarList, bucketLabel, Card, FORMAT, trendFor, CardGrid, ChartEmpty, ChartTitle, formatRate, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { BarList, bucketLabel, FORMAT, trendFor, CardGrid, ChartEmpty, ChartTitle, formatRate, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
 import { useSeriesColors } from './_charts.js';
 import { RowLink } from '../../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const pctTick = (v: number) => `${v}%`;
 
@@ -79,7 +79,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                 rather than one of them stretching to its height. */}
             <CardGrid>
                 <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 }, alignContent: 'start' }}>
-                    <Card>
+                    <SspartCard>
                         <ChartTitle title="How runs ended" sub="Top-level runs started in this window, by where they are now." />
                         {w.runs.total === 0 ? (
                             <ChartEmpty label="No workflow runs in this window" sub="Runs appear here once a workflow starts on a Task." />
@@ -95,9 +95,9 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 ]}
                             />
                         )}
-                    </Card>
+                    </SspartCard>
 
-                    <Card>
+                    <SspartCard>
                         <ChartTitle title="Gate verdicts" sub="Every Script-step check Atlas ran in this window." />
                         {gateTotal === 0 ? (
                             <ChartEmpty label="No checks ran in this window" sub="A workflow's Script steps record a verdict each time they run." />
@@ -112,10 +112,10 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                                 ]}
                             />
                         )}
-                    </Card>
+                    </SspartCard>
 
                 </Box>
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Why runs stopped for you" sub="Times a run parked and waited for you in this window, by why it stopped. A sub-task that waits holds its Task too; that counts once." />
                     {w.park_reasons.length === 0 ? (
                         <ChartEmpty label="No parks in this window" sub="When a run stops to ask you something, the reason is counted here." />
@@ -126,12 +126,12 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                             rows={w.park_reasons.map((p) => ({ key: p.kind, label: p.reason, value: p.count, display: String(p.count) }))}
                         />
                     )}
-                </Card>
+                </SspartCard>
 
             </CardGrid>
 
             <CardGrid>
-                <Card>
+                <SspartCard>
                     <ChartTitle title="Red checks by script" sub="Script-step checks that failed in this window, most failures first. Runs counts the workflow runs (a Task's run with its sub-task runs) that hit the failure." />
                     {w.gate_failures.length === 0 ? (
                         <ChartEmpty label="No failed checks in this window" sub="A Script step that goes red is counted here under its check." />
@@ -148,9 +148,9 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                             ]}
                         />
                     )}
-                </Card>
+                </SspartCard>
 
-                <Card>
+                <SspartCard>
                     <ChartTitle
                         title="Agents: cost vs first-attempt success"
                         sub="Each dot is an agent: cost per step across, share of its steps applied on the first attempt up. A comparison, not a ranking: a reviewer that sends work back is doing its job, so a low dot is not a failing agent. The Agents table below has every number."
@@ -172,10 +172,10 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                             height={240}
                         />
                     )}
-                </Card>
+                </SspartCard>
             </CardGrid>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle title="Cost per run" sub="What each workflow's runs cost on average, every step of the run and its sub-task runs included." />
                 {w.by_workflow.every((r) => r.cost_per_run_usd === null) ? (
                     <ChartEmpty label="No run cost in this window" sub="Cost appears once a run's agent steps complete." />
@@ -191,9 +191,9 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                         }))}
                     />
                 )}
-            </Card>
+            </SspartCard>
 
-            <Card>
+            <SspartCard>
                 <ChartTitle title="Workflows" sub="Each workflow's runs started in this window. Duration is the median of completed runs; loops and gate rounds are averages per run." />
                 {w.by_workflow.length === 0 ? (
                     <SspartText variant='body3' tone='secondary'>No workflow ran in this window.</SspartText>
@@ -225,9 +225,9 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                         ]}
                     />
                 )}
-            </Card>
+            </SspartCard>
 
-            <Card>
+            <SspartCard>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap' }}>
                     <ChartTitle
                         title="Agents"
@@ -286,7 +286,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                         ]}
                     />
                 )}
-            </Card>
+            </SspartCard>
         </Box>
     );
 }

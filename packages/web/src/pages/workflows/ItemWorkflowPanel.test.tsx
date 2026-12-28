@@ -7,7 +7,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeRunDetail, makeWorkflow } from '../../test-utils/workflowFixtures.js';
 import { makeUser } from '../../test-utils/factories.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { ItemWorkflowPanel } from './ItemWorkflowPanel.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -254,7 +254,7 @@ describe('ItemWorkflowPanel edges', () => {
         const view = mount(opts);
         view.rerender(
             <>
-                <Toast />
+                <SspartToaster />
                 <ItemWorkflowPanel itemId="ATL-7" projectId="p1" />
             </>
         );

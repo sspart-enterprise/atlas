@@ -3,20 +3,19 @@ import Box from '@mui/material/Box';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 
 import { SspartMenu } from '@sspart/ui/overlays';
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -193,23 +192,25 @@ export function AdminAudit() {
                     <SspartSpinner inline />
                 </Box>
             ) : entries.length === 0 && (action || fromDay || toDay) ? (
-                <EmptyState
-                    icon="filter_alt_off"
-                    title="No audit entries match"
-                    description="Change the filters or the date range."
-                    actions={
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            onClick={() => {
-                                setAction('');
-                                setFromDay('');
-                                setToDay('');
-                            }}>
-                            Clear filters
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='filter'
+                        title="No audit entries match"
+                        description="Change the filters or the date range."
+                        action={
+                            <SspartButton
+                                tone='neutral'
+                                variant='outline'
+                                onClick={() => {
+                                    setAction('');
+                                    setFromDay('');
+                                    setToDay('');
+                                }}>
+                                Clear filters
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : entries.length === 0 ? (
                 <SspartText variant='body3' tone='secondary'>No audit entries.</SspartText>
             ) : (

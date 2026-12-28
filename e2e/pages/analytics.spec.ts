@@ -114,8 +114,13 @@ test.describe('/analytics on a phone @mobile', () => {
             await page.waitForTimeout(500);
             const overflow = await page.evaluate(() => {
                 const doc = document.documentElement;
+                // A chart's screen-reader table sits, clipped, in a 1px box: wide on paper, never on screen.
+                const clipped = (e: Element) => {
+                    const box = e.closest('table')?.parentElement;
+                    return !!box && box.clientWidth <= 1 && getComputedStyle(box).overflow === 'hidden';
+                };
                 const offenders = [...document.body.querySelectorAll('*')]
-                    .filter((e) => !e.closest('[role="region"]') && !e.closest('[role="tablist"]') && e.getBoundingClientRect().right > window.innerWidth + 1)
+                    .filter((e) => !clipped(e) && !e.closest('[role="region"]') && !e.closest('[role="tablist"]') && e.getBoundingClientRect().right > window.innerWidth + 1)
                     .slice(0, 3)
                     .map((e) => e.tagName + '.' + String(e.className).slice(0, 40));
                 return { scroll: doc.scrollWidth - doc.clientWidth, offenders };

@@ -8,7 +8,6 @@ import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { api } from '../../api/api.js';
 import { isExternalChannelConnected } from '../../hooks/usePreferences.js';
 import { FilterPill } from '../../components/filterPrimitives.js';
-import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { KindIcon } from '../../components/KindIcon.js';
 import { COLOR } from '../../theme/colors.js';
 import { EventTypeIcon, getEventMeta } from './EventTypeIcon.js';
@@ -18,6 +17,9 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartText } from '@sspart/ui/layout';
+
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -558,13 +560,9 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
     }
 
     return (
-        <HeroEmptyState
-            icon={<SspartIcon
-                name='send'
-                size={28}
-                style={{
-                    color: COLOR.brand.fg
-                }} />}
+        <SspartEmptyState
+            size='page'
+            icon='send'
             title={
                 connected ? 'External Channel Is Configured but Quiet' : 'No External Channel Yet'
             }
@@ -573,7 +571,7 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                     ? 'No messages have been sent yet. Agents will ping you here when something needs attention.'
                     : 'Connect a channel (link above) and agents will ping you there when something needs attention.'
             }
-            primaryAction={
+            action={
                 <Box
                     sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}
                 >
@@ -601,7 +599,6 @@ function EmptyState({ prefs }: { prefs: IUserPreferences | undefined }) {
                         {testing ? 'Sending…' : 'Send a Test Message'}
                     </SspartButton>
                 </Box>
-            }
-        />
+            } />
     );
 }

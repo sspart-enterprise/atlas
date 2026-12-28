@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import type { IAssistantSettings } from '@atlas/shared';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { server } from '../test-setup.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
@@ -32,7 +32,7 @@ function renderPage(settings: IAssistantSettings = saved, role: 'admin' | 'membe
     renderWithProviders(
         <>
             <AdminAssistant />
-            <Toast />
+            <SspartToaster />
         </>,
         { initialEntries: ['/admin/assistant'] }
     );

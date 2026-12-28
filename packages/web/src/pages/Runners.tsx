@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import type { IRunner } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines } from '../components/RunnerInstallCommands.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -13,7 +12,7 @@ import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunner
 import { NotFound } from './NotFound.js';
 import { RowLink } from '../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartAlert, SspartSpinner, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog } from '@sspart/ui/overlays';
 
@@ -269,36 +268,40 @@ const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ b
 function NoRunners({ scope }: { scope: 'mine' | 'all' }) {
     if (scope === 'all') {
         return (
-            <EmptyState
-                icon="dns"
-                title="No runners connected"
-                description="People add their own runners from My runners. A shared runner keeps Tasks moving when their machines are off. The install guide (docs/guide/install.md, section 6) covers Docker and systemd."
-                actions={
-                    <SspartButton
-                        tone='neutral'
-                        variant='outline'
-                        onClick={() => scrollTo(ADD_SHARED_RUNNER_ID)}>
-                        Add a shared runner
-                    </SspartButton>
-                }
-            />
+            <SspartCard>
+                <SspartEmptyState
+                    titleAs='p'
+                    icon='server'
+                    title="No runners connected"
+                    description="People add their own runners from My runners. A shared runner keeps Tasks moving when their machines are off. The install guide (docs/guide/install.md, section 6) covers Docker and systemd."
+                    action={
+                        <SspartButton
+                            tone='neutral'
+                            variant='outline'
+                            onClick={() => scrollTo(ADD_SHARED_RUNNER_ID)}>
+                            Add a shared runner
+                        </SspartButton>
+                    } />
+            </SspartCard>
         );
     }
     return (
-        <EmptyState
-            icon="dns"
-            title="No runners yet"
-            description="A runner does the work on your machine, with your own git, CLI logins and toolchains."
-            actions={
-                <SspartButton
-                    onClick={() => {
-                        scrollTo(RUNNER_INSTALL_COMMANDS_ID);
-                        navigator.clipboard?.writeText(runnerInstallLines().join('\n')).catch(() => undefined);
-                    }}>
-                    Copy install commands
-                </SspartButton>
-            }
-        />
+        <SspartCard>
+            <SspartEmptyState
+                titleAs='p'
+                icon='server'
+                title="No runners yet"
+                description="A runner does the work on your machine, with your own git, CLI logins and toolchains."
+                action={
+                    <SspartButton
+                        onClick={() => {
+                            scrollTo(RUNNER_INSTALL_COMMANDS_ID);
+                            navigator.clipboard?.writeText(runnerInstallLines().join('\n')).catch(() => undefined);
+                        }}>
+                        Copy install commands
+                    </SspartButton>
+                } />
+        </SspartCard>
     );
 }
 

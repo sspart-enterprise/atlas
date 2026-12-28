@@ -90,7 +90,7 @@ export function TerminalHistory() {
         >
             <Box>
                 <Breadcrumb
-                    items={[{ label: 'Terminal', to: '/terminal' }, { label: session.title }]}
+                    items={[{ label: 'Terminal', href: '/terminal' }, { label: session.title }]}
                 />
                 <SspartStack
                     direction="row"

@@ -8,7 +8,7 @@ interface Props {
 export function AgentBreadcrumbs({ category, agentName }: Props) {
     return (
         <Breadcrumb
-            items={[{ label: 'Agents', to: '/agents' }, { label: category }, { label: agentName }]}
+            items={[{ label: 'Agents', href: '/agents' }, { label: category }, { label: agentName }]}
         />
     );
 }

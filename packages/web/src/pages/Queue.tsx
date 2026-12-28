@@ -14,20 +14,20 @@ import {
     useStartWorkflowRun,
     useUpdateWorkflow,
 } from '../hooks/useWorkflows.js';
-import { EmptyState } from '../components/EmptyState.js';
 import { FixHint } from '../components/FixHint.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { WorkflowQueueCard } from './queue/WorkflowQueueCard.js';
 import { UnassignedTasks } from './queue/UnassignedTasks.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
 
 import { TextLink } from '../components/RouterLink.js';
+
+import { SspartCard } from '@sspart/ui/layout';
 
 const GRID_SX = {
     display: 'grid',
@@ -146,19 +146,18 @@ export function Queue() {
                     ))}
                 </Box>
             ) : entries.length === 0 ? (
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <SspartIcon name='flow-lr' size={32} />
-                    }
-                    title="No workflows yet"
-                    description="A workflow runs the ready Tasks you queue for it, a few at a time. Create one and your queue shows up here."
-                    actions={
-                        <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/workflows">
-                            Go to workflows
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flow-lr'
+                        title="No workflows yet"
+                        description="A workflow runs the ready Tasks you queue for it, a few at a time. Create one and your queue shows up here."
+                        action={
+                            <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/workflows">
+                                Go to workflows
+                            </SspartButton>
+                        } />
+                </SspartCard>
             ) : (
                 <Box sx={GRID_SX}>
                     {entries.map((entry) => (

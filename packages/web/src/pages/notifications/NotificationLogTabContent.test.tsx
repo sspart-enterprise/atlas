@@ -5,7 +5,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { NotificationLogTabContent } from './NotificationLogTabContent.js';
 import { makeNotification, makePreferences } from '../../test-utils/factories.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import * as apiModule from '../../api/api.js';
 
 function mockMobileViewport() {
@@ -200,7 +200,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={[]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getByRole('button', { name: /Send a Test Message/i });
@@ -275,7 +275,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={rows} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getAllByRole('button', { name: /Resend/i })[0];
@@ -334,7 +334,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={[]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getByRole('button', { name: /Send a Test Message/i });
@@ -357,7 +357,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={[]} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getByRole('button', { name: /Send a Test Message/i });
@@ -516,7 +516,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={rows} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getAllByRole('button', { name: /Resend/i })[0];
@@ -539,7 +539,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={rows} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getAllByRole('button', { name: /Resend/i })[0];
@@ -560,7 +560,7 @@ describe('NotificationLogTabContent', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={rows} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getAllByRole('button', { name: /Resend/i })[0];
@@ -743,7 +743,7 @@ describe('NotificationLogTabContent — cancelled rows and refusals', () => {
         renderWithProviders(
             <>
                 <NotificationLogTabContent prefs={settings} allRows={rows} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -758,7 +758,7 @@ describe('NotificationLogTabContent — cancelled rows and refusals', () => {
                     prefs={{ ...settings, notify_provider: 'teams', notify_token_set: false, notify_webhook_set: true, notify_chat_id: null, notify_endpoint_label: null }}
                     allRows={[]}
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         const btn = screen.getByRole('button', { name: 'Send a Test Message' });

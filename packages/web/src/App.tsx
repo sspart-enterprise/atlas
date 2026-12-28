@@ -11,8 +11,7 @@ import {
     NavigationCurtain,
 } from './components/shell/index.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
-import { Toast } from './components/Toast.js';
-import { ToastProvider } from './hooks/useToast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { DraftGuardProvider } from './hooks/useDraftGuard.js';
 import { MOBILE_SHELL } from './theme/tokens.js';
@@ -152,70 +151,68 @@ function AppShell() {
     }, []);
 
     return (
-        <ToastProvider>
-            <PageTitleProvider>
+        <PageTitleProvider>
+            <Box
+                sx={{
+                    display: 'flex',
+                    height: '100vh',
+                    overflow: 'hidden',
+                    background: COLOR.bg.surface,
+                }}
+            >
+                {!isMobile && <Sidenav />}
                 <Box
                     sx={{
+                        flex: 1,
                         display: 'flex',
-                        height: '100vh',
+                        flexDirection: 'column',
                         overflow: 'hidden',
-                        background: COLOR.bg.surface,
                     }}
                 >
-                    {!isMobile && <Sidenav />}
+                    {isMobile ? (
+                        <MobileAppBar />
+                    ) : (
+                        <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
+                    )}
                     <Box
+                        ref={scrollRef}
+                        // The page's landmark: screen readers jump here past the nav.
+                        component="main"
                         sx={{
                             flex: 1,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            overflow: 'hidden',
+                            overflow: 'auto',
+                            position: 'relative',
+                            pb: isMobile
+                                ? `calc(${MOBILE_SHELL.bottomNavHeight}px + 48px + env(safe-area-inset-bottom))`
+                                : 0,
                         }}
                     >
-                        {isMobile ? (
-                            <MobileAppBar />
-                        ) : (
-                            <Topbar onShortcutsOpen={() => setShortcutsOpen(true)} />
-                        )}
-                        <Box
-                            ref={scrollRef}
-                            // The page's landmark: screen readers jump here past the nav.
-                            component="main"
-                            sx={{
-                                flex: 1,
-                                overflow: 'auto',
-                                position: 'relative',
-                                pb: isMobile
-                                    ? `calc(${MOBILE_SHELL.bottomNavHeight}px + 48px + env(safe-area-inset-bottom))`
-                                    : 0,
-                            }}
-                        >
-                            <ShellScrollContext.Provider value={scrollRef}>
-                                <Suspense key={location.pathname} fallback={<BrandedFallback />}>
-                                    <Outlet />
-                                </Suspense>
-                            </ShellScrollContext.Provider>
-                            <NavigationCurtain />
-                        </Box>
+                        <ShellScrollContext.Provider value={scrollRef}>
+                            <Suspense key={location.pathname} fallback={<BrandedFallback />}>
+                                <Outlet />
+                            </Suspense>
+                        </ShellScrollContext.Provider>
+                        <NavigationCurtain />
                     </Box>
-                    {isMobile && (
-                        <>
-                            <BottomNav onOpenMore={() => setMoreOpen(true)} />
-                            {moreOpen !== null && (
-                                <Suspense fallback={null}>
-                                    <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
-                                </Suspense>
-                            )}
-                        </>
-                    )}
-                    {shortcutsOpen !== null && (
-                        <Suspense fallback={null}>
-                            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-                        </Suspense>
-                    )}
-                    <Toast />
                 </Box>
-            </PageTitleProvider>
-        </ToastProvider>
+                {isMobile && (
+                    <>
+                        <BottomNav onOpenMore={() => setMoreOpen(true)} />
+                        {moreOpen !== null && (
+                            <Suspense fallback={null}>
+                                <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+                            </Suspense>
+                        )}
+                    </>
+                )}
+                {shortcutsOpen !== null && (
+                    <Suspense fallback={null}>
+                        <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+                    </Suspense>
+                )}
+                <SspartToaster />
+            </Box>
+        </PageTitleProvider>
     );
 }
 

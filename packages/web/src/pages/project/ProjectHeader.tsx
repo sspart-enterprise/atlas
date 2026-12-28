@@ -69,7 +69,7 @@ export const ProjectHeader = memo(function ProjectHeader({
                 the breadcrumb's last segment would repeat that. Hide on small. */}
             <Box sx={{ display: { xs: 'none', md: 'block' } }}>
                 <Breadcrumb
-                    items={[{ label: 'Projects', to: '/projects' }, { label: project.name }]}
+                    items={[{ label: 'Projects', href: '/projects' }, { label: project.name }]}
                 />
             </Box>
 

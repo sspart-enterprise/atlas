@@ -3,7 +3,6 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
-import { HeroEmptyState } from '../components/HeroEmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -21,11 +20,10 @@ import {
 } from '../hooks/useChat.js';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartAlert, SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartAlert, SspartSpinner, SspartTooltip, SspartEmptyState } from '@sspart/ui/feedback';
 
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartTextField } from '@sspart/ui/inputs';
@@ -430,13 +428,9 @@ export function Chat() {
                 }
             />
             {settings && !settings.configured ? (
-                <HeroEmptyState
-                    icon={<SspartIcon
-                        name='sparkle'
-                        size={30}
-                        style={{
-                            color: COLOR.text.secondary
-                        }} />}
+                <SspartEmptyState
+                    size='page'
+                    icon='sparkle'
                     title="The assistant is not set up yet"
                     description={
                         user?.org_role === 'admin'
@@ -445,30 +439,24 @@ export function Chat() {
                     }
                     {...(user?.org_role === 'admin'
                         ? {
-                              primaryAction: (
+                              action: (
                                   <SspartButton component={RouterLink} to="/admin/assistant">
                                       Set up the assistant
                                   </SspartButton>
                               ),
                           }
-                        : {})}
-                />
+                        : {})} />
             ) : !isLoading && conversations.length === 0 ? (
-                <HeroEmptyState
-                    icon={<SspartIcon
-                        name='sparkle'
-                        size={30}
-                        style={{
-                            color: COLOR.text.secondary
-                        }} />}
+                <SspartEmptyState
+                    size='page'
+                    icon='sparkle'
                     title="No chats yet"
                     description="Start one and tell the assistant what you need."
-                    primaryAction={
+                    action={
                         <SspartButton onClick={newChat}>
                             New chat
                         </SspartButton>
-                    }
-                />
+                    } />
             ) : (
                 <Box
                     sx={{

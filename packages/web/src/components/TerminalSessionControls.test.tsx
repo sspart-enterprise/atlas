@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { TerminalSessionControls, useSessionActions, useTerminalStopModal } from './TerminalSessionControls.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { renderWithProviders, makeWrapper } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import { renderHook, act } from '@testing-library/react';
@@ -74,7 +74,7 @@ function renderControls(
             ) : (
                 <TerminalSessionControls session={session} onStopped={onStopped} />
             )}
-            <Toast />
+            <SspartToaster />
         </>
     );
 }
@@ -414,7 +414,7 @@ function StopHarness({ session, onStopped }: { session: ICliSession; onStopped?:
                 request stop
             </button>
             {stopModalElement}
-            <Toast />
+            <SspartToaster />
         </>
     );
 }

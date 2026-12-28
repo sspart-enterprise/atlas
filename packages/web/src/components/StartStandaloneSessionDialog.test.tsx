@@ -13,7 +13,7 @@ import type { ICredential } from '@atlas/shared';
 import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { StartStandaloneSessionDialog } from './StartStandaloneSessionDialog.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -186,7 +186,7 @@ describe('StartStandaloneSessionDialog', () => {
         renderWithProviders(
             <>
                 <StartStandaloneSessionDialog open onClose={vi.fn()} onCreated={onCreated} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await userEvent.type(

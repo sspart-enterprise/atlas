@@ -1,15 +1,15 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import { HeroEmptyState } from '../../components/HeroEmptyState.js';
-import { HeroActionCard } from '../../components/HeroActionCard.js';
 import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { useAgents } from '../../hooks/useAgents.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartEmptyState } from '@sspart/ui/feedback';
+
+import { SspartButton } from '@sspart/ui/button';
+import { SspartStack } from '@sspart/ui/layout';
 
 const NewProjectModal = lazyNamed(
     () => import('../projects/NewProjectModal.js'),
@@ -42,85 +42,61 @@ export function DashboardEmptyState({
 
     return (
         <>
-            <HeroEmptyState
-                titleComponent="h1"
-                icon={
-                    <SspartIcon
-                        name='folder-open'
-                        size={28}
-                        style={{
-                            color: COLOR.brand.fg
-                        }} />
-                }
-                title="No projects yet."
-                description={
-                    <>
-                        Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git
-                        host. The clone and every Task run on your runner, with your own git and CLI
-                        logins.
-                    </>
-                }
-                primaryAction={
-                    <HeroActionCard
-                        icon={<SspartIcon
-                            name='plus'
-                            size={20}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />}
-                        title="Add your first project"
-                        description={
-                            <>
-                                Paste the repository URL. Pick a saved credential, or let your
-                                runner&apos;s own git login do it.
-                            </>
-                        }
-                        cta={{
-                            label: 'New Project',
-                            icon: <SspartIcon name='plus' size={24} />,
-                            onClick: () => setNewProjectOpen(true),
-                        }}
-                    />
-                }
-                supplemental={
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                        {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
-                        {noCredentials && (
-                            <SspartAlert>
-                                <Box component="span" sx={{ fontWeight: 600 }}>
-                                    No credentials yet?
-                                </Box>{' '}
-                                Add a Personal Access Token or GitHub App in{' '}
-                                <Box
-                                    component="a"
-                                    onClick={() => navigate('/admin/credentials')}
-                                    sx={linkSx}
-                                >
-                                    Admin → Service credentials
-                                </Box>{' '}
-                                first. Atlas encrypts them with AES-256-GCM and never writes them to
-                                disk in plaintext.
-                            </SspartAlert>
-                        )}
-                        {noAgents && (
-                            <SspartAlert>
-                                <Box component="span" sx={{ fontWeight: 600 }}>
-                                    No agents yet?
-                                </Box>{' '}
-                                Install them from{' '}
-                                <Box
-                                    component="a"
-                                    onClick={() => navigate('/agents/marketplace')}
-                                    sx={linkSx}
-                                >
-                                    Agents → Marketplace
-                                </Box>
-                                .
-                            </SspartAlert>
-                        )}
-                    </Box>
-                }
-            />
+            <SspartStack sx={{ maxWidth: 720, mx: 'auto' }}>
+                <SspartEmptyState
+                    titleAs='h1'
+                    size='page'
+                    icon='folder-open'
+                    title="No projects yet."
+                    description={
+                        <>
+                            Point Atlas at a repository on GitHub, GitLab, Bitbucket or any HTTPS git
+                            host. The clone and every Task run on your runner, with your own git and CLI
+                            logins.
+                        </>
+                    }
+                    action={
+                        <SspartButton icon='plus' onClick={() => setNewProjectOpen(true)}>
+                            New Project
+                        </SspartButton>
+                    } />
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    {getStarted && <Box sx={{ textAlign: 'left' }}>{getStarted}</Box>}
+                    {noCredentials && (
+                        <SspartAlert>
+                            <Box component="span" sx={{ fontWeight: 600 }}>
+                                No credentials yet?
+                            </Box>{' '}
+                            Add a Personal Access Token or GitHub App in{' '}
+                            <Box
+                                component="a"
+                                onClick={() => navigate('/admin/credentials')}
+                                sx={linkSx}
+                            >
+                                Admin → Service credentials
+                            </Box>{' '}
+                            first. Atlas encrypts them with AES-256-GCM and never writes them to
+                            disk in plaintext.
+                        </SspartAlert>
+                    )}
+                    {noAgents && (
+                        <SspartAlert>
+                            <Box component="span" sx={{ fontWeight: 600 }}>
+                                No agents yet?
+                            </Box>{' '}
+                            Install them from{' '}
+                            <Box
+                                component="a"
+                                onClick={() => navigate('/agents/marketplace')}
+                                sx={linkSx}
+                            >
+                                Agents → Marketplace
+                            </Box>
+                            .
+                        </SspartAlert>
+                    )}
+                </Box>
+            </SspartStack>
             {newProjectOpen && (
                 <Suspense fallback={null}>
                     <NewProjectModal

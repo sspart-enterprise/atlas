@@ -14,7 +14,6 @@ export { EditableMarkdownCard } from './EditableMarkdownCard.js';
 export { DetailsRailCard } from './DetailsRailCard.js';
 export type { ParentLink } from './DetailsRailCard.js';
 export { InfoPanel, InfoRow } from './InfoPanel.js';
-export { KpiTile } from './KpiTile.js';
 export { ConversationCard, ActivityLogCard } from './ActivityCard.js';
 export { RelatedItemsCard } from './RelatedItemsCard.js';
 export { AddRelatedMenu } from './AddRelatedMenu.js';

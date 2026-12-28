@@ -348,6 +348,7 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                 const id = baseline.id;
                 toast.show({
                     message: 'Someone else saved this workflow',
+                    tone: 'warning',
                     detail: err.message,
                     action: {
                         label: 'Load their version',

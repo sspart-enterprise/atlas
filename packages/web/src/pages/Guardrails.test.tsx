@@ -5,7 +5,7 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { Guardrails } from './Guardrails.js';
-import { Toast } from '../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -72,7 +72,7 @@ describe('Guardrails page', () => {
         renderWithProviders(
             <>
                 <Guardrails />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/guardrails'] }
         );
@@ -802,7 +802,7 @@ describe('Guardrails page', () => {
         renderWithProviders(
             <>
                 <Guardrails />
-                <Toast />
+                <SspartToaster />
             </>,
             { initialEntries: ['/guardrails'] }
         );

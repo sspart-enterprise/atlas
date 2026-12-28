@@ -501,10 +501,10 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                 <Box sx={{ minWidth: 0 }}>
                     <Breadcrumb
                         items={[
-                            { label: 'Workflows', to: '/workflows' },
+                            { label: 'Workflows', href: '/workflows' },
                             {
                                 label: run.workflow_name,
-                                to: `/workflows/${run.workflow_id}?tab=runs`,
+                                href: `/workflows/${run.workflow_id}?tab=runs`,
                             },
                             { label: 'Run' },
                         ]}

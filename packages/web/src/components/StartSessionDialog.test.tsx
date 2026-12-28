@@ -3,7 +3,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { StartSessionDialog } from './StartSessionDialog.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
 import { makeProject, makeProjectRepo } from '../test-utils/factories.js';
@@ -60,7 +60,7 @@ function renderDialog(overrides: DialogProps = {}) {
     renderWithProviders(
         <>
             <StartSessionDialog {...props} />
-            <Toast />
+            <SspartToaster />
         </>
     );
     return props;

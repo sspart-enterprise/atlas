@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeProject } from '../../test-utils/factories.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { JiraStatusMapCard, mappingProblems } from './JiraStatusMapCard.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -21,7 +21,7 @@ function mount(project = makeProject()) {
     renderWithProviders(
         <>
             <JiraStatusMapCard project={project} />
-            <Toast />
+            <SspartToaster />
         </>
     );
     return () => body;

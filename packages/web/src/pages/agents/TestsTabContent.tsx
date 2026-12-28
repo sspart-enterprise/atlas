@@ -25,7 +25,6 @@ import type {
     QualificationVerdict,
     StarterTest,
 } from '../../api/types.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import { InfoPanel } from '../../components/InfoPanel.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
@@ -41,7 +40,9 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartSelect } from '@sspart/ui/inputs';
 
 import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 // Agent tests (ADR 0023).
 //
@@ -856,16 +857,13 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
                     <SspartSkeleton variant='rect' height={72} />
                 </Box>
             ) : (tests ?? []).length === 0 ? (
-                // No action button: "New test" is already in the header row, and
-                // a second control with the same name makes it ambiguous.
-                <EmptyState
-                    variant="dashed"
-                    icon={
-                        <SspartIcon name='flask' size={32} />
-                    }
-                    title="No tests yet"
-                    description="A test runs this agent on a throwaway item and checks the outcome. Run it again after a prompt change to see what broke."
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='flask'
+                        title="No tests yet"
+                        description="A test runs this agent on a throwaway item and checks the outcome. Run it again after a prompt change to see what broke." />
+                </SspartCard>
             ) : (
                 <Box
                     sx={{

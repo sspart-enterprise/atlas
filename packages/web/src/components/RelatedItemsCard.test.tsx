@@ -6,7 +6,7 @@ import { server } from '../test-setup.js';
 import { defaultHandlers } from '../test-utils/mock-handlers.js';
 import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { RelatedItemsCard } from './RelatedItemsCard.js';
-import { Toast } from './Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { makeAgent } from '../test-utils/factories.js';
 import type { IIssueLinkRow, IItemExternalLink } from '@atlas/shared';
 
@@ -687,7 +687,7 @@ describe('RelatedItemsCard', () => {
                         agents={[]}
                         onOpenPicker={vi.fn()}
                     />
-                    <Toast />
+                    <SspartToaster />
                 </>
             );
             // external_ref is falsy → label falls back to the literal "PR".
@@ -748,7 +748,7 @@ describe('RelatedItemsCard', () => {
                     agents={[]}
                     onOpenPicker={vi.fn()}
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         // Named by the item it unlinks, not a bare "Unlink".
@@ -782,7 +782,7 @@ describe('RelatedItemsCard', () => {
                     onOpenPicker={vi.fn()}
                     allowAddTestLink
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(screen.getByRole('button', { name: /Unlink/i }));
@@ -813,7 +813,7 @@ describe('RelatedItemsCard', () => {
                     agents={[]}
                     onOpenPicker={vi.fn()}
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(screen.getByRole('button', { name: /Unlink/i }));
@@ -844,7 +844,7 @@ describe('RelatedItemsCard', () => {
                     agents={[]}
                     onOpenPicker={vi.fn()}
                 />
-                <Toast />
+                <SspartToaster />
             </>
         );
         fireEvent.click(screen.getByRole('button', { name: /Unlink/i }));

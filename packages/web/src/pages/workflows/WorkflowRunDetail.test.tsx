@@ -8,7 +8,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { makeAgent, makeUser } from '../../test-utils/factories.js';
 import { makeRunDetail, makeRunStep, stubReactFlowDom } from '../../test-utils/workflowFixtures.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { WorkflowRunDetail } from './WorkflowRunDetail.js';
 import { hasIcon } from '../../test-utils/icons.js';
 
@@ -38,7 +38,7 @@ function mount(run: IWorkflowRunDetail, gates: unknown[] = [], tasks: Array<{ id
     );
     return renderWithProviders(
         <>
-            <Toast />
+            <SspartToaster />
             <Routes>
                 <Route path="/workflows/:id/runs/:runId" element={<WorkflowRunDetail />} />
                 <Route path="/agents/:id/runs/:runId" element={<div>agent run page</div>} />

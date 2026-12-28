@@ -6,7 +6,7 @@ import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { defaultHandlers } from '../../test-utils/mock-handlers.js';
 import { ModelEditModal } from './ModelEditModal.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../../api/api.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -223,7 +223,7 @@ describe('ModelEditModal — what a failed write says', () => {
         renderWithProviders(
             <>
                 <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={null} />
-                <Toast />
+                <SspartToaster />
             </>
         );
         await userEvent.type(screen.getAllByRole('textbox')[0]!, 'claude-opus-5');
@@ -239,7 +239,7 @@ describe('ModelEditModal — what a failed write says', () => {
             const { unmount } = renderWithProviders(
                 <>
                     <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={null} />
-                    <Toast />
+                    <SspartToaster />
                 </>
             );
             await userEvent.type(screen.getAllByRole('textbox')[0]!, 'claude-opus-5');
@@ -250,7 +250,7 @@ describe('ModelEditModal — what a failed write says', () => {
             renderWithProviders(
                 <>
                     <ModelEditModal open onClose={vi.fn()} cli="claude" cliLabel="Claude" model={existingModel} />
-                    <Toast />
+                    <SspartToaster />
                 </>
             );
             await userEvent.click(screen.getByRole('button', { name: /Save/i }));

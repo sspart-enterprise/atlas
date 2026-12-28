@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test-setup.js';
 import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
 import { SharedSecretsTab } from './SharedSecretsTab.js';
-import { Toast } from '../../components/Toast.js';
+import { SspartToaster } from '@sspart/ui/feedback';
 import { api } from '../../api/api.js';
 import { hasIcon, iconsNamed } from '../../test-utils/icons.js';
 
@@ -468,7 +468,7 @@ describe('SharedSecretsTab — reveal and save outcomes', () => {
         renderWithProviders(
             <>
                 <SharedSecretsTab />
-                <Toast />
+                <SspartToaster />
             </>
         );
     }

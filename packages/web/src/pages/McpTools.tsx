@@ -5,10 +5,11 @@ import { COLOR } from '../theme/colors.js';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { Link as RouterLink } from 'react-router-dom';
-import { EmptyState } from '../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { SspartEmptyState } from '@sspart/ui/feedback';
 
 const GROUP_LABELS: Record<string, string> = {
     SEARCH: 'Search',
@@ -39,7 +40,7 @@ export function McpTools() {
             <PageHeader
                 icon="build"
                 title="MCP Tools"
-                breadcrumbs={[{ label: 'Agents', to: '/agents' }, { label: 'MCP Tools' }]}
+                breadcrumbs={[{ label: 'Agents', href: '/agents' }, { label: 'MCP Tools' }]}
                 subtitle={
                     <>
                         Read-only directory of every Atlas tool. Agents in runs load a few directly
@@ -168,17 +169,18 @@ export function McpTools() {
             )}
 
             {!isLoading && !isError && groups.length === 0 && (
-                <EmptyState
-                    icon="api"
-                    variant="dashed"
-                    title="No MCP tools registered"
-                    description="Agents call Atlas through these tools. They appear once the MCP server is running."
-                    actions={
-                        <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/about">
-                            About
-                        </SspartButton>
-                    }
-                />
+                <SspartCard>
+                    <SspartEmptyState
+                        titleAs='p'
+                        icon='code'
+                        title="No MCP tools registered"
+                        description="Agents call Atlas through these tools. They appear once the MCP server is running."
+                        action={
+                            <SspartButton tone='neutral' variant='outline' component={RouterLink} to="/about">
+                                About
+                            </SspartButton>
+                        } />
+                </SspartCard>
             )}
         </Box>
     );
