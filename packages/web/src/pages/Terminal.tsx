@@ -254,7 +254,12 @@ function NoSessions({ onStart }: { onStart: () => void }) {
             title="No sessions yet"
             description="Start your AI CLI in a fresh worktree on your runner."
             actions={
-                <Button variant="contained" startIcon={<AddRounded />} onClick={onStart} sx={{ textTransform: 'none' }}>
+                <Button
+                    variant="contained"
+                    startIcon={<AddRounded />}
+                    onClick={onStart}
+                    sx={{ textTransform: 'none' }}
+                >
                     New session
                 </Button>
             }
@@ -289,7 +294,14 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                     }}
                 >
                     {/* Row 1 — CLI icon + title */}
-                    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+                    <Stack
+                        direction="row"
+                        spacing={1.5}
+                        sx={{
+                            alignItems: 'center',
+                            minWidth: 0,
+                        }}
+                    >
                         <Box
                             sx={{
                                 width: 28,
@@ -311,7 +323,14 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                     </Stack>
 
                     {/* Row 2 — status + cli + item chips */}
-                    <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                        }}
+                    >
                         <Chip
                             size="small"
                             label={session.status}
@@ -338,25 +357,34 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
                             noWrap
-                            sx={{ fontFamily: MONO_FONT, fontSize: 12 }}
+                            sx={{
+                                color: 'text.secondary',
+                                fontFamily: MONO_FONT,
+                                fontSize: 12,
+                            }}
                         >
                             {projectName}
                         </Typography>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
                             noWrap
-                            sx={{ fontSize: 12, mt: 0.5 }}
+                            sx={{
+                                color: 'text.secondary',
+                                fontSize: 12,
+                                mt: 0.5,
+                            }}
                         >
                             {session.worktree_branch ?? 'no branch'} · {session.model}
                         </Typography>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
                             noWrap
-                            sx={{ fontSize: 11, mt: 0.5, color: ATLAS_PALETTE.slate40 }}
+                            sx={{
+                                fontSize: 11,
+                                mt: 0.5,
+                                color: ATLAS_PALETTE.slate40,
+                            }}
                         >
                             last active {relativeAgo(session.last_active_at)}
                         </Typography>

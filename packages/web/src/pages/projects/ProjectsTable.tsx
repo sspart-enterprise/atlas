@@ -195,7 +195,13 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                         color: ATLAS_PALETTE.slate,
                                     }}
                                 >
-                                    <Stack direction="row" alignItems="center" spacing={1}>
+                                    <Stack
+                                        direction="row"
+                                        spacing={1}
+                                        sx={{
+                                            alignItems: 'center',
+                                        }}
+                                    >
                                         {/* The row click is for the mouse; the link is the keyboard path. */}
                                         <Box
                                             component={RouterLink}
@@ -210,7 +216,11 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                                 size="small"
                                                 label={row.team}
                                                 aria-label={`Team ${row.team}`}
-                                                sx={{ bgcolor: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate70, height: 22 }}
+                                                sx={{
+                                                    bgcolor: ATLAS_PALETTE.slate08,
+                                                    color: ATLAS_PALETTE.slate70,
+                                                    height: 22,
+                                                }}
                                             />
                                         )}
                                     </Stack>
@@ -241,7 +251,13 @@ export function ProjectsTable({ rows, ownerName, onRowClick, onDelete }: IProjec
                                     {row.lastActivity}
                                 </TableCell>
                                 <TableCell sx={{ p: 4 }}>
-                                    <Stack direction="row" alignItems="center" spacing={1.5}>
+                                    <Stack
+                                        direction="row"
+                                        spacing={1.5}
+                                        sx={{
+                                            alignItems: 'center',
+                                        }}
+                                    >
                                         <InitialAvatar
                                             name={ownerName}
                                             color={ATLAS_PALETTE.slate}

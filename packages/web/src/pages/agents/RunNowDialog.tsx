@@ -60,7 +60,9 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
             onClose={onClose}
             fullWidth
             maxWidth="sm"
-            PaperProps={{ sx: { borderRadius: '12px' } }}
+            slotProps={{
+                paper: { sx: { borderRadius: '12px' } },
+            }}
         >
             <DialogTitle
                 sx={{

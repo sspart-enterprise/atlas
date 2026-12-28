@@ -182,10 +182,10 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                     onBlur={() => {
                         void flush();
                     }}
-                    renderTags={(value, getTagProps) =>
+                    renderValue={(value, getItemProps) =>
                         value.map((option, index) => {
                             const c = labelColor(option);
-                            const { key, onDelete, ...tagProps } = getTagProps({ index });
+                            const { key, onDelete, ...tagProps } = getItemProps({ index });
                             return (
                                 <Box
                                     key={key}
@@ -244,12 +244,13 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                         <TextField
                             {...params}
                             autoFocus
-                            inputProps={{ ...params.inputProps, 'aria-label': 'Labels' }}
                             placeholder={labels.length === 0 ? 'Type a label…' : ''}
                             variant="outlined"
                             slotProps={{
+                                ...params.slotProps,
+
                                 input: {
-                                    ...params.InputProps,
+                                    ...params.slotProps.input,
                                     sx: {
                                         fontSize: 12,
                                         fontFamily: CHIP_FONT,
@@ -258,6 +259,11 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                                             borderColor: ATLAS_PALETTE.brandBlue,
                                         },
                                     },
+                                },
+
+                                htmlInput: {
+                                    ...params.slotProps.htmlInput,
+                                    'aria-label': 'Labels',
                                 },
                             }}
                         />

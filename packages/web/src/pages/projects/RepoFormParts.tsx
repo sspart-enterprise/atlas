@@ -5,8 +5,8 @@ import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutline from '@mui/icons-material/ErrorOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
@@ -68,7 +68,11 @@ export function CredentialSelect({
                         component="button"
                         type="button"
                         onClick={onManage}
-                        sx={{ color: ATLAS_PALETTE.brandBlue, fontSize: 'inherit', verticalAlign: 'baseline' }}
+                        sx={{
+                            color: ATLAS_PALETTE.brandBlue,
+                            fontSize: 'inherit',
+                            verticalAlign: 'baseline',
+                        }}
                     >
                         manage in Settings
                     </Link>
@@ -107,7 +111,9 @@ export function CredentialSelect({
                         return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 {c.host === 'github' && (
-                                    <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                    <GitHubIcon
+                                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }}
+                                    />
                                 )}
                                 <Typography
                                     sx={{
@@ -147,7 +153,9 @@ export function CredentialSelect({
                                 }}
                             >
                                 {c.host === 'github' && (
-                                    <GitHubIcon sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }} />
+                                    <GitHubIcon
+                                        sx={{ fontSize: 16, color: ATLAS_PALETTE.slate70 }}
+                                    />
                                 )}
                                 <Box sx={{ flex: 1, minWidth: 0 }}>
                                     <Typography
@@ -379,7 +387,10 @@ export function ConnectErrorDetails({ error, folder, repoUrl }: ConnectErrorDeta
                                   'Or pick a different folder',
                               ]
                             : error.error_kind === 'not_git'
-                              ? ['Pick a folder cloned with git', 'Or use Clone on the server instead']
+                              ? [
+                                    'Pick a folder cloned with git',
+                                    'Or use Clone on the server instead',
+                                ]
                               : ['Pick a different folder', 'Verify the path still exists on disk']
                     ).map((t) => (
                         <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

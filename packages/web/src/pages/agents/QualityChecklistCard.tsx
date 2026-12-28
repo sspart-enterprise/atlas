@@ -208,7 +208,9 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                 onClose={() => setPendingDeleteIdx(null)}
                 maxWidth="xs"
                 fullWidth
-                PaperProps={{ sx: { borderRadius: '12px', m: { xs: 2, sm: 4 } } }}
+                slotProps={{
+                    paper: { sx: { borderRadius: '12px', m: { xs: 2, sm: 4 } } },
+                }}
             >
                 <Box sx={{ p: 5 }}>
                     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>

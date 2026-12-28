@@ -1,3 +1,4 @@
+import MenuList from '@mui/material/MenuList';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -59,7 +60,13 @@ function renderControls(
 ) {
     return renderWithProviders(
         <>
-            <TerminalSessionControls session={session} {...props} />
+            {props.compact ? (
+                <MenuList>
+                    <TerminalSessionControls session={session} {...props} />
+                </MenuList>
+            ) : (
+                <TerminalSessionControls session={session} {...props} />
+            )}
             <Toast />
         </>
     );
@@ -521,17 +528,23 @@ describe('useTerminalStopModal — standalone session', () => {
 describe('TerminalSessionControls — in-flight labels', () => {
     const hang = () => new Promise<never>(() => {});
 
-    it.each([false, true])('shows Pausing… while pause is in flight (compact=%s)', async (compact) => {
-        server.use(http.post(`${BASE}/cli/sessions/sess-1/pause`, hang));
-        renderControls(makeSession(), { compact, onStopRequest: vi.fn() });
-        fireEvent.click(screen.getByText('Pause'));
-        expect(await screen.findByText('Pausing…')).toBeInTheDocument();
-    });
+    it.each([false, true])(
+        'shows Pausing… while pause is in flight (compact=%s)',
+        async (compact) => {
+            server.use(http.post(`${BASE}/cli/sessions/sess-1/pause`, hang));
+            renderControls(makeSession(), { compact, onStopRequest: vi.fn() });
+            fireEvent.click(screen.getByText('Pause'));
+            expect(await screen.findByText('Pausing…')).toBeInTheDocument();
+        }
+    );
 
-    it.each([false, true])('shows Resuming… while resume is in flight (compact=%s)', async (compact) => {
-        server.use(http.post(`${BASE}/cli/sessions/sess-1/resume`, hang));
-        renderControls(makeSession({ status: 'paused' }), { compact, onStopRequest: vi.fn() });
-        fireEvent.click(screen.getByText('Resume'));
-        expect(await screen.findByText('Resuming…')).toBeInTheDocument();
-    });
+    it.each([false, true])(
+        'shows Resuming… while resume is in flight (compact=%s)',
+        async (compact) => {
+            server.use(http.post(`${BASE}/cli/sessions/sess-1/resume`, hang));
+            renderControls(makeSession({ status: 'paused' }), { compact, onStopRequest: vi.fn() });
+            fireEvent.click(screen.getByText('Resume'));
+            expect(await screen.findByText('Resuming…')).toBeInTheDocument();
+        }
+    );
 });

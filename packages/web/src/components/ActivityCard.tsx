@@ -390,7 +390,9 @@ function CommentRow({
                 onClose={deleteComment.isPending ? undefined : () => setConfirmingDelete(false)}
                 maxWidth="xs"
                 fullWidth
-                PaperProps={{ sx: { borderRadius: '12px' } }}
+                slotProps={{
+                    paper: { sx: { borderRadius: '12px' } },
+                }}
             >
                 <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>
                     Delete this comment?
@@ -440,7 +442,8 @@ function EventRow({
     // "Activity shows who did what": the person who acted, by name. No agent
     // and no person means Atlas itself (the workflow engine, a sync).
     const system = !event.actor_agent_id && !event.actor_user_id;
-    const actorName = actor?.name ?? personName(event.actor_user_id) ?? (system ? 'Atlas' : ownerName);
+    const actorName =
+        actor?.name ?? personName(event.actor_user_id) ?? (system ? 'Atlas' : ownerName);
     const actorColor = actor?.accent_color ?? ownerAccent;
 
     let icon = <FiberManualRecordRounded sx={{ fontSize: 14, color: ATLAS_PALETTE.slate40 }} />;

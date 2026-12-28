@@ -176,13 +176,15 @@ export function StartSessionDialog({
             open={open}
             onClose={handleClose}
             fullWidth
-            PaperProps={{
-                sx: {
-                    width: 720,
-                    maxWidth: '92vw',
-                    borderRadius: '14px',
-                    overflow: 'hidden',
-                    m: 2,
+            slotProps={{
+                paper: {
+                    sx: {
+                        width: 720,
+                        maxWidth: '92vw',
+                        borderRadius: '14px',
+                        overflow: 'hidden',
+                        m: 2,
+                    },
                 },
             }}
         >
@@ -215,8 +217,8 @@ export function StartSessionDialog({
                         Start a Terminal session
                     </Typography>
                     <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, mt: 0.5 }}>
-                        Spawns Claude Code, GitHub Copilot, Codex, Gemini or OpenCode in a fresh worktree for the chosen
-                        project.
+                        Spawns Claude Code, GitHub Copilot, Codex, Gemini or OpenCode in a fresh
+                        worktree for the chosen project.
                     </Typography>
                 </Box>
                 <IconButton

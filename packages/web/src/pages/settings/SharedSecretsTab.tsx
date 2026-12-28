@@ -405,6 +405,24 @@ export function SharedSecretsTab() {
                                     htmlInput: {
                                         'aria-label': `Value of ${row.key || 'new secret'}`,
                                     },
+
+                                    input: {
+                                        disableUnderline: true,
+                                        // Read-only when we're displaying a
+                                        // freshly-revealed stored value —
+                                        // prevents accidental edit of a
+                                        // still-live reveal. Owner clicks the
+                                        // hide icon to close.
+                                        readOnly: row.revealedValue !== null,
+                                        sx: {
+                                            fontFamily: MONO,
+                                            fontSize: 13,
+                                            bgcolor: ATLAS_PALETTE.slate06,
+                                            borderRadius: 0.5,
+                                            px: 1,
+                                            py: 0.5,
+                                        },
+                                    },
                                 }}
                                 value={row.revealedValue ?? row.value}
                                 onChange={(e) => {
@@ -426,23 +444,6 @@ export function SharedSecretsTab() {
                                         ? '••••••••  (click Reveal to show, or type to replace)'
                                         : 'value'
                                 }
-                                InputProps={{
-                                    disableUnderline: true,
-                                    // Read-only when we're displaying a
-                                    // freshly-revealed stored value —
-                                    // prevents accidental edit of a
-                                    // still-live reveal. Owner clicks the
-                                    // hide icon to close.
-                                    readOnly: row.revealedValue !== null,
-                                    sx: {
-                                        fontFamily: MONO,
-                                        fontSize: 13,
-                                        bgcolor: ATLAS_PALETTE.slate06,
-                                        borderRadius: 0.5,
-                                        px: 1,
-                                        py: 0.5,
-                                    },
-                                }}
                             />
                             <Tooltip
                                 title={

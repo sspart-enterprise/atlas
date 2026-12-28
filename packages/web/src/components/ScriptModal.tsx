@@ -11,7 +11,7 @@ import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
@@ -170,10 +170,12 @@ export function ScriptModal({
                                 ? 'Slug is immutable. Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
                                 : 'Lowercase kebab-case (a-z, 0-9, hyphens). Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
                         }
-                        InputProps={{
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
+                        slotProps={{
+                            input: {
+                                sx: {
+                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                    fontSize: 13,
+                                },
                             },
                         }}
                     />
@@ -241,13 +243,15 @@ export function ScriptModal({
                         placeholder={
                             '#!/usr/bin/env bash\nset -eu\n# exit 0 on pass, exit 1 on violation\n'
                         }
-                        InputProps={{
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
+                        disabled={submitting}
+                        slotProps={{
+                            input: {
+                                sx: {
+                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                    fontSize: 13,
+                                },
                             },
                         }}
-                        disabled={submitting}
                     />
                     <TextField
                         label=".ps1 body (Windows PowerShell)"
@@ -261,13 +265,15 @@ export function ScriptModal({
                         placeholder={
                             "$ErrorActionPreference = 'Stop'\n# exit 0 on pass, exit 1 on violation\n"
                         }
-                        InputProps={{
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
+                        disabled={submitting}
+                        slotProps={{
+                            input: {
+                                sx: {
+                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                    fontSize: 13,
+                                },
                             },
                         }}
-                        disabled={submitting}
                     />
                 </Box>
             </DialogContent>

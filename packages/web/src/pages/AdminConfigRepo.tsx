@@ -84,7 +84,12 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField label="Branch" required value={branch} onChange={(e) => setBranch(e.target.value)} />
+            <TextField
+                label="Branch"
+                required
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+            />
             <TextField
                 label="Back up every (minutes)"
                 required
@@ -100,8 +105,16 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                     {saved.last_message} · {new Date(saved.last_sync_at).toLocaleString()}
                 </Alert>
             )}
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
-                <Button type="submit" variant="contained" disabled={!dirty || !valid || save.isPending}>
+            <Stack
+                direction="row"
+                spacing={2}
+                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}
+            >
+                <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={!dirty || !valid || save.isPending}
+                >
                     Save
                 </Button>
                 {configured && (
@@ -111,18 +124,29 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                             disabled={dirty || backup.isPending}
                             onClick={() =>
                                 backup.mutate(undefined, {
-                                    onSuccess: (s) => toast.show({ message: s.last_message ?? 'Backed up' }),
-                                    onError: (err) => toast.show({ message: `Backup failed: ${err.message}` }),
+                                    onSuccess: (s) =>
+                                        toast.show({ message: s.last_message ?? 'Backed up' }),
+                                    onError: (err) =>
+                                        toast.show({ message: `Backup failed: ${err.message}` }),
                                 })
                             }
                         >
                             {backup.isPending ? 'Backing up…' : 'Back up now'}
                         </Button>
-                        <Button variant="outlined" disabled={dirty} onClick={() => setConfirming(true)}>
+                        <Button
+                            variant="outlined"
+                            disabled={dirty}
+                            onClick={() => setConfirming(true)}
+                        >
                             Restore from repo
                         </Button>
                         {dirty && (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                sx={{
+                                    color: 'text.secondary',
+                                }}
+                            >
                                 Save first to use these settings.
                             </Typography>
                         )}

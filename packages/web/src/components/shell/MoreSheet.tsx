@@ -68,7 +68,10 @@ export function MoreSheet({ open, onClose }: Props) {
     const confirmLeave = useConfirmLeave();
     const counts = useSidenavCounts();
     // Admin goes just above Help & About, which stays last (sidenav parity).
-    const items = useCurrentUser()?.org_role === 'admin' ? [...ITEMS.slice(0, -1), ADMIN_NAV_ITEM, ...ITEMS.slice(-1)] : ITEMS;
+    const items =
+        useCurrentUser()?.org_role === 'admin'
+            ? [...ITEMS.slice(0, -1), ADMIN_NAV_ITEM, ...ITEMS.slice(-1)]
+            : ITEMS;
 
     const go = (path: string) => {
         onClose();
@@ -89,12 +92,14 @@ export function MoreSheet({ open, onClose }: Props) {
             // swipe-to-open off there's no reason to, and it duplicated the
             // sheet's text (e.g. "More") in the page while closed.
             ModalProps={{ keepMounted: false }}
-            PaperProps={{
-                sx: {
-                    borderTopLeftRadius: 16,
-                    borderTopRightRadius: 16,
-                    paddingBottom: 'env(safe-area-inset-bottom)',
-                    background: ATLAS_PALETTE.white,
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderTopLeftRadius: 16,
+                        borderTopRightRadius: 16,
+                        paddingBottom: 'env(safe-area-inset-bottom)',
+                        background: ATLAS_PALETTE.white,
+                    },
                 },
             }}
         >

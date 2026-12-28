@@ -323,7 +323,9 @@ function ConfirmRemoveModelDialog({
             onClose={busy ? undefined : onCancel}
             maxWidth="xs"
             fullWidth
-            PaperProps={{ sx: { borderRadius: '12px', m: 2 } }}
+            slotProps={{
+                paper: { sx: { borderRadius: '12px', m: 2 } },
+            }}
         >
             <Box sx={{ p: 5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, mb: 4 }}>

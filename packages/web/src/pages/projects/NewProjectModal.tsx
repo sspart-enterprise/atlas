@@ -244,14 +244,12 @@ export function NewProjectModal({ open, onClose }: Props) {
                                 maxLength: 3,
                                 style: { fontFamily: MONO, letterSpacing: '0.08em' },
                             },
+                            ...(prefixStatus.kind === 'ok' && {
+                                formHelperText: { sx: { color: ATLAS_PALETTE.green } },
+                            }),
                         }}
                         error={helper.error}
                         helperText={helper.text}
-                        FormHelperTextProps={
-                            prefixStatus.kind === 'ok'
-                                ? { sx: { color: ATLAS_PALETTE.green } }
-                                : undefined
-                        }
                     />
                     <TextField
                         fullWidth

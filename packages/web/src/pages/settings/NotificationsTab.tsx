@@ -17,7 +17,11 @@ import {
     type ExternalNotificationEventKey,
     type ExternalNotificationProvider,
 } from '@atlas/shared';
-import { PROVIDER_LABEL, usePreferences, useUpdatePreferences } from '../../hooks/usePreferences.js';
+import {
+    PROVIDER_LABEL,
+    usePreferences,
+    useUpdatePreferences,
+} from '../../hooks/usePreferences.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,7 +31,10 @@ import { SettingsSection } from './SettingsSection.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
 // Lazy: the assistant's hooks live with the Chat chunk, not Settings'.
-const AssistantPrefsSection = lazyNamed(() => import('../assistant/AssistantPrefsSection.js'), 'AssistantPrefsSection');
+const AssistantPrefsSection = lazyNamed(
+    () => import('../assistant/AssistantPrefsSection.js'),
+    'AssistantPrefsSection'
+);
 import { WebPushRow } from './WebPushRow.js';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -158,8 +165,8 @@ export function NotificationsTab() {
         provider === 'email'
             ? true
             : provider === 'telegram'
-            ? (!!token.trim() || tokenIsStored) && !!chatId.trim()
-            : !!webhookUrl.trim() || webhookIsStored;
+              ? (!!token.trim() || tokenIsStored) && !!chatId.trim()
+              : !!webhookUrl.trim() || webhookIsStored;
 
     const toggles = prefs?.notify_event_toggles ?? {};
 
@@ -258,9 +265,7 @@ export function NotificationsTab() {
 
     // Terminal idle threshold (minutes). Server stores seconds; UI prefers
     // minutes because the practical range is 1-60.
-    const idleMinutesFromSettings = Math.round(
-        (prefs?.terminal_idle_notify_seconds ?? 300) / 60
-    );
+    const idleMinutesFromSettings = Math.round((prefs?.terminal_idle_notify_seconds ?? 300) / 60);
     const [idleMinutes, setIdleMinutes] = useState(idleMinutesFromSettings);
     useEffect(() => {
         setIdleMinutes(idleMinutesFromSettings);
@@ -373,17 +378,6 @@ export function NotificationsTab() {
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
                                             : '123456789:ABC-def…'
                                     }
-                                    // Mono font for the visible token, system font when
-                                    // masked — mono's bullets are wide and look chunky
-                                    // on iOS where the input is forced to 16 px.
-                                    inputProps={{
-                                        'aria-label': 'Telegram bot token',
-                                        style: {
-                                            fontFamily: showToken ? MONO : 'inherit',
-                                            fontSize: 13,
-                                            letterSpacing: showToken ? 'normal' : '0.05em',
-                                        },
-                                    }}
                                     slotProps={{
                                         input: {
                                             // If a revealed value is displayed, prevent
@@ -438,6 +432,15 @@ export function NotificationsTab() {
                                                 </InputAdornment>
                                             ),
                                         },
+
+                                        htmlInput: {
+                                            'aria-label': 'Telegram bot token',
+                                            style: {
+                                                fontFamily: showToken ? MONO : 'inherit',
+                                                fontSize: 13,
+                                                letterSpacing: showToken ? 'normal' : '0.05em',
+                                            },
+                                        },
                                     }}
                                 />
                             </Row>
@@ -450,15 +453,20 @@ export function NotificationsTab() {
                                     onChange={(e) => setChatId(e.target.value)}
                                     onBlur={commitConnection}
                                     placeholder="-100123456789"
-                                    inputProps={{
-                                        'aria-label': 'Telegram chat ID',
-                                        style: { fontFamily: MONO, fontSize: 13 },
+                                    slotProps={{
+                                        htmlInput: {
+                                            'aria-label': 'Telegram chat ID',
+                                            style: { fontFamily: MONO, fontSize: 13 },
+                                        },
                                     }}
                                 />
                             </Row>
                             <Divider />
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}>
-                                Message this bot to chat with the Atlas Assistant (when your admin has set it up). It only answers this chat ID.
+                            <Typography
+                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
+                            >
+                                Message this bot to chat with the Atlas Assistant (when your admin
+                                has set it up). It only answers this chat ID.
                             </Typography>
                             <Divider />
                         </>
@@ -466,10 +474,15 @@ export function NotificationsTab() {
                     {provider === 'email' && (
                         <>
                             <Row label="Sent to">
-                                <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>{me?.email}</Typography>
+                                <Typography sx={{ fontFamily: MONO, fontSize: 13 }}>
+                                    {me?.email}
+                                </Typography>
                             </Row>
-                            <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}>
-                                Uses the mail server your admin set under Admin → Email. Send a test to confirm it works.
+                            <Typography
+                                sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60, px: 2, py: 1 }}
+                            >
+                                Uses the mail server your admin set under Admin → Email. Send a test
+                                to confirm it works.
                             </Typography>
                             <Divider />
                         </>
@@ -495,23 +508,9 @@ export function NotificationsTab() {
                                         webhookIsStored && !webhookUrl
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
                                             : provider === 'slack'
-                                                ? 'https://hooks.slack.com/services/…'
-                                                : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
+                                              ? 'https://hooks.slack.com/services/…'
+                                              : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
                                     }
-                                    inputProps={{
-                                        'aria-label': provider === 'slack' ? 'Slack webhook URL' : 'Teams webhook URL',
-                                        style: {
-                                            fontFamily:
-                                                showWebhook || revealedWebhook !== null
-                                                    ? MONO
-                                                    : 'inherit',
-                                            fontSize: 13,
-                                            letterSpacing:
-                                                showWebhook || revealedWebhook !== null
-                                                    ? 'normal'
-                                                    : '0.05em',
-                                        },
-                                    }}
                                     slotProps={{
                                         input: {
                                             // Same as the token field above: `readOnly`
@@ -556,6 +555,24 @@ export function NotificationsTab() {
                                                     </IconButton>
                                                 </InputAdornment>
                                             ),
+                                        },
+
+                                        htmlInput: {
+                                            'aria-label':
+                                                provider === 'slack'
+                                                    ? 'Slack webhook URL'
+                                                    : 'Teams webhook URL',
+                                            style: {
+                                                fontFamily:
+                                                    showWebhook || revealedWebhook !== null
+                                                        ? MONO
+                                                        : 'inherit',
+                                                fontSize: 13,
+                                                letterSpacing:
+                                                    showWebhook || revealedWebhook !== null
+                                                        ? 'normal'
+                                                        : '0.05em',
+                                            },
                                         },
                                     }}
                                 />
@@ -728,11 +745,13 @@ export function NotificationsTab() {
                             onBlur={commitQuiet}
                             placeholder="22:00"
                             disabled={!quietEnabled}
-                            inputProps={{
-                                'aria-label': 'Quiet hours from',
-                                style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                            }}
                             sx={{ maxWidth: 160 }}
+                            slotProps={{
+                                htmlInput: {
+                                    'aria-label': 'Quiet hours from',
+                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
+                                },
+                            }}
                         />
                     </Row>
                     <Divider />
@@ -744,11 +763,13 @@ export function NotificationsTab() {
                             onBlur={commitQuiet}
                             placeholder="08:00"
                             disabled={!quietEnabled}
-                            inputProps={{
-                                'aria-label': 'Quiet hours to',
-                                style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                            }}
                             sx={{ maxWidth: 160 }}
+                            slotProps={{
+                                htmlInput: {
+                                    'aria-label': 'Quiet hours to',
+                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
+                                },
+                            }}
                         />
                     </Row>
                     <Divider />
@@ -784,8 +805,10 @@ export function NotificationsTab() {
                                                 { timezone: detectedTimezone },
                                                 {
                                                     onSuccess: () =>
-                                                        toast.show({ message: `Time zone set to ${detectedTimezone}` }),
-                                                },
+                                                        toast.show({
+                                                            message: `Time zone set to ${detectedTimezone}`,
+                                                        }),
+                                                }
                                             )
                                         }
                                         sx={{ textTransform: 'none' }}
@@ -812,13 +835,15 @@ export function NotificationsTab() {
                                 value={idleMinutes}
                                 onChange={(e) => setIdleMinutes(Number(e.target.value))}
                                 onBlur={commitIdleMinutes}
-                                inputProps={{
-                                    'aria-label': 'Terminal idle threshold in minutes',
-                                    min: 1,
-                                    max: 60,
-                                    step: 1,
-                                }}
                                 sx={{ width: 90 }}
+                                slotProps={{
+                                    htmlInput: {
+                                        'aria-label': 'Terminal idle threshold in minutes',
+                                        min: 1,
+                                        max: 60,
+                                        step: 1,
+                                    },
+                                }}
                             />
                             <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>
                                 Valid range 1&ndash;60 min. Default 5 min.

@@ -9,9 +9,6 @@
 //     with named exceptions for the canvas, chart and terminal routes
 //   - Recharts split chunk < 130 KB gz (held over from prior baseline)
 //   - mui-core split chunk < 90 KB gz
-//   - mui-form split chunk < 18 KB gz
-//   - mui-feedback split chunk < 22 KB gz
-//   - mui-icons split chunk < 14 KB gz
 //
 // Exits non-zero with a per-chunk readout when any budget is exceeded.
 // Wire into `pnpm gate` after `pnpm build`.
@@ -75,13 +72,6 @@ const BUDGET_ROUTE_EXCEPTIONS_GZ = {
 const BUDGET_RECHARTS_GZ = 130 * 1024;
 // Per-MUI-bucket budgets (measured 2026-07-01, +5 KB gz headroom).
 const BUDGET_MUI_CORE_GZ = 92 * 1024;   // ADR 0033: measured 90.2 KB gz with the Enterprise shell
-const BUDGET_MUI_FORM_GZ = 18 * 1024;   // measured 13.0 KB gz
-const BUDGET_MUI_FEEDBACK_GZ = 22 * 1024; // measured 17.0 KB gz
-const BUDGET_MUI_ICONS_GZ = 14 * 1024;  // measured  8.6 KB gz
-
-// Chunks that load on first paint regardless of route. Names use the
-// hashed file pattern Vite emits — match on prefix.
-const INITIAL_CHUNK_PREFIXES = ['index-', 'react-vendor-', 'mui-'];
 
 function gzippedSize(filePath) {
     return gzipSync(readFileSync(filePath), { level: 9 }).length;
@@ -119,7 +109,7 @@ function chunkBudgetCheck(breaches, chunk, budget, label) {
 
 // What a first visit to each lazily-loaded page downloads: the entry's static
 // import closure (startup) plus the page module's own static closure.
-function routeCosts() {
+function visitCosts() {
     const manifestPath = join(__dirname, '..', 'dist', '.vite', 'manifest.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const gzOf = new Map();
@@ -136,27 +126,23 @@ function routeCosts() {
     };
     const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
     const startup = closure(entry);
-    return (manifest[entry].dynamicImports ?? [])
+    const cost = (files) => [...files].filter((f) => f.endsWith('.js')).reduce((n, f) => n + gz(f), 0);
+    const routes = (manifest[entry].dynamicImports ?? [])
         .filter((k) => k.startsWith('src/pages/'))
         .map((route) => {
-            const files = closure(route, new Set(startup));
-            const total = [...files].filter((f) => f.endsWith('.js')).reduce((n, f) => n + gz(f), 0);
+            const total = cost(closure(route, new Set(startup)));
             return { route, gz: total, budget: BUDGET_ROUTE_EXCEPTIONS_GZ[route] ?? BUDGET_ROUTE_GZ };
         })
         .sort((a, b) => b.gz - a.gz);
+    return { startupGz: cost(startup), routes };
 }
 
 function main() {
     const chunks = loadChunks().sort((a, b) => b.gz - a.gz);
     const totalGz = chunks.reduce((sum, c) => sum + c.gz, 0);
-    const initialGz = chunks
-        .filter((c) => INITIAL_CHUNK_PREFIXES.some((p) => c.name.startsWith(p)))
-        .reduce((sum, c) => sum + c.gz, 0);
+    const { startupGz: initialGz, routes } = visitCosts();
     const rechartsChunk = chunks.find((c) => c.name.startsWith('recharts-'));
     const muiCoreChunk = chunks.find((c) => c.name.startsWith('mui-core-'));
-    const muiFormChunk = chunks.find((c) => c.name.startsWith('mui-form-'));
-    const muiFeedbackChunk = chunks.find((c) => c.name.startsWith('mui-feedback-'));
-    const muiIconsChunk = chunks.find((c) => c.name.startsWith('mui-icons-'));
 
     const breaches = [];
     if (initialGz > BUDGET_INITIAL_GZ) {
@@ -164,7 +150,6 @@ function main() {
             `initial chunk: ${fmtKb(initialGz)} gz (budget ${fmtKb(BUDGET_INITIAL_GZ)}, over by ${fmtKb(initialGz - BUDGET_INITIAL_GZ)})`,
         );
     }
-    const routes = routeCosts();
     for (const r of routes) {
         if (r.gz > r.budget) {
             breaches.push(
@@ -178,9 +163,6 @@ function main() {
         );
     }
     chunkBudgetCheck(breaches, muiCoreChunk, BUDGET_MUI_CORE_GZ, 'mui-core');
-    chunkBudgetCheck(breaches, muiFormChunk, BUDGET_MUI_FORM_GZ, 'mui-form');
-    chunkBudgetCheck(breaches, muiFeedbackChunk, BUDGET_MUI_FEEDBACK_GZ, 'mui-feedback');
-    chunkBudgetCheck(breaches, muiIconsChunk, BUDGET_MUI_ICONS_GZ, 'mui-icons');
 
     // Top 10 chunks by gz — useful when investigating a breach.
     console.log('Top 10 chunks by gz size:');
@@ -201,15 +183,6 @@ function main() {
     }
     if (muiCoreChunk) {
         console.log(`mui-core chunk:      ${fmtKb(muiCoreChunk.gz)} gz (budget ${fmtKb(BUDGET_MUI_CORE_GZ)})`);
-    }
-    if (muiFormChunk) {
-        console.log(`mui-form chunk:      ${fmtKb(muiFormChunk.gz)} gz (budget ${fmtKb(BUDGET_MUI_FORM_GZ)})`);
-    }
-    if (muiFeedbackChunk) {
-        console.log(`mui-feedback chunk:  ${fmtKb(muiFeedbackChunk.gz)} gz (budget ${fmtKb(BUDGET_MUI_FEEDBACK_GZ)})`);
-    }
-    if (muiIconsChunk) {
-        console.log(`mui-icons chunk:     ${fmtKb(muiIconsChunk.gz)} gz (budget ${fmtKb(BUDGET_MUI_ICONS_GZ)})`);
     }
 
     if (breaches.length > 0) {

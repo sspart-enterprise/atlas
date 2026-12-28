@@ -190,19 +190,26 @@ export function Marketplace() {
                         }}
                     >
                         <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Search marketplace' } }}
+                            slotProps={{
+                                htmlInput: { 'aria-label': 'Search marketplace' },
+
+                                input: {
+                                    startAdornment: (
+                                        <SearchRounded
+                                            sx={{
+                                                fontSize: 18,
+                                                mr: 1,
+                                                color: ATLAS_PALETTE.slate60,
+                                            }}
+                                        />
+                                    ),
+                                },
+                            }}
                             size="small"
                             placeholder="Search marketplace"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             sx={{ minWidth: 280, flex: '0 0 auto' }}
-                            InputProps={{
-                                startAdornment: (
-                                    <SearchRounded
-                                        sx={{ fontSize: 18, mr: 1, color: ATLAS_PALETTE.slate60 }}
-                                    />
-                                ),
-                            }}
                         />
                         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                             {CATEGORIES.map((c) => (

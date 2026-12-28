@@ -65,9 +65,9 @@ export function DiffFileList({
             {selectable && (
                 <Stack
                     direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
                     sx={{
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
                         px: 1.5,
                         py: 0.5,
                         borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
@@ -95,19 +95,20 @@ export function DiffFileList({
                         <Stack
                             key={f.path}
                             direction="row"
-                            alignItems="center"
                             spacing={0.5}
                             onClick={() => onActivate(f.path)}
                             {...keyActivate(() => onActivate(f.path))}
                             aria-current={isActive || undefined}
                             onMouseEnter={() => onPrefetch?.(f.path)}
                             sx={{
+                                alignItems: 'center',
                                 px: 1,
                                 py: 0.5,
                                 cursor: 'pointer',
                                 bgcolor: isActive ? ATLAS_PALETTE.accentSoft : 'transparent',
                                 borderLeft: `2px solid ${isActive ? ATLAS_PALETTE.accentFg : 'transparent'}`,
                                 transition: `background ${MOTION.hover}ms ease`,
+
                                 '&:hover': {
                                     bgcolor: isActive
                                         ? ATLAS_PALETTE.accentSoft

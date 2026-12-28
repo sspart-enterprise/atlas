@@ -176,7 +176,11 @@ function Bubble({ message }: { message: IChatMessage }) {
     return (
         <Stack spacing={1} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {message.attachments && message.attachments.length > 0 && (
-                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
+                >
                     {message.attachments.map((f) => (
                         <AttachmentView key={f.id} file={f} />
                     ))}
@@ -199,7 +203,13 @@ function Bubble({ message }: { message: IChatMessage }) {
                     {mine ? (
                         <Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.content}</Typography>
                     ) : (
-                        <Suspense fallback={<Typography sx={{ whiteSpace: 'pre-wrap' }}>{message.content}</Typography>}>
+                        <Suspense
+                            fallback={
+                                <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+                                    {message.content}
+                                </Typography>
+                            }
+                        >
                             <MarkdownBody source={message.content} />
                         </Suspense>
                     )}
@@ -295,7 +305,11 @@ function Thread({ id }: { id: string }) {
         <Stack sx={{ height: '100%', minHeight: 0 }}>
             <Stack spacing={3} sx={{ flex: 1, overflowY: 'auto', p: { xs: 2, md: 4 } }}>
                 {data.messages.length === 0 && (
-                    <Typography color="text.secondary">
+                    <Typography
+                        sx={{
+                            color: 'text.secondary',
+                        }}
+                    >
                         Ask for something in Atlas: “Create a task in Billing to fix the invoice
                         rounding bug and run the Bugfix workflow on it”, “What is queued?”, “Remind
                         me tomorrow at 9 to review PRs”, “Run the tests in Billing”.
@@ -326,7 +340,11 @@ function Thread({ id }: { id: string }) {
             </Stack>
             {sendMessage.error && <Alert severity="error">{sendMessage.error.message}</Alert>}
             {files.length > 0 && (
-                <Stack direction="row" spacing={1} sx={{ px: { xs: 2, md: 3 }, pt: 2, flexWrap: 'wrap' }}>
+                <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ px: { xs: 2, md: 3 }, pt: 2, flexWrap: 'wrap' }}
+                >
                     {files.map((f) => (
                         <Chip
                             key={f.id}
@@ -424,10 +442,10 @@ export function Chat() {
         untouched
             ? setSelected(untouched.id)
             : create.mutate(undefined, {
-            onSuccess: (c) => setSelected(c.id),
-            onError: (e: Error) =>
-                toast.show({ message: 'Could not start a chat', detail: e.message }),
-        });
+                  onSuccess: (c) => setSelected(c.id),
+                  onError: (e: Error) =>
+                      toast.show({ message: 'Could not start a chat', detail: e.message }),
+              });
 
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
@@ -556,7 +574,10 @@ export function Chat() {
                                 remove.mutate(id, {
                                     onSuccess: () => id === active && setSelected(null),
                                     onError: (err: Error) =>
-                                        toast.show({ message: "Couldn't delete the chat", detail: err.message }),
+                                        toast.show({
+                                            message: "Couldn't delete the chat",
+                                            detail: err.message,
+                                        }),
                                 });
                         }}
                     />

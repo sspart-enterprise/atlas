@@ -164,7 +164,12 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                             Send test email
                         </Button>
                         {dirty && (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                sx={{
+                                    color: 'text.secondary',
+                                }}
+                            >
                                 Save first to test these settings.
                             </Typography>
                         )}

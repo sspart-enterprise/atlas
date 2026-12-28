@@ -14,8 +14,16 @@ import TuneRounded from '@mui/icons-material/TuneRounded';
 import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
 import SendRounded from '@mui/icons-material/SendRounded';
 import InboxOutlined from '@mui/icons-material/InboxOutlined';
-import { usePreferences, isExternalChannelConnected, PROVIDER_LABEL } from '../hooks/usePreferences.js';
-import { useNotifications, useNotificationFeed, useMarkAllRead } from '../hooks/useNotifications.js';
+import {
+    usePreferences,
+    isExternalChannelConnected,
+    PROVIDER_LABEL,
+} from '../hooks/usePreferences.js';
+import {
+    useNotifications,
+    useNotificationFeed,
+    useMarkAllRead,
+} from '../hooks/useNotifications.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useToast } from '../hooks/useToast.js';
 import { useNow } from '../hooks/useNow.js';
@@ -110,7 +118,8 @@ export function Notifications() {
                             ? 'No unread notifications'
                             : `Marked ${r.changed} notification${r.changed === 1 ? '' : 's'} read`,
                 }),
-            onError: (err) => toast.show({ message: 'Could not mark notifications read', detail: err.message }),
+            onError: (err) =>
+                toast.show({ message: 'Could not mark notifications read', detail: err.message }),
         });
     }
 
@@ -263,7 +272,7 @@ export function Notifications() {
                             gap: 1.5,
                             '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
                         },
-                        '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
+                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
                     }}
                 >
                     <Tab
@@ -282,11 +291,13 @@ export function Notifications() {
             </Box>
 
             {feed.error ? (
-                <Alert severity="error">
-                    Could not load notifications: {feed.error.message}
-                </Alert>
+                <Alert severity="error">Could not load notifications: {feed.error.message}</Alert>
             ) : feed.isLoading ? (
-                <Box aria-busy="true" aria-label="Loading notifications" sx={{ display: 'grid', gap: 2 }}>
+                <Box
+                    aria-busy="true"
+                    aria-label="Loading notifications"
+                    sx={{ display: 'grid', gap: 2 }}
+                >
                     {[0, 1, 2].map((i) => (
                         <Skeleton key={i} variant="rounded" height={72} />
                     ))}

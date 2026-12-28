@@ -103,10 +103,14 @@ export function StopSessionReviewPanel({
         <Stack sx={{ width: '100%', minHeight: 0, flex: 1 }}>
             <Stack
                 direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                flexWrap="wrap"
-                sx={{ px: 1.5, borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`, flexShrink: 0 }}
+                sx={{
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    px: 1.5,
+                    borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
+                    flexShrink: 0,
+                }}
             >
                 <Tabs
                     value={scope}

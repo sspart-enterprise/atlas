@@ -96,7 +96,13 @@ export function TerminalHistory() {
                 <Breadcrumb
                     items={[{ label: 'Terminal', to: '/terminal' }, { label: session.title }]}
                 />
-                <Stack direction="row" spacing={1.5} alignItems="center">
+                <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{
+                        alignItems: 'center',
+                    }}
+                >
                     <HistoryRounded sx={{ fontSize: 24, color: ATLAS_PALETTE.slate60 }} />
                     <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }} noWrap>
                         {session.title}
@@ -151,7 +157,11 @@ export function TerminalHistory() {
             {session.finalize_pr_url && /^https:\/\//i.test(session.finalize_pr_url) ? (
                 <Alert severity="success">
                     Session closed. PR:{' '}
-                    <a href={safeHref(session.finalize_pr_url)} target="_blank" rel="noopener noreferrer">
+                    <a
+                        href={safeHref(session.finalize_pr_url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
                         {session.finalize_pr_url}
                     </a>
                 </Alert>
@@ -210,7 +220,12 @@ export function TerminalHistory() {
 function MetaField({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
     return (
         <Stack spacing={0}>
-            <Typography variant="caption" color="text.secondary">
+            <Typography
+                variant="caption"
+                sx={{
+                    color: 'text.secondary',
+                }}
+            >
                 {label}
             </Typography>
             <Typography

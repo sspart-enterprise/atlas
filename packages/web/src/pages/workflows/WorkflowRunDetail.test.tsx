@@ -92,10 +92,19 @@ describe('WorkflowRunDetail', () => {
         mount(
             makeRunDetail({
                 status: 'running',
-                steps: [makeRunStep({ id: 'r1', node_id: 'coder', status: 'completed', outcome_summary: 'Simulated run.' })],
+                steps: [
+                    makeRunStep({
+                        id: 'r1',
+                        node_id: 'coder',
+                        status: 'completed',
+                        outcome_summary: 'Simulated run.',
+                    }),
+                ],
             })
         );
-        expect(await screen.findByText(/Simulated run: its agent steps did not call a real AI CLI/)).toBeInTheDocument();
+        expect(
+            await screen.findByText(/Simulated run: its agent steps did not call a real AI CLI/)
+        ).toBeInTheDocument();
     });
 
     it('explains a parked run, offers Resume and resumes it', async () => {
@@ -186,10 +195,14 @@ describe('WorkflowRunDetail', () => {
             expect(await screen.findByText(/Reply on the item to continue/)).toBeInTheDocument();
             await waitFor(() => expect(rolesServed).toBe(true));
             if (shown) {
-                await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument());
+                await waitFor(() =>
+                    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+                );
                 expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
             } else {
-                await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+                await waitFor(() =>
+                    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+                );
                 await new Promise((r) => setTimeout(r, 50));
                 expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
                 expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
@@ -251,7 +264,9 @@ describe('WorkflowRunDetail', () => {
             'href',
             expect.stringMatching(/\/runs\/wfr-1$/)
         );
-        expect(screen.queryByRole('link', { name: 'part of the Task run' })).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('link', { name: 'part of the Task run' })
+        ).not.toBeInTheDocument();
     });
 
     describe('for-each panel and variables', () => {
@@ -283,9 +298,25 @@ describe('WorkflowRunDetail', () => {
                     },
                 ],
                 repo_children: [
-                    kid({ repo_id: 'r1', repo_name: 'api', status: 'waiting_for_owner', pr_url: 'https://github.com/o/api/pull/1' }),
-                    kid({ repo_id: 'r2', repo_name: 'web', status: 'completed', result: 'skipped' }),
-                    kid({ repo_id: 'r2', repo_name: 'web', status: 'error', superseded_at: ISO_OLD, id: 'old' }),
+                    kid({
+                        repo_id: 'r1',
+                        repo_name: 'api',
+                        status: 'waiting_for_owner',
+                        pr_url: 'https://github.com/o/api/pull/1',
+                    }),
+                    kid({
+                        repo_id: 'r2',
+                        repo_name: 'web',
+                        status: 'completed',
+                        result: 'skipped',
+                    }),
+                    kid({
+                        repo_id: 'r2',
+                        repo_name: 'web',
+                        status: 'error',
+                        superseded_at: ISO_OLD,
+                        id: 'old',
+                    }),
                 ],
                 ...extra,
             });
@@ -297,7 +328,11 @@ describe('WorkflowRunDetail', () => {
             expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
             expect(screen.queryByText(/^Steps ·/)).not.toBeInTheDocument();
             // The side panel says where the work is instead of standing empty.
-            expect(screen.getByText("This run's work is its repo runs, listed below. Open one for its steps.")).toBeInTheDocument();
+            expect(
+                screen.getByText(
+                    "This run's work is its repo runs, listed below. Open one for its steps."
+                )
+            ).toBeInTheDocument();
         });
 
         it('lists each Condition evaluation with its answer and what it read', async () => {
@@ -306,8 +341,18 @@ describe('WorkflowRunDetail', () => {
                     id: 'wfr-cond',
                     steps: [],
                     conditions: [
-                        { node_id: 'auto', result: true, detail: 'repo_name != notify | repo_name = "api"', at: '2026-12-09T00:00:01.000Z' },
-                        { node_id: 'auto', result: false, detail: 'repo_name != notify | repo_name = "notify"', at: '2026-12-09T00:00:02.000Z' },
+                        {
+                            node_id: 'auto',
+                            result: true,
+                            detail: 'repo_name != notify | repo_name = "api"',
+                            at: '2026-12-09T00:00:01.000Z',
+                        },
+                        {
+                            node_id: 'auto',
+                            result: false,
+                            detail: 'repo_name != notify | repo_name = "notify"',
+                            at: '2026-12-09T00:00:02.000Z',
+                        },
                     ],
                 })
             );
@@ -321,7 +366,17 @@ describe('WorkflowRunDetail', () => {
 
         it('a run of only Script steps lists its checks, not "No steps have started yet."', async () => {
             mount(makeRunDetail({ id: 'wfr-scripts', steps: [] }), [
-                { id: 'g1', node_id: 'filter', repo_id: 'r1', repo_name: 'api', script_id: 'filter', verdict: 'fail', exit_code: 1, output_tail: null, created_at: '2026-12-09T00:00:01' },
+                {
+                    id: 'g1',
+                    node_id: 'filter',
+                    repo_id: 'r1',
+                    repo_name: 'api',
+                    script_id: 'filter',
+                    verdict: 'fail',
+                    exit_code: 1,
+                    output_tail: null,
+                    created_at: '2026-12-09T00:00:01',
+                },
             ]);
             expect(await screen.findByText('Checks · 1')).toBeInTheDocument();
             expect(screen.queryByText('No steps have started yet.')).not.toBeInTheDocument();
@@ -329,12 +384,20 @@ describe('WorkflowRunDetail', () => {
 
         it('renders one row per repo with state badges', async () => {
             mount(withForeach());
-            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('needs attention');
+            expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent(
+                'needs attention'
+            );
             expect(screen.getByTestId('foreach-row-r2')).toHaveTextContent('skipped');
             expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('pending');
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(3);
-            expect(screen.getByRole('link', { name: 'PR' })).toHaveAttribute('href', 'https://github.com/o/api/pull/1');
-            expect(screen.getAllByRole('link', { name: 'Open run' })[0]).toHaveAttribute('href', '/workflows/wf-kid/runs/k-r1');
+            expect(screen.getByRole('link', { name: 'PR' })).toHaveAttribute(
+                'href',
+                'https://github.com/o/api/pull/1'
+            );
+            expect(screen.getAllByRole('link', { name: 'Open run' })[0]).toHaveAttribute(
+                'href',
+                '/workflows/wf-kid/runs/k-r1'
+            );
         });
 
         it('a stopped batch counts its cancelled repo and says the rest never started', async () => {
@@ -342,10 +405,22 @@ describe('WorkflowRunDetail', () => {
             const stopped = withForeach({ status: 'cancelled' });
             mount({
                 ...stopped,
-                foreach: [{ ...(stopped.foreach[0] as IWorkflowRunDetail['foreach'][number]), needs_attention: 0, skipped: 0, pending: 2, cancelled: 1 }],
+                foreach: [
+                    {
+                        ...(stopped.foreach[0] as IWorkflowRunDetail['foreach'][number]),
+                        needs_attention: 0,
+                        skipped: 0,
+                        pending: 2,
+                        cancelled: 1,
+                    },
+                ],
                 repo_children: [kid({ repo_id: 'r1', repo_name: 'api', status: 'cancelled' })],
             });
-            expect(await screen.findByText('0 completed · 0 skipped · 0 running · 0 need attention · 2 not started · 1 cancelled')).toBeInTheDocument();
+            expect(
+                await screen.findByText(
+                    '0 completed · 0 skipped · 0 running · 0 need attention · 2 not started · 1 cancelled'
+                )
+            ).toBeInTheDocument();
             expect(screen.getByTestId('foreach-row-r1')).toHaveTextContent('cancelled');
             expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('not started');
             await user.click(screen.getByRole('tab', { name: 'Cancelled · 1' }));
@@ -356,7 +431,11 @@ describe('WorkflowRunDetail', () => {
 
         it('a live batch with nothing cancelled keeps the short line and no Cancelled tab', async () => {
             mount(withForeach({ status: 'running' }));
-            expect(await screen.findByText('0 completed · 1 skipped · 0 running · 1 needs attention · 1 pending')).toBeInTheDocument();
+            expect(
+                await screen.findByText(
+                    '0 completed · 1 skipped · 0 running · 1 needs attention · 1 pending'
+                )
+            ).toBeInTheDocument();
             expect(screen.queryByRole('tab', { name: /^Cancelled/ })).not.toBeInTheDocument();
             expect(screen.getByRole('tab', { name: 'Pending · 1' })).toBeInTheDocument();
         });
@@ -414,7 +493,9 @@ describe('WorkflowRunDetail', () => {
             mount(run);
             await screen.findByTestId('foreach-row-r1');
             expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: /Cancel all waiting/ })
+            ).not.toBeInTheDocument();
             await user.click(screen.getByRole('button', { name: /Variables/ }));
             expect(screen.getByText('region')).toBeInTheDocument();
             expect(screen.getByText('ATL-9')).toBeInTheDocument();
@@ -424,7 +505,9 @@ describe('WorkflowRunDetail', () => {
             mount(withForeach({ current_node_id: 'review' }));
             await screen.findByTestId('foreach-row-r1');
             expect(screen.queryByRole('button', { name: /Retry failed/ })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: /Cancel all waiting/ })
+            ).not.toBeInTheDocument();
         });
 
         it('hides the bulk buttons on a finished run still showing the For-each step (M7)', async () => {
@@ -437,20 +520,33 @@ describe('WorkflowRunDetail', () => {
             const run = withForeach();
             run.foreach[0]!.waiting_reason = 'No runner can take this now: missing CLI codex.';
             mount(run);
-            expect(await screen.findByText('Waiting: No runner can take this now: missing CLI codex.')).toBeInTheDocument();
+            expect(
+                await screen.findByText('Waiting: No runner can take this now: missing CLI codex.')
+            ).toBeInTheDocument();
         });
 
         it('hides Cancel all waiting when no child is waiting, keeping Retry failed', async () => {
             const run = withForeach();
             run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'error' })];
             mount(run);
-            expect(await screen.findByRole('button', { name: 'Retry failed (1)' })).toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: /Cancel all waiting/ })).not.toBeInTheDocument();
+            expect(
+                await screen.findByRole('button', { name: 'Retry failed (1)' })
+            ).toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: /Cancel all waiting/ })
+            ).not.toBeInTheDocument();
         });
 
         it('shows no PR link for an unsafe PR address', async () => {
             const run = withForeach();
-            run.repo_children = [kid({ repo_id: 'r1', repo_name: 'api', status: 'completed', pr_url: 'javascript:alert(1)' })];
+            run.repo_children = [
+                kid({
+                    repo_id: 'r1',
+                    repo_name: 'api',
+                    status: 'completed',
+                    pr_url: 'javascript:alert(1)',
+                }),
+            ];
             mount(run);
             expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('completed');
             expect(screen.queryByRole('link', { name: 'PR' })).not.toBeInTheDocument();
@@ -460,10 +556,34 @@ describe('WorkflowRunDetail', () => {
         it('takes the latest child of a repo by start time, then id, not by list order (26)', async () => {
             const run = withForeach();
             run.repo_children = [
-                kid({ repo_id: 'r1', repo_name: 'api', id: 'newer', status: 'running', started_at: '2026-03-02T00:00:00.000Z' }),
-                kid({ repo_id: 'r1', repo_name: 'api', id: 'older', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
-                kid({ repo_id: 'r2', repo_name: 'web', id: 'b', status: 'completed', started_at: '2026-03-01T00:00:00.000Z' }),
-                kid({ repo_id: 'r2', repo_name: 'web', id: 'a', status: 'error', started_at: '2026-03-01T00:00:00.000Z' }),
+                kid({
+                    repo_id: 'r1',
+                    repo_name: 'api',
+                    id: 'newer',
+                    status: 'running',
+                    started_at: '2026-03-02T00:00:00.000Z',
+                }),
+                kid({
+                    repo_id: 'r1',
+                    repo_name: 'api',
+                    id: 'older',
+                    status: 'error',
+                    started_at: '2026-03-01T00:00:00.000Z',
+                }),
+                kid({
+                    repo_id: 'r2',
+                    repo_name: 'web',
+                    id: 'b',
+                    status: 'completed',
+                    started_at: '2026-03-01T00:00:00.000Z',
+                }),
+                kid({
+                    repo_id: 'r2',
+                    repo_name: 'web',
+                    id: 'a',
+                    status: 'error',
+                    started_at: '2026-03-01T00:00:00.000Z',
+                }),
             ];
             mount(run);
             expect(await screen.findByTestId('foreach-row-r1')).toHaveTextContent('running');
@@ -472,7 +592,14 @@ describe('WorkflowRunDetail', () => {
 
         it('counts in the singular for one repo', async () => {
             const run = withForeach();
-            run.foreach[0] = { ...run.foreach[0]!, total: 1, pending: 0, skipped: 0, needs_attention: 1, targets: [{ repo_id: 'r1', repo_name: 'api' }] };
+            run.foreach[0] = {
+                ...run.foreach[0]!,
+                total: 1,
+                pending: 0,
+                skipped: 0,
+                needs_attention: 1,
+                targets: [{ repo_id: 'r1', repo_name: 'api' }],
+            };
             mount(run);
             expect(await screen.findByText(/· 1 repo$/)).toBeInTheDocument();
             expect(screen.getByText(/1 needs attention/)).toBeInTheDocument();
@@ -501,8 +628,28 @@ describe('WorkflowRunDetail', () => {
     describe('gate verdicts', () => {
         it('lists each gate with its script id and verdict', async () => {
             mount(makeRunDetail({ id: 'r1', workflow_id: 'w1' }), [
-                { id: '1', node_id: 'gate-hygiene', repo_id: null, repo_name: null, script_id: 'gate-hygiene', verdict: 'pass', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:01' },
-                { id: '2', node_id: 'gate-perf', repo_id: null, repo_name: null, script_id: 'gate-perf', verdict: 'pass', exit_code: null, output_tail: 'gate-perf: within budget', created_at: '2026-09-24T00:00:02' },
+                {
+                    id: '1',
+                    node_id: 'gate-hygiene',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 'gate-hygiene',
+                    verdict: 'pass',
+                    exit_code: null,
+                    output_tail: null,
+                    created_at: '2026-09-24T00:00:01',
+                },
+                {
+                    id: '2',
+                    node_id: 'gate-perf',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 'gate-perf',
+                    verdict: 'pass',
+                    exit_code: null,
+                    output_tail: 'gate-perf: within budget',
+                    created_at: '2026-09-24T00:00:02',
+                },
             ]);
             expect(await screen.findByText('gate-hygiene')).toBeInTheDocument();
             expect(screen.getByText('gate-perf')).toBeInTheDocument();
@@ -514,7 +661,17 @@ describe('WorkflowRunDetail', () => {
         // pass were the same verdict. They must never read alike again.
         it('shows a skip as skipped, not as passed, and gives the reason', async () => {
             mount(makeRunDetail({ id: 'r1', workflow_id: 'w1' }), [
-                { id: '3', node_id: 'gate-visual', repo_id: null, repo_name: null, script_id: 'gate-visual', verdict: 'skipped', exit_code: null, output_tail: 'gate-visual: skipped - no UI files changed and no markup added', created_at: '2026-09-24T00:00:03' },
+                {
+                    id: '3',
+                    node_id: 'gate-visual',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 'gate-visual',
+                    verdict: 'skipped',
+                    exit_code: null,
+                    output_tail: 'gate-visual: skipped - no UI files changed and no markup added',
+                    created_at: '2026-09-24T00:00:03',
+                },
             ]);
             expect(await screen.findByText('skipped')).toBeInTheDocument();
             expect(screen.queryByText('passed')).not.toBeInTheDocument();
@@ -525,15 +682,48 @@ describe('WorkflowRunDetail', () => {
 
         it('counts the skips in the section header', async () => {
             mount(makeRunDetail({ id: 'r1', workflow_id: 'w1' }), [
-                { id: '4', node_id: 'gate-hygiene', repo_id: null, repo_name: null, script_id: 'gate-hygiene', verdict: 'pass', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:04' },
-                { id: '5', node_id: 'gate-coverage', repo_id: null, repo_name: null, script_id: 'gate-coverage', verdict: 'skipped', exit_code: null, output_tail: 'gate-coverage: skipped - no coverage script and no test script declared', created_at: '2026-09-24T00:00:05' },
+                {
+                    id: '4',
+                    node_id: 'gate-hygiene',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 'gate-hygiene',
+                    verdict: 'pass',
+                    exit_code: null,
+                    output_tail: null,
+                    created_at: '2026-09-24T00:00:04',
+                },
+                {
+                    id: '5',
+                    node_id: 'gate-coverage',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 'gate-coverage',
+                    verdict: 'skipped',
+                    exit_code: null,
+                    output_tail:
+                        'gate-coverage: skipped - no coverage script and no test script declared',
+                    created_at: '2026-09-24T00:00:05',
+                },
             ]);
             expect(await screen.findByText(/Checks · 2 · 1 skipped/)).toBeInTheDocument();
         });
 
         it('shows the step name, repo, exit code, command and where its full output is', async () => {
             mount(makeRunDetail({ id: 'r1', workflow_id: 'w1' }), [
-                { id: '6', node_id: 'build', repo_id: 'p1', repo_name: 'api', script_id: 'build', verdict: 'fail', exit_code: 2, command: 'npm run build', output_tail: 'boom', log_path: '/ws/check-logs/r1/1/.atlas/checks/build.log', created_at: '2026-09-24T00:00:06' },
+                {
+                    id: '6',
+                    node_id: 'build',
+                    repo_id: 'p1',
+                    repo_name: 'api',
+                    script_id: 'build',
+                    verdict: 'fail',
+                    exit_code: 2,
+                    command: 'npm run build',
+                    output_tail: 'boom',
+                    log_path: '/ws/check-logs/r1/1/.atlas/checks/build.log',
+                    created_at: '2026-09-24T00:00:06',
+                },
             ]);
             expect(await screen.findByText('build')).toBeInTheDocument();
             expect(screen.getByText('api')).toBeInTheDocument();
@@ -557,9 +747,39 @@ describe('WorkflowRunDetail', () => {
                 ),
             };
             mount(run, [
-                { id: 'a', node_id: 'coder', repo_id: null, repo_name: null, script_id: 's', verdict: 'unavailable', exit_code: 0, output_tail: null, created_at: '2026-09-24T00:00:01' },
-                { id: 'b', node_id: 'gone', repo_id: null, repo_name: null, script_id: 's', verdict: 'needs_review', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:02' },
-                { id: 'c', node_id: null, repo_id: null, repo_name: null, script_id: 's', verdict: 'fail', exit_code: null, output_tail: null, created_at: '2026-09-24T00:00:03' },
+                {
+                    id: 'a',
+                    node_id: 'coder',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 's',
+                    verdict: 'unavailable',
+                    exit_code: 0,
+                    output_tail: null,
+                    created_at: '2026-09-24T00:00:01',
+                },
+                {
+                    id: 'b',
+                    node_id: 'gone',
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 's',
+                    verdict: 'needs_review',
+                    exit_code: null,
+                    output_tail: null,
+                    created_at: '2026-09-24T00:00:02',
+                },
+                {
+                    id: 'c',
+                    node_id: null,
+                    repo_id: null,
+                    repo_name: null,
+                    script_id: 's',
+                    verdict: 'fail',
+                    exit_code: null,
+                    output_tail: null,
+                    created_at: '2026-09-24T00:00:03',
+                },
             ]);
             expect(await screen.findByText('could not run')).toBeInTheDocument();
             expect(screen.getAllByText('Lint').length).toBeGreaterThan(0);
@@ -671,7 +891,9 @@ describe('WorkflowRunDetail', () => {
             const reason = await screen.findByText('The pre-receive hook refused the push');
             const hint = screen.getByTestId('fix-hint');
             expect(hint).toHaveTextContent('Fix: Rename the branch and resume.');
-            expect(reason.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(
+                reason.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING
+            ).toBeTruthy();
         });
 
         it('links the item from a parked banner when the item is in the tree', async () => {
@@ -735,7 +957,12 @@ describe('WorkflowRunDetail', () => {
                         { id: 'start', type: 'start', position: p },
                         { id: 'blank', type: 'agent', position: { x: 0, y: 130 } },
                         { id: 'chk', type: 'script', position: { x: 0, y: 260 } },
-                        { id: 'build', type: 'subtasks', sub_workflow_id: 'wf-gone', position: { x: 0, y: 390 } },
+                        {
+                            id: 'build',
+                            type: 'subtasks',
+                            sub_workflow_id: 'wf-gone',
+                            position: { x: 0, y: 390 },
+                        },
                         { id: 'subs', type: 'subtasks', position: { x: 300, y: 390 } },
                         { id: 'ask', type: 'owner', position: { x: 300, y: 260 } },
                         { id: 'end', type: 'end', position: { x: 0, y: 520 } },

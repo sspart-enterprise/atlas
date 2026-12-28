@@ -191,9 +191,11 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         required
                         size="small"
                         inputRef={labelRef}
-                        inputProps={{ maxLength: LABEL_MAX }}
                         helperText={`${label.length}/${LABEL_MAX}`}
                         autoFocus
+                        slotProps={{
+                            htmlInput: { maxLength: LABEL_MAX },
+                        }}
                     />
                     <FormControlLabel
                         control={
@@ -217,7 +219,9 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                         multiline
                         minRows={1}
                         maxRows={6}
-                        InputLabelProps={{ shrink: true }}
+                        slotProps={{
+                            inputLabel: { shrink: true },
+                        }}
                     />
 
                     <Box>
@@ -229,7 +233,12 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                             value={kind}
                             onChange={(_, v) => setKind(v as ReminderScheduleKind)}
                             // Two by two on a phone: four in a row left "Cron" alone on a second line.
-                            sx={{ mt: 1, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' }, justifyContent: 'start' }}
+                            sx={{
+                                mt: 1,
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' },
+                                justifyContent: 'start',
+                            }}
                         >
                             <FormControlLabel
                                 value="once"
@@ -260,9 +269,11 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 value={once}
                                 onChange={(e) => setOnce(e.target.value)}
                                 size="small"
-                                InputLabelProps={{ shrink: true }}
                                 helperText={`In ${zone}`}
                                 sx={{ mt: 2, width: 280, maxWidth: '100%' }}
+                                slotProps={{
+                                    inputLabel: { shrink: true },
+                                }}
                             />
                         )}
                         {kind === 'daily' && (
@@ -272,8 +283,10 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                 value={daily}
                                 onChange={(e) => setDaily(e.target.value)}
                                 size="small"
-                                InputLabelProps={{ shrink: true }}
                                 sx={{ mt: 2, width: 160 }}
+                                slotProps={{
+                                    inputLabel: { shrink: true },
+                                }}
                             />
                         )}
                         {kind === 'weekly' && (
@@ -284,8 +297,10 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                                     value={weeklyTime}
                                     onChange={(e) => setWeeklyTime(e.target.value)}
                                     size="small"
-                                    InputLabelProps={{ shrink: true }}
                                     sx={{ width: 160 }}
+                                    slotProps={{
+                                        inputLabel: { shrink: true },
+                                    }}
                                 />
                                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                                     {WEEKDAYS.map((w) => (
@@ -332,7 +347,12 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                             value={channel}
                             onChange={(_, v) => setChannel(v as ReminderChannel)}
                             // A column on a phone, so "Both" never sits alone on a second line.
-                            sx={{ mt: 1, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, auto)' }, justifyContent: 'start' }}
+                            sx={{
+                                mt: 1,
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, auto)' },
+                                justifyContent: 'start',
+                            }}
                         >
                             <FormControlLabel
                                 value="notification"
@@ -398,7 +418,12 @@ type Built = { schedule: SetReminderInput['schedule'] } | { error: string };
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function buildSchedule(kind: ReminderScheduleKind, f: ScheduleFields, zone: string, now: Date = new Date()): Built {
+function buildSchedule(
+    kind: ReminderScheduleKind,
+    f: ScheduleFields,
+    zone: string,
+    now: Date = new Date()
+): Built {
     switch (kind) {
         case 'once': {
             const at = fromZonedInput(f.once, zone);
@@ -412,7 +437,9 @@ function buildSchedule(kind: ReminderScheduleKind, f: ScheduleFields, zone: stri
         case 'weekly':
             if (!HHMM.test(f.weeklyTime)) return { error: 'Pick a time.' };
             if (f.weekdays.length === 0) return { error: 'Pick at least one weekday.' };
-            return { schedule: { kind: 'weekly', weekdays: f.weekdays, time_of_day: f.weeklyTime } };
+            return {
+                schedule: { kind: 'weekly', weekdays: f.weekdays, time_of_day: f.weeklyTime },
+            };
         case 'cron':
             if (f.cron.trim() === '') return { error: 'Enter a cron expression.' };
             return { schedule: { kind: 'cron', expr: f.cron.trim() } };

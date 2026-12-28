@@ -64,16 +64,13 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
             aria-labelledby="confirm-delete-title"
             maxWidth="xs"
             fullWidth
-            // Mobile parity with the broader app modal pattern (NewProjectModal,
-            // ConfirmActionModal): stay a centered dialog with viewport margins
-            // instead of going edge-to-edge — `fullScreen={isMobile}` made the
-            // confirm prompt feel like a separate page on phones, breaking
-            // visual continuity with the parent editor / list.
-            PaperProps={{
-                sx: {
-                    borderRadius: '12px',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '12px',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >

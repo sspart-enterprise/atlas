@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
@@ -60,6 +60,13 @@ function mount(wf: IWorkflow, opts: MountOpts = {}) {
             ...(opts.queryClient ? { queryClient: opts.queryClient } : {}),
         }
     );
+}
+
+/** jsdom's drop event drops clientX and clientY, which would place the node at NaN. */
+function dropAt(el: HTMLElement, data: DataTransfer, clientX: number, clientY: number) {
+    const event = createEvent.drop(el, { dataTransfer: data });
+    Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
+    fireEvent(el, event);
 }
 
 /** A DataTransfer stand-in: jsdom ships no constructor for one. */
@@ -171,7 +178,10 @@ describe('WorkflowBuilder', () => {
         server.use(
             http.patch(`${BASE}/workflows/${wf.id}`, () =>
                 HttpResponse.json(
-                    { error: 'Someone else saved this workflow after you opened it.', kind: 'conflict' },
+                    {
+                        error: 'Someone else saved this workflow after you opened it.',
+                        kind: 'conflict',
+                    },
                     { status: 409 }
                 )
             )
@@ -400,7 +410,13 @@ describe('WorkflowBuilder', () => {
 
     it('trying Scheduled and switching back leaves nothing to save', async () => {
         const user = userEvent.setup();
-        mount(makeWorkflow({ trigger: 'item_ready', schedule_preset: null, schedule_time_of_day: null }));
+        mount(
+            makeWorkflow({
+                trigger: 'item_ready',
+                schedule_preset: null,
+                schedule_time_of_day: null,
+            })
+        );
         await screen.findByTestId('workflow-canvas');
         await user.click(screen.getByRole('button', { name: 'On item ready' }));
         const dialog = await screen.findByRole('dialog');
@@ -571,11 +587,7 @@ describe('WorkflowBuilder', () => {
     it('adds the dropped palette node where it landed', async () => {
         mount(makeWorkflow());
         const canvas = await screen.findByTestId('workflow-canvas');
-        fireEvent.drop(canvas, {
-            dataTransfer: dataTransfer(JSON.stringify({ type: 'owner' })),
-            clientX: 120,
-            clientY: 90,
-        });
+        dropAt(canvas, dataTransfer(JSON.stringify({ type: 'owner' })), 120, 90);
         await waitFor(() =>
             expect(document.querySelectorAll('.react-flow__node[data-id^="owner"]')).toHaveLength(1)
         );
@@ -586,13 +598,11 @@ describe('WorkflowBuilder', () => {
     it('adds a Condition node when its chip is dropped, and selects it', async () => {
         mount(makeWorkflow());
         const canvas = await screen.findByTestId('workflow-canvas');
-        fireEvent.drop(canvas, {
-            dataTransfer: dataTransfer(JSON.stringify({ type: 'condition' })),
-            clientX: 120,
-            clientY: 90,
-        });
+        dropAt(canvas, dataTransfer(JSON.stringify({ type: 'condition' })), 120, 90);
         await waitFor(() =>
-            expect(document.querySelectorAll('.react-flow__node[data-id^="condition"]')).toHaveLength(1)
+            expect(
+                document.querySelectorAll('.react-flow__node[data-id^="condition"]')
+            ).toHaveLength(1)
         );
         expect(await screen.findByRole('heading', { name: 'Condition step' })).toBeInTheDocument();
         // A fresh Condition has no expression: the client validator says so.
@@ -612,7 +622,9 @@ describe('WorkflowBuilder', () => {
 
     it('offers For each repo only on a project workflow', async () => {
         mount(makeWorkflow({ input_kind: 'none' }));
-        expect(await screen.findByRole('button', { name: 'Add For each repo' })).toBeInTheDocument();
+        expect(
+            await screen.findByRole('button', { name: 'Add For each repo' })
+        ).toBeInTheDocument();
     });
 
     it('does not offer For each repo on a Task workflow', async () => {
@@ -688,7 +700,9 @@ describe('WorkflowBuilder', () => {
             const canvas = await screen.findByTestId('workflow-canvas');
             expect(screen.getByText(/canvas is read-only on a phone/i)).toBeInTheDocument();
             // Nothing that edits the graph is offered.
-            expect(screen.queryByRole('button', { name: 'Add Task owner' })).not.toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', { name: 'Add Task owner' })
+            ).not.toBeInTheDocument();
             expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
             // The graph is still shown, just not draggable.
             expect(within(canvas).getByTestId('wf-node-coder')).toBeInTheDocument();
@@ -750,7 +764,9 @@ describe('WorkflowBuilder — Evals tab', () => {
         );
         await screen.findByTestId('workflow-canvas');
         await user.click(screen.getByRole('tab', { name: 'Evals' }));
-        expect(await screen.findByText(/No fixtures point at this workflow yet/)).toBeInTheDocument();
+        expect(
+            await screen.findByText(/No fixtures point at this workflow yet/)
+        ).toBeInTheDocument();
         expect(screen.queryByTestId('workflow-canvas')).not.toBeInTheDocument();
     });
 });
@@ -767,7 +783,15 @@ describe('WorkflowBuilder — who may edit', () => {
             ),
             http.get(`${BASE}/projects/p1/members`, () =>
                 HttpResponse.json([
-                    { project_id: 'p1', user_id: 'u-m', role: 'member', display_name: 'M', email: 'm@x.io', accent_color: '#000', status: 'active' },
+                    {
+                        project_id: 'p1',
+                        user_id: 'u-m',
+                        role: 'member',
+                        display_name: 'M',
+                        email: 'm@x.io',
+                        accent_color: '#000',
+                        status: 'active',
+                    },
                 ])
             )
         );
@@ -792,7 +816,9 @@ describe('WorkflowBuilder — who may edit', () => {
         const wf = makeWorkflow();
         mount(wf);
         await screen.findByTestId('workflow-canvas');
-        await waitFor(() => expect(screen.queryByRole('tab', { name: 'Evals' })).not.toBeInTheDocument());
+        await waitFor(() =>
+            expect(screen.queryByRole('tab', { name: 'Evals' })).not.toBeInTheDocument()
+        );
         expect(screen.getByRole('tab', { name: 'Runs' })).toBeInTheDocument();
     });
 

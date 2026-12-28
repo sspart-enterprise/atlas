@@ -126,12 +126,14 @@ export function StartStandaloneSessionDialog({
             open={open}
             onClose={handleClose}
             fullWidth
-            PaperProps={{
-                sx: {
-                    width: 720,
-                    maxWidth: '92vw',
-                    borderRadius: '14px',
-                    border: `1px solid ${ATLAS_PALETTE.slate10}`,
+            slotProps={{
+                paper: {
+                    sx: {
+                        width: 720,
+                        maxWidth: '92vw',
+                        borderRadius: '14px',
+                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    },
                 },
             }}
         >
@@ -205,7 +207,9 @@ export function StartStandaloneSessionDialog({
                     </ToggleButtonGroup>
                 </Box>
 
-                {runnerMode && <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />}
+                {runnerMode && (
+                    <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
+                )}
 
                 {(!runnerMode || runnerFs) && (
                     <Box sx={{ mb: 3 }}>
@@ -219,7 +223,11 @@ export function StartStandaloneSessionDialog({
                             ariaLabel="Folder"
                             value={folderPath}
                             onChange={setFolderPath}
-                            placeholder={runnerMode ? "Pick a folder on the runner's machine" : 'Pick any folder on this machine'}
+                            placeholder={
+                                runnerMode
+                                    ? "Pick a folder on the runner's machine"
+                                    : 'Pick any folder on this machine'
+                            }
                             size="small"
                             onEnterCommit={handleStart}
                             {...(runnerFs ? { fs: runnerFs } : {})}
@@ -237,23 +245,25 @@ export function StartStandaloneSessionDialog({
                     }}
                 >
                     {!runnerMode && (
-                    <TextField
-                        select
-                        size="small"
-                        label="Git credentials"
-                        value={credentialId}
-                        onChange={(e) => setCredentialId(e.target.value)}
-                        fullWidth
-                        disabled={isPending}
-                        helperText="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
-                    >
-                        <MenuItem value={NO_CREDENTIAL}>This machine&apos;s git config</MenuItem>
-                        {credentials.map((c) => (
-                            <MenuItem key={c.id} value={c.id}>
-                                {c.label}
+                        <TextField
+                            select
+                            size="small"
+                            label="Git credentials"
+                            value={credentialId}
+                            onChange={(e) => setCredentialId(e.target.value)}
+                            fullWidth
+                            disabled={isPending}
+                            helperText="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
+                        >
+                            <MenuItem value={NO_CREDENTIAL}>
+                                This machine&apos;s git config
                             </MenuItem>
-                        ))}
-                    </TextField>
+                            {credentials.map((c) => (
+                                <MenuItem key={c.id} value={c.id}>
+                                    {c.label}
+                                </MenuItem>
+                            ))}
+                        </TextField>
                     )}
                     <TextField
                         select

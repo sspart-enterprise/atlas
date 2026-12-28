@@ -780,7 +780,11 @@ describe('fitFontToHost', () => {
     it('fits the tighter axis: a wide, short pane is limited by its height', () => {
         // Width alone would allow 20px (2x); the grid is already as tall as
         // the pane at 13px, so the font must not grow past it.
-        const term = makeFitTerm(13, () => 800, (size) => size * 40);
+        const term = makeFitTerm(
+            13,
+            () => 800,
+            (size) => size * 40
+        );
         fitFontToHost(term, makeHost(1600, 520));
         expect(term.options.fontSize).toBe(13);
     });
@@ -980,13 +984,21 @@ async function latestTerm(): Promise<MockTermInstance> {
 
 describe('fitFontToHost — edges', () => {
     function term(options: ITerminalOptions, screen: { w: number; connected?: boolean }) {
-        const screenEl = { isConnected: screen.connected ?? true, clientWidth: screen.w, clientHeight: 0 };
+        const screenEl = {
+            isConnected: screen.connected ?? true,
+            clientWidth: screen.w,
+            clientHeight: 0,
+        };
         return {
             options,
             element: { querySelector: () => screenEl } as unknown as HTMLElement,
         };
     }
-    const host = (w: number) => ({ clientWidth: w, clientHeight: 0 }) as HTMLElement;
+    const host = (w: number) =>
+        ({
+            clientWidth: w,
+            clientHeight: 0,
+        }) as HTMLElement;
 
     it('starts from the default size when none is set', () => {
         const t = term({}, { w: 13 * 50 });
@@ -1008,7 +1020,9 @@ describe('fitFontToHost — edges', () => {
         const t = term({ fontSize: 13 }, { w: 800, connected: false });
         fitFontToHost(t, host(780));
         expect(t.options.fontSize).toBe(12);
-        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r()))
+        );
         expect(t.options.fontSize).toBe(12);
     });
 });
@@ -1052,7 +1066,9 @@ describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
         const ready = new Promise<void>((r) => (release = r));
         Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
 
-        const { unmount } = renderWithProviders(<TerminalXterm sessionId="sess-font-1" sessionLive={true} />);
+        const { unmount } = renderWithProviders(
+            <TerminalXterm sessionId="sess-font-1" sessionLive={true} />
+        );
         await waitFor(() => expect(lastWs).not.toBeNull());
         unmount();
         // Resolving after unmount must not touch the disposed terminal.
@@ -1061,7 +1077,10 @@ describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
             await ready;
         });
 
-        Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });
+        Object.defineProperty(document, 'fonts', {
+            configurable: true,
+            value: { ready: Promise.resolve() },
+        });
         renderWithProviders(<TerminalXterm sessionId="sess-font-2" sessionLive={true} />);
         await waitFor(() => expect(lastWs?.url).toContain('sess-font-2'));
     });
@@ -1070,7 +1089,9 @@ describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
         renderWithProviders(<TerminalXterm sessionId="sess-keyup" sessionLive={true} />);
         await waitFor(() => expect(lastKeyEventHandler).not.toBeNull());
         (await latestTerm()).getSelection.mockReturnValue('text');
-        expect(lastKeyEventHandler!(new KeyboardEvent('keyup', { key: 'c', ctrlKey: true }))).toBe(true);
+        expect(lastKeyEventHandler!(new KeyboardEvent('keyup', { key: 'c', ctrlKey: true }))).toBe(
+            true
+        );
     });
 
     it('Cmd+C copies the selection; a denied clipboard write is swallowed', async () => {
@@ -1081,7 +1102,9 @@ describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
         const t = await latestTerm();
         t.getSelection.mockReturnValue('from mac');
 
-        expect(lastKeyEventHandler!(new KeyboardEvent('keydown', { key: 'c', metaKey: true }))).toBe(false);
+        expect(
+            lastKeyEventHandler!(new KeyboardEvent('keydown', { key: 'c', metaKey: true }))
+        ).toBe(false);
         expect(writeText).toHaveBeenCalledWith('from mac');
         await Promise.resolve();
         expect(t.clearSelection).toHaveBeenCalled();
@@ -1115,7 +1138,9 @@ describe('TerminalXterm — webfont refit, copy variants, OSC, bad ids', () => {
     });
 
     it('unmounting with a font refit still pending cancels it and stops observing', async () => {
-        const { unmount } = renderWithProviders(<TerminalXterm sessionId="sess-ro-pending" sessionLive={true} />);
+        const { unmount } = renderWithProviders(
+            <TerminalXterm sessionId="sess-ro-pending" sessionLive={true} />
+        );
         await waitFor(() => expect(roCb).not.toBeNull());
         act(() => roCb!());
         unmount();

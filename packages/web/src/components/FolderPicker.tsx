@@ -15,7 +15,7 @@ import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import Home from '@mui/icons-material/Home';
 import Check from '@mui/icons-material/Check';
-import ErrorOutline from '@mui/icons-material/ErrorOutline';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import type { api, FsListResponse } from '../api/api.js';
 import { ATLAS_PALETTE } from '../theme/tokens.js';
@@ -284,14 +284,16 @@ export function FolderPicker(props: Props) {
                     onClose={handleClose}
                     anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                     transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                    PaperProps={{
-                        sx: {
-                            width: 460,
-                            maxHeight: 480,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            mt: 1,
-                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    slotProps={{
+                        paper: {
+                            sx: {
+                                width: 460,
+                                maxHeight: 480,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                mt: 1,
+                                border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                            },
                         },
                     }}
                 >
@@ -411,11 +413,13 @@ export function FolderPicker(props: Props) {
                                         </ListItemIcon>
                                         <ListItemText
                                             primary={entry.name}
-                                            primaryTypographyProps={{
-                                                sx: {
-                                                    fontFamily: MONO,
-                                                    fontSize: 13,
-                                                    color: ATLAS_PALETTE.slate,
+                                            slotProps={{
+                                                primary: {
+                                                    sx: {
+                                                        fontFamily: MONO,
+                                                        fontSize: 13,
+                                                        color: ATLAS_PALETTE.slate,
+                                                    },
                                                 },
                                             }}
                                         />

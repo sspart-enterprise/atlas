@@ -167,10 +167,12 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
         <Box>
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                justifyContent="space-between"
-                gap={{ xs: 1.5, sm: 2 }}
-                sx={{ mb: 3 }}
+                sx={{
+                    alignItems: { xs: 'stretch', sm: 'center' },
+                    justifyContent: 'space-between',
+                    gap: { xs: 1.5, sm: 2 },
+                    mb: 3,
+                }}
             >
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     Project-scoped shell scripts. {scripts.length}{' '}

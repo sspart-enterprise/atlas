@@ -78,11 +78,11 @@ function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
     return (
         <Stack
             direction="row"
-            alignItems="center"
             spacing={1}
             onClick={canExpand ? onExpand : undefined}
             {...keyActivate(canExpand ? onExpand : undefined)}
             sx={{
+                alignItems: 'center',
                 ...monoSx,
                 minHeight: LINE_H,
                 px: 1,

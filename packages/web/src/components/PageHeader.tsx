@@ -30,7 +30,7 @@ export const PAGE_TABS_SX = {
         gap: 1.5,
         '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
     },
-    '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
+    '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
 } as const;
 
 /** The line under a page title. */

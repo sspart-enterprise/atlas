@@ -113,31 +113,36 @@ export function AgentSelect({
                     {...params}
                     label={label}
                     placeholder={placeholder ?? 'Pick an assignee…'}
-                    inputProps={{
-                        ...params.inputProps,
-                        ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
-                    }}
-                    InputProps={{
-                        ...params.InputProps,
-                        startAdornment: selected ? (
-                            <Box
-                                sx={{
-                                    width: 12,
-                                    height: 12,
-                                    borderRadius: '50%',
-                                    background: selected.accent_color,
-                                    ml: 1,
-                                    mr: 0.5,
-                                    flexShrink: 0,
-                                }}
-                            />
-                        ) : null,
-                    }}
                     sx={{
                         '& .MuiOutlinedInput-root': {
                             background: ATLAS_PALETTE.white,
                             fontSize: 13,
                             fontFamily: '"Inter", system-ui, sans-serif',
+                        },
+                    }}
+                    slotProps={{
+                        ...params.slotProps,
+
+                        input: {
+                            ...params.slotProps.input,
+                            startAdornment: selected ? (
+                                <Box
+                                    sx={{
+                                        width: 12,
+                                        height: 12,
+                                        borderRadius: '50%',
+                                        background: selected.accent_color,
+                                        ml: 1,
+                                        mr: 0.5,
+                                        flexShrink: 0,
+                                    }}
+                                />
+                            ) : null,
+                        },
+
+                        htmlInput: {
+                            ...params.slotProps.htmlInput,
+                            ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
                         },
                     }}
                 />

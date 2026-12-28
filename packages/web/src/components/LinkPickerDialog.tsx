@@ -159,13 +159,15 @@ export function LinkPickerDialog({
             onClose={onClose}
             aria-labelledby="link-picker-title"
             maxWidth={false}
-            PaperProps={{
-                sx: {
-                    width: 560,
-                    maxWidth: '92vw',
-                    borderRadius: '14px',
-                    overflow: 'hidden',
-                    m: 2,
+            slotProps={{
+                paper: {
+                    sx: {
+                        width: 560,
+                        maxWidth: '92vw',
+                        borderRadius: '14px',
+                        overflow: 'hidden',
+                        m: 2,
+                    },
                 },
             }}
         >
