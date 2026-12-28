@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import type { IProjectMember } from '@atlas/shared';
 import { api } from '../../api/api.js';
 import { server } from '../../test-setup.js';
-import { renderWithProviders } from '../../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../../test-utils/renderWithProviders.js';
 import { makeProject, makeUser } from '../../test-utils/factories.js';
 import { MembersTab } from './MembersTab.js';
 
@@ -48,7 +48,7 @@ describe('MembersTab', () => {
             }),
         );
         mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [member(bob, 'member')]);
-        expect(await screen.findByTestId('member-row-bob@x.io')).toBeInTheDocument();
+        expect(await findRow('bob@x.io')).toBeInTheDocument();
         await userEvent.click(screen.getByLabelText('Person'));
         await userEvent.click(await screen.findByRole('option', { name: /Cat/ }));
         await userEvent.click(screen.getByLabelText('Role'));
@@ -72,12 +72,12 @@ describe('MembersTab', () => {
         );
         const deactivated = { ...member(cat, 'admin'), status: 'deactivated' as const };
         mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [member(bob, 'member'), deactivated]);
-        const bobRow = await screen.findByTestId('member-row-bob@x.io');
-        expect(within(screen.getByTestId('member-row-cat@x.io')).getByText('Cat (deactivated)')).toBeInTheDocument();
+        const bobRow = await findRow('bob@x.io');
+        expect(within((await findRow('cat@x.io'))).getByText('Cat (deactivated)')).toBeInTheDocument();
         await userEvent.click(within(bobRow).getByRole('combobox'));
         await userEvent.click(await screen.findByRole('option', { name: 'Admin' }));
         await waitFor(() => expect(patched).toEqual({ role: 'admin' }));
-        await userEvent.click(within(screen.getByTestId('member-row-cat@x.io')).getByRole('button', { name: 'Remove' }));
+        await rowAction((await findRow('cat@x.io')), 'Remove');
         await waitFor(() => expect(removed).toBe('u-cat'));
         expect(await screen.findByText('A project needs at least one admin')).toBeInTheDocument();
     });
@@ -104,10 +104,10 @@ describe('MembersTab', () => {
 
     it('is read-only for a viewer: no add, no role picker, no remove', async () => {
         mount(bob, [member(bob, 'viewer'), member(cat, 'admin')]);
-        const row = await screen.findByTestId('member-row-cat@x.io');
+        const row = await findRow('cat@x.io');
         expect(within(row).getByText('Admin')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Add member' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^More actions/ })).toBeNull();
         expect(screen.queryByLabelText('Role for Cat')).toBeNull();
     });
 
@@ -128,7 +128,7 @@ describe('MembersTab', () => {
     it('lists people from the team read-only, and a viewer sees the team name', async () => {
         const viaTeam = { ...member(cat, 'member'), team_id: 't1' };
         mount(bob, [member(bob, 'viewer'), viaTeam], [bob, cat], makeProject({ team_id: 't1', team_name: 'Platform' }));
-        const row = await screen.findByTestId('team-member-row-cat@x.io');
+        const row = await findRow('cat@x.io');
         expect(within(row).getByText(/via team Platform/)).toBeInTheDocument();
         expect(screen.getByText('Team: Platform')).toBeInTheDocument();
         expect(screen.queryByLabelText('Team')).toBeNull();
@@ -137,8 +137,8 @@ describe('MembersTab', () => {
     it('shows no Remove or role picker on a team row, even for an admin', async () => {
         const viaTeam = { ...member(cat, 'member'), team_id: 't1' };
         mount(makeUser({ id: 'u-admin', org_role: 'admin' }), [viaTeam], [bob, cat], makeProject({ team_id: 't1', team_name: 'Platform' }));
-        const row = await screen.findByTestId('team-member-row-cat@x.io');
-        expect(within(row).queryByRole('button', { name: 'Remove' })).toBeNull();
+        const row = await findRow('cat@x.io');
+        expect(within(row).queryByRole('button', { name: /^More actions/ })).toBeNull();
         expect(within(row).queryByRole('combobox')).toBeNull();
         // Still addable directly, to raise their role here.
         await userEvent.click(screen.getByLabelText('Person'));

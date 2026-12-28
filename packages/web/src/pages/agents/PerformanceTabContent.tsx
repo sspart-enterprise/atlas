@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -375,5 +376,19 @@ export function PerformanceTabContent({ agent }: { agent: IAgent }) {
                 </Box>
             </InfoPanel>
         </Box>
+    );
+}
+
+/** One agent's first attempts in a table cell: the bar, the counts, and what they mean on hover. */
+export function FirstAttempt({ fp }: { fp: ComponentProps<typeof OutcomeBar>['fp'] }) {
+    return (
+        <SspartTooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
+            <Box>
+                <OutcomeBar fp={fp} />
+                <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25 }}>
+                    {`${fp.applied} · ${fp.rejected} · ${fp.parked}`}
+                </Typography>
+            </Box>
+        </SspartTooltip>
     );
 }

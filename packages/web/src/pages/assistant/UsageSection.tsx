@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import {
     Bar,
@@ -23,6 +18,7 @@ import { AXIS_TICK, CHART_COLORS, LEGEND_PROPS, TOOLTIP_STYLE } from '../analyti
 import { SettingsSection } from '../settings/SettingsSection.js';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 // ADR 0052 — what the assistant costs: tokens per day, and per person with
 // dollars for Claude models (other providers show tokens only).
@@ -137,31 +133,25 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
                             </BarChart>
                         </ResponsiveContainer>
                     </Box>
-                    <Table size="small" aria-label="Usage by person" sx={{ mt: 1.5 }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Person</TableCell>
-                                <TableCell align="right">Tokens</TableCell>
-                                <TableCell align="right">Busiest day</TableCell>
-                                <TableCell align="right">Cost</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {people.map((p) => (
-                                <TableRow key={p.name}>
-                                    <TableCell>{p.name}</TableCell>
-                                    <TableCell align="right">{fmt(p.tokens)}</TableCell>
-                                    <TableCell align="right">
-                                        {fmt(p.peak)}
-                                        {dailyLimit
-                                            ? ` (${Math.round((p.peak / dailyLimit) * 100)}% of the cap)`
-                                            : ''}
-                                    </TableCell>
-                                    <TableCell align="right">{formatCostUsd(p.cost)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <Box sx={{ mt: 1.5 }}>
+                        <SspartSimpleTable
+                            label="Usage by person"
+                            rows={people}
+                            getRowId={(p) => p.name}
+                            columns={[
+                                { field: 'name', header: 'Person' },
+                                { field: 'tokens', header: 'Tokens', align: 'right', render: (p) => fmt(p.tokens) },
+                                {
+                                    field: 'peak',
+                                    header: 'Busiest day',
+                                    align: 'right',
+                                    render: (p) =>
+                                        `${fmt(p.peak)}${dailyLimit ? ` (${Math.round((p.peak / dailyLimit) * 100)}% of the cap)` : ''}`,
+                                },
+                                { field: 'cost', header: 'Cost', align: 'right', render: (p) => formatCostUsd(p.cost) },
+                            ]}
+                        />
+                    </Box>
                 </>
             )}
         </SettingsSection>

@@ -1,11 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ProjectRole } from '@atlas/shared';
 import {
@@ -27,6 +22,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartSwitch } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -151,67 +147,64 @@ export function MembersTab({ projectId }: { projectId: string }) {
                     }
                 />
             ) : (
-                <Table size="small" aria-label="Members">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Person</TableCell>
-                            <TableCell>Role</TableCell>
-                            <TableCell />
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {members.map((m) => (
-                            <TableRow
-                                key={`${m.user_id}:${m.team_id ?? ''}`}
-                                data-testid={m.team_id ? `team-member-row-${m.email}` : `member-row-${m.email}`}
-                            >
-                                <TableCell>
+                <SspartSimpleTable
+                    label="Members"
+                    rows={members}
+                    getRowId={(m) => `${m.user_id}:${m.team_id ?? ''}`}
+                    columns={[
+                        {
+                            field: 'display_name',
+                            header: 'Person',
+                            render: (m) => (
+                                <>
                                     <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
                                         {m.display_name}
                                         {m.status === 'deactivated' ? ' (deactivated)' : ''}
                                     </Typography>
                                     <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
-                                </TableCell>
-                                <TableCell>
-                                    {m.team_id ? (
-                                        <Typography sx={{ fontSize: 13 }}>
-                                            {ROLE_LABEL[m.role]}
-                                            <Box component="span" sx={{ color: COLOR.text.secondary }}>
-                                                {' '}
-                                                · via team {project?.team_name ?? ''}
-                                            </Box>
-                                        </Typography>
-                                    ) : canAdmin ? (
-                                        <SspartSelect
-                                            value={m.role}
-                                            onChange={(v) =>
-                                                update.mutate({ userId: m.user_id, role: v as ProjectRole })}
-                                            aria-label={`Role for ${m.display_name}`}
-                                            options={PROJECT_ROLES.map((r) => (
-                                                ({
-                                                    value: r,
-                                                    label: ROLE_LABEL[r]
-                                                })
-                                            ))} />
-                                    ) : (
-                                        <Typography sx={{ fontSize: 13 }}>{ROLE_LABEL[m.role]}</Typography>
-                                    )}
-                                </TableCell>
-                                <TableCell align="right">
-                                    {canAdmin && !m.team_id && (
-                                        <SspartButton
-                                            tone='error'
-                                            variant='ghost'
-                                            size="small"
-                                            onClick={() => remove.mutate(m.user_id)}>
-                                            Remove
-                                        </SspartButton>
-                                    )}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                                </>
+                            ),
+                        },
+                        {
+                            field: 'role',
+                            header: 'Role',
+                            render: (m) =>
+                                m.team_id ? (
+                                    <>
+                                        {ROLE_LABEL[m.role]}
+                                        <Box component="span" sx={{ color: COLOR.text.secondary }}>
+                                            {' '}
+                                            · via team {project?.team_name ?? ''}
+                                        </Box>
+                                    </>
+                                ) : canAdmin ? (
+                                    <SspartSelect
+                                        value={m.role}
+                                        onChange={(v) => update.mutate({ userId: m.user_id, role: v as ProjectRole })}
+                                        aria-label={`Role for ${m.display_name}`}
+                                        options={PROJECT_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                                    />
+                                ) : (
+                                    ROLE_LABEL[m.role]
+                                ),
+                        },
+                    ]}
+                    rowActions={
+                        canAdmin
+                            ? (m) =>
+                                  m.team_id
+                                      ? []
+                                      : [
+                                            {
+                                                label: 'Remove',
+                                                icon: 'trash',
+                                                destructive: true,
+                                                onClick: () => remove.mutate(m.user_id),
+                                            },
+                                        ]
+                            : undefined
+                    }
+                />
             )}
         </Stack>
     );

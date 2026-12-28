@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ILogSink } from '@atlas/shared';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
 import { Toast } from '../components/Toast.js';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 
@@ -86,7 +86,9 @@ function renderStreaming(sinks: ILogSink[]) {
 const row = async (name: string) => within(await screen.findByRole('row', { name: new RegExp(`^${name} `) }));
 
 async function openDialog(button: string) {
-    await userEvent.click(await screen.findByRole('button', { name: button }));
+    const action = /^(Edit|Turn on) SIEM$/.exec(button)?.[1];
+    if (action) await rowAction(await findRow('SIEM'), action);
+    else await userEvent.click(await screen.findByRole('button', { name: button }));
     return within(await screen.findByRole('dialog'));
 }
 
@@ -115,7 +117,9 @@ describe('AdminLogStreaming', () => {
         expect(sys.getByText('logs.corp:6514')).toBeInTheDocument();
         expect(sys.getByText(/1,234/)).toHaveTextContent('1,234 · 2 dead');
         expect((await row('Off one')).getByText('Off')).toBeInTheDocument();
-        expect((await row('Off one')).getByRole('button', { name: 'Turn on Off one' })).toBeInTheDocument();
+        await userEvent.click((await row('Off one')).getByRole('button', { name: 'More actions for Off one' }));
+        expect(await screen.findByRole('menuitem', { name: 'Turn on' })).toBeInTheDocument();
+        await userEvent.keyboard('{Escape}');
         expect((await row('Fresh')).getByText('No events yet')).toBeInTheDocument();
         expect((await row('Fresh')).getByText('—')).toBeInTheDocument();
     });
@@ -250,14 +254,14 @@ describe('AdminLogStreaming', () => {
     ])('Send test event toasts the result (%j)', async (result, message) => {
         renderStreaming([sink()]);
         server.use(http.post(`${BASE}/admin/log-sinks/s1/test`, () => HttpResponse.json(result)));
-        await userEvent.click(await screen.findByRole('button', { name: 'Send test event' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Send a test event to SIEM' }));
         expect(await screen.findByText(message)).toBeInTheDocument();
     });
 
     it('a test that cannot be sent toasts the error', async () => {
         renderStreaming([sink()]);
         server.use(http.post(`${BASE}/admin/log-sinks/s1/test`, () => HttpResponse.json({ error: 'Sink not found' }, { status: 404 })));
-        await userEvent.click(await screen.findByRole('button', { name: 'Send test event' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Send a test event to SIEM' }));
         expect(await screen.findByText('Test failed: Sink not found')).toBeInTheDocument();
     });
 
@@ -355,13 +359,13 @@ describe('AdminLogStreaming', () => {
 
     it('Delete asks first and deletes only on confirm', async () => {
         const calls = renderStreaming([sink()]);
-        await userEvent.click(await screen.findByRole('button', { name: 'Delete SIEM' }));
+        await rowAction(await findRow('SIEM'), 'Delete');
         let dialog = within(await screen.findByRole('dialog'));
         expect(dialog.getByText('Delete SIEM? Events still waiting for it are dropped. They stay in the audit log.')).toBeInTheDocument();
         await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(calls.deleted).toEqual([]);
-        await userEvent.click(screen.getByRole('button', { name: 'Delete SIEM' }));
+        await rowAction(await findRow('SIEM'), 'Delete');
         dialog = within(await screen.findByRole('dialog'));
         await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
         await waitFor(() => expect(calls.deleted).toEqual(['s1']));
@@ -379,7 +383,7 @@ describe('AdminLogStreaming', () => {
                     return HttpResponse.json({ error: 'The audit log is busy; try again in a moment' }, { status: 409 });
                 }),
             );
-            await userEvent.click(await screen.findByRole('button', { name: 'Turn off SIEM' }));
+            await rowAction(await findRow('SIEM'), 'Turn off');
             await waitFor(() => expect(calls.patched).toEqual([{ id: 's1', body: { enabled: false } }]));
             expect(screen.queryByRole('dialog')).toBeNull();
             expect(await screen.findByText('The audit log is busy; try again in a moment')).toBeInTheDocument();

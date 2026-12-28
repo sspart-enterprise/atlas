@@ -127,7 +127,7 @@ test('Admin dialogs: Add user, New team, Add budget, runner Edit', async ({ page
     await goto(page, '/admin/budgets');
     await dialogRoundTrip(page, page.getByRole('button', { name: 'Add budget' }).first());
     await goto(page, '/admin/runners');
-    await dialogRoundTrip(page, page.getByTestId(/^runner-row-e2e-kbd-/).getByRole('button', { name: 'Edit' }));
+    await dialogRoundTrip(page, page.getByRole('row', { name: /e2e-kbd-/ }).getByRole('button', { name: /^Edit/ }));
 });
 
 test('Queue: the project filter by keyboard, then Tab reaches each row action', async ({ page }) => {

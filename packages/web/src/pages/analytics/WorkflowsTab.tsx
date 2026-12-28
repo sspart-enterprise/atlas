@@ -1,41 +1,18 @@
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { AnalyticsWindow, IAnalyticsWorkflows } from '@atlas/shared';
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { useAnalyticsWorkflows } from '../../hooks/useAnalytics.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatSpan } from '../../utils/time.js';
-import { OUTCOMES, OutcomeBar } from '../agents/PerformanceTabContent.js';
-import {
-    AXIS_TICK,
-    BarList,
-    bucketLabel,
-    Card,
-    CHART_COLORS,
-    FORMAT,
-    TOOLTIP_STYLE,
-    trendFor,
-    usdTick,
-    CardGrid,
-    ChartEmpty,
-    ChartTitle,
-    formatRate,
-    StatTile,
-    TableScroll,
-    TabSkeleton,
-    TileGrid,
-    stopRowClick,
-} from './_chrome.js';
+import { FirstAttempt, OUTCOMES } from '../agents/PerformanceTabContent.js';
+import { AXIS_TICK, BarList, bucketLabel, Card, CHART_COLORS, FORMAT, TOOLTIP_STYLE, trendFor, usdTick, CardGrid, ChartEmpty, ChartTitle, formatRate, StatTile, TabSkeleton, TileGrid } from './_chrome.js';
+import { RowLink } from '../../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const pctTick = (v: number) => `${v}%`;
 
@@ -52,9 +29,6 @@ function AgentDotTooltip({ active, payload }: { active?: boolean; payload?: Arra
         </Box>
     );
 }
-
-const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: COLOR.text.secondary, whiteSpace: 'nowrap' as const };
-const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
 export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const { data: w, error } = useAnalyticsWorkflows(window);
@@ -170,28 +144,17 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                     {w.gate_failures.length === 0 ? (
                         <ChartEmpty label="No failed checks in this window" sub="A Script step that goes red is counted here under its check." />
                     ) : (
-                        <TableScroll label="Red checks by script">
-                            <Table size="small" aria-label="Red checks by script" sx={{ minWidth: { xs: 0, sm: 360 } }}>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell sx={HEAD_SX}>Check</TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">Failures</TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">Runs</TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">Last failed</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {w.gate_failures.map((g) => (
-                                        <TableRow key={g.script_id}>
-                                            <TableCell sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 600 }}>{g.name}</TableCell>
-                                            <TableCell align="right" sx={NUM_SX}>{g.failures}</TableCell>
-                                            <TableCell align="right" sx={NUM_SX}>{g.runs}</TableCell>
-                                            <TableCell align="right" sx={NUM_SX}>{bucketLabel(g.last_at)}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableScroll>
+                        <SspartSimpleTable
+                            label="Red checks by script"
+                            rows={w.gate_failures}
+                            getRowId={(g) => g.script_id}
+                            columns={[
+                                { field: 'name', header: 'Check' },
+                                { field: 'failures', header: 'Failures', type: 'number' },
+                                { field: 'runs', header: 'Runs', type: 'number' },
+                                { field: 'last_at', header: 'Last failed', align: 'right', nowrap: true, render: (g) => bucketLabel(g.last_at) },
+                            ]}
+                        />
                     )}
                 </Card>
 
@@ -239,38 +202,32 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                 {w.by_workflow.length === 0 ? (
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No workflow ran in this window.</Typography>
                 ) : (
-                    <TableScroll label="Workflows compared">
-                        <Table size="small" aria-label="Workflows compared" sx={{ minWidth: 640 }}>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell sx={HEAD_SX}>Workflow</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Runs</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Success</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Median duration</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Loops / run</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Gate rounds / run</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Cost / run</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {w.by_workflow.map((r) => (
-                                    <TableRow key={r.workflow_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/workflows/${r.workflow_id}`)}>
-                                        <TableCell>
-                                            <Box component={RouterLink} to={`/workflows/${r.workflow_id}`} onClick={stopRowClick} sx={{ color: COLOR.text.primary, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                                                {r.name}
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{r.runs}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatRate(r.success_rate)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(r.median_duration_s)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{r.avg_loops.toFixed(1)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{r.avg_gate_rounds.toFixed(1)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{r.cost_per_run_usd === null ? '—' : formatCostUsd(r.cost_per_run_usd)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableScroll>
+                    <SspartSimpleTable
+                        label="Workflows compared"
+                        minWidth={640}
+                        rows={w.by_workflow}
+                        getRowId={(r) => r.workflow_id}
+                        onRowClick={(r) => navigate(`/workflows/${r.workflow_id}`)}
+                        columns={[
+                            {
+                                field: 'name',
+                                header: 'Workflow',
+                                nowrap: true,
+                                render: (r) => <RowLink href={`/workflows/${r.workflow_id}`}>{r.name}</RowLink>,
+                            },
+                            { field: 'runs', header: 'Runs', type: 'number' },
+                            { field: 'success_rate', header: 'Success', align: 'right', render: (r) => formatRate(r.success_rate) },
+                            { field: 'median_duration_s', header: 'Median duration', align: 'right', render: (r) => formatSpan(r.median_duration_s) },
+                            { field: 'avg_loops', header: 'Loops / run', align: 'right', render: (r) => r.avg_loops.toFixed(1) },
+                            { field: 'avg_gate_rounds', header: 'Gate rounds / run', align: 'right', render: (r) => r.avg_gate_rounds.toFixed(1) },
+                            {
+                                field: 'cost_per_run_usd',
+                                header: 'Cost / run',
+                                align: 'right',
+                                render: (r) => (r.cost_per_run_usd === null ? '—' : formatCostUsd(r.cost_per_run_usd)),
+                            },
+                        ]}
+                    />
                 )}
             </Card>
 
@@ -301,51 +258,37 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
                 {w.agents.length === 0 ? (
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No agent took a workflow step in this window.</Typography>
                 ) : (
-                    <TableScroll label="Agents compared">
-                        <Table size="small" aria-label="Agents compared" sx={{ minWidth: 640 }}>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell sx={HEAD_SX}>Agent</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Steps</TableCell>
-                                    <TableCell sx={HEAD_SX}>First attempt</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Loops</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Gate catches</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Cost / step</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">p95</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {w.agents.map((a) => (
-                                    <TableRow key={a.agent_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/agents/${a.agent_id}?tab=performance`)}>
-                                        <TableCell>
-                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
-                                                <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: a.accent_color ?? COLOR.neutral.mark }} />
-                                                <Box component={RouterLink} to={`/agents/${a.agent_id}?tab=performance`} onClick={stopRowClick} sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                                                    {a.name}
-                                                </Box>
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{a.steps}</TableCell>
-                                        <TableCell sx={{ minWidth: 160 }}>
-                                            <SspartTooltip
-                                                title={OUTCOMES.map((o) => `${o.label}: ${a.first_pass[o.key]}`).join(' · ')}>
-                                                <Box>
-                                                    <OutcomeBar fp={a.first_pass} />
-                                                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
-                                                        {a.first_pass.applied}{' '}·{' '}{a.first_pass.rejected}{' '}·{' '}{a.first_pass.parked}
-                                                    </Typography>
-                                                </Box>
-                                            </SspartTooltip>
-                                        </TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{a.loops}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{a.gate_catch}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{a.per_step_usd === null ? '—' : formatCostUsd(a.per_step_usd)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(a.p95_s)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableScroll>
+                    <SspartSimpleTable
+                        label="Agents compared"
+                        minWidth={640}
+                        rows={w.agents}
+                        getRowId={(a) => a.agent_id}
+                        onRowClick={(a) => navigate(`/agents/${a.agent_id}?tab=performance`)}
+                        columns={[
+                            {
+                                field: 'name',
+                                header: 'Agent',
+                                nowrap: true,
+                                render: (a) => (
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
+                                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: a.accent_color ?? COLOR.neutral.mark }} />
+                                        <RowLink href={`/agents/${a.agent_id}?tab=performance`}>{a.name}</RowLink>
+                                    </Box>
+                                ),
+                            },
+                            { field: 'steps', header: 'Steps', type: 'number' },
+                            { field: 'first_pass', header: 'First attempt', minWidth: 160, render: (a) => <FirstAttempt fp={a.first_pass} /> },
+                            { field: 'loops', header: 'Loops', type: 'number' },
+                            { field: 'gate_catch', header: 'Gate catches', type: 'number' },
+                            {
+                                field: 'per_step_usd',
+                                header: 'Cost / step',
+                                align: 'right',
+                                render: (a) => (a.per_step_usd === null ? '—' : formatCostUsd(a.per_step_usd)),
+                            },
+                            { field: 'p95_s', header: 'p95', align: 'right', render: (a) => formatSpan(a.p95_s) },
+                        ]}
+                    />
                 )}
             </Card>
         </Box>

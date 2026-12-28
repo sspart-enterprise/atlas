@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { API, apiPost } from '../helpers/api.js';
-import { goto } from '../helpers/nav.js';
+import { goto, rowMenu } from '../helpers/nav.js';
 import { one } from '../helpers/db.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
@@ -56,7 +56,7 @@ test.describe('Teams: access to a group of projects', () => {
             await page.getByLabel('Team', { exact: true }).click();
             await page.getByRole('option', { name: teamName }).click();
             await expect.poll(() => one(`SELECT team_id FROM projects WHERE id = '${project.id}'`)).toBe(teamId);
-            await expect(page.getByTestId(`team-member-row-${tia.id}@e2e.atlas`)).toBeVisible();
+            await expect(page.getByRole('row', { name: new RegExp(`${tia.id}@e2e.atlas.*via team`) })).toBeVisible();
 
             // Back on Admin → Teams, the team lists its project.
             await goto(page, '/admin/teams');
@@ -76,7 +76,7 @@ test.describe('Teams: access to a group of projects', () => {
             expect((await ctx.request.patch(`${API}/api/projects/${project.id}`, { data: { team_id: null } })).status()).toBe(403);
 
             // Off the team: the project is gone for her.
-            await card.getByRole('button', { name: 'Remove' }).click();
+            await rowMenu(card, 'Remove');
             await expect(card.getByText('No one on this team yet.')).toBeVisible();
             expect((await ctx.request.get(`${API}/api/projects/${project.id}`)).status()).toBe(404);
             const list = (await (await ctx.request.get(`${API}/api/projects`)).json()) as Array<{ id: string }>;

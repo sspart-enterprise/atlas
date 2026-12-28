@@ -92,7 +92,7 @@ describe('FleetPerformance', () => {
         const table = await screen.findByRole('table', { name: 'Agents compared' });
         const rows = within(table).getAllByRole('row').slice(1);
         expect(rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual(['Release Reviewer', 'Coder']);
-        expect(within(table).getByText('Sent back')).toBeInTheDocument();
+        expect(screen.getByText('Sent back')).toBeInTheDocument();
         expect(within(rows[0] as HTMLElement).getByText('7 · 13 · 0')).toBeInTheDocument();
         expect(within(rows[0] as HTMLElement).getByText('$2.73')).toBeInTheDocument();
         expect(within(rows[0] as HTMLElement).getByText('8m')).toBeInTheDocument();

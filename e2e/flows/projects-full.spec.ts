@@ -63,7 +63,7 @@ test.describe('/projects list', () => {
         await page.getByRole('button', { name: 'Table' }).click();
         await expect(page.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
         const table = page.getByRole('table');
-        for (const h of ['ID', 'Project', 'Repos', 'Tasks', 'Sub-tasks', 'Last Activity', 'Owner']) {
+        for (const h of ['ID', 'Project', 'Repos', 'Tasks', 'Sub-tasks', 'Last activity', 'Owner']) {
             await expect(table.getByRole('columnheader', { name: h, exact: true })).toBeVisible();
         }
         await expect(table.getByRole('row')).toHaveCount(names.length + 1);

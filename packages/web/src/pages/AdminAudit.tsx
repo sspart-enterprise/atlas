@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
@@ -14,7 +9,6 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useAdminUsers, useAuditLog } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { AdminLogStreaming } from './AdminLogStreaming.js';
 import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
@@ -23,6 +17,7 @@ import { SspartSpinner } from '@sspart/ui/feedback';
 import { SspartMenu } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -220,34 +215,36 @@ export function AdminAudit() {
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No audit entries.</Typography>
             ) : (
                 <>
-                    <Table size="small" aria-label="Audit log">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>When</TableCell>
-                                <TableCell>Who</TableCell>
-                                <TableCell>Action</TableCell>
-                                <TableCell>Target</TableCell>
-                                <TableCell>Detail</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {entries.map((e) => (
-                                <TableRow key={e.id}>
-                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12, whiteSpace: 'nowrap' }}>
-                                        {new Date(e.created_at).toLocaleString()}
-                                    </TableCell>
-                                    <TableCell sx={{ fontSize: 13 }}>{nameOf(e.user_id)}</TableCell>
-                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12 }}>{e.action}</TableCell>
-                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12 }}>
-                                        {e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''}
-                                    </TableCell>
-                                    <TableCell sx={{ fontFamily: font.mono, fontSize: 12, wordBreak: 'break-all' }}>
+                    <SspartSimpleTable
+                        label="Audit log"
+                        rows={entries}
+                        columns={[
+                            {
+                                field: 'created_at',
+                                header: 'When',
+                                nowrap: true,
+                                render: (e) => new Date(e.created_at).toLocaleString(),
+                            },
+                            { field: 'user_id', header: 'Who', render: (e) => nameOf(e.user_id) },
+                            { field: 'action', header: 'Action', mono: true },
+                            {
+                                field: 'target_type',
+                                header: 'Target',
+                                mono: true,
+                                render: (e) => (e.target_type ? `${e.target_type} ${e.target_id ?? ''}` : ''),
+                            },
+                            {
+                                field: 'detail',
+                                header: 'Detail',
+                                mono: true,
+                                render: (e) => (
+                                    <Box sx={{ wordBreak: 'break-all' }}>
                                         {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                                    </Box>
+                                ),
+                            },
+                        ]}
+                    />
                     {hasNextPage && (
                         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
                             <SspartButton

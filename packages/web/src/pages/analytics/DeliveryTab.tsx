@@ -1,9 +1,4 @@
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
@@ -25,38 +20,13 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { formatSpan } from '../../utils/time.js';
-import {
-    AXIS_TICK,
-    BarList,
-    bucketLabel,
-    Card,
-    CardGrid,
-    CHART_COLORS,
-    ChartEmpty,
-    ChartTitle,
-    FORMAT,
-    formatRate,
-    trendFor,
-    StatTile,
-    TableScroll,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    hourTick,
-    hoursTooltip,
-    stopRowClick,
-} from './_chrome.js';
+import { AXIS_TICK, BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, formatRate, trendFor, StatTile, TabSkeleton, TileGrid, TOOLTIP_STYLE, LEGEND_PROPS, hourTick, hoursTooltip } from './_chrome.js';
+import { RowLink } from '../../components/RouterLink.js';
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const PRIORITY_LABEL: Record<IssuePriority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
 
-const HEAD_SX = {
-    fontSize: 11.5,
-    fontWeight: 600,
-    color: COLOR.text.secondary,
-    whiteSpace: 'nowrap' as const,
-};
 const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 
 function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }) {
@@ -368,32 +338,24 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
                 {d.by_project.length === 0 ? (
                     <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>No project shipped a Task in this window.</Typography>
                 ) : (
-                    <TableScroll label="Delivery by project">
-                        <Table size="small" aria-label="Delivery by project" sx={{ minWidth: 420 }}>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell sx={HEAD_SX}>Project</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Shipped</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Cycle p50</TableCell>
-                                    <TableCell sx={HEAD_SX} align="right">Lead p50</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {d.by_project.map((p) => (
-                                    <TableRow key={p.project_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/analytics/project/${p.project_id}`)}>
-                                        <TableCell>
-                                            <Box component={RouterLink} to={`/analytics/project/${p.project_id}`} onClick={stopRowClick} sx={{ color: COLOR.text.primary, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                                                {p.project_name}
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{p.shipped}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(p.cycle_p50_s)}</TableCell>
-                                        <TableCell align="right" sx={NUM_SX}>{formatSpan(p.lead_p50_s)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableScroll>
+                    <SspartSimpleTable
+                        label="Delivery by project"
+                        minWidth={420}
+                        rows={d.by_project}
+                        getRowId={(p) => p.project_id}
+                        onRowClick={(p) => navigate(`/analytics/project/${p.project_id}`)}
+                        columns={[
+                            {
+                                field: 'project_name',
+                                header: 'Project',
+                                nowrap: true,
+                                render: (p) => <RowLink href={`/analytics/project/${p.project_id}`}>{p.project_name}</RowLink>,
+                            },
+                            { field: 'shipped', header: 'Shipped', type: 'number' },
+                            { field: 'cycle_p50_s', header: 'Cycle p50', align: 'right', render: (p) => formatSpan(p.cycle_p50_s) },
+                            { field: 'lead_p50_s', header: 'Lead p50', align: 'right', render: (p) => formatSpan(p.lead_p50_s) },
+                        ]}
+                    />
                 )}
             </Card>
         </Box>

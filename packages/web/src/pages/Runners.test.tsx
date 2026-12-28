@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import type { IRunner } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { server } from '../test-setup.js';
-import { renderWithProviders } from '../test-utils/renderWithProviders.js';
+import { renderWithProviders, findRow, rowAction } from '../test-utils/renderWithProviders.js';
 import { makeUser } from '../test-utils/factories.js';
 import { Runners } from './Runners.js';
 import { RunnerConnect } from './RunnerConnect.js';
@@ -50,7 +50,7 @@ describe('My runners', () => {
             }),
         );
         renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
-        const row = await screen.findByTestId('runner-row-laptop');
+        const row = await findRow('laptop');
         expect(within(row).getByText('Online')).toBeInTheDocument();
         expect(within(row).getByText('claude')).toBeInTheDocument();
         expect(within(row).getByText('agent.run')).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('My runners', () => {
         // Installed from this server, at its own version.
         expect(screen.getByText(new RegExp(`curl -fsSLo atlas-runner.tgz ${window.location.origin}/runner/atlas-runner.tgz`))).toBeInTheDocument();
         expect(screen.getByText(/npm i -g --allow-scripts=node-pty,esbuild \.\/atlas-runner.tgz/)).toBeInTheDocument();
-        await userEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
+        await rowAction(row, 'Revoke');
         // It asks first: revoking disconnects the machine until it is approved again.
         expect(revoked).toBe('');
         await userEvent.click(await screen.findByRole('button', { name: 'Revoke runner' }));
@@ -113,7 +113,7 @@ describe('My runners', () => {
             http.get(`${BASE}/runners`, () => HttpResponse.json([runner({})])),
         );
         renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
-        const row = await screen.findByTestId('runner-row-laptop');
+        const row = await findRow('laptop');
         expect(within(row).getByRole('link', { name: 'laptop' })).toHaveAttribute('href', '/runners/r-1');
     });
 
@@ -124,7 +124,7 @@ describe('My runners', () => {
         );
         renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
         expect(await screen.findByText(/No runner online/)).toBeInTheDocument();
-        expect(within(screen.getByTestId('runner-row-laptop')).getByText('Idle')).toBeInTheDocument();
+        expect(within((await findRow('laptop'))).getByText('Idle')).toBeInTheDocument();
     });
 
     it('All runners shows every person’s runners to an admin, revoked and unconnected ones included', async () => {
@@ -155,7 +155,7 @@ describe('My runners', () => {
             ),
         );
         renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
-        const revoked = await screen.findByTestId('runner-row-ci-box');
+        const revoked = await findRow('ci-box');
         expect(screen.getByText('All runners')).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Person' })).toBeInTheDocument();
         expect(within(revoked).getByText('Bob')).toBeInTheDocument();
@@ -163,8 +163,8 @@ describe('My runners', () => {
         expect(within(revoked).getByText('Not connected yet')).toBeInTheDocument();
         expect(within(revoked).getByText('Never')).toBeInTheDocument();
         expect(within(revoked).getAllByText('—')).toHaveLength(2);
-        expect(within(revoked).queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
-        const sim = screen.getByTestId('runner-row-sim');
+        expect(within(revoked).queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument();
+        const sim = (await findRow('sim'));
         expect(within(sim).getByText('simulated')).toBeInTheDocument();
         expect(within(sim).getByText('copilot')).toBeInTheDocument();
         expect(within(sim).getByText('codex')).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe('Shared runners on All runners', () => {
             ),
         );
         renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
-        const row = await screen.findByTestId('runner-row-build-01');
+        const row = await findRow('build-01');
         expect(within(row).getByText('Shared')).toBeInTheDocument();
         expect(within(row).getByText('linux')).toBeInTheDocument();
         expect(within(row).getByText('gpu')).toBeInTheDocument();
@@ -228,11 +228,11 @@ describe('Shared runners on All runners', () => {
             http.patch(`${BASE}/admin/runners/:id`, () => HttpResponse.json(runner({ id: 'r1', labels: ['mac'], max_parallel_jobs: 6 }))),
         );
         renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
-        const row = await screen.findByTestId('runner-row-build-01');
+        const row = await findRow('build-01');
         // Revoked runners have nothing left to edit.
-        expect(within(screen.getByTestId('runner-row-old')).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+        expect(within((await findRow('old'))).queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+        await rowAction(row, 'Edit');
         const dialog = await screen.findByRole('dialog', { name: 'Edit runner build-01' });
         const labels = within(dialog).getByRole('textbox', { name: 'Labels' });
         expect(labels).toHaveValue('linux');
@@ -257,7 +257,7 @@ describe('Shared runners on All runners', () => {
             http.get(`${BASE}/admin/runners`, () => HttpResponse.json([runner({ id: 'r1', name: 'build-01', user_id: null, user_display_name: null })])),
         );
         renderWithProviders(<Runners scope="all" />, { initialEntries: ['/admin/runners'] });
-        await userEvent.click(within(await screen.findByTestId('runner-row-build-01')).getByRole('button', { name: 'Edit' }));
+        await rowAction(await findRow('build-01'), 'Edit');
         const dialog = await screen.findByRole('dialog');
         await userEvent.type(within(dialog).getByRole('textbox', { name: 'Labels' }), '-bad');
         const slots = within(dialog).getByRole('spinbutton', { name: 'Tasks at once' });
@@ -271,9 +271,9 @@ describe('Shared runners on All runners', () => {
     it('My runners has no Edit button', async () => {
         server.use(http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)), http.get(`${BASE}/runners`, () => HttpResponse.json([runner()])));
         renderWithProviders(<Runners />, { initialEntries: ['/runners'] });
-        const row = await screen.findByTestId('runner-row-laptop');
-        expect(within(row).getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
-        expect(within(row).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+        const row = await findRow('laptop');
+        expect(within(row).getByRole('button', { name: /^More actions/ })).toBeInTheDocument();
+        expect(within(row).queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
         expect(screen.getByText('Queued Tasks you own run on your runners first. With none free, they wait, or run on a shared runner if the project allows it.')).toBeInTheDocument();
     });
 });

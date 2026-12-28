@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
 import type { IRunner } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -19,9 +12,9 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { useRevokeRunner, useRunners, useUpdateRunner } from '../hooks/useRunners.js';
 import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { RUNNER_LABELS_HELP, RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels, runnerLabelsValid } from '../utils/runnerLabels.js';
 import { NotFound } from './NotFound.js';
+import { RowLink } from '../components/RouterLink.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
@@ -29,6 +22,7 @@ import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
@@ -83,102 +77,119 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
     );
 }
 
-function RunnerRow({ r, scope }: { r: IRunner; scope: 'mine' | 'all' }) {
+function RunnersTable({ runners, scope }: { runners: IRunner[]; scope: 'mine' | 'all' }) {
     const revoke = useRevokeRunner();
-    const [editing, setEditing] = useState(false);
-    const [confirmRevoke, setConfirmRevoke] = useState(false);
-    const status = statusOf(r);
-    const caps = r.capabilities;
+    const [editing, setEditing] = useState<IRunner | null>(null);
+    const [revoking, setRevoking] = useState<IRunner | null>(null);
     return (
-        <TableRow data-testid={`runner-row-${r.name}`}>
-            {scope === 'all' && (
-                <TableCell sx={{ fontSize: 13 }}>{r.user_id === null ? <SspartBadge tone='brand'>Shared</SspartBadge> : r.user_display_name}</TableCell>
-            )}
-            <TableCell>
-                <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover" sx={{ fontSize: 13, fontWeight: 500 }}>
-                    {r.name}
-                </Link>
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, overflowWrap: 'anywhere' }}>{r.hostname ?? '—'}</Typography>
-                {r.labels.length > 0 && (
-                    <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap', mt: 0.25 }}>
-                        {r.labels.map((l) => (
-                            <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
-                        ))}
-                    </Stack>
-                )}
-            </TableCell>
-            <TableCell>
-                <SspartBadge tone={status.tone}>{status.label}</SspartBadge>
-            </TableCell>
-            <TableCell sx={{ fontSize: 13 }}>{r.os ?? '—'}</TableCell>
-            <TableCell>
-                {caps ? (
-                    <Stack direction="row" spacing={0.25} sx={{ flexWrap: 'wrap' }}>
-                        {caps.simulated && <SspartBadge variant='outline'>simulated</SspartBadge>}
-                        {CLIS.filter((c) => caps[c]).map((c) => (
-                            <SspartBadge key={c} variant='outline'>{c}</SspartBadge>
-                        ))}
-                    </Stack>
-                ) : (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Not connected yet</Typography>
-                )}
-                {caps?.gh && caps.logged_in.gh === false && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>Your runner isn’t logged into GitHub</Typography>
-                )}
-                {caps?.glab && caps.logged_in.glab === false && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>Your runner isn’t logged into GitLab</Typography>
-                )}
-            </TableCell>
-            <TableCell sx={{ fontSize: 13 }}>
-                {r.live_jobs.length === 0 ? (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>Idle</Typography>
-                ) : (
-                    r.live_jobs.map((j) => (
-                        <Typography key={j.id} sx={{ fontSize: 12, fontFamily: font.mono }}>
-                            {j.type}
-                        </Typography>
-                    ))
-                )}
-            </TableCell>
-            <TableCell sx={{ fontSize: 12, fontFamily: font.mono }}>
-                {r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : 'Never'}
-            </TableCell>
-            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                {scope === 'all' && !r.revoked_at && (
-                    <SspartButton
-                        tone='neutral'
-                        variant='ghost'
-                        size="small"
-                        onClick={() => setEditing(true)}>
-                        Edit
-                    </SspartButton>
-                )}
-                {!r.revoked_at && (
-                    <SspartButton
-                        tone='error'
-                        variant='ghost'
-                        size="small"
-                        disabled={revoke.isPending}
-                        onClick={() => setConfirmRevoke(true)}>
-                        Revoke
-                    </SspartButton>
-                )}
-                <ConfirmActionModal
-                    open={confirmRevoke}
-                    title={`Revoke ${r.name}?`}
-                    body="It disconnects now and its jobs stop. To use the machine again, run atlas-runner configure there and approve it again."
-                    confirmLabel="Revoke runner"
-                    tone="destructive"
-                    busy={revoke.isPending}
-                    onCancel={() => setConfirmRevoke(false)}
-                    onConfirm={() => {
-                        setConfirmRevoke(false);
-                        revoke.mutate(r.id);
-                    }}
-                />
-                {editing && <EditRunnerDialog r={r} onClose={() => setEditing(false)} />}
-            </TableCell>
-        </TableRow>
+        <>
+            <SspartSimpleTable
+                label="Runners"
+                rows={runners}
+                columns={[
+                    ...(scope === 'all' ? [PERSON_COLUMN] : []),
+                    {
+                        field: 'name',
+                        header: 'Runner',
+                        render: (r) => (
+                            <>
+                                <RowLink href={`/runners/${r.id}`}>{r.name}</RowLink>
+                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, overflowWrap: 'anywhere' }}>
+                                    {r.hostname ?? '—'}
+                                </Typography>
+                                {r.labels.length > 0 && <Badges labels={r.labels} />}
+                            </>
+                        ),
+                    },
+                    {
+                        field: 'status',
+                        header: 'Status',
+                        render: (r) => <SspartBadge tone={statusOf(r).tone}>{statusOf(r).label}</SspartBadge>,
+                    },
+                    { field: 'os', header: 'OS' },
+                    { field: 'capabilities', header: 'CLIs found', render: (r) => <ClisFound caps={r.capabilities} /> },
+                    {
+                        field: 'live_jobs',
+                        header: 'Current jobs',
+                        render: (r) =>
+                            r.live_jobs.length === 0
+                                ? 'Idle'
+                                : r.live_jobs.map((j) => <div key={j.id}>{j.type}</div>),
+                    },
+                    {
+                        field: 'last_seen_at',
+                        header: 'Last seen',
+                        render: (r) => (r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : 'Never'),
+                    },
+                ]}
+                rowActions={(r) =>
+                    r.revoked_at
+                        ? []
+                        : [
+                              ...(scope === 'all'
+                                  ? [{ label: 'Edit', icon: 'edit' as const, onClick: () => setEditing(r) }]
+                                  : []),
+                              {
+                                  label: 'Revoke',
+                                  icon: 'trash',
+                                  destructive: true,
+                                  disabled: revoke.isPending,
+                                  onClick: () => setRevoking(r),
+                              },
+                          ]
+                }
+            />
+            <ConfirmActionModal
+                open={revoking !== null}
+                title={`Revoke ${revoking?.name ?? ''}?`}
+                body="It disconnects now and its jobs stop. To use the machine again, run atlas-runner configure there and approve it again."
+                confirmLabel="Revoke runner"
+                tone="destructive"
+                busy={revoke.isPending}
+                onCancel={() => setRevoking(null)}
+                onConfirm={() => {
+                    if (revoking) revoke.mutate(revoking.id);
+                    setRevoking(null);
+                }}
+            />
+            {editing && <EditRunnerDialog r={editing} onClose={() => setEditing(null)} />}
+        </>
+    );
+}
+
+const PERSON_COLUMN: SspartSimpleColumn<IRunner> = {
+    field: 'user_display_name',
+    header: 'Person',
+    render: (r) => (r.user_id === null ? <SspartBadge tone="brand">Shared</SspartBadge> : r.user_display_name),
+};
+
+function Badges({ labels }: { labels: readonly string[] }) {
+    return (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.25, mt: 0.25 }}>
+            {labels.map((l) => (
+                <SspartBadge key={l} variant="outline">
+                    {l}
+                </SspartBadge>
+            ))}
+        </Box>
+    );
+}
+
+function ClisFound({ caps }: { caps: IRunner['capabilities'] }) {
+    if (!caps) return <Box sx={{ color: COLOR.text.secondary }}>Not connected yet</Box>;
+    const loggedOut = [
+        caps.gh && caps.logged_in.gh === false && 'GitHub',
+        caps.glab && caps.logged_in.glab === false && 'GitLab',
+    ].filter(Boolean);
+    return (
+        <>
+            <Badges labels={[...(caps.simulated ? ['simulated'] : []), ...CLIS.filter((c) => caps[c])]} />
+            {loggedOut.map((host) => (
+                <Typography key={String(host)} sx={{ fontSize: 12, color: COLOR.warning.fg, mt: 0.25 }}>
+                    Your runner isn’t logged into {host}
+                </Typography>
+            ))}
+        </>
     );
 }
 
@@ -291,27 +302,7 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
             )}
             {runners.length === 0 && <NoRunners scope={scope} />}
             {runners.length > 0 && (
-                <Box sx={{ overflowX: 'auto' }}>
-    <Table size="small" aria-label="Runners" sx={{ '& th': { whiteSpace: 'nowrap' } }}>
-                        <TableHead>
-                            <TableRow>
-                                {scope === 'all' && <TableCell>Person</TableCell>}
-                                <TableCell>Runner</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell>OS</TableCell>
-                                <TableCell>CLIs found</TableCell>
-                                <TableCell>Current jobs</TableCell>
-                                <TableCell>Last seen</TableCell>
-                                <TableCell />
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {runners.map((r) => (
-                                <RunnerRow key={r.id} r={r} scope={scope} />
-                            ))}
-                        </TableBody>
-                    </Table>
-</Box>
+                <RunnersTable runners={runners} scope={scope} />
             )}
         </Box>
     );

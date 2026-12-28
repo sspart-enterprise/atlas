@@ -1,11 +1,6 @@
 import { useState } from 'react';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
@@ -24,6 +19,7 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -114,32 +110,22 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                 </Typography>
                 <CopyField label="SCIM base URL" value={org.scim_base_url} />
                 {tokens && tokens.length > 0 && (
-                    <Table size="small" aria-label="SCIM tokens">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Label</TableCell>
-                                <TableCell>Created</TableCell>
-                                <TableCell>Last used</TableCell>
-                                <TableCell />
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {tokens.map((t) => (
-                                <TableRow key={t.id}>
-                                    <TableCell>{t.label}</TableCell>
-                                    <TableCell>{formatAbsolute(t.created_at)}</TableCell>
-                                    <TableCell>
-                                        {t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        <SspartButton tone='error' variant='ghost' size="small" onClick={() => setRevoking(t)}>
-                                            Revoke
-                                        </SspartButton>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <SspartSimpleTable
+                        label="SCIM tokens"
+                        rows={tokens}
+                        columns={[
+                            { field: 'label', header: 'Label' },
+                            { field: 'created_at', header: 'Created', render: (t) => formatAbsolute(t.created_at) },
+                            {
+                                field: 'last_used_at',
+                                header: 'Last used',
+                                render: (t) => (t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'),
+                            },
+                        ]}
+                        rowActions={(t) => [
+                            { label: 'Revoke', icon: 'trash', destructive: true, onClick: () => setRevoking(t) },
+                        ]}
+                    />
                 )}
                 {revoke.error && <SspartAlert tone="error">{revoke.error.message}</SspartAlert>}
                 <Box

@@ -29,7 +29,7 @@ test('My runners → the runner page: toolchains, env keys, Re-check, labels', a
     );
 
     await page.goto('/runners', { waitUntil: 'load' });
-    await page.getByTestId(`runner-row-${NAME}`).getByRole('link', { name: NAME }).click();
+    await page.getByRole('row', { name: new RegExp(NAME) }).getByRole('link', { name: NAME }).click();
     await expect(page).toHaveURL(new RegExp(`/runners/${runner.runnerId}$`));
     await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
 

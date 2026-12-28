@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { test, expect } from '@playwright/test';
 import { E2E_ADMIN } from '../global-setup.js';
+import { rowMenu } from '../helpers/nav.js';
 
 // Atlas Enterprise P2 (Admin → Users, Admin → Audit log).
 
@@ -10,16 +11,16 @@ test.describe('Admin area', () => {
         await page.getByTestId('nav-item-admin').click();
         await page.getByRole('tab', { name: 'Users' }).click();
         await expect(page).toHaveURL(/\/admin\/users$/);
-        await expect(page.getByTestId(`user-row-${E2E_ADMIN.email}`)).toBeVisible();
+        await expect(page.getByRole('row', { name: new RegExp(E2E_ADMIN.email) })).toBeVisible();
 
         const email = `newcomer-${Date.now()}@e2e.atlas`;
         await page.getByRole('button', { name: 'Add user' }).click();
         await page.getByLabel('Email').fill(email);
         await page.getByLabel('Name').fill('Newcomer');
         await page.getByRole('dialog').getByRole('button', { name: 'Add user' }).click();
-        const row = page.getByTestId(`user-row-${email}`);
-        await row.getByRole('button', { name: 'Deactivate' }).click();
-        await expect(row.getByRole('button', { name: 'Reactivate' })).toBeVisible();
+        const row = page.getByRole('row', { name: new RegExp(email) });
+        await rowMenu(row, 'Deactivate');
+        await expect(row.getByRole('button', { name: /^Reactivate/ })).toBeVisible();
     });
 
     test('Audit log shows sign-ins and filters by action', async ({ page }) => {

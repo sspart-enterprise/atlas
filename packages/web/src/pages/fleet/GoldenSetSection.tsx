@@ -1,20 +1,14 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import type { EvalAgentScore, EvalScorecard, EvalScorecardSummary, EvalTotals } from '../../api/types.js';
+import type { EvalAgentScore, EvalScorecard, EvalTotals } from '../../api/types.js';
 
 import { useEvalScorecard, useEvalScorecards } from '../../hooks/useEvalScorecards.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { formatDate, formatSpan } from '../../utils/time.js';
-import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 // Golden-set scorecards on Fleet performance (ADR 0023). Hidden, not greyed:
 // nothing renders while loading, on any error (a non-admin's 403 included) or
@@ -23,13 +17,6 @@ import { SspartTooltip } from '@sspart/ui/feedback';
 // and cost.
 
 const DASH = '—';
-const MONO = { fontFamily: font.mono };
-const HEAD_SX = {
-    fontSize: 11,
-    fontWeight: 600,
-    color: COLOR.text.secondary,
-    whiteSpace: 'nowrap' as const
-};
 
 const fixturesMet = (t: EvalTotals) =>
     t.fixtures_checked ? `${t.fixtures_checked - (t.fixtures_failed ?? 0)} of ${t.fixtures_checked} met` : DASH;
@@ -43,83 +30,75 @@ const cachePct = (a: EvalAgentScore) => {
     return sum > 0 ? `${Math.round((a.cache_read_tokens / sum) * 100)}%` : DASH;
 };
 
-function Head({ children, tip, right }: { children: string; tip?: string; right?: boolean }) {
-    const cell = (
-        <TableCell sx={HEAD_SX} align={right ? 'right' : 'left'}>
-            {children}
-        </TableCell>
-    );
-    return tip ? <SspartTooltip title={tip}>{cell}</SspartTooltip> : cell;
-}
-
 function Detail({ card }: { card: EvalScorecard }) {
     const agents = [...card.agents].sort((a, b) => a.agent_id.localeCompare(b.agent_id));
     return (
         <Box sx={{ display: 'grid', gap: 1.5, py: 1 }}>
-            <Table size="small" aria-label="Fixtures">
-                <TableHead>
-                    <TableRow>
-                        <Head>Fixture</Head>
-                        <Head>Result</Head>
-                        <Head>Status</Head>
-                        <Head right>Dispatches</Head>
-                        <Head right>Cost</Head>
-                        <Head right>Time</Head>
-                        <Head>Gates</Head>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {card.runs.map((r) => (
-                        <TableRow key={r.id}>
-                            <TableCell sx={MONO}>{r.fixture?.fixture_id ?? r.item_id ?? r.id.slice(0, 8)}</TableCell>
-                            <TableCell>
-                                {r.fixture === null ? DASH : r.fixture.passed ? 'Met' : `Not met: ${r.fixture.failures.join('; ')}`}
-                            </TableCell>
-                            <TableCell>{r.status}</TableCell>
-                            <TableCell align="right" sx={MONO}>{r.dispatches}</TableCell>
-                            <TableCell align="right" sx={MONO}>{formatCostUsd(r.cost_usd)}</TableCell>
-                            <TableCell align="right" sx={MONO}>{formatSpan(r.wall_clock_s)}</TableCell>
-                            <TableCell sx={MONO}>
-                                {r.gates.length ? r.gates.map((g) => `${g.script_id}:${g.verdict}`).join(', ') : DASH}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            <Table size="small" aria-label="Agents measured">
-                <TableHead>
-                    <TableRow>
-                        <Head>Agent</Head>
-                        <Head right>Steps</Head>
-                        <Head right>Loops</Head>
-                        <Head right>Escalations</Head>
-                        <Head right>Gate catches</Head>
-                        <Head right>Cost / step</Head>
-                        <Head right>Cache read</Head>
-                        <Head>Measured on</Head>
-                        <Head>Catalog</Head>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {agents.map((a) => {
-                        const v = card.versions[a.agent_id];
-                        const prompts = v?.prompt_versions.length ? ` · prompt v${v.prompt_versions.join(', v')}` : '';
-                        return (
-                            <TableRow key={a.agent_id}>
-                                <TableCell sx={MONO}>{a.agent_id}</TableCell>
-                                <TableCell align="right" sx={MONO}>{a.steps}</TableCell>
-                                <TableCell align="right" sx={MONO}>{a.loops}</TableCell>
-                                <TableCell align="right" sx={MONO}>{a.escalations}</TableCell>
-                                <TableCell align="right" sx={MONO}>{a.gate_catch}</TableCell>
-                                <TableCell align="right" sx={MONO}>{a.steps > 0 ? formatCostUsd(a.cost_usd / a.steps) : DASH}</TableCell>
-                                <TableCell align="right" sx={MONO}>{cachePct(a)}</TableCell>
-                                <TableCell>{v ? `${v.models.join(', ')} · ${v.efforts.join(', ')}${prompts}` : DASH}</TableCell>
-                                <TableCell sx={MONO}>{v?.catalog_version != null ? `v${v.catalog_version}` : DASH}</TableCell>
-                            </TableRow>
-                        );
-                    })}
-                </TableBody>
-            </Table>
+            <SspartSimpleTable
+                label="Fixtures"
+                rows={card.runs}
+                columns={[
+                    {
+                        field: 'fixture',
+                        header: 'Fixture',
+                        mono: true,
+                        render: (r) => r.fixture?.fixture_id ?? r.item_id ?? r.id.slice(0, 8),
+                    },
+                    {
+                        field: 'result',
+                        header: 'Result',
+                        render: (r) =>
+                            r.fixture === null ? DASH : r.fixture.passed ? 'Met' : `Not met: ${r.fixture.failures.join('; ')}`,
+                    },
+                    { field: 'status', header: 'Status' },
+                    { field: 'dispatches', header: 'Dispatches', type: 'number' },
+                    { field: 'cost_usd', header: 'Cost', align: 'right', render: (r) => formatCostUsd(r.cost_usd) },
+                    { field: 'wall_clock_s', header: 'Time', align: 'right', render: (r) => formatSpan(r.wall_clock_s) },
+                    {
+                        field: 'gates',
+                        header: 'Gates',
+                        mono: true,
+                        render: (r) => (r.gates.length ? r.gates.map((g) => `${g.script_id}:${g.verdict}`).join(', ') : DASH),
+                    },
+                ]}
+            />
+            <SspartSimpleTable
+                label="Agents measured"
+                rows={agents}
+                getRowId={(a) => a.agent_id}
+                columns={[
+                    { field: 'agent_id', header: 'Agent', mono: true },
+                    { field: 'steps', header: 'Steps', type: 'number' },
+                    { field: 'loops', header: 'Loops', type: 'number' },
+                    { field: 'escalations', header: 'Escalations', type: 'number' },
+                    { field: 'gate_catch', header: 'Gate catches', type: 'number' },
+                    {
+                        field: 'cost_usd',
+                        header: 'Cost / step',
+                        align: 'right',
+                        render: (a) => (a.steps > 0 ? formatCostUsd(a.cost_usd / a.steps) : DASH),
+                    },
+                    { field: 'cache', header: 'Cache read', align: 'right', render: cachePct },
+                    {
+                        field: 'measured',
+                        header: 'Measured on',
+                        render: (a) => {
+                            const v = card.versions[a.agent_id];
+                            if (!v) return DASH;
+                            const prompts = v.prompt_versions.length ? ` · prompt v${v.prompt_versions.join(', v')}` : '';
+                            return `${v.models.join(', ')} · ${v.efforts.join(', ')}${prompts}`;
+                        },
+                    },
+                    {
+                        field: 'catalog',
+                        header: 'Catalog',
+                        render: (a) => {
+                            const version = card.versions[a.agent_id]?.catalog_version;
+                            return version != null ? `v${version}` : DASH;
+                        },
+                    },
+                ]}
+            />
         </Box>
     );
 }
@@ -129,51 +108,10 @@ function OpenCard({ id }: { id: string }) {
     return data ? <Detail card={data} /> : null;
 }
 
-function Row({ s, open, onToggle }: { s: EvalScorecardSummary; open: boolean; onToggle: () => void }) {
-    const t = s.totals;
-    return (
-        <>
-            <TableRow hover onClick={onToggle} sx={{ cursor: 'pointer' }}>
-                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(s.generated_at)}</TableCell>
-                <TableCell>
-                    <ButtonBase
-                        aria-expanded={open}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onToggle();
-                        }}
-                        sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary }}
-                    >
-                        {s.label || DASH}
-                    </ButtonBase>
-                    {s.source === 'import' && (
-                        <Typography component="span" sx={{ fontSize: 11, color: COLOR.text.secondary, ml: 0.5 }}>
-                            imported
-                        </Typography>
-                    )}
-                </TableCell>
-                <TableCell sx={MONO}>{s.atlas_version ?? DASH}</TableCell>
-                <TableCell>{fixturesMet(t)}</TableCell>
-                <TableCell align="right" sx={MONO}>{t.runs}</TableCell>
-                <TableCell align="right" sx={MONO}>{t.dispatches}</TableCell>
-                <TableCell align="right" sx={MONO}>{formatCostUsd(t.cost_usd)}</TableCell>
-                <TableCell align="right" sx={MONO}>{costPerPr(t)}</TableCell>
-                <TableCell>{gates(t)}</TableCell>
-            </TableRow>
-            {open && (
-                <TableRow>
-                    <TableCell colSpan={9}>
-                        <OpenCard id={s.id} />
-                    </TableCell>
-                </TableRow>
-            )}
-        </>
-    );
-}
-
 export function GoldenSetSection() {
     const { data } = useEvalScorecards();
     const [openId, setOpenId] = useState<string | null>(null);
+    const toggle = (id: string) => setOpenId(openId === id ? null : id);
     if (!data || data.length === 0) return null;
     // Derived from the stored scorecards (ruling D20); the largest, so a newer slice does not shrink the set.
     const fixtures = Math.max(0, ...data.map((s) => s.totals.fixtures_checked ?? 0));
@@ -193,26 +131,58 @@ export function GoldenSetSection() {
                     overflowX: 'auto',
                 }}
             >
-                <Table size="small" aria-label="Golden-set scorecards">
-                    <TableHead>
-                        <TableRow>
-                            <Head>Date</Head>
-                            <Head>Label</Head>
-                            <Head>Atlas</Head>
-                            <Head>Fixtures</Head>
-                            <Head right>Runs</Head>
-                            <Head right>Dispatches</Head>
-                            <Head right>Cost</Head>
-                            <Head right tip="Total cost of the scorecard divided by the runs that opened a pull request.">Cost per PR</Head>
-                            <Head tip="A skipped gate could not run. It is not a pass.">Gates</Head>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {data.map((s) => (
-                            <Row key={s.id} s={s} open={openId === s.id} onToggle={() => setOpenId(openId === s.id ? null : s.id)} />
-                        ))}
-                    </TableBody>
-                </Table>
+                <SspartSimpleTable
+                    label="Golden-set scorecards"
+                    rows={data}
+                    onRowClick={(s) => toggle(s.id)}
+                    renderDetail={(s) => (openId === s.id ? <OpenCard id={s.id} /> : null)}
+                    columns={[
+                        { field: 'generated_at', header: 'Date', nowrap: true, render: (s) => formatDate(s.generated_at) },
+                        {
+                            field: 'label',
+                            header: 'Label',
+                            render: (s) => (
+                                <>
+                                    <SspartButton
+                                        variant="ghost"
+                                        tone="neutral"
+                                        size="small"
+                                        aria-expanded={openId === s.id}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggle(s.id);
+                                        }}
+                                    >
+                                        {s.label || DASH}
+                                    </SspartButton>
+                                    {s.source === 'import' && (
+                                        <Typography component="span" sx={{ fontSize: 11, color: COLOR.text.secondary, ml: 0.5 }}>
+                                            imported
+                                        </Typography>
+                                    )}
+                                </>
+                            ),
+                        },
+                        { field: 'atlas_version', header: 'Atlas' },
+                        { field: 'fixtures', header: 'Fixtures', render: (s) => fixturesMet(s.totals) },
+                        { field: 'runs', header: 'Runs', align: 'right', render: (s) => s.totals.runs },
+                        { field: 'dispatches', header: 'Dispatches', align: 'right', render: (s) => s.totals.dispatches },
+                        { field: 'cost', header: 'Cost', align: 'right', render: (s) => formatCostUsd(s.totals.cost_usd) },
+                        {
+                            field: 'cost_per_pr',
+                            header: 'Cost per PR',
+                            align: 'right',
+                            tip: 'Total cost of the scorecard divided by the runs that opened a pull request.',
+                            render: (s) => costPerPr(s.totals),
+                        },
+                        {
+                            field: 'gates',
+                            header: 'Gates',
+                            tip: 'A skipped gate could not run. It is not a pass.',
+                            render: (s) => gates(s.totals),
+                        },
+                    ]}
+                />
             </Box>
         </Box>
     );

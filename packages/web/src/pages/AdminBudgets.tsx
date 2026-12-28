@@ -1,10 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import type { IBudget } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { EmptyState } from '../components/EmptyState.js';
@@ -14,18 +9,17 @@ import { useBudgets, useSetBudget } from '../hooks/useBudgets.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAdminUsers } from '../hooks/useTeam.js';
 import { useToast } from '../hooks/useToast.js';
-import { font } from '@sspart/core/tokens';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
-const mono = { fontFamily: font.mono, fontSize: 13 };
 
 /** Admin → Budgets: monthly spend caps for the org, a project or a person. */
 export function AdminBudgets() {
@@ -79,83 +73,55 @@ export function AdminBudgets() {
                 />
             ) : (
                 <SettingsSection sx={{ p: 0, overflowX: 'auto' }}>
-                    <Table size="small" aria-label="Budgets">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>For</TableCell>
-                                <TableCell>Monthly budget</TableCell>
-                                <TableCell>Spent this month</TableCell>
-                                <TableCell sx={{ width: 160 }} />
-                                <TableCell />
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {budgets.map((b) => {
-                                const pct = Math.round((b.spent_usd / b.monthly_usd) * 100);
-                                return (
-                                    <TableRow key={b.id}>
-                                        <TableCell>{label(b)}</TableCell>
-                                        <TableCell sx={mono}>{usd(b.monthly_usd)}</TableCell>
-                                        <TableCell>
-                                            <Box
-                                                component="span"
-                                                sx={mono}
-                                            >{`${usd(b.spent_usd)} · ${pct}%`}</Box>
-                                            {b.spent_usd >= b.monthly_usd && (
-                                                <Box
-                                                    sx={{
-                                                        ml: 0.5
-                                                    }}>
-                                                    <SspartBadge tone='error'>Over budget</SspartBadge>
-                                                </Box>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
+                    <SspartSimpleTable
+                        label="Budgets"
+                        rows={budgets}
+                        columns={[
+                            { field: 'for', header: 'For', render: label, value: label },
+                            { field: 'monthly_usd', header: 'Monthly budget', render: (b) => usd(b.monthly_usd) },
+                            {
+                                field: 'spent_usd',
+                                header: 'Spent this month',
+                                minWidth: 220,
+                                render: (b) => {
+                                    const pct = Math.round((b.spent_usd / b.monthly_usd) * 100);
+                                    const over = b.spent_usd >= b.monthly_usd;
+                                    return (
+                                        <>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
+                                                {`${usd(b.spent_usd)} · ${pct}%`}
+                                                {over && <SspartBadge tone="error">Over budget</SspartBadge>}
+                                            </Box>
                                             <SspartProgress
                                                 label={`${label(b)} spent`}
                                                 hideLabel
                                                 value={Math.min(pct, 100)}
-                                                tone={b.spent_usd >= b.monthly_usd ? 'error' : 'brand'}
+                                                tone={over ? 'error' : 'brand'}
                                             />
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <SspartButton tone='neutral' variant='ghost' size="small" onClick={() => setEditing(b)}>
-                                                Edit
-                                            </SspartButton>
-                                            <SspartButton
-                                                tone='error'
-                                                variant='ghost'
-                                                size="small"
-                                                disabled={remove.isPending}
-                                                onClick={() =>
-                                                    remove.mutate(
-                                                        {
-                                                            scope: b.scope,
-                                                            scope_id: b.scope_id,
-                                                            monthly_usd: null,
-                                                        },
-                                                        {
-                                                            onSuccess: () =>
-                                                                toast.show({
-                                                                    message: 'Budget removed',
-                                                                }),
-                                                            onError: (err) =>
-                                                                toast.show({
-                                                                    message:
-                                                                        'Could not remove the budget',
-                                                                    detail: err.message,
-                                                                }),
-                                                        }
-                                                    )
-                                                }>
-                                                Remove
-                                            </SspartButton>
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
+                                        </>
+                                    );
+                                },
+                            },
+                        ]}
+                        rowActions={(b) => [
+                            { label: 'Edit', icon: 'edit', onClick: () => setEditing(b) },
+                            {
+                                label: 'Remove',
+                                icon: 'trash',
+                                destructive: true,
+                                disabled: remove.isPending,
+                                onClick: () =>
+                                    remove.mutate(
+                                        { scope: b.scope, scope_id: b.scope_id, monthly_usd: null },
+                                        {
+                                            onSuccess: () => toast.show({ message: 'Budget removed' }),
+                                            onError: (err) =>
+                                                toast.show({ message: 'Could not remove the budget', detail: err.message }),
+                                        }
+                                    ),
+                            },
+                        ]}
+                    />
                 </SettingsSection>
             )}
             {editing && (

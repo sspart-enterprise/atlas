@@ -4,10 +4,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -34,6 +30,7 @@ import { SspartBadge } from '@sspart/ui/data';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -134,41 +131,48 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
             {team.members.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>No one on this team yet.</Typography>
             ) : (
-                <Table size="small" aria-label={`${team.name} people`} sx={{ mb: 1 }}>
-                    <TableBody>
-                        {team.members.map((m) => (
-                            <TableRow key={m.user_id}>
-                                <TableCell>
-                                    <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
-                                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
-                                </TableCell>
-                                <TableCell>
+                <Box sx={{ mb: 1 }}>
+                    <SspartSimpleTable
+                        label={`${team.name} people`}
+                        rows={team.members}
+                        getRowId={(m) => m.user_id}
+                        columns={[
+                            {
+                                field: 'display_name',
+                                header: 'Person',
+                                render: (m) => (
+                                    <>
+                                        <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{m.display_name}</Typography>
+                                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
+                                    </>
+                                ),
+                            },
+                            {
+                                field: 'role',
+                                header: 'Role',
+                                render: (m) => (
                                     <SspartSelect
                                         value={m.role}
                                         disabled={setMember.isPending}
                                         onChange={(v) =>
-                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: v as ProjectRole })}
+                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: v as ProjectRole })
+                                        }
                                         aria-label={`Team role for ${m.display_name}`}
-                                        options={PROJECT_ROLES.map((r) => (
-                                            ({
-                                                value: r,
-                                                label: ROLE_LABEL[r]
-                                            })
-                                        ))} />
-                                </TableCell>
-                                <TableCell align="right">
-                                    <SspartButton
-                                        tone='error'
-                                        variant='ghost'
-                                        size="small"
-                                        onClick={() => removeMember.mutate({ teamId: team.id, userId: m.user_id })}>
-                                        Remove
-                                    </SspartButton>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                                        options={PROJECT_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                                    />
+                                ),
+                            },
+                        ]}
+                        rowActions={(m) => [
+                            {
+                                label: 'Remove',
+                                icon: 'trash',
+                                destructive: true,
+                                onClick: () => removeMember.mutate({ teamId: team.id, userId: m.user_id }),
+                            },
+                        ]}
+                    />
+                </Box>
             )}
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
                 <Box sx={{ minWidth: 240 }}>

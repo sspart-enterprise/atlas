@@ -58,7 +58,7 @@ describe('ProjectsTable', () => {
         renderTable();
         expect(screen.getByRole('columnheader', { name: 'Repos' })).toBeInTheDocument();
         expect(screen.queryByText('Repo URL')).not.toBeInTheDocument();
-        expect(screen.getByRole('columnheader', { name: /Last Activity/ })).toHaveAttribute(
+        expect(screen.getByRole('columnheader', { name: /Last activity/ })).toHaveAttribute(
             'aria-sort',
             'descending'
         );
@@ -126,7 +126,7 @@ describe('ProjectsTable', () => {
 
     it('sorts by Last Activity header (default sort key, toggles direction)', () => {
         renderTable();
-        fireEvent.click(screen.getByText('Last Activity'));
+        fireEvent.click(screen.getByText('Last activity'));
     });
 
     it('compare: equal values return stable order (compare return 0 branch)', () => {

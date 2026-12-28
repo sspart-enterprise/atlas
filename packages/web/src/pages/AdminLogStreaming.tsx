@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import type {
     CreateLogSinkInput,
@@ -29,16 +23,15 @@ import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { relativeTime } from '../utils/time.js';
-import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../theme/icons.js';
 
-import { SspartButton } from '@sspart/ui/button';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -50,10 +43,6 @@ const HEALTH: Record<LogSinkHealth, { label: string; tone: 'success' | 'error' |
     off: { label: 'Off', tone: 'neutral' },
     new: { label: 'No events yet', tone: 'neutral' },
 };
-
-const Icon = ({ name }: { name: string }) => (
-    <SspartIcon name={iconFor(name)} size={18} />
-);
 
 // The API stops counting at 10,000 and returns 10,001 for "more" (SHOWN_COUNT_CAP in log-sinks.ts).
 const shownCount = (n: number) => (n > 10_000 ? '10,000+' : n.toLocaleString('en-US'));
@@ -308,32 +297,23 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                 <Typography variant='caption' component='p'>No dead letters.</Typography>
             )}
             {data.length > 0 && (
-                <Table size="small" aria-label="Dead letters">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>ID</TableCell>
-                            <TableCell>Action</TableCell>
-                            <TableCell>When</TableCell>
-                            <TableCell>Attempts</TableCell>
-                            <TableCell>Last error</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {data.map((d) => (
-                            <TableRow key={d.audit_id}>
-                                <TableCell sx={mono}>{d.audit_id}</TableCell>
-                                <TableCell sx={mono}>{d.action}</TableCell>
-                                <TableCell sx={mono}>
-                                    {new Date(d.created_at).toLocaleString()}
-                                </TableCell>
-                                <TableCell sx={mono}>{d.attempts}</TableCell>
-                                <TableCell sx={{ ...mono, wordBreak: 'break-word' }}>
-                                    {d.last_error ?? ''}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                <SspartSimpleTable
+                    label="Dead letters"
+                    rows={data}
+                    getRowId={(d) => d.audit_id}
+                    columns={[
+                        { field: 'audit_id', header: 'ID', mono: true },
+                        { field: 'action', header: 'Action', mono: true },
+                        { field: 'created_at', header: 'When', render: (d) => new Date(d.created_at).toLocaleString() },
+                        { field: 'attempts', header: 'Attempts' },
+                        {
+                            field: 'last_error',
+                            header: 'Last error',
+                            mono: true,
+                            render: (d) => <Box sx={{ wordBreak: 'break-word' }}>{d.last_error ?? ''}</Box>,
+                        },
+                    ]}
+                />
             )}
             {hasNextPage && (
                 <Stack
@@ -438,127 +418,75 @@ export function AdminLogStreaming() {
                     No sinks yet. Events are kept in the audit log either way.
                 </Typography>
             ) : (
-                <Box sx={{ overflowX: 'auto' }}>
-                    <Table
-                        size="small"
-                        aria-label="Log sinks"
-                        sx={{ '& th': { whiteSpace: 'nowrap' } }}
-                    >
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Name</TableCell>
-                                <TableCell>Target</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell>Last delivered</TableCell>
-                                <TableCell>Waiting</TableCell>
-                                <TableCell align="right">Actions</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {sinks.map((s) => {
-                                const h = HEALTH[s.health];
-                                return (
-                                    <TableRow key={s.id}>
-                                        <TableCell sx={{ fontSize: 13, minWidth: 160 }}>
-                                            {s.name}
-                                        </TableCell>
-                                        <TableCell
-                                            sx={{
-                                                ...mono,
-                                                minWidth: 240,
-                                                overflowWrap: 'anywhere',
-                                            }}
-                                        >
-                                            {target(s)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <SspartBadge tone={h.tone}>{h.label}</SspartBadge>
-                                            {s.health === 'failing' && s.last_error && (
-                                                <Typography
-                                                    variant='caption2'
-                                                    sx={{
-                                                        color: 'text.secondary',
-                                                        display: 'block',
-                                                        mt: 0.25,
-                                                    }}
-                                                >
-                                                    {s.last_error}
-                                                </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell sx={mono}>
-                                            {relativeTime(s.last_delivered_at)}
-                                        </TableCell>
-                                        <TableCell sx={mono}>
-                                            {shownCount(s.pending)}
-                                            {s.dead > 0 && (
-                                                <>
-                                                    {' · '}
-                                                    <Link
-                                                        component="button"
-                                                        type="button"
-                                                        sx={{ ...mono, verticalAlign: 'baseline' }}
-                                                        onClick={() => setDeadFor(s.id)}
-                                                    >
-                                                        {shownCount(s.dead)} dead
-                                                    </Link>
-                                                </>
-                                            )}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <SspartButton
-                                                tone='neutral'
-                                                variant='ghost'
-                                                size="small"
-                                                icon={<Icon name="send" />}
-                                                onClick={() => sendTest(s)}
-                                                disabled={test.isPending}>
-                                                Send test event
-                                            </SspartButton>
-                                            <SspartButton
-                                                tone='neutral'
-                                                variant='ghost'
-                                                size="small"
-                                                onClick={() => {
-                                                    setTurningOn(false);
-                                                    setEditing(s);
-                                                }}
-                                                aria-label={`Edit ${s.name}`}>
-                                                Edit
-                                            </SspartButton>
-                                            <SspartButton
-                                                tone='neutral'
-                                                variant='ghost'
-                                                size="small"
-                                                disabled={update.isPending}
-                                                aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
-                                                // Turning on offers a backfill for the off period (ADR 0045 decision 10).
-                                                onClick={() => {
-                                                    if (s.enabled)
-                                                        return update.mutate({
-                                                            id: s.id,
-                                                            data: { enabled: false },
-                                                        });
-                                                    setTurningOn(true);
-                                                    setEditing(s);
-                                                }}>
-                                                {s.enabled ? 'Turn off' : 'Turn on'}
-                                            </SspartButton>
-                                            <SspartButton
-                                                tone='error'
-                                                variant='ghost'
-                                                size="small"
-                                                onClick={() => setDeleting(s)}
-                                                aria-label={`Delete ${s.name}`}>
-                                                Delete
-                                            </SspartButton>
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                </Box>
+                <SspartSimpleTable
+                    label="Log sinks"
+                    rows={sinks}
+                    columns={[
+                        { field: 'name', header: 'Name', minWidth: 160 },
+                        {
+                            field: 'target',
+                            header: 'Target',
+                            minWidth: 240,
+                            mono: true,
+                            render: (s) => <Box sx={{ overflowWrap: 'anywhere' }}>{target(s)}</Box>,
+                        },
+                        {
+                            field: 'health',
+                            header: 'Status',
+                            render: (s) => (
+                                <>
+                                    <SspartBadge tone={HEALTH[s.health].tone}>{HEALTH[s.health].label}</SspartBadge>
+                                    {s.health === 'failing' && s.last_error && (
+                                        <Typography variant="caption2" sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}>
+                                            {s.last_error}
+                                        </Typography>
+                                    )}
+                                </>
+                            ),
+                        },
+                        { field: 'last_delivered_at', header: 'Last delivered', render: (s) => relativeTime(s.last_delivered_at) },
+                        {
+                            field: 'pending',
+                            header: 'Waiting',
+                            render: (s) => (
+                                <>
+                                    {shownCount(s.pending)}
+                                    {s.dead > 0 && (
+                                        <>
+                                            {' · '}
+                                            <SspartLinkButton onClick={() => setDeadFor(s.id)}>
+                                                {`${shownCount(s.dead)} dead`}
+                                            </SspartLinkButton>
+                                        </>
+                                    )}
+                                </>
+                            ),
+                        },
+                    ]}
+                    rowActions={(s) => [
+                        { label: 'Send a test event to', icon: 'send', disabled: test.isPending, onClick: () => sendTest(s) },
+                        {
+                            label: 'Edit',
+                            icon: 'edit',
+                            onClick: () => {
+                                setTurningOn(false);
+                                setEditing(s);
+                            },
+                        },
+                        {
+                            label: s.enabled ? 'Turn off' : 'Turn on',
+                            icon: s.enabled ? 'x' : 'check',
+                            disabled: update.isPending,
+                            // Turning on offers a backfill for the off period (ADR 0045 decision 10).
+                            onClick: () => {
+                                if (s.enabled) return update.mutate({ id: s.id, data: { enabled: false } });
+                                setTurningOn(true);
+                                setEditing(s);
+                            },
+                        },
+                        { label: 'Delete', icon: 'trash', destructive: true, onClick: () => setDeleting(s) },
+                    ]}
+                />
             )}
             {update.error && (
                 <Box

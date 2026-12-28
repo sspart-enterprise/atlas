@@ -493,25 +493,6 @@ export function TabSkeleton() {
     );
 }
 
-/** Horizontal scroll for a wide table on a phone; the page itself never scrolls sideways. */
-export function TableScroll({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <Box
-            role="region"
-            aria-label={label}
-            tabIndex={0}
-            sx={{
-                overflowX: 'auto',
-                mx: { xs: -1.25, md: 0 },
-                px: { xs: 1.25, md: 0 },
-                '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 2 },
-            }}
-        >
-            {children}
-        </Box>
-    );
-}
-
 /** `2026-10-12` → "Oct 12", read as a local calendar date (no UTC drift). */
 export function bucketLabel(ymd: string): string {
     const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);

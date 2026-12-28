@@ -1,12 +1,7 @@
 import Box from '@mui/material/Box';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { Suspense } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import type { FleetAgentRow, FleetDelivery, FleetWindowDays } from '../api/types.js';
 import { EmptyState } from '../components/EmptyState.js';
@@ -18,18 +13,20 @@ import { font } from '@sspart/core/tokens';
 import { formatCostUsd } from '../utils/formatCost.js';
 import { formatSpan } from '../utils/time.js';
 import { formatDate } from '../utils/time.js';
-import { OUTCOMES, OutcomeBar } from './agents/PerformanceTabContent.js';
+import { FirstAttempt, OUTCOMES } from './agents/PerformanceTabContent.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
 
+import { RowLink } from '../components/RouterLink.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSegmented } from '@sspart/ui/inputs';
+import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -99,70 +96,48 @@ function DeliveryTiles({ d }: { d: FleetDelivery }) {
     );
 }
 
-function AgentRow({ row, onOpen }: { row: FleetAgentRow; onOpen: () => void }) {
-    const fp = row.quality.first_pass;
-    return (
-        <TableRow hover onClick={onOpen} sx={{ cursor: 'pointer' }}>
-            <TableCell>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
-                    <Box
-                        sx={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: '9999px',
-                            flexShrink: 0,
-                            background: row.accent_color ?? COLOR.neutral.mark,
-                        }}
-                    />
-                    {/* The row click is for the mouse; this link is the keyboard and screen-reader path. */}
-                    <Typography
-                        component={RouterLink}
-                        to={`/agents/${row.agent_id}?tab=performance`}
-                        onClick={(e) => e.stopPropagation()}
-                        sx={{ fontSize: 13, fontWeight: 600, color: COLOR.text.primary, textDecoration: 'none' }}
-                    >
-                        {row.name}
-                    </Typography>
-                </Box>
-            </TableCell>
-            <TableCell align="right" sx={{ fontFamily: font.mono }}>
-                {row.quality.steps}
-            </TableCell>
-            <TableCell sx={{ minWidth: 180 }}>
-                <SspartTooltip title={OUTCOMES.map((o) => `${o.label}: ${fp[o.key]}`).join(' · ')}>
-                    <Box>
-                        <OutcomeBar fp={fp} />
-                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.25, fontFamily: font.mono }}>
-                            {fp.applied}{' '}·{' '}{fp.rejected}{' '}·{' '}{fp.parked}
-                        </Typography>
-                    </Box>
-                </SspartTooltip>
-            </TableCell>
-            <TableCell align="right" sx={{ fontFamily: font.mono }}>
-                {row.quality.loops}
-            </TableCell>
-            <TableCell align="right" sx={{ fontFamily: font.mono }}>
-                {row.quality.gate_catch}
-            </TableCell>
-            <TableCell align="right" sx={{ fontFamily: font.mono }}>
-                {row.cost.per_step_usd === null ? '—' : formatCostUsd(row.cost.per_step_usd)}
-            </TableCell>
-            <TableCell align="right" sx={{ fontFamily: font.mono }}>
-                {secs(row.latency.p95_s)}
-            </TableCell>
-            <TableCell>
-                <TrendSparkline label={`${row.name} steps by week`} values={row.trend.map((b) => b.steps)} />
-            </TableCell>
-        </TableRow>
-    );
-}
-
-const HEAD_SX = {
-    fontSize: 11,
-    fontWeight: 600,
-    color: COLOR.text.secondary,
-    whiteSpace: 'nowrap' as const
-};
+const AGENT_COLUMNS: SspartSimpleColumn<FleetAgentRow>[] = [
+    {
+        field: 'name',
+        header: 'Agent',
+        nowrap: true,
+        render: (a) => (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.625 }}>
+                <Box
+                    sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        background: a.accent_color ?? COLOR.neutral.mark,
+                    }}
+                />
+                <RowLink href={`/agents/${a.agent_id}?tab=performance`}>{a.name}</RowLink>
+            </Box>
+        ),
+    },
+    { field: 'steps', header: 'Steps', align: 'right', render: (a) => a.quality.steps },
+    {
+        field: 'first_pass',
+        header: 'First attempt',
+        minWidth: 180,
+        render: (a) => <FirstAttempt fp={a.quality.first_pass} />,
+    },
+    { field: 'loops', header: 'Loops', align: 'right', render: (a) => a.quality.loops },
+    { field: 'gate_catch', header: 'Gate catches', align: 'right', render: (a) => a.quality.gate_catch },
+    {
+        field: 'per_step_usd',
+        header: 'Cost / step',
+        align: 'right',
+        render: (a) => (a.cost.per_step_usd === null ? '—' : formatCostUsd(a.cost.per_step_usd)),
+    },
+    { field: 'p95_s', header: 'p95', align: 'right', render: (a) => secs(a.latency.p95_s) },
+    {
+        field: 'trend',
+        header: 'Steps by week',
+        render: (a) => <TrendSparkline label={`${a.name} steps by week`} values={a.trend.map((b) => b.steps)} />,
+    },
+];
 
 // GET /api/agents/performance is org_admin; a member gets the not-found page, like the Admin pages.
 export function FleetPerformance() {
@@ -238,49 +213,24 @@ function FleetPerformanceBody() {
                                 No agent took a workflow step in this window.
                             </Typography>
                         ) : (
-                            <Table size="small" aria-label="Agents compared">
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell sx={HEAD_SX}>Agent</TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">
-                                            Steps
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX}>
-                                            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
-                                                First attempt
-                                                {OUTCOMES.map((o) => (
-                                                    <Box key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.25, textTransform: 'none' }}>
-                                                        <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
-                                                        {o.label}
-                                                    </Box>
-                                                ))}
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">
-                                            Loops
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">
-                                            Gate catches
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">
-                                            Cost / step
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX} align="right">
-                                            p95
-                                        </TableCell>
-                                        <TableCell sx={HEAD_SX}>Steps by week</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {data.agents.map((row) => (
-                                        <AgentRow
-                                            key={row.agent_id}
-                                            row={row}
-                                            onOpen={() => navigate(`/agents/${row.agent_id}?tab=performance`)}
-                                        />
+                            <>
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, px: 1, pt: 1, fontSize: 12, color: COLOR.text.secondary }}>
+                                    First attempt:
+                                    {OUTCOMES.map((o) => (
+                                        <Box key={o.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                                            <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: o.color }} />
+                                            {o.label}
+                                        </Box>
                                     ))}
-                                </TableBody>
-                            </Table>
+                                </Box>
+                                <SspartSimpleTable
+                                    label="Agents compared"
+                                    rows={data.agents}
+                                    getRowId={(a) => a.agent_id}
+                                    onRowClick={(a) => navigate(`/agents/${a.agent_id}?tab=performance`)}
+                                    columns={AGENT_COLUMNS}
+                                />
+                            </>
                         )}
                     </Box>
                 </>

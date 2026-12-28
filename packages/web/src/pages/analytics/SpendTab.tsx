@@ -2,42 +2,14 @@ import { lazy, Suspense, useMemo } from 'react';
 import Box from '@mui/material/Box';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsWindow, IAnalyticsCostEfficiencyRow } from '@atlas/shared';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import { useAnalyticsSpend } from '../../hooks/useAnalytics.js';
 import { COLOR } from '../../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
-import {
-    AXIS_TICK,
-    BarList,
-    bucketLabel,
-    Card,
-    CardGrid,
-    CHART_COLORS,
-    ChartEmpty,
-    ChartTitle,
-    FORMAT,
-    mondayOf,
-    TableScroll,
-    trendFor,
-    StatTile,
-    TabSkeleton,
-    TileGrid,
-    TOOLTIP_STYLE,
-    LEGEND_PROPS,
-    WINDOW_LABEL,
-    tokenTick,
-    tokenTooltip,
-    usdTick,
-    usdTooltip,
-} from './_chrome.js';
+import { AXIS_TICK, BarList, bucketLabel, Card, CardGrid, CHART_COLORS, ChartEmpty, ChartTitle, FORMAT, mondayOf, trendFor, StatTile, TabSkeleton, TileGrid, TOOLTIP_STYLE, LEGEND_PROPS, WINDOW_LABEL, tokenTick, tokenTooltip, usdTick, usdTooltip } from './_chrome.js';
 import { totalSpend } from './_insight.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+import { SspartSimpleTable } from '@sspart/ui/simple-table';
 
 const MonthlyLadder = lazy(() => import('./_MonthlyLadder.js'));
 const SpendByAgentCard = lazy(() => import('./_SpendByAgentCard.js'));
@@ -58,42 +30,26 @@ function monthLabelOf(ym: string): string {
     const [y, m] = ym.split('-').map(Number);
     return new Date(y ?? 1970, (m ?? 1) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
 }
-
-const HEAD_SX = { fontSize: 11.5, fontWeight: 600, color: COLOR.text.secondary, whiteSpace: 'nowrap' as const };
-const NUM_SX = { fontFamily: font.mono, fontSize: 12.5, whiteSpace: 'nowrap' as const };
 const usdOrDash = (v: number | null) => (v === null ? '—' : formatCostUsd(v));
 
 /** One unit-cost table: what the runs cost, per PR and per shipped Task. */
 function UnitCostTable({ label, head, rows }: { label: string; head: string; rows: Array<IAnalyticsCostEfficiencyRow & { key: string; name: string }> }) {
     return (
-        <TableScroll label={label}>
-            <Table size="small" aria-label={label} sx={{ minWidth: 520 }}>
-                <TableHead>
-                    <TableRow>
-                        <TableCell sx={HEAD_SX}>{head}</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Runs</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Cost</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">PRs</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Per PR</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Shipped</TableCell>
-                        <TableCell sx={HEAD_SX} align="right">Per Task</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {rows.map((r) => (
-                        <TableRow key={r.key}>
-                            <TableCell sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.runs}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{formatCostUsd(r.cost_usd)}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.prs}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{usdOrDash(r.per_pr_usd)}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{r.shipped_tasks}</TableCell>
-                            <TableCell align="right" sx={NUM_SX}>{usdOrDash(r.per_task_usd)}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </TableScroll>
+        <SspartSimpleTable
+            label={label}
+            minWidth={520}
+            rows={rows}
+            getRowId={(r) => r.key}
+            columns={[
+                { field: 'name', header: head, nowrap: true },
+                { field: 'runs', header: 'Runs', type: 'number' },
+                { field: 'cost_usd', header: 'Cost', align: 'right', render: (r) => formatCostUsd(r.cost_usd) },
+                { field: 'prs', header: 'PRs', type: 'number' },
+                { field: 'per_pr_usd', header: 'Per PR', align: 'right', render: (r) => usdOrDash(r.per_pr_usd) },
+                { field: 'shipped_tasks', header: 'Shipped', type: 'number' },
+                { field: 'per_task_usd', header: 'Per Task', align: 'right', render: (r) => usdOrDash(r.per_task_usd) },
+            ]}
+        />
     );
 }
 
