@@ -35,7 +35,7 @@ test.describe('Work scope', () => {
 
             await goto(page, '/tasks');
             await expect(page.getByText(`Admin task ${suffix}`)).toBeVisible();
-            const row = page.getByRole('button', { name: new RegExp(`^${theirs}`) });
+            const row = page.getByRole('row').filter({ hasText: new RegExp(`${theirs}(?!\\d)`) });
             await expect(row).toContainText(`Wes${suffix}`);
         } finally {
             retire(member);
