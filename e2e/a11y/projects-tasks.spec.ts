@@ -190,13 +190,8 @@ test.describe('keyboard', () => {
         await newProject.focus();
         await page.keyboard.press('Enter');
         const dialog = page.getByRole('dialog');
-        // On the dev server React StrictMode runs MUI's focus-trap effect twice; the
-        // first cleanup restores focus to the trigger and the second run moves it to
-        // the paper, so `autoFocus` on Name is lost. A production build (no double
-        // effects) focuses Name — checked with `vite preview`. Here: focus is inside
-        // the dialog, and Tab walks Close, then Name.
-        await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-        await page.keyboard.press('Tab');
+        await expect(dialog.getByLabel(/^Name/)).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
         await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(dialog.getByLabel(/^Name/)).toBeFocused();

@@ -58,14 +58,20 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     const context = CONTEXT_STEPS[contextStep] ?? CONTEXT_STEPS[0];
     // Both hooks always run (rules of hooks); only the one for this pane's
     // source is enabled, so only one request is ever made.
-    const sessionQuery = useCliSessionFilePatch(sessionId, scope, file?.path ?? null, context, fetchable && !runRepo);
+    const sessionQuery = useCliSessionFilePatch(
+        sessionId,
+        scope,
+        file?.path ?? null,
+        context,
+        fetchable && !runRepo
+    );
     const runQuery = useWorkflowRunFilePatch(
         runRepo?.runId ?? '',
         runRepo?.repoId ?? '',
         scope,
         file?.path ?? null,
         context,
-        fetchable && Boolean(runRepo),
+        fetchable && Boolean(runRepo)
     );
     const query = runRepo ? runQuery : sessionQuery;
 
@@ -84,9 +90,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     const header = (
         <Stack
             direction="row"
-            alignItems="center"
             spacing={1}
             sx={{
+                alignItems: 'center',
                 px: 1.5,
                 py: 0.75,
                 borderBottom: `1px solid ${ATLAS_PALETTE.slate08}`,
@@ -115,7 +121,14 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
 
     if (!file) {
         return (
-            <Stack alignItems="center" justifyContent="center" sx={{ height: '100%', p: 4 }}>
+            <Stack
+                sx={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: '100%',
+                    p: 4,
+                }}
+            >
                 <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
                     Select a file to see its changes.
                 </Typography>
@@ -141,10 +154,13 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     } else if (gated) {
         body = (
             <Stack
-                alignItems="center"
-                justifyContent="center"
                 spacing={1.5}
-                sx={{ height: '100%', p: 4 }}
+                sx={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: '100%',
+                    p: 4,
+                }}
             >
                 <Typography variant="body2" sx={{ color: ATLAS_PALETTE.slate60 }}>
                     Large diff — {file.additions + file.deletions} changed lines.

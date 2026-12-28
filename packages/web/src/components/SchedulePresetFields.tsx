@@ -63,7 +63,13 @@ export function SelectableCard({ title, sub, selected, onClick }: SelectableCard
             </Typography>
             <Typography
                 component="span"
-                sx={{ display: 'block', fontSize: 11, color: ATLAS_PALETTE.slate60, mt: 0.5, lineHeight: 1.3 }}
+                sx={{
+                    display: 'block',
+                    fontSize: 11,
+                    color: ATLAS_PALETTE.slate60,
+                    mt: 0.5,
+                    lineHeight: 1.3,
+                }}
             >
                 {sub}
             </Typography>
@@ -145,7 +151,9 @@ export function SchedulePresetFields({ value, onChange, columns = 3 }: Props) {
                     fullWidth
                     size="small"
                     sx={{ mb: 3 }}
-                    inputProps={{ style: { fontFamily: MONO, fontSize: 13 } }}
+                    slotProps={{
+                        htmlInput: { style: { fontFamily: MONO, fontSize: 13 } },
+                    }}
                 />
             )}
         </>

@@ -32,7 +32,13 @@ export function DiffToolbar({
     stats,
 }: Props) {
     return (
-        <Stack direction="row" alignItems="center" spacing={1.5}>
+        <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{
+                alignItems: 'center',
+            }}
+        >
             <Typography
                 variant="caption"
                 sx={{ fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate60 }}

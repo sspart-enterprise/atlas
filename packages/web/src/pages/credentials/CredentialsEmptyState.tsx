@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import AddRounded from '@mui/icons-material/AddRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import { HeroEmptyState } from '../../components/HeroEmptyState.js';
 import { ATLAS_PALETTE } from '../../theme/tokens.js';
 

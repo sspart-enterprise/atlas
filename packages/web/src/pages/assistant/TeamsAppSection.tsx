@@ -39,7 +39,11 @@ export function TeamsAppSection() {
                 onSubmit={(e) => {
                     e.preventDefault();
                     save.mutate(
-                        { app_id: appId.trim(), app_password: secret.trim(), tenant_id: tenant.trim() },
+                        {
+                            app_id: appId.trim(),
+                            app_password: secret.trim(),
+                            tenant_id: tenant.trim(),
+                        },
                         {
                             onSuccess: () => {
                                 setSecret('');
@@ -57,7 +61,8 @@ export function TeamsAppSection() {
                 />
                 {!https && (
                     <Alert severity="warning">
-                        Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the address people use.
+                        Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
+                        address people use.
                     </Alert>
                 )}
                 <TextField
@@ -98,7 +103,12 @@ export function TeamsAppSection() {
                             Disconnect
                         </Button>
                     )}
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            color: 'text.secondary',
+                        }}
+                    >
                         Save checks the secret with Microsoft.
                     </Typography>
                 </Stack>

@@ -104,7 +104,7 @@ describe('FolderPicker', () => {
         server.use(fsOp('stat', () => HttpResponse.json(statMissing)));
         renderWithProviders(<FolderPicker value="/tmp/gone" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlineIcon"]')).not.toBeNull(),
+            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
             { timeout: 2000 }
         );
     });
@@ -261,7 +261,7 @@ describe('FolderPicker', () => {
         );
         renderWithProviders(<FolderPicker value="/tmp/file.txt" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlineIcon"]')).not.toBeNull(),
+            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
             { timeout: 2000 }
         );
     });
@@ -476,7 +476,7 @@ describe('FolderPicker', () => {
             () =>
                 expect(
                     screen.queryByText(/could not list folder/i) ??
-                        document.querySelector('[data-testid="ErrorOutlineIcon"]')
+                        document.querySelector('[data-testid="ErrorOutlinedIcon"]')
                 ).not.toBeNull(),
             { timeout: 3000 }
         );
@@ -492,7 +492,7 @@ describe('FolderPicker', () => {
             () =>
                 expect(
                     screen.queryByText(/could not enter folder/i) ??
-                        document.querySelector('[data-testid="ErrorOutlineIcon"]')
+                        document.querySelector('[data-testid="ErrorOutlinedIcon"]')
                 ).not.toBeNull(),
             { timeout: 3000 }
         );
@@ -534,7 +534,7 @@ describe('FolderPicker', () => {
         server.use(fsOp('stat', () => HttpResponse.error()));
         renderWithProviders(<FolderPicker value="/some/path" onChange={vi.fn()} />);
         await waitFor(
-            () => expect(document.querySelector('[data-testid="ErrorOutlineIcon"]')).not.toBeNull(),
+            () => expect(document.querySelector('[data-testid="ErrorOutlinedIcon"]')).not.toBeNull(),
             { timeout: 2000 }
         );
     });
@@ -559,7 +559,7 @@ describe('FolderPicker', () => {
                 () =>
                     expect(
                         screen.queryByText(/Could not resolve home/i) ??
-                            document.querySelector('[data-testid="ErrorOutlineIcon"]')
+                            document.querySelector('[data-testid="ErrorOutlinedIcon"]')
                     ).not.toBeNull(),
                 { timeout: 3000 }
             );

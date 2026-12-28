@@ -429,8 +429,10 @@ function EditRepoDialog({
                             ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
                             : 'Enter a whole number from 1 to 10.'
                     }
-                    inputProps={{ min: 1, max: 10, step: 1 }}
                     sx={{ mt: 2 }}
+                    slotProps={{
+                        htmlInput: { min: 1, max: 10, step: 1 },
+                    }}
                 />
                 <Typography sx={{ fontSize: 12.5, color: ATLAS_PALETTE.slate60, mt: 2 }}>
                     This repo&apos;s setup scripts live on the Setup tab.

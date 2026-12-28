@@ -158,7 +158,6 @@ export const AgentHero = memo(function AgentHero({
                                 size="small"
                                 autoFocus
                                 disabled={updateAgent.isPending}
-                                inputProps={{ maxLength: 100 }}
                                 sx={{
                                     flex: '1 1 220px',
                                     minWidth: 220,
@@ -169,6 +168,9 @@ export const AgentHero = memo(function AgentHero({
                                         py: 0.5,
                                         color: ATLAS_PALETTE.slate,
                                     },
+                                }}
+                                slotProps={{
+                                    htmlInput: { maxLength: 100 },
                                 }}
                             />
                         ) : (
@@ -264,7 +266,13 @@ export const AgentHero = memo(function AgentHero({
                                     }}
                                 />
                             )}
-                            <Typography sx={{ fontSize: 13, fontWeight: 500, color: agentStatusTextColor(statusLabel) }}>
+                            <Typography
+                                sx={{
+                                    fontSize: 13,
+                                    fontWeight: 500,
+                                    color: agentStatusTextColor(statusLabel),
+                                }}
+                            >
                                 {statusLabel}
                             </Typography>
                         </Box>

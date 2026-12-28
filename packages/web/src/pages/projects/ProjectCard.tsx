@@ -41,7 +41,13 @@ import { relativeTime } from '../../utils/time.js';
 
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
-        <Stack direction="row" spacing={1} alignItems="baseline">
+        <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+                alignItems: 'baseline',
+            }}
+        >
             <Typography sx={{ fontSize: 14, fontWeight: 600, color: ATLAS_PALETTE.slate }}>
                 {value === null ? '—' : value}
             </Typography>
@@ -162,7 +168,14 @@ export function ProjectCard({
             </Tooltip>
 
             {/* Counters */}
-            <Stack direction="row" spacing={4} alignItems="center" sx={{ mt: 4 }}>
+            <Stack
+                direction="row"
+                spacing={4}
+                sx={{
+                    alignItems: 'center',
+                    mt: 4,
+                }}
+            >
                 <Counter value={taskCount} label="tasks" />
                 <Counter value={subTaskCount} label="sub-tasks" />
                 {project.team_name && (
@@ -170,7 +183,12 @@ export function ProjectCard({
                         size="small"
                         label={project.team_name}
                         aria-label={`Team ${project.team_name}`}
-                        sx={{ ml: 'auto !important', bgcolor: ATLAS_PALETTE.slate08, color: ATLAS_PALETTE.slate70, height: 22 }}
+                        sx={{
+                            ml: 'auto !important',
+                            bgcolor: ATLAS_PALETTE.slate08,
+                            color: ATLAS_PALETTE.slate70,
+                            height: 22,
+                        }}
                     />
                 )}
             </Stack>

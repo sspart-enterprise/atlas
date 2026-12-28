@@ -332,8 +332,9 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                             mt: 0.5,
                         },
                     },
+
+                    transition: { onEntered: focusSelectedOnOpen },
                 }}
-                TransitionProps={{ onEntered: focusSelectedOnOpen }}
             >
                 <Box
                     role="menu"

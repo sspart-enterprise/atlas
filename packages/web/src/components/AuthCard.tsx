@@ -38,7 +38,12 @@ export function AuthCard({
                         {title}
                     </Typography>
                     {subtitle && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                color: 'text.secondary',
+                            }}
+                        >
                             {subtitle}
                         </Typography>
                     )}

@@ -163,7 +163,12 @@ function NoTerminals({ onStart }: { onStart: () => void }) {
             title="No standalone terminals yet"
             description="Open your AI CLI in any folder on your runner, outside a project."
             actions={
-                <Button variant="contained" startIcon={<AddRounded />} onClick={onStart} sx={{ textTransform: 'none' }}>
+                <Button
+                    variant="contained"
+                    startIcon={<AddRounded />}
+                    onClick={onStart}
+                    sx={{ textTransform: 'none' }}
+                >
                     New terminal
                 </Button>
             }
@@ -198,7 +203,14 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         gap: 1.5,
                     }}
                 >
-                    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+                    <Stack
+                        direction="row"
+                        spacing={1.5}
+                        sx={{
+                            alignItems: 'center',
+                            minWidth: 0,
+                        }}
+                    >
                         <Box
                             sx={{
                                 width: 28,
@@ -219,7 +231,14 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         </Typography>
                     </Stack>
 
-                    <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                        }}
+                    >
                         <Chip
                             size="small"
                             label={session.status}
@@ -247,9 +266,9 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         <Tooltip title={folder}>
                             <Typography
                                 variant="body2"
-                                color="text.secondary"
                                 noWrap
                                 sx={{
+                                    color: 'text.secondary',
                                     fontFamily: MONO_FONT,
                                     fontSize: 12,
                                     direction: 'rtl',
@@ -261,9 +280,12 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         </Tooltip>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
                             noWrap
-                            sx={{ fontSize: 12, mt: 0.5 }}
+                            sx={{
+                                color: 'text.secondary',
+                                fontSize: 12,
+                                mt: 0.5,
+                            }}
                         >
                             {session.model}
                             {session.total_cost_usd != null
@@ -272,9 +294,12 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         </Typography>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
                             noWrap
-                            sx={{ fontSize: 11, mt: 0.5, color: ATLAS_PALETTE.slate40 }}
+                            sx={{
+                                fontSize: 11,
+                                mt: 0.5,
+                                color: ATLAS_PALETTE.slate40,
+                            }}
                         >
                             last active {relativeAgo(session.last_active_at)}
                         </Typography>

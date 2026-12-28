@@ -16,7 +16,11 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
-import { useCreateScimToken, useRevokeScimToken, useScimTokens } from '../../hooks/useScimTokens.js';
+import {
+    useCreateScimToken,
+    useRevokeScimToken,
+    useScimTokens,
+} from '../../hooks/useScimTokens.js';
 import { formatAbsolute } from '../../utils/time.js';
 import { CopyField } from './SamlForm.js';
 
@@ -38,8 +42,9 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                     <Stack spacing={2} sx={{ pt: 1 }}>
                         <CopyField label="Token" value={secret} />
                         <Alert severity="warning">
-                            Copy this token into your identity provider now. You won't see it again. To rotate, create a new
-                            token, update your identity provider, then revoke the old one.
+                            Copy this token into your identity provider now. You won't see it again.
+                            To rotate, create a new token, update your identity provider, then
+                            revoke the old one.
                         </Alert>
                     </Stack>
                 ) : (
@@ -101,9 +106,15 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                 <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
                     SCIM provisioning
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    Your identity provider creates, updates and deactivates people through SCIM 2.0. Deactivating someone
-                    there signs them out of Atlas and revokes their runners at once.
+                <Typography
+                    variant="body2"
+                    sx={{
+                        color: 'text.secondary',
+                    }}
+                >
+                    Your identity provider creates, updates and deactivates people through SCIM 2.0.
+                    Deactivating someone there signs them out of Atlas and revokes their runners at
+                    once.
                 </Typography>
                 <CopyField label="SCIM base URL" value={org.scim_base_url} />
                 {tokens && tokens.length > 0 && (
@@ -121,9 +132,15 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                                 <TableRow key={t.id}>
                                     <TableCell>{t.label}</TableCell>
                                     <TableCell>{formatAbsolute(t.created_at)}</TableCell>
-                                    <TableCell>{t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}</TableCell>
+                                    <TableCell>
+                                        {t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}
+                                    </TableCell>
                                     <TableCell align="right">
-                                        <Button size="small" color="error" onClick={() => setRevoking(t)}>
+                                        <Button
+                                            size="small"
+                                            color="error"
+                                            onClick={() => setRevoking(t)}
+                                        >
                                             Revoke
                                         </Button>
                                     </TableCell>
@@ -133,7 +150,11 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                     </Table>
                 )}
                 {revoke.error && <Alert severity="error">{revoke.error.message}</Alert>}
-                <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} onClick={() => setCreating(true)}>
+                <Button
+                    variant="outlined"
+                    sx={{ alignSelf: 'flex-start' }}
+                    onClick={() => setCreating(true)}
+                >
                     New token
                 </Button>
             </Stack>
@@ -147,7 +168,8 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                 busy={revoke.isPending}
                 onCancel={() => setRevoking(null)}
                 onConfirm={() => {
-                    if (revoking) revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) });
+                    if (revoking)
+                        revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) });
                 }}
             />
         </Paper>

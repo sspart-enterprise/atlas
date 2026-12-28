@@ -57,13 +57,15 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                 onClick={(e) => e.stopPropagation()}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                PaperProps={{
-                    sx: {
-                        mt: 0.5,
-                        minWidth: 200,
-                        borderRadius: '10px',
-                        boxShadow: '0 10px 28px rgba(0,0,0,.12)',
-                        border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                slotProps={{
+                    paper: {
+                        sx: {
+                            mt: 0.5,
+                            minWidth: 200,
+                            borderRadius: '10px',
+                            boxShadow: '0 10px 28px rgba(0,0,0,.12)',
+                            border: `1px solid ${ATLAS_PALETTE.slate10}`,
+                        },
                     },
                 }}
             >
@@ -89,9 +91,13 @@ export function RowActionMenu({ ariaLabel, items }: RowActionMenuProps) {
                                 </ListItemIcon>
                             )}
                             <ListItemText
-                                primaryTypographyProps={{
-                                    fontSize: 13,
-                                    color: item.danger ? ATLAS_PALETTE.error : undefined,
+                                slotProps={{
+                                    primary: {
+                                        sx: {
+                                            fontSize: 13,
+                                            color: item.danger ? ATLAS_PALETTE.error : undefined,
+                                        },
+                                    },
                                 }}
                             >
                                 {item.label}

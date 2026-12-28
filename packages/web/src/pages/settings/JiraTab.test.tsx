@@ -24,14 +24,24 @@ const CONFIG: IJiraConfig = {
 };
 
 const repo = (id: string, project_id: string, name: string) =>
-    ({ id, project_id, name }) as IProjectRepo;
+    ({
+        id,
+        project_id,
+        name,
+    }) as IProjectRepo;
 
 const workflow = (
     id: string,
     name: string,
     input_kind: 'item' | 'none' = 'item',
     project_id: string | null = 'p1'
-) => ({ id, name, input_kind, project_id }) as IWorkflow;
+) =>
+    ({
+        id,
+        name,
+        input_kind,
+        project_id,
+    }) as IWorkflow;
 
 interface MountOptions {
     /** Seed config overrides — e.g. a config with no token stored yet. */

@@ -53,7 +53,9 @@ export function PromptPreviewDialog({ open, data, onClose }: Props) {
             onClose={onClose}
             fullWidth
             maxWidth="md"
-            PaperProps={{ sx: { borderRadius: '12px' } }}
+            slotProps={{
+                paper: { sx: { borderRadius: '12px' } },
+            }}
         >
             <DialogTitle
                 sx={{

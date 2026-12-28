@@ -61,15 +61,17 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
             onClose={updateProject.isPending ? undefined : onClose}
             maxWidth="sm"
             fullWidth
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                    // Stay a centered dialog on phones (matches NewProjectModal /
-                    // ConfirmDeleteModal); fullScreen on mobile produced a
-                    // page-like sheet that broke continuity with the parent UI.
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        boxShadow: '0 16px 40px rgba(0,0,14,.14)',
+                        // Stay a centered dialog on phones (matches NewProjectModal /
+                        // ConfirmDeleteModal); fullScreen on mobile produced a
+                        // page-like sheet that broke continuity with the parent UI.
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >
@@ -129,7 +131,12 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                             are unaffected.
                         </Typography>
                     </Box>
-                    <IconButton onClick={onClose} size="small" aria-label="Close" disabled={updateProject.isPending}>
+                    <IconButton
+                        onClick={onClose}
+                        size="small"
+                        aria-label="Close"
+                        disabled={updateProject.isPending}
+                    >
                         <CloseRounded />
                     </IconButton>
                 </Box>
@@ -149,7 +156,9 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                             }
                         }}
                         disabled={updateProject.isPending}
-                        inputProps={{ maxLength: 120 }}
+                        slotProps={{
+                            htmlInput: { maxLength: 120 },
+                        }}
                     />
                     {error && (
                         <Alert

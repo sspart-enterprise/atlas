@@ -95,7 +95,9 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
             onClose={onClose}
             maxWidth="sm"
             fullWidth
-            PaperProps={{ sx: { borderRadius: '14px', m: 2 } }}
+            slotProps={{
+                paper: { sx: { borderRadius: '14px', m: 2 } },
+            }}
         >
             <Box sx={{ p: 5 }}>
                 <Typography
@@ -133,7 +135,10 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                             disabled={isEdit}
                             placeholder={MODEL_NAME_PLACEHOLDER[cli]}
                             slotProps={{
-                                htmlInput: { 'aria-label': 'Model name', style: { fontFamily: MONO } },
+                                htmlInput: {
+                                    'aria-label': 'Model name',
+                                    style: { fontFamily: MONO },
+                                },
                             }}
                             helperText={
                                 isEdit

@@ -360,7 +360,9 @@ describe('ConversationCard', () => {
 
         it('titles the card with an h2 "Conversation"', () => {
             renderCard();
-            expect(screen.getByRole('heading', { level: 2, name: 'Conversation' })).toBeInTheDocument();
+            expect(
+                screen.getByRole('heading', { level: 2, name: 'Conversation' })
+            ).toBeInTheDocument();
         });
 
         it('shows when the parked item latest step belongs to a workflow run', () => {
@@ -1424,13 +1426,20 @@ describe('CommentRow — strong interaction tests', () => {
     });
 
     it('owner comment edit mode also previews its markdown, table included', async () => {
-        const comment = makeComment({ id: 56, author: 'owner', agent_id: null, body: '| a | b |\n|---|---|\n| 1 | 2 |' });
+        const comment = makeComment({
+            id: 56,
+            author: 'owner',
+            agent_id: null,
+            body: '| a | b |\n|---|---|\n| 1 | 2 |',
+        });
         const activity: IActivityItem[] = [{ kind: 'comment', data: comment }];
         server.use(
             ...defaultHandlers,
             http.get(`${BASE}/issues/task/S1/activity`, () => HttpResponse.json(activity))
         );
-        const { container } = renderWithProviders(<ConversationCard issueType="task" issueId="S1" />);
+        const { container } = renderWithProviders(
+            <ConversationCard issueType="task" issueId="S1" />
+        );
         await screen.findByRole('button', { name: /Edit comment/i });
         expect(container.querySelector('table')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: /Edit comment/i }));
@@ -1902,7 +1911,11 @@ describe('long activity', () => {
     const many = (n: number): IActivityItem[] => [
         ...Array.from({ length: n }, (_, i) => ({
             kind: 'comment' as const,
-            data: makeComment({ id: i + 1, body: `comment ${i + 1}`, created_at: `2026-05-27T09:${String(i % 60).padStart(2, '0')}:00.000Z` }),
+            data: makeComment({
+                id: i + 1,
+                body: `comment ${i + 1}`,
+                created_at: `2026-05-27T09:${String(i % 60).padStart(2, '0')}:00.000Z`,
+            }),
         })),
         ...Array.from({ length: n }, (_, i) => ({
             kind: 'event' as const,
@@ -1911,7 +1924,10 @@ describe('long activity', () => {
     ];
 
     it('shows the newest 50 comments and loads earlier ones on request', async () => {
-        server.use(...defaultHandlers, http.get(`${BASE}/issues/task/S1/activity`, () => HttpResponse.json(many(60))));
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/issues/task/S1/activity`, () => HttpResponse.json(many(60)))
+        );
         renderWithProviders(<ConversationCard issueType="task" issueId="S1" />);
         expect(await screen.findByText('comment 60')).toBeInTheDocument();
         expect(screen.queryByText('comment 10')).not.toBeInTheDocument();
@@ -1921,8 +1937,13 @@ describe('long activity', () => {
     });
 
     it('pages the activity log the same way', async () => {
-        server.use(...defaultHandlers, http.get(`${BASE}/issues/task/S1/activity`, () => HttpResponse.json(many(55))));
+        server.use(
+            ...defaultHandlers,
+            http.get(`${BASE}/issues/task/S1/activity`, () => HttpResponse.json(many(55)))
+        );
         renderWithProviders(<ActivityLogCard issueType="task" issueId="S1" />);
-        expect(await screen.findByRole('button', { name: 'Show 5 earlier · 5 hidden' })).toBeInTheDocument();
+        expect(
+            await screen.findByRole('button', { name: 'Show 5 earlier · 5 hidden' })
+        ).toBeInTheDocument();
     });
 });

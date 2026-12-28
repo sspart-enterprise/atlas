@@ -89,7 +89,9 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     // The server refuses a member a Generic credential (it fits any host) and
     // a server folder (connect): org admins only.
     const isOrgAdmin = useCurrentUser()?.org_role === 'admin';
-    const credentials = isOrgAdmin ? allCredentials : allCredentials.filter((c) => c.host !== 'generic');
+    const credentials = isOrgAdmin
+        ? allCredentials
+        : allCredentials.filter((c) => c.host !== 'generic');
     const settingsQuery = useSettings();
     const settings = settingsQuery.data;
     // Until settings answer the hosts are unknown: a GitLab URL would read as
@@ -247,11 +249,13 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
             // Wide while cloning, so git's long lines fit the log.
             maxWidth={cloneId ? 'md' : 'sm'}
             fullWidth
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >
@@ -463,9 +467,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             }}
                         >
                             <AccordionSummary expandIcon={<ExpandMoreRounded />}>
-                                <Typography sx={{ fontSize: 13 }}>
-                                    Advanced
-                                </Typography>
+                                <Typography sx={{ fontSize: 13 }}>Advanced</Typography>
                             </AccordionSummary>
                             <AccordionDetails>
                                 <ToggleButtonGroup
@@ -482,7 +484,9 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     <ToggleButton value="link">Link only</ToggleButton>
                                     <ToggleButton value="clone">Clone on the server</ToggleButton>
                                     {isOrgAdmin && (
-                                        <ToggleButton value="connect">Use existing folder</ToggleButton>
+                                        <ToggleButton value="connect">
+                                            Use existing folder
+                                        </ToggleButton>
                                     )}
                                 </ToggleButtonGroup>
                                 <Typography sx={{ fontSize: 12, color: ATLAS_PALETTE.slate60 }}>

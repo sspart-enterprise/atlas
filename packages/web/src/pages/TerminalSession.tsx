@@ -107,7 +107,13 @@ export function TerminalSession() {
                 <Breadcrumb
                     items={[{ label: 'Terminal', to: '/terminal' }, { label: session.title }]}
                 />
-                <Stack direction="row" spacing={1.5} alignItems="center">
+                <Stack
+                    direction="row"
+                    spacing={1.5}
+                    sx={{
+                        alignItems: 'center',
+                    }}
+                >
                     <Typography variant="h1" sx={{ ...PAGE_TITLE_SX, flex: 1, minWidth: 0 }} noWrap>
                         {session.title}
                     </Typography>
@@ -139,8 +145,8 @@ export function TerminalSession() {
             <Stack
                 direction="row"
                 spacing={3}
-                alignItems="center"
                 sx={{
+                    alignItems: 'center',
                     px: 2,
                     py: 1.5,
                     borderRadius: 1,
@@ -186,10 +192,21 @@ function HeaderField({
 }) {
     return (
         <Stack spacing={0} sx={{ minWidth: 0, maxWidth: 260 }}>
-            <Typography variant="caption" color="text.secondary">
+            <Typography
+                variant="caption"
+                sx={{
+                    color: 'text.secondary',
+                }}
+            >
                 {label}
             </Typography>
-            <Stack direction="row" alignItems="center" spacing={0.5}>
+            <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{
+                    alignItems: 'center',
+                }}
+            >
                 <Typography
                     variant="body2"
                     noWrap

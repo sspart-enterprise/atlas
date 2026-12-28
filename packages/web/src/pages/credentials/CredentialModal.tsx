@@ -20,7 +20,7 @@ import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ArrowForward from '@mui/icons-material/ArrowForward';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import GitHubIcon from '@mui/icons-material/GitHub';
@@ -93,7 +93,11 @@ async function readBotInfoFiles(files: File[]): Promise<BotInfoUpload> {
     if (json[0]!.size > 32 * 1024 || pem[0]!.size > 16 * 1024) {
         throw new Error('Those files are too large for an app-config.json and a private key.');
     }
-    return { app_config: await json[0]!.text(), pem: await pem[0]!.text(), names: [json[0]!.name, pem[0]!.name] };
+    return {
+        app_config: await json[0]!.text(),
+        pem: await pem[0]!.text(),
+        names: [json[0]!.name, pem[0]!.name],
+    };
 }
 
 export function CredentialModal({ open, mode, onClose }: Props) {
@@ -180,7 +184,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
             setSavedCred(null);
             setInstallOwner(mode.credential.app_installation_owner ?? '');
             setBotInfo(null);
-        setBotInfoError(null);
+            setBotInfoError(null);
             setHumanName(mode.credential.human_name ?? '');
             setHumanEmail(mode.credential.human_email ?? '');
             setHumanGhLogin(mode.credential.human_gh_login ?? '');
@@ -305,7 +309,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 // `.trim() || null`).
                 patch['human_gh_login'] = humanGhLogin.trim() || null;
                 // No files keeps the stored key; new files replace it (rotation).
-                if (botInfo) patch['bot_info'] = { app_config: botInfo.app_config, pem: botInfo.pem };
+                if (botInfo)
+                    patch['bot_info'] = { app_config: botInfo.app_config, pem: botInfo.pem };
             }
             return api.credentials.update(mode.credential.id, patch);
         },
@@ -382,14 +387,16 @@ export function CredentialModal({ open, mode, onClose }: Props) {
             onClose={handleClose}
             maxWidth="sm"
             fullWidth
-            PaperProps={{
-                ref: paperRef,
-                tabIndex: -1,
-                sx: {
-                    borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.white,
-                    boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                    m: 2,
+            slotProps={{
+                paper: {
+                    ref: paperRef,
+                    tabIndex: -1,
+                    sx: {
+                        borderRadius: '14px',
+                        bgcolor: ATLAS_PALETTE.white,
+                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
+                        m: 2,
+                    },
                 },
             }}
         >
@@ -703,9 +710,20 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     >
                                         App files{mode.kind === 'edit' ? '' : ' *'}
                                     </Typography>
-                                    <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                                        <Button component="label" variant="outlined" size="small" sx={{ textTransform: 'none' }}>
-                                            {botInfo ? 'Choose other files' : 'Choose app-config.json + .pem'}
+                                    <Stack
+                                        direction="row"
+                                        spacing={2}
+                                        sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                                    >
+                                        <Button
+                                            component="label"
+                                            variant="outlined"
+                                            size="small"
+                                            sx={{ textTransform: 'none' }}
+                                        >
+                                            {botInfo
+                                                ? 'Choose other files'
+                                                : 'Choose app-config.json + .pem'}
                                             <input
                                                 hidden
                                                 type="file"
@@ -729,13 +747,22 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             />
                                         </Button>
                                         {botInfo && (
-                                            <Typography sx={{ fontSize: 12, fontFamily: TYPOGRAPHY.fontFamilyMono, color: ATLAS_PALETTE.slate }}>
+                                            <Typography
+                                                sx={{
+                                                    fontSize: 12,
+                                                    fontFamily: TYPOGRAPHY.fontFamilyMono,
+                                                    color: ATLAS_PALETTE.slate,
+                                                }}
+                                            >
                                                 {botInfo.names.join(' · ')}
                                             </Typography>
                                         )}
                                     </Stack>
                                     {botInfoError && (
-                                        <Typography role="alert" sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}>
+                                        <Typography
+                                            role="alert"
+                                            sx={{ fontSize: 12, color: ATLAS_PALETTE.error, mt: 1 }}
+                                        >
                                             {botInfoError}
                                         </Typography>
                                     )}
@@ -747,8 +774,8 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         }}
                                     >
                                         Select both files from the bot info folder (app-config.json
-                                        and the App&apos;s .pem private key). Atlas encrypts the key;
-                                        the files on your machine stay put.
+                                        and the App&apos;s .pem private key). Atlas encrypts the
+                                        key; the files on your machine stay put.
                                         {mode.kind === 'edit' &&
                                             ' Atlas keeps the current key unless you choose new files.'}
                                     </Typography>

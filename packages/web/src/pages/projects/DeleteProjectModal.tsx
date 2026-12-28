@@ -11,8 +11,8 @@ import LinearProgress from '@mui/material/LinearProgress';
 import Radio from '@mui/material/Radio';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutline from '@mui/icons-material/ErrorOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
@@ -58,7 +58,8 @@ function deriveStepIndex(lines: string[], mode: Mode): number {
     const steps = STEPS_BY_MODE[mode];
     let idx = 0;
     for (const line of lines) {
-        if (/Unregistering project/i.test(line)) idx = Math.max(idx, steps.indexOf(UNREGISTER_STEP));
+        if (/Unregistering project/i.test(line))
+            idx = Math.max(idx, steps.indexOf(UNREGISTER_STEP));
         if (/Unregistering project.*\.\.\. ok/i.test(line)) idx = steps.length;
     }
     return idx;
@@ -276,14 +277,15 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
             onClose={handleClose}
             maxWidth="md"
             fullWidth
-            disableEscapeKeyDown={view === 'deleting'}
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.white,
-                    boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        bgcolor: ATLAS_PALETTE.white,
+                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >
@@ -418,11 +420,10 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         lineHeight: 1.5,
                                     }}
                                 >
-                                    Unregister the project from Atlas. The
-                                    workspace folder on disk is kept untouched, so you can still
-                                    open it in your editor — but the project's DB content (all
-                                    issues, runs, comments, notifications) is wiped and cannot be
-                                    recovered.
+                                    Unregister the project from Atlas. The workspace folder on disk
+                                    is kept untouched, so you can still open it in your editor — but
+                                    the project's DB content (all issues, runs, comments,
+                                    notifications) is wiped and cannot be recovered.
                                 </Typography>
                                 <ConfirmChips
                                     items={[
@@ -451,7 +452,9 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                 onChange={() => setMode('purge')}
                                 name="delete-mode"
                                 size="small"
-                                slotProps={{ input: { 'aria-label': 'Delete project and content' } }}
+                                slotProps={{
+                                    input: { 'aria-label': 'Delete project and content' },
+                                }}
                                 sx={{ p: 0, mt: 0.5 }}
                             />
                             <Box sx={{ flex: 1 }}>
@@ -526,7 +529,11 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                             to confirm.
                                         </Alert>
                                         <TextField
-                                            slotProps={{ htmlInput: { 'aria-label': 'Project name to confirm' } }}
+                                            slotProps={{
+                                                htmlInput: {
+                                                    'aria-label': 'Project name to confirm',
+                                                },
+                                            }}
                                             fullWidth
                                             size="small"
                                             value={confirmInput}
@@ -606,8 +613,8 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         color: ATLAS_PALETTE.slate60,
                                     }}
                                 >
-                                    Step {Math.min(stepIndex + 1, steps.length)} of {steps.length}{' '}
-                                    · {steps[Math.min(stepIndex, steps.length - 1)]?.label}
+                                    Step {Math.min(stepIndex + 1, steps.length)} of {steps.length} ·{' '}
+                                    {steps[Math.min(stepIndex, steps.length - 1)]?.label}
                                 </Typography>
                                 <Typography
                                     sx={{

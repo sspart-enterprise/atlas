@@ -10,8 +10,8 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { useNavigate } from 'react-router-dom';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutline from '@mui/icons-material/ErrorOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
@@ -238,14 +238,15 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
             onClose={handleClose}
             maxWidth="md"
             fullWidth
-            disableEscapeKeyDown={view === 'running'}
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.white,
-                    boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        bgcolor: ATLAS_PALETTE.white,
+                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >
@@ -497,8 +498,8 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                         color: ATLAS_PALETTE.slate60,
                                     }}
                                 >
-                                    Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length}{' '}
-                                    · {activeStep?.label}
+                                    Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length} ·{' '}
+                                    {activeStep?.label}
                                 </Typography>
                                 <Typography
                                     sx={{

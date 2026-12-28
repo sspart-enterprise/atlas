@@ -1,15 +1,22 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import {
+    lazy,
+    Suspense,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type DragEvent,
+} from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     Panel,
     ReactFlowProvider,
-    applyEdgeChanges,
-    applyNodeChanges,
     useReactFlow,
     type Connection,
-    type EdgeChange,
-    type NodeChange,
+    type OnEdgesChange,
+    type OnNodesChange,
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
@@ -63,9 +70,15 @@ import {
 import { tidyGraph } from './layout.js';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
-const WorkflowRunsTab = lazy(() => import('./WorkflowRunsTab.js').then((m) => ({ default: m.WorkflowRunsTab })));
-const RunWorkflowDialog = lazy(() => import('./RunWorkflowDialog.js').then((m) => ({ default: m.RunWorkflowDialog })));
-const WorkflowEvalsTab = lazy(() => import('./WorkflowEvalsTab.js').then((m) => ({ default: m.WorkflowEvalsTab })));
+const WorkflowRunsTab = lazy(() =>
+    import('./WorkflowRunsTab.js').then((m) => ({ default: m.WorkflowRunsTab }))
+);
+const RunWorkflowDialog = lazy(() =>
+    import('./RunWorkflowDialog.js').then((m) => ({ default: m.RunWorkflowDialog }))
+);
+const WorkflowEvalsTab = lazy(() =>
+    import('./WorkflowEvalsTab.js').then((m) => ({ default: m.WorkflowEvalsTab }))
+);
 
 /** While a lazy tab loads: centered, holding the tab's height so the page does not jump when it lands. */
 const TAB_LOADING = (
@@ -227,11 +240,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     );
 
     const onNodesChange = useCallback(
-        (c: NodeChange<WfNode>[]) => setNodes((ns) => applyNodeChanges(c, ns)),
+        (c: Parameters<OnNodesChange<WfNode>>[0]) => setNodes((ns) => c.applyTo(ns)),
         []
     );
     const onEdgesChange = useCallback(
-        (c: EdgeChange<WfEdge>[]) => setEdges((es) => applyEdgeChanges(c, es)),
+        (c: Parameters<OnEdgesChange<WfEdge>>[0]) => setEdges((es) => c.applyTo(es)),
         []
     );
     const onConnect = useCallback((c: Connection) => setEdges((es) => connectEdges(es, c)), []);
@@ -338,7 +351,10 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
                         label: 'Load their version',
                         onClick: () =>
                             void qc
-                                .fetchQuery({ queryKey: ['workflows', 'detail', id], queryFn: () => api.workflows.get(id) })
+                                .fetchQuery({
+                                    queryKey: ['workflows', 'detail', id],
+                                    queryFn: () => api.workflows.get(id),
+                                })
                                 .then(adopt),
                     },
                 });
@@ -437,7 +453,11 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
 
             {tab === 'runs' ? (
                 <Suspense fallback={TAB_LOADING}>
-                    <WorkflowRunsTab workflowId={baseline.id} inputKind={baseline.input_kind} canRun={canWrite} />
+                    <WorkflowRunsTab
+                        workflowId={baseline.id}
+                        inputKind={baseline.input_kind}
+                        canRun={canWrite}
+                    />
                 </Suspense>
             ) : tab === 'evals' ? (
                 <Suspense fallback={TAB_LOADING}>

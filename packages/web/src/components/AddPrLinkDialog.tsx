@@ -82,7 +82,9 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
             open={open}
             onClose={handleClose}
             aria-labelledby="add-pr-link-title"
-            PaperProps={{ sx: { width: 520, maxWidth: '90vw', borderRadius: 2 } }}
+            slotProps={{
+                paper: { sx: { width: 520, maxWidth: '90vw', borderRadius: 2 } },
+            }}
         >
             <Box sx={{ p: 3 }}>
                 <Box
@@ -122,10 +124,12 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     onKeyDown={(e) => {
                         if (e.key === 'Enter') void handleSubmit();
                     }}
-                    inputProps={{ 'aria-label': 'Pull request URL' }}
                     error={Boolean(error)}
                     helperText={error ?? ' '}
                     disabled={createLink.isPending}
+                    slotProps={{
+                        htmlInput: { 'aria-label': 'Pull request URL' },
+                    }}
                 />
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1 }}>
                     <Button

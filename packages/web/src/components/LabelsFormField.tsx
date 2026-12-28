@@ -75,10 +75,10 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                 value={labels}
                 options={suggestions.filter((s) => !labels.includes(s))}
                 onChange={(_e, next) => commit(next as string[])}
-                renderTags={(value, getTagProps) =>
+                renderValue={(value, getItemProps) =>
                     value.map((option, index) => {
                         const c = labelColor(option);
-                        const { key, onDelete, ...tagProps } = getTagProps({ index });
+                        const { key, onDelete, ...tagProps } = getItemProps({ index });
                         return (
                             <Box
                                 key={key}
@@ -130,7 +130,6 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                 renderInput={(params) => (
                     <TextField
                         {...params}
-                        inputProps={{ ...params.inputProps, 'aria-label': 'Labels' }}
                         placeholder={labels.length === 0 ? 'Type a label and press Enter…' : ''}
                         helperText={helperText}
                         sx={{
@@ -139,6 +138,10 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                                 background: ATLAS_PALETTE.white,
                                 fontFamily: CHIP_FONT,
                             },
+                        }}
+                        slotProps={{
+                            ...params.slotProps,
+                            htmlInput: { ...params.slotProps.htmlInput, 'aria-label': 'Labels' },
                         }}
                     />
                 )}

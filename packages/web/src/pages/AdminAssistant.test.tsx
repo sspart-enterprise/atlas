@@ -178,11 +178,11 @@ describe('AdminAssistant', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
         expect(await screen.findByRole('button', { name: 'Testing…' })).toBeDisabled();
         expect(await screen.findByText('It works')).toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveClass('MuiAlert-standardSuccess');
+        expect(screen.getByRole('alert')).toHaveClass('MuiAlert-colorSuccess');
         ok = false;
         await userEvent.click(screen.getByRole('button', { name: 'Test' }));
         expect(await screen.findByText('Wrong key')).toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveClass('MuiAlert-standardError');
+        expect(screen.getByRole('alert')).toHaveClass('MuiAlert-colorError');
     });
 
     it('Turn off calls DELETE and toasts', async () => {

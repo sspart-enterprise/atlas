@@ -90,24 +90,11 @@ const REACT_VENDOR = /[\\/](?:react|react-dom|scheduler|react-is|use-sync-extern
 
 function vendorChunk(id: string): string | null {
   if (id.includes('node_modules')) {
-    // Split MUI into 4 buckets so each page only pays for the
-    // surface it actually uses. Check icons and form/feedback FIRST,
-    // then fall through to mui-core for everything else in @mui.
-    //
-    // NOTE: Vite resolves deep @mui/material/* imports via the
-    // package.json `exports` field to `./esm/<Component>/…` (ESM
-    // condition). The module IDs therefore contain `/esm/` between
-    // the package root and the component folder. Match using a regex
-    // that accepts both the direct path and the esm sub-path so the
-    // rules stay future-proof if MUI restructures its exports.
-    if (id.includes('@mui/icons-material')) return 'mui-icons';
+    // Only what every page draws is grouped. The rest of MUI and its icons go
+    // with the pages that use them, not into the startup chunks.
     if (
-      /\/@mui\/material(?:\/esm)?\/(?:TextField|Select|MenuItem|Autocomplete|Checkbox|Radio(?:Group)?|Switch|FormControl|InputLabel|FormHelperText|FormGroup|FormControlLabel|Slider)/.test(id)
-    ) return 'mui-form';
-    if (
-      /\/@mui\/material(?:\/esm)?\/(?:Dialog(?:Actions|Content|ContentText|Title)?|Modal|Drawer|Snackbar|Alert(?:Title)?|Tooltip|Popover|Popper|Backdrop|CircularProgress|LinearProgress|Skeleton)/.test(id)
-    ) return 'mui-feedback';
-    if (id.includes('@mui')) return 'mui-core';
+      /[\\/]@mui[\\/](?:system|styled-engine|utils|private-theming|material[\\/](?:esm[\\/])?(?:styles|utils|ButtonBase|Button|IconButton|Paper|Typography|Box|Stack|SvgIcon|Divider|Tabs?|Chip)[\\/])/.test(id)
+    ) return 'mui-core';
     if (id.includes('@tanstack/react-query')) return 'query';
     // The d3 modules both the workflow canvas (@xyflow) and recharts use.
     // Unnamed, they fold into the recharts chunk and every canvas page

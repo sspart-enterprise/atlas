@@ -98,8 +98,10 @@ export function AddRelatedMenu({ options, label = 'Add related item' }: Props) {
                             </ListItemIcon>
                         )}
                         <ListItemText
-                            primaryTypographyProps={{
-                                sx: { fontSize: 13, color: ATLAS_PALETTE.slate },
+                            slotProps={{
+                                primary: {
+                                    sx: { fontSize: 13, color: ATLAS_PALETTE.slate },
+                                },
                             }}
                         >
                             {opt.label}

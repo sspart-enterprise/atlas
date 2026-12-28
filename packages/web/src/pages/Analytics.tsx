@@ -30,13 +30,14 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
-
 // `month` is the default so the Dashboard's month spend and this page agree
 // on first load.
 function useWindowParam(): [AnalyticsWindow, (w: AnalyticsWindow) => void] {
     const [params, setParams] = useSearchParams();
     const raw = params.get('window');
-    const window = (ANALYTICS_WINDOWS as readonly string[]).includes(raw ?? '') ? (raw as AnalyticsWindow) : 'month';
+    const window = (ANALYTICS_WINDOWS as readonly string[]).includes(raw ?? '')
+        ? (raw as AnalyticsWindow)
+        : 'month';
     const set = useCallback(
         (w: AnalyticsWindow) =>
             setParams(
@@ -46,9 +47,9 @@ function useWindowParam(): [AnalyticsWindow, (w: AnalyticsWindow) => void] {
                     else next.set('window', w);
                     return next;
                 },
-                { replace: true },
+                { replace: true }
             ),
-        [setParams],
+        [setParams]
     );
     return [window, set];
 }
@@ -88,13 +89,24 @@ export function Analytics() {
                         value={window}
                         aria-label="Window"
                         // Phones: on its own line under the title, the four windows share it evenly.
-                        sx={{ width: { xs: '100%', sm: 'auto' }, '& > *': { flex: { xs: 1, sm: 'none' } } }}
+                        sx={{
+                            width: { xs: '100%', sm: 'auto' },
+                            '& > *': { flex: { xs: 1, sm: 'none' } },
+                        }}
                         onChange={(_e, v: AnalyticsWindow | null) => {
                             if (v !== null) setWindow(v);
                         }}
                     >
                         {ANALYTICS_WINDOWS.map((w) => (
-                            <ToggleButton key={w} value={w} sx={{ textTransform: 'none', px: { xs: 1.25, sm: 2 }, whiteSpace: 'nowrap' }}>
+                            <ToggleButton
+                                key={w}
+                                value={w}
+                                sx={{
+                                    textTransform: 'none',
+                                    px: { xs: 1.25, sm: 2 },
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
                                 {WINDOW_LABEL[w]}
                             </ToggleButton>
                         ))}
@@ -102,7 +114,13 @@ export function Analytics() {
                 }
             />
 
-            <Box sx={{ borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`, mb: { xs: 3, md: 4 }, mt: -3 }}>
+            <Box
+                sx={{
+                    borderBottom: `1px solid ${ATLAS_PALETTE.slate10}`,
+                    mb: { xs: 3, md: 4 },
+                    mt: -3,
+                }}
+            >
                 <Tabs
                     value={tab}
                     onChange={(_, v: TabKey) => setTab(v)}
@@ -122,7 +140,7 @@ export function Analytics() {
                             px: { xs: 1.5, md: 2 },
                             '&.Mui-selected': { color: ATLAS_PALETTE.slate, fontWeight: 600 },
                         },
-                        '& .MuiTab-iconWrapper': { mb: '0 !important', mr: 1 },
+                        '& .MuiTab-icon': { mb: '0 !important', mr: 1 },
                     }}
                 >
                     {tabs.map((t) => (
@@ -132,7 +150,12 @@ export function Analytics() {
                             label={t.label}
                             iconPosition="start"
                             icon={
-                                <Box component="span" className="material-symbols-rounded" aria-hidden="true" sx={{ fontSize: 16 }}>
+                                <Box
+                                    component="span"
+                                    className="material-symbols-rounded"
+                                    aria-hidden="true"
+                                    sx={{ fontSize: 16 }}
+                                >
                                     {t.icon}
                                 </Box>
                             }

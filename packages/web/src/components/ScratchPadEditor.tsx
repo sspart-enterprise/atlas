@@ -162,13 +162,15 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                 onClose={flushAndClose}
                 maxWidth="md"
                 fullWidth
-                PaperProps={{
-                    sx: {
-                        minHeight: '70vh',
-                        maxHeight: '90vh',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        borderRadius: '12px',
+                slotProps={{
+                    paper: {
+                        sx: {
+                            minHeight: '70vh',
+                            maxHeight: '90vh',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            borderRadius: '12px',
+                        },
                     },
                 }}
             >
@@ -183,25 +185,28 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                     }}
                 >
                     <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'Title' } }}
+                        slotProps={{
+                            htmlInput: { 'aria-label': 'Title' },
+
+                            input: {
+                                disableUnderline: true,
+                                sx: {
+                                    fontSize: '1.25rem',
+                                    fontWeight: 600,
+                                    color: ATLAS_PALETTE.slate,
+                                    '& input::placeholder': {
+                                        color: ATLAS_PALETTE.slate40,
+                                        opacity: 1,
+                                        fontWeight: 500,
+                                    },
+                                },
+                            },
+                        }}
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="Title (auto from first 3 words if blank)"
                         variant="standard"
                         fullWidth
-                        InputProps={{
-                            disableUnderline: true,
-                            sx: {
-                                fontSize: '1.25rem',
-                                fontWeight: 600,
-                                color: ATLAS_PALETTE.slate,
-                                '& input::placeholder': {
-                                    color: ATLAS_PALETTE.slate40,
-                                    opacity: 1,
-                                    fontWeight: 500,
-                                },
-                            },
-                        }}
                     />
                     <Tooltip title="Delete tile" arrow>
                         <span>

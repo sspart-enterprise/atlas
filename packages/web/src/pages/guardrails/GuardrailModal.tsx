@@ -12,7 +12,7 @@ import IconButton from '@mui/material/IconButton';
 import Alert from '@mui/material/Alert';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
-import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import {
     GUARDRAIL_CATEGORIES,
@@ -116,12 +116,14 @@ export function GuardrailModal({
             maxWidth="sm"
             fullWidth
             aria-labelledby="guardrail-modal-title"
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.white,
-                    boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                    m: 2,
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        bgcolor: ATLAS_PALETTE.white,
+                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
+                        m: 2,
+                    },
                 },
             }}
         >
@@ -329,7 +331,9 @@ export function GuardrailModal({
                 onClose={() => setConfirmDeleteOpen(false)}
                 maxWidth="xs"
                 fullWidth
-                PaperProps={{ sx: { borderRadius: '12px', m: 2 } }}
+                slotProps={{
+                    paper: { sx: { borderRadius: '12px', m: 2 } },
+                }}
             >
                 <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete this rule?</DialogTitle>
                 <DialogContent>

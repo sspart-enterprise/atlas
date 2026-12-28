@@ -8,7 +8,16 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Legend,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
 import type { IAssistantUsageRow } from '@atlas/shared';
 import { useAssistantUsage } from '../../hooks/useChat.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
@@ -62,7 +71,13 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
             title="Usage"
             subtitle="Tokens the assistant used, as the provider reported them. Dollar figures are list prices for Claude models."
             rightAdornment={
-                <TextField select size="small" label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                <TextField
+                    select
+                    size="small"
+                    label="Period"
+                    value={days}
+                    onChange={(e) => setDays(Number(e.target.value))}
+                >
                     <MenuItem value={7}>7 days</MenuItem>
                     <MenuItem value={30}>30 days</MenuItem>
                     <MenuItem value={90}>90 days</MenuItem>
@@ -70,19 +85,52 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
             }
         >
             {data.length === 0 ? (
-                <Typography color="text.secondary">No assistant use in this period.</Typography>
+                <Typography
+                    sx={{
+                        color: 'text.secondary',
+                    }}
+                >
+                    No assistant use in this period.
+                </Typography>
             ) : (
                 <>
                     <Box sx={{ height: 220 }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={series} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                            <BarChart
+                                data={series}
+                                margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+                            >
                                 <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-                                <XAxis dataKey="day" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-                                <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={64} tickFormatter={fmt} />
+                                <XAxis
+                                    dataKey="day"
+                                    tick={AXIS_TICK}
+                                    axisLine={false}
+                                    tickLine={false}
+                                />
+                                <YAxis
+                                    tick={AXIS_TICK}
+                                    axisLine={false}
+                                    tickLine={false}
+                                    width={64}
+                                    tickFormatter={fmt}
+                                />
                                 <Tooltip {...TOOLTIP_STYLE} formatter={(v) => fmt(Number(v))} />
                                 <Legend {...LEGEND_PROPS} />
-                                <Bar dataKey="input" name="Input tokens" stackId="t" fill={CHART_COLORS.input} maxBarSize={22} />
-                                <Bar dataKey="output" name="Output tokens" stackId="t" fill={CHART_COLORS.output} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                                <Bar
+                                    dataKey="input"
+                                    name="Input tokens"
+                                    stackId="t"
+                                    fill={CHART_COLORS.input}
+                                    maxBarSize={22}
+                                />
+                                <Bar
+                                    dataKey="output"
+                                    name="Output tokens"
+                                    stackId="t"
+                                    fill={CHART_COLORS.output}
+                                    radius={[4, 4, 0, 0]}
+                                    maxBarSize={22}
+                                />
                             </BarChart>
                         </ResponsiveContainer>
                     </Box>
@@ -102,7 +150,9 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
                                     <TableCell align="right">{fmt(p.tokens)}</TableCell>
                                     <TableCell align="right">
                                         {fmt(p.peak)}
-                                        {dailyLimit ? ` (${Math.round((p.peak / dailyLimit) * 100)}% of the cap)` : ''}
+                                        {dailyLimit
+                                            ? ` (${Math.round((p.peak / dailyLimit) * 100)}% of the cap)`
+                                            : ''}
                                     </TableCell>
                                     <TableCell align="right">{formatCostUsd(p.cost)}</TableCell>
                                 </TableRow>

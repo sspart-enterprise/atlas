@@ -152,10 +152,12 @@ export function GuardrailScriptsTab() {
         <Box>
             <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                justifyContent="space-between"
-                gap={{ xs: 1.5, sm: 2 }}
-                sx={{ mb: 3 }}
+                sx={{
+                    alignItems: { xs: 'stretch', sm: 'center' },
+                    justifyContent: 'space-between',
+                    gap: { xs: 1.5, sm: 2 },
+                    mb: 3,
+                }}
             >
                 <Typography sx={{ fontSize: 13, color: ATLAS_PALETTE.slate60 }}>
                     Shell scripts the reviewer runs as machine-verified evidence checks.{' '}
@@ -176,7 +178,11 @@ export function GuardrailScriptsTab() {
                 </Button>
             </Stack>
             {isError ? (
-                <RetryAlert error={error} label="Could not load scripts" onRetry={() => void refetch()} />
+                <RetryAlert
+                    error={error}
+                    label="Could not load scripts"
+                    onRetry={() => void refetch()}
+                />
             ) : isLoading ? (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     Loading…

@@ -9,8 +9,8 @@ import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutline from '@mui/icons-material/ErrorOutline';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -132,14 +132,15 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
             onClose={view === 'submitting' ? undefined : onClose}
             maxWidth="sm"
             fullWidth
-            disableEscapeKeyDown={view === 'submitting'}
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    bgcolor: ATLAS_PALETTE.white,
-                    boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        bgcolor: ATLAS_PALETTE.white,
+                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >

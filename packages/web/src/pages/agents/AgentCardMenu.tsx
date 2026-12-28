@@ -99,7 +99,13 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 open_in_new
                             </Box>
                         </ListItemIcon>
-                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>Open</ListItemText>
+                        <ListItemText
+                            slotProps={{
+                                primary: { sx: { fontSize: 13 } },
+                            }}
+                        >
+                            Open
+                        </ListItemText>
                     </MenuItem>
                 ) : null}
                 {actions.onEdit ? (
@@ -114,7 +120,13 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 edit
                             </Box>
                         </ListItemIcon>
-                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>Edit</ListItemText>
+                        <ListItemText
+                            slotProps={{
+                                primary: { sx: { fontSize: 13 } },
+                            }}
+                        >
+                            Edit
+                        </ListItemText>
                     </MenuItem>
                 ) : null}
                 {actions.onDuplicate ? (
@@ -129,7 +141,11 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 content_copy
                             </Box>
                         </ListItemIcon>
-                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
+                        <ListItemText
+                            slotProps={{
+                                primary: { sx: { fontSize: 13 } },
+                            }}
+                        >
                             Duplicate
                         </ListItemText>
                     </MenuItem>
@@ -146,7 +162,11 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 download
                             </Box>
                         </ListItemIcon>
-                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
+                        <ListItemText
+                            slotProps={{
+                                primary: { sx: { fontSize: 13 } },
+                            }}
+                        >
                             Export zip
                         </ListItemText>
                     </MenuItem>
@@ -164,7 +184,11 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                                 {actions.paused ? 'play_arrow' : 'pause'}
                             </Box>
                         </ListItemIcon>
-                        <ListItemText primaryTypographyProps={{ fontSize: 13 }}>
+                        <ListItemText
+                            slotProps={{
+                                primary: { sx: { fontSize: 13 } },
+                            }}
+                        >
                             {actions.paused ? 'Resume' : 'Pause'}
                         </ListItemText>
                     </MenuItem>
@@ -183,7 +207,9 @@ export function AgentCardMenu({ actions, name }: { actions: AgentCardMenuActions
                             </Box>
                         </ListItemIcon>
                         <ListItemText
-                            primaryTypographyProps={{ fontSize: 13, color: ATLAS_PALETTE.error }}
+                            slotProps={{
+                                primary: { sx: { fontSize: 13, color: ATLAS_PALETTE.error } },
+                            }}
                         >
                             Delete
                         </ListItemText>

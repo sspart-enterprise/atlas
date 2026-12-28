@@ -25,8 +25,14 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
-const SlackAppSection = lazyNamed(() => import('./assistant/SlackAppSection.js'), 'SlackAppSection');
-const TeamsAppSection = lazyNamed(() => import('./assistant/TeamsAppSection.js'), 'TeamsAppSection');
+const SlackAppSection = lazyNamed(
+    () => import('./assistant/SlackAppSection.js'),
+    'SlackAppSection'
+);
+const TeamsAppSection = lazyNamed(
+    () => import('./assistant/TeamsAppSection.js'),
+    'TeamsAppSection'
+);
 
 const DEFAULT_MODEL: Record<AssistantProvider, string> = {
     anthropic: 'claude-sonnet-5-5',
@@ -175,7 +181,12 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                             Turn off
                         </Button>
                         {dirty && (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography
+                                variant="body2"
+                                sx={{
+                                    color: 'text.secondary',
+                                }}
+                            >
                                 Save first to test these settings.
                             </Typography>
                         )}

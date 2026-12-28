@@ -175,7 +175,12 @@ export function SecretRevealButton({
                         </span>
                     </IconButton>
                 </Tooltip>
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                    variant="caption"
+                    sx={{
+                        color: 'text.secondary',
+                    }}
+                >
                     Auto-masks in {secondsLeft}s
                 </Typography>
             </Box>

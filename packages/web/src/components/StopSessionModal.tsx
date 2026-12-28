@@ -205,7 +205,13 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 <Typography variant="h3" component="span">
                     Stop session — review &amp; finalize
                 </Typography>
-                <Stack direction="row" spacing={1} alignItems="center">
+                <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                        alignItems: 'center',
+                    }}
+                >
                     {branch && (
                         <Chip
                             size="small"
@@ -227,15 +233,22 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 sx={{ p: 0, display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}
             >
                 {isLoading ? (
-                    <Stack direction="row" alignItems="center" spacing={1} sx={{ p: 4 }}>
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: 'center',
+                            p: 4,
+                        }}
+                    >
                         <CircularProgress size={18} />
                         <Typography variant="body2">Inspecting worktree…</Typography>
                     </Stack>
                 ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
                     <Box sx={{ p: 3, width: '100%' }}>
                         <Alert severity="info">
-                            No changes to review, so nothing will be pushed. The local worktree
-                            is removed.
+                            No changes to review, so nothing will be pushed. The local worktree is
+                            removed.
                         </Alert>
                     </Box>
                 ) : (
@@ -279,10 +292,12 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 )}
                 <Stack
                     direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    flexWrap="wrap"
-                    gap={1}
+                    sx={{
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                    }}
                 >
                     {/* Deliberately NOT wrapped in a Tooltip. MUI pushes the
                         tooltip title onto the child as `aria-label`, which
@@ -347,8 +362,8 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     {pushOnly && prPossible
                         ? 'The branch is pushed and the worktree is deleted on close. This git host has no pull-request support in Atlas: open the PR on the host.'
                         : prPossible
-                        ? 'The branch is always pushed — the worktree is deleted on close. Unchecking only skips opening a pull request.'
-                        : 'Nothing to push, so there is no pull request to open.'}
+                          ? 'The branch is always pushed — the worktree is deleted on close. Unchecking only skips opening a pull request.'
+                          : 'Nothing to push, so there is no pull request to open.'}
                 </Typography>
             </DialogActions>
         </Dialog>

@@ -439,7 +439,7 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
             .map((r) =>
                 r.originalKey && r.value === ''
                     ? { key: r.key, keep: r.originalKey }
-                    : { key: r.key, value: r.value },
+                    : { key: r.key, value: r.value }
             );
         try {
             await save.mutateAsync(payload);
@@ -467,12 +467,14 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
             maxWidth="md"
             fullWidth
             aria-labelledby="project-secrets-title"
-            PaperProps={{
-                sx: {
-                    borderRadius: '14px',
-                    boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                    m: { xs: 2, sm: 4 },
-                    maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+            slotProps={{
+                paper: {
+                    sx: {
+                        borderRadius: '14px',
+                        boxShadow: '0 16px 40px rgba(0,0,14,.14)',
+                        m: { xs: 2, sm: 4 },
+                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
+                    },
                 },
             }}
         >
@@ -532,7 +534,11 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
                             </Box>{' '}
-                            — not passed to agent runs.{repo ? ' A key here wins over the same key in Project Secrets and Shared Secrets.' : ''} Runs already set up keep the previous values.
+                            — not passed to agent runs.
+                            {repo
+                                ? ' A key here wins over the same key in Project Secrets and Shared Secrets.'
+                                : ''}{' '}
+                            Runs already set up keep the previous values.
                         </Typography>
                     </Box>
                     <IconButton onClick={onClose} size="small" aria-label="Close">
@@ -571,12 +577,13 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                             }}
                         >
                             Encrypted at rest with AES-256-GCM. Merged with{' '}
-                            {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before the
-                            setup runner substitutes{' '}
+                            {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
+                            the setup runner substitutes{' '}
                             <Box component="span" sx={{ fontFamily: MONO }}>
                                 ${'{variable.KEY}'}
                             </Box>{' '}
-                            placeholders in this {repo ? 'repo' : 'project'}&apos;s setup script. Never echoed to logs.
+                            placeholders in this {repo ? 'repo' : 'project'}&apos;s setup script.
+                            Never echoed to logs.
                         </Alert>
                     )}
                 </Box>
@@ -717,8 +724,17 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                         }}
                     >
                         {isError ? (
-                            <Box role="alert" sx={{ p: 4, textAlign: 'center', color: ATLAS_PALETTE.error, fontSize: 13 }}>
-                                Could not load this {repo ? 'repo' : 'project'}&apos;s secrets. Close and try again.
+                            <Box
+                                role="alert"
+                                sx={{
+                                    p: 4,
+                                    textAlign: 'center',
+                                    color: ATLAS_PALETTE.error,
+                                    fontSize: 13,
+                                }}
+                            >
+                                Could not load this {repo ? 'repo' : 'project'}&apos;s secrets.
+                                Close and try again.
                             </Box>
                         ) : isLoading ? (
                             <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
@@ -829,7 +845,9 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                 : 'value'
                                         }
                                         slotProps={{
-                                            htmlInput: { 'aria-label': `Value of ${r.key || 'new variable'}` },
+                                            htmlInput: {
+                                                'aria-label': `Value of ${r.key || 'new variable'}`,
+                                            },
                                             input: {
                                                 disableUnderline: true,
                                                 // Read-only while a freshly-revealed
