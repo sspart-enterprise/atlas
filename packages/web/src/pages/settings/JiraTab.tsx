@@ -2,11 +2,7 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
-import DialogTitle from '@mui/material/DialogTitle';
 import InputAdornment from '@mui/material/InputAdornment';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
@@ -31,6 +27,8 @@ import { SettingsSection } from './SettingsSection.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 export function JiraTab() {
     const { data: cfg } = useJiraConfig();
@@ -366,16 +364,11 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 </Box>
             </SettingsSection>
 
-            <Dialog open={confirmDisconnect} onClose={() => setConfirmDisconnect(false)}>
-                <DialogTitle>Disconnect Jira?</DialogTitle>
-                <DialogContent>
-                    <DialogContentText>
-                        Atlas forgets your site, email and API token and stops syncing your sources.
-                        Imported Tasks, your sources, the poll interval and extra fields stay, so
-                        you can reconnect later.
-                    </DialogContentText>
-                </DialogContent>
-                <DialogActions>
+            <SspartDialog
+                open={confirmDisconnect}
+                onClose={() => setConfirmDisconnect(false)}
+                title='Disconnect Jira?'
+                actions={<>
                     <SspartButton
                         tone='neutral'
                         variant='ghost'
@@ -383,8 +376,13 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     <SspartButton tone='error' onClick={runDisconnect} disabled={disconnect.isPending}>
                         Disconnect
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
+                </>}>
+                <DialogContentText>
+                    Atlas forgets your site, email and API token and stops syncing your sources.
+                    Imported Tasks, your sources, the poll interval and extra fields stay, so
+                    you can reconnect later.
+                </DialogContentText>
+            </SspartDialog>
         </Box>
     );
 }

@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
 import type { ISubTask } from '@atlas/shared';
 import { useReorderSubTasks } from '../../hooks/useTasks.js';
@@ -15,6 +11,8 @@ import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     taskId: string;
@@ -40,80 +38,12 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
         });
 
     return (
-        <Dialog open onClose={reorder.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 0.5 }}>
-                Reorder sub-tasks
-            </DialogTitle>
-            <DialogContent>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
-                    The Task&apos;s workflow runs its sub-tasks top to bottom, one at a time,
-                    skipping any that are in review or done.
-                </Typography>
-                <Box
-                    component="ol"
-                    aria-label="Sub-task order"
-                    sx={{ listStyle: 'none', m: 0, p: 0 }}
-                >
-                    {order.map((s, i) => (
-                        <Box
-                            component="li"
-                            key={s.id}
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 1,
-                                py: 0.75,
-                                borderTop: i === 0 ? 0 : `1px solid ${COLOR.border.base}`,
-                            }}
-                        >
-                            <Typography
-                                sx={{
-                                    fontSize: 11.5,
-                                    fontFamily: font.mono,
-                                    color: COLOR.text.secondary,
-                                    minWidth: 64,
-                                }}
-                            >
-                                {s.id}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    color: COLOR.text.primary,
-                                    flex: 1,
-                                    minWidth: 0,
-                                }}
-                                noWrap
-                            >
-                                {s.title}
-                            </Typography>
-                            <SspartIconButton
-                                icon={<Arrow name="arrow_upward" />}
-                                label={`Move ${s.id} up`}
-                                size="small"
-                                disabled={i === 0}
-                                onClick={() => move(i, -1)} />
-                            <SspartIconButton
-                                icon={<Arrow name="arrow_downward" />}
-                                label={`Move ${s.id} down`}
-                                size="small"
-                                disabled={i === order.length - 1}
-                                onClick={() => move(i, 1)} />
-                        </Box>
-                    ))}
-                </Box>
-                {reorder.error && (
-                    <Box
-                        sx={{
-                            mt: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {reorder.error.message}
-                        </SspartAlert>
-                    </Box>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={reorder.isPending}
+            title='Reorder sub-tasks'
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -131,7 +61,74 @@ export function ReorderSubTasksDialog({ taskId, subTasks, onClose }: Props) {
                     }>
                     {reorder.isPending ? 'Saving…' : 'Save order'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+                The Task&apos;s workflow runs its sub-tasks top to bottom, one at a time,
+                skipping any that are in review or done.
+            </Typography>
+            <Box
+                component="ol"
+                aria-label="Sub-task order"
+                sx={{ listStyle: 'none', m: 0, p: 0 }}
+            >
+                {order.map((s, i) => (
+                    <Box
+                        component="li"
+                        key={s.id}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1,
+                            py: 0.75,
+                            borderTop: i === 0 ? 0 : `1px solid ${COLOR.border.base}`,
+                        }}
+                    >
+                        <Typography
+                            sx={{
+                                fontSize: 11.5,
+                                fontFamily: font.mono,
+                                color: COLOR.text.secondary,
+                                minWidth: 64,
+                            }}
+                        >
+                            {s.id}
+                        </Typography>
+                        <Typography
+                            sx={{
+                                fontSize: 13,
+                                color: COLOR.text.primary,
+                                flex: 1,
+                                minWidth: 0,
+                            }}
+                            noWrap
+                        >
+                            {s.title}
+                        </Typography>
+                        <SspartIconButton
+                            icon={<Arrow name="arrow_upward" />}
+                            label={`Move ${s.id} up`}
+                            size="small"
+                            disabled={i === 0}
+                            onClick={() => move(i, -1)} />
+                        <SspartIconButton
+                            icon={<Arrow name="arrow_downward" />}
+                            label={`Move ${s.id} down`}
+                            size="small"
+                            disabled={i === order.length - 1}
+                            onClick={() => move(i, 1)} />
+                    </Box>
+                ))}
+            </Box>
+            {reorder.error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {reorder.error.message}
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }

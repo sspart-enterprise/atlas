@@ -2,21 +2,20 @@ import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
-import Dialog from '@mui/material/Dialog';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-import { FormHeading } from '../../components/FormHeading.js';
 import { SettingsSection } from './SettingsSection.js';
 import { ModelEditModal } from './ModelEditModal.js';
 import { useCliAvailability } from '../../hooks/useCliAvailability.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -315,63 +314,31 @@ function ConfirmRemoveModelDialog({
     const cliLabel = model ? CLI_META[model.cli].title : '';
 
     return (
-        <Dialog
-            aria-labelledby="remove-model-title"
+        <SspartDialog
             open={model !== null}
-            onClose={busy ? undefined : onCancel}
-            maxWidth="xs"
-            fullWidth
-            slotProps={{
-                paper: { sx: { borderRadius: '12px', m: 1 } },
-            }}
-        >
-            <Box sx={{ p: 2.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
-                    <Box
-                        sx={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: '8px',
-                            bgcolor: 'rgba(220,38,38,0.12)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                        }}
-                    >
-                        <SspartIcon
-                            name='trash'
-                            size={20}
-                            style={{
-                                color: COLOR.error.fg
-                            }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <FormHeading id="remove-model-title">Remove this model?</FormHeading>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
-                            <strong>{model?.model_name ?? ''}</strong> will be removed from{' '}
-                            {cliLabel}. Only models nothing depends on can be removed — if any agent
-                            or marketplace entry still names this model, the removal is refused and
-                            the reason names what to fix first.
-                        </Typography>
-                    </Box>
-                    <SspartIconButton icon='x' label="Close" size="small" onClick={onCancel} disabled={busy} />
-                </Box>
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <SspartButton tone='neutral' variant='ghost' onClick={onCancel} disabled={busy}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton
-                        tone='error'
-                        onClick={onConfirm}
-                        disabled={busy}
-                        loading={busy}
-                        icon={'trash'}>
-                        {busy ? 'Removing…' : 'Delete model'}
-                    </SspartButton>
-                </Box>
-            </Box>
-        </Dialog>
+            onClose={onCancel}
+            persistent={busy}
+            title='Remove this model?'
+            icon='trash'
+            description={<>
+                <strong>{model?.model_name ?? ''}</strong>{' '}will be removed from{' '}
+                {cliLabel}. Only models nothing depends on can be removed — if any agent
+                                            or marketplace entry still names this model, the removal is refused and
+                                            the reason names what to fix first.
+                                        </>}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onCancel} disabled={busy}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    onClick={onConfirm}
+                    disabled={busy}
+                    loading={busy}
+                    icon={'trash'}>
+                    {busy ? 'Removing…' : 'Delete model'}
+                </SspartButton>
+            </>} />
     );
 }

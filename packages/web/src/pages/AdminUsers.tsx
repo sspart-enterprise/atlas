@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -26,6 +22,8 @@ import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -52,43 +50,11 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
             { onSuccess: close }
         );
     return (
-        <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-            <DialogTitle>Add user</DialogTitle>
-            <DialogContent>
-                <Stack spacing={1} sx={{ pt: 0.5 }}>
-                    <TextField
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                    />
-                    <TextField
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                    />
-                    <TextField
-                        select
-                        label="Org role"
-                        value={role}
-                        onChange={(e) => setRole(e.target.value as OrgRole)}
-                    >
-                        <MenuItem value="member">Member</MenuItem>
-                        <MenuItem value="admin">Admin</MenuItem>
-                    </TextField>
-                    <TextField
-                        label="Password (optional)"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        helperText="Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."
-                    />
-                    {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
-                </Stack>
-            </DialogContent>
-            <DialogActions>
+        <SspartDialog
+            open={open}
+            onClose={close}
+            title='Add user'
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
                 <SspartButton
                     onClick={submit}
@@ -100,8 +66,40 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     }>
                     Add user
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Stack spacing={1} sx={{ pt: 0.5 }}>
+                <TextField
+                    label="Email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                />
+                <TextField
+                    label="Name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                />
+                <TextField
+                    select
+                    label="Org role"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as OrgRole)}
+                >
+                    <MenuItem value="member">Member</MenuItem>
+                    <MenuItem value="admin">Admin</MenuItem>
+                </TextField>
+                <TextField
+                    label="Password (optional)"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    helperText="Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."
+                />
+                {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
+            </Stack>
+        </SspartDialog>
     );
 }
 
@@ -110,40 +108,41 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
     const update = useUpdateUser();
     const [password, setPassword] = useState('');
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>Set password for {u.display_name}</DialogTitle>
-            <DialogContent>
-                <TextField
-                    autoFocus
-                    fullWidth
-                    type="password"
-                    label="New password"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    helperText="At least 12 characters. They are signed out everywhere and sign in with this."
-                    sx={{ mt: 0.5 }}
-                />
-                {update.error && (
-                    <Box
-                        sx={{
-                            mt: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {update.error.message}
-                        </SspartAlert>
-                    </Box>
-                )}
-            </DialogContent>
-            <DialogActions>
+        <SspartDialog
+            open
+            onClose={onClose}
+            title={<>Set password for{' '}{u.display_name}</>}
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
                 <SspartButton
                     disabled={password.length < 12 || update.isPending}
                     onClick={() => update.mutate({ id: u.id, password }, { onSuccess: onClose })}>
                     Set password
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                autoFocus
+                fullWidth
+                type="password"
+                label="New password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                helperText="At least 12 characters. They are signed out everywhere and sign in with this."
+                sx={{ mt: 0.5 }}
+            />
+            {update.error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {update.error.message}
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }
 

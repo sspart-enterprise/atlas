@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
@@ -39,6 +35,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -394,82 +392,86 @@ function JiraSourceDialog({
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? 'Edit source' : 'Add source'}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <TextField
-                    label="JQL"
-                    value={jql}
-                    onChange={(e) => setJql(e.target.value)}
-                    multiline
-                    minRows={2}
-                    fullWidth
-                    placeholder="project = ATL AND labels = api"
-                    slotProps={{ htmlInput: { style: { fontFamily: MONO, fontSize: 13 } } }}
-                    helperText={
-                        personal
-                            ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
-                            : 'Issues this query returns become Tasks in this project.'
-                    }
-                />
-                <FormControlLabel
-                    control={
-                        <Switch
-                            checked={personal}
-                            onChange={(e) => setPersonal(e.target.checked)}
-                        />
-                    }
-                    label="Personal — each member adds their own query"
-                />
-                <TextField
-                    select
-                    label="Workflow"
-                    value={workflowId}
-                    onChange={(e) => setWorkflowId(e.target.value)}
-                    fullWidth
-                    helperText="Leave empty to review each Task before it runs."
-                >
-                    <MenuItem value="">No workflow</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    label="Repos"
-                    value={repoIds}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={repoIds.length === 0}
-                    helperText="The repos these Tasks work on; the first holds the Task-wide files."
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit source' : 'Add source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : 'Save'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                label="JQL"
+                value={jql}
+                onChange={(e) => setJql(e.target.value)}
+                multiline
+                minRows={2}
+                fullWidth
+                placeholder="project = ATL AND labels = api"
+                slotProps={{ htmlInput: { style: { fontFamily: MONO, fontSize: 13 } } }}
+                helperText={
+                    personal
+                        ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
+                        : 'Issues this query returns become Tasks in this project.'
+                }
+            />
+            <FormControlLabel
+                control={
+                    <Switch
+                        checked={personal}
+                        onChange={(e) => setPersonal(e.target.checked)}
+                    />
+                }
+                label="Personal — each member adds their own query"
+            />
+            <TextField
+                select
+                label="Workflow"
+                value={workflowId}
+                onChange={(e) => setWorkflowId(e.target.value)}
+                fullWidth
+                helperText="Leave empty to review each Task before it runs."
+            >
+                <MenuItem value="">No workflow</MenuItem>
+                {options.map((w) => (
+                    <MenuItem key={w.id} value={w.id}>
+                        {w.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <TextField
+                select
+                label="Repos"
+                value={repoIds}
+                onChange={(e) =>
+                    setRepoIds(
+                        typeof e.target.value === 'string'
+                            ? e.target.value.split(',')
+                            : (e.target.value as unknown as string[])
+                    )
+                }
+                slotProps={{ select: { multiple: true } }}
+                fullWidth
+                error={repoIds.length === 0}
+                helperText="The repos these Tasks work on; the first holds the Task-wide files."
+            >
+                {repos.map((r) => (
+                    <MenuItem key={r.id} value={r.id}>
+                        {r.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

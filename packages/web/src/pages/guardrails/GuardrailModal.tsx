@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
@@ -18,13 +14,14 @@ import {
 } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
-import { FormHeading } from '../../components/FormHeading.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { iconFor } from '../../theme/icons.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -109,64 +106,34 @@ export function GuardrailModal({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            aria-labelledby="guardrail-modal-title"
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: COLOR.bg.elevated,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: 1,
-                    },
-                },
-            }}
+            icon="lock"
+            title={editing ? 'Edit rule' : 'Add rule'}
+            description="Merged into every agent prompt on the next run."
+            dividers
+            actions={<>
+                {editing && onDelete && (
+                    <Box sx={{ mr: 'auto' }}><SspartIconButton
+                        icon='trash'
+                        label="Delete rule"
+                        tone='error'
+                        onClick={() => setConfirmDeleteOpen(true)}
+                        disabled={submitting} /></Box>
+                )}
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        tone='success'
+                        {...(editing ? {} : { icon: 'plus' as const })}
+                        onClick={() => void handleSubmit()}
+                        disabled={submitting || !ruleText.trim()}>
+                        {editing ? 'Save changes' : 'Add rule'}
+                    </SspartButton>
+            </>}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
-                <Box
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor: COLOR.neutral.bg,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    <SspartIcon
-                        name='lock'
-                        size={18}
-                        style={{
-                            color: COLOR.brand.fg
-                        }} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box id="guardrail-modal-title">
-                        <FormHeading>{editing ? 'Edit rule' : 'Add rule'}</FormHeading>
-                    </Box>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                        Merged into every agent prompt on the next run.
-                    </Typography>
-                </Box>
-                <SspartIconButton
-                    icon={<SspartIcon
-                        name='x'
-                        size={24}
-                        style={{
-                            color: COLOR.text.secondary
-                        }} />}
-                    label="Close"
-                    onClick={onClose}
-                    size="small"
-                    disabled={submitting} />
-            </Box>
-
-            <Box sx={{ p: 2.5, pt: 2 }}>
                 <SectionLabel>Category</SectionLabel>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
                     {GUARDRAIL_CATEGORIES.map((cat) => {
@@ -286,66 +253,13 @@ export function GuardrailModal({
                         </SspartAlert>
                     </Box>
                 )}
-            </Box>
 
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    px: 2.5,
-                    py: 1.5,
-                    borderTop: `1px solid ${COLOR.border.base}`,
-                    bgcolor: COLOR.bg.elevated,
-                }}
-            >
-                {editing && onDelete ? (
-                    <SspartIconButton
-                        icon='trash'
-                        label="Delete rule"
-                        tone='error'
-                        onClick={() => setConfirmDeleteOpen(true)}
-                        disabled={submitting} />
-                ) : (
-                    <Box />
-                )}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton
-                        tone='success'
-                        {...(editing ? {} : { icon: 'plus' as const })}
-                        onClick={() => void handleSubmit()}
-                        disabled={submitting || !ruleText.trim()}>
-                        {editing ? 'Save changes' : 'Add rule'}
-                    </SspartButton>
-                </Box>
-            </Box>
-
-            <Dialog
+            <SspartDialog
                 open={confirmDeleteOpen}
                 onClose={() => setConfirmDeleteOpen(false)}
-                maxWidth="xs"
-                fullWidth
-                slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: 1 } },
-                }}
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete this rule?</DialogTitle>
-                <DialogContent>
-                    <Typography
-                        sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
-                    >
-                        Removes this rule from{' '}
-                        <Box component="span" sx={{ fontWeight: 600 }}>
-                            {editing && GUARDRAIL_CATEGORY_META[editing.category].label}
-                        </Box>
-                        . Agents won&apos;t see it on their next run. You can re-add it later.
-                    </Typography>
-                </DialogContent>
-                <DialogActions sx={{ px: 1.5, py: 1.25 }}>
+                title='Delete this rule?'
+                size="xs"
+                actions={<>
                     <SspartButton
                         tone='neutral'
                         variant='ghost'
@@ -355,9 +269,18 @@ export function GuardrailModal({
                     <SspartButton tone='error' onClick={() => void handleDelete()} disabled={submitting}>
                         Delete
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
-        </Dialog>
+                </>}>
+                <Typography
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
+                >
+                    Removes this rule from{' '}
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                        {editing && GUARDRAIL_CATEGORY_META[editing.category].label}
+                    </Box>
+                    . Agents won&apos;t see it on their next run. You can re-add it later.
+                </Typography>
+            </SspartDialog>
+        </SspartDialog>
     );
 }
 

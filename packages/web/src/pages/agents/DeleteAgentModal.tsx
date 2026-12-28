@@ -1,7 +1,3 @@
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
@@ -9,6 +5,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -22,18 +20,11 @@ export function DeleteAgentModal({ open, agent, busy = false, onConfirm, onClose
     if (!agent) return null;
 
     return (
-        <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-            <DialogTitle
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    fontSize: 17,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    pb: 0.5,
-                }}
-            >
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            persistent={busy}
+            title={<>
                 <Box
                     sx={{
                         width: 32,
@@ -51,24 +42,22 @@ export function DeleteAgentModal({ open, agent, busy = false, onConfirm, onClose
                         style={{
                             color: COLOR.error.fg
                         }} />
-                </Box>
-                Delete {agent.name}?
-            </DialogTitle>
-            <DialogContent sx={{ pt: 0.5 }}>
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
-                    Removes this agent from Atlas. Its prompt, checklist, allowed tools, memory, and
-                    run history are wiped. This cannot be undone.
-                </Typography>
-                <SspartAlert tone="warning">Queued runs assigned to{' '}<strong>{agent.name}</strong>{' '}are dropped — they will not re-route to another agent automatically.</SspartAlert>
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
+                </Box>Delete{' '}{agent.name}?
+                            </>}
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
                 <SspartButton tone='error' onClick={onConfirm} disabled={busy}>
                     {busy ? 'Deleting…' : 'Delete agent'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1 }}>
+                Removes this agent from Atlas. Its prompt, checklist, allowed tools, memory, and
+                run history are wiped. This cannot be undone.
+            </Typography>
+            <SspartAlert tone="warning">Queued runs assigned to{' '}<strong>{agent.name}</strong>{' '}are dropped — they will not re-route to another agent automatically.</SspartAlert>
+        </SspartDialog>
     );
 }

@@ -1,8 +1,4 @@
 import { useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -26,6 +22,8 @@ import { SspartButton } from '@sspart/ui/button';
 import Box from '@mui/material/Box';
 import { SspartAlert } from '@sspart/ui/feedback';
 
+import { SspartDialog } from '@sspart/ui/overlays';
+
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
     const [label, setLabel] = useState('');
@@ -37,58 +35,57 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
         onClose();
     };
     return (
-        <Dialog open={open} onClose={secret ? undefined : close} maxWidth="sm" fullWidth>
-            <DialogTitle>New SCIM token</DialogTitle>
-            <DialogContent>
-                {secret ? (
-                    <Stack spacing={1} sx={{ pt: 0.5 }}>
-                        <CopyField label="Token" value={secret} />
-                        <SspartAlert tone="warning">Copy this token into your identity provider now. You won't see it again.
-                                                        To rotate, create a new token, update your identity provider, then
-                                                        revoke the old one.
-                                                    </SspartAlert>
-                    </Stack>
-                ) : (
-                    <Stack
-                        component="form"
-                        id="scim-token-form"
-                        spacing={1}
-                        sx={{ pt: 0.5 }}
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            create.mutate(label.trim());
-                        }}
-                    >
-                        <TextField
-                            label="Label"
-                            required
-                            autoFocus
-                            value={label}
-                            onChange={(e) => setLabel(e.target.value)}
-                            slotProps={{ htmlInput: { maxLength: 100 } }}
-                        />
-                        {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
-                    </Stack>
-                )}
-            </DialogContent>
-            <DialogActions>
-                {secret ? (
-                    <SspartButton onClick={close}>
-                        Done
+        <SspartDialog
+            open={open}
+            onClose={close}
+            persistent={Boolean(secret)}
+            title='New SCIM token'
+            actions={secret ? (
+                <SspartButton onClick={close}>
+                    Done
+                </SspartButton>
+            ) : (
+                <>
+                    <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
+                    <SspartButton
+                        type="submit"
+                        form="scim-token-form"
+                        disabled={!label.trim() || create.isPending}>
+                        Create
                     </SspartButton>
-                ) : (
-                    <>
-                        <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
-                        <SspartButton
-                            type="submit"
-                            form="scim-token-form"
-                            disabled={!label.trim() || create.isPending}>
-                            Create
-                        </SspartButton>
-                    </>
-                )}
-            </DialogActions>
-        </Dialog>
+                </>
+            )}>
+            {secret ? (
+                <Stack spacing={1} sx={{ pt: 0.5 }}>
+                    <CopyField label="Token" value={secret} />
+                    <SspartAlert tone="warning">Copy this token into your identity provider now. You won't see it again.
+                                                    To rotate, create a new token, update your identity provider, then
+                                                    revoke the old one.
+                                                </SspartAlert>
+                </Stack>
+            ) : (
+                <Stack
+                    component="form"
+                    id="scim-token-form"
+                    spacing={1}
+                    sx={{ pt: 0.5 }}
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        create.mutate(label.trim());
+                    }}
+                >
+                    <TextField
+                        label="Label"
+                        required
+                        autoFocus
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                        slotProps={{ htmlInput: { maxLength: 100 } }}
+                    />
+                    {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
+                </Stack>
+            )}
+        </SspartDialog>
     );
 }
 

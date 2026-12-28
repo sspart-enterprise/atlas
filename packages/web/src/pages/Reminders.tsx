@@ -4,11 +4,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
-import DialogActions from '@mui/material/DialogActions';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -42,6 +38,8 @@ import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -324,26 +322,27 @@ function ConfirmDialog({
     onConfirm: () => void;
 }) {
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{title}</DialogTitle>
-            <DialogContent>
-                <DialogContentText sx={{ fontSize: 14 }}>
-                    <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
-                        {label}
-                    </Box>
-                    {' — '}
-                    {body}
-                </DialogContentText>
-            </DialogContent>
-            <DialogActions>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title={title}
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={pending}>
                     Keep
                 </SspartButton>
                 <SspartButton tone='error' onClick={onConfirm} disabled={pending}>
                     {confirm}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <DialogContentText sx={{ fontSize: 14 }}>
+                <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
+                    {label}
+                </Box>
+                {' — '}
+                {body}
+            </DialogContentText>
+        </SspartDialog>
     );
 }
 

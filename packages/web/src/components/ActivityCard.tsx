@@ -4,10 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import {
     STATUS_LABELS,
     type IActivityItem,
@@ -32,6 +28,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     issueType: IssueType;
@@ -340,25 +338,13 @@ function CommentRow({
                     </Box>
                 )}
             </Box>
-            <Dialog
+            <SspartDialog
                 open={confirmingDelete}
-                onClose={deleteComment.isPending ? undefined : () => setConfirmingDelete(false)}
-                maxWidth="xs"
-                fullWidth
-                slotProps={{
-                    paper: { sx: { borderRadius: '12px' } },
-                }}
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>
-                    Delete this comment?
-                </DialogTitle>
-                <DialogContent>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        The comment will be hidden from the conversation thread. The underlying
-                        audit row stays on disk; this can&apos;t be undone from the UI.
-                    </Typography>
-                </DialogContent>
-                <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
+                onClose={() => setConfirmingDelete(false)}
+                persistent={deleteComment.isPending}
+                title='Delete this comment?'
+                size="xs"
+                actions={<>
                     <SspartButton
                         tone='neutral'
                         variant='ghost'
@@ -372,8 +358,12 @@ function CommentRow({
                         disabled={deleteComment.isPending}>
                         {deleteComment.isPending ? 'Deleting…' : 'Delete'}
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
+                </>}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    The comment will be hidden from the conversation thread. The underlying
+                    audit row stays on disk; this can&apos;t be undone from the UI.
+                </Typography>
+            </SspartDialog>
         </Box>
     );
 }

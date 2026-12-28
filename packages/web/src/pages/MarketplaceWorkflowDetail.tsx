@@ -2,10 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
@@ -48,6 +44,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -132,29 +130,18 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
     }
 
     return (
-        <Dialog open onClose={importer.isPending ? undefined : onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
-                Use in a project
-            </DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-            >
-                <TextField
-                    select
-                    label="Project"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    fullWidth
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {importer.error && <SspartAlert tone="error">{importer.error.message}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={importer.isPending}
+            title='Use in a project'
+            size="xs"
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -167,8 +154,22 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                     disabled={!projectId || importer.isPending}>
                     {importer.isPending ? 'Adding…' : 'Add workflow'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                select
+                label="Project"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                fullWidth
+            >
+                {projects.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                        {p.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            {importer.error && <SspartAlert tone="error">{importer.error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }
 

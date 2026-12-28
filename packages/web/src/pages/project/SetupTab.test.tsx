@@ -52,7 +52,7 @@ describe('SetupTab — list', () => {
             })
         );
         renderWithProviders(<SetupTab projectId={PROJECT_ID} />);
-        expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading repos' })).toBeInTheDocument();
     });
 
     it('says so when the repos fail to load, instead of spinning', async () => {

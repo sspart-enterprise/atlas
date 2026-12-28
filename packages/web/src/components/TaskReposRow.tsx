@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { COLOR } from '../theme/colors.js';
 import { InfoRow } from './InfoPanel.js';
@@ -12,6 +8,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     projectId: string;
@@ -73,14 +71,12 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                 )}
             </InfoRow>
             {draft && (
-                <Dialog open onClose={() => setDraft(null)} maxWidth="xs" fullWidth>
-                    <DialogTitle sx={{ fontWeight: 600 }}>Repos</DialogTitle>
-                    <DialogContent sx={{ pt: 0.5 }}>
-                        <Box sx={{ pt: 0.5 }}>
-                            <RepoSelect repos={repos} value={draft} onChange={setDraft} />
-                        </Box>
-                    </DialogContent>
-                    <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
+                <SspartDialog
+                    open
+                    onClose={() => setDraft(null)}
+                    title='Repos'
+                    size="xs"
+                    actions={<>
                         <SspartButton
                             tone='neutral'
                             variant='ghost'
@@ -91,8 +87,11 @@ export function TaskReposRow({ projectId, repoIds, onChange }: Props) {
                         <SspartButton onClick={() => void save(draft)} disabled={saving}>
                             Save
                         </SspartButton>
-                    </DialogActions>
-                </Dialog>
+                    </>}>
+                    <Box sx={{ pt: 0.5 }}>
+                        <RepoSelect repos={repos} value={draft} onChange={setDraft} />
+                    </Box>
+                </SspartDialog>
             )}
         </>
     );

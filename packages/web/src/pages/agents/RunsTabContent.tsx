@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import { useNavigate } from 'react-router-dom';
 import type { IAgent, IAgentRun, RunStatus } from '@atlas/shared';
 import { useToast } from '../../hooks/useToast.js';
@@ -24,6 +20,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     agent: IAgent;
@@ -419,44 +417,13 @@ export function RunsTabContent({ agent, runs }: Props) {
                     </Box>
                 );
             })}
-            <Dialog
+            <SspartDialog
                 open={pendingDelete !== null}
-                onClose={deleteRun.isPending ? undefined : () => setPendingDelete(null)}
-                maxWidth="xs"
-                fullWidth
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 700, color: COLOR.text.primary }}>
-                    Delete run?
-                </DialogTitle>
-                <DialogContent>
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>
-                        {/* A Run-now run has no item to reset (issue_id ''). */}
-                        {pendingDelete?.issue_id ? (
-                            <>
-                                This will reset the item back to{' '}
-                                <Box component="strong" sx={{ color: COLOR.text.primary }}>
-                                    ready
-                                </Box>{' '}
-                                and clear the assignee so the next dispatcher tick can pick it up
-                                again. Any reviewer child run is removed too.
-                            </>
-                        ) : (
-                            'The run and its log are removed. It worked on no item, so nothing else changes.'
-                        )}
-                    </Typography>
-                    {pendingDelete?.issue_id ? (
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                fontFamily: font.mono,
-                            }}
-                        >
-                            {pendingDelete.issue_type}/{pendingDelete.issue_id}
-                        </Typography>
-                    ) : null}
-                </DialogContent>
-                <DialogActions sx={{ px: 1.5, pb: 1 }}>
+                onClose={() => setPendingDelete(null)}
+                persistent={deleteRun.isPending}
+                title='Delete run?'
+                size="xs"
+                actions={<>
                     <SspartButton
                         tone='neutral'
                         variant='ghost'
@@ -487,8 +454,34 @@ export function RunsTabContent({ agent, runs }: Props) {
                         }}>
                         {deleteRun.isPending ? 'Deleting…' : 'Delete run'}
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
+                </>}>
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 0.5 }}>
+                    {/* A Run-now run has no item to reset (issue_id ''). */}
+                    {pendingDelete?.issue_id ? (
+                        <>
+                            This will reset the item back to{' '}
+                            <Box component="strong" sx={{ color: COLOR.text.primary }}>
+                                ready
+                            </Box>{' '}
+                            and clear the assignee so the next dispatcher tick can pick it up
+                            again. Any reviewer child run is removed too.
+                        </>
+                    ) : (
+                        'The run and its log are removed. It worked on no item, so nothing else changes.'
+                    )}
+                </Typography>
+                {pendingDelete?.issue_id ? (
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            color: COLOR.text.secondary,
+                            fontFamily: font.mono,
+                        }}
+                    >
+                        {pendingDelete.issue_type}/{pendingDelete.issue_id}
+                    </Typography>
+                ) : null}
+            </SspartDialog>
         </Box>
     );
 }

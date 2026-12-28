@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Dialog from '@mui/material/Dialog';
 import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
@@ -13,8 +10,8 @@ import {
     githubPrUrlRe,
     gitlabMrUrlRe,
 } from '../utils/githubUrls.js';
-import { COLOR } from '../theme/colors.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -76,72 +73,45 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            aria-labelledby="add-pr-link-title"
-            slotProps={{
-                paper: { sx: { width: 520, maxWidth: '90vw', borderRadius: 2 } },
-            }}
-        >
-            <Box sx={{ p: 1.5 }}>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        mb: 1,
-                    }}
-                >
-                    <Box>
-                        <Typography id="add-pr-link-title" sx={{ fontSize: 16, fontWeight: 600 }}>
-                            Add PR link
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                            Attach a pull request or merge request from a configured git host.
-                        </Typography>
-                    </Box>
-                    <SspartIconButton
-                        icon='x'
-                        label="Close add PR link dialog"
-                        size="small"
-                        onClick={handleClose} />
-                </Box>
-                <TextField
-                    fullWidth
-                    autoFocus
-                    size="small"
-                    placeholder={`https://${host}/owner/repo/pull/123`}
-                    value={url}
-                    onChange={(e) => {
-                        setUrl(e.target.value);
-                        if (error) setError(null);
-                    }}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') void handleSubmit();
-                    }}
-                    error={Boolean(error)}
-                    helperText={error ?? ' '}
-                    disabled={createLink.isPending}
-                    slotProps={{
-                        htmlInput: { 'aria-label': 'Pull request URL' },
-                    }}
-                />
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5, mt: 0.5 }}>
-                    <SspartButton
-                        tone='neutral'
-                        variant='ghost'
-                        onClick={handleClose}
-                        disabled={createLink.isPending}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton
-                        onClick={() => void handleSubmit()}
-                        disabled={createLink.isPending || url.trim().length === 0}>
-                        {createLink.isPending ? 'Adding…' : 'Add link'}
-                    </SspartButton>
-                </Box>
-            </Box>
-        </Dialog>
+            title='Add PR link'
+            description='Attach a pull request or merge request from a configured git host.'
+            actions={<>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    onClick={handleClose}
+                    disabled={createLink.isPending}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void handleSubmit()}
+                    disabled={createLink.isPending || url.trim().length === 0}>
+                    {createLink.isPending ? 'Adding…' : 'Add link'}
+                </SspartButton>
+            </>}>
+            <TextField
+                fullWidth
+                autoFocus
+                size="small"
+                placeholder={`https://${host}/owner/repo/pull/123`}
+                value={url}
+                onChange={(e) => {
+                    setUrl(e.target.value);
+                    if (error) setError(null);
+                }}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleSubmit();
+                }}
+                error={Boolean(error)}
+                helperText={error ?? ' '}
+                disabled={createLink.isPending}
+                slotProps={{
+                    htmlInput: { 'aria-label': 'Pull request URL' },
+                }}
+            />
+        </SspartDialog>
     );
 }

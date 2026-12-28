@@ -3,7 +3,6 @@ import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
-import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
@@ -23,11 +22,12 @@ import { ProjectGuardrailScriptsTab } from './projectGuardrails/ProjectGuardrail
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { useProjectRole } from '../hooks/useTeam.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { iconFor } from '../theme/icons.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
+import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 function RuleCard({
     rule,
@@ -224,70 +224,39 @@ function RuleDialog({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            aria-labelledby="project-rule-dialog-title"
-            slotProps={{ paper: { sx: { borderRadius: '12px' } } }}
-        >
-            <Box sx={{ p: 2 }}>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        mb: 1.5,
-                    }}
-                >
-                    <Typography
-                        id="project-rule-dialog-title"
-                        sx={{ fontSize: 16, fontWeight: 600 }}
-                    >
-                        {editing ? 'Edit guard-rail' : 'Add guard-rail'}
-                    </Typography>
-                    <SspartIconButton
-                        icon={<SspartIcon
-                            name='x'
-                            size={20}
-                            style={{
-                                color: COLOR.text.secondary
-                            }} />}
-                        label="Close"
-                        onClick={onClose}
-                        size="small" />
-                </Box>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                    <TextField
-                        label="Title"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        fullWidth
-                    />
-                    <TextField
-                        label="Rule"
-                        value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        fullWidth
-                        multiline
-                        minRows={3}
-                    />
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
-                    <SspartButton tone='neutral' variant='outline' onClick={onClose}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton
-                        onClick={() => void submit()}
-                        disabled={
-                            !title.trim() || !body.trim() || create.isPending || update.isPending
-                        }>
-                        {editing ? 'Save changes' : 'Add rule'}
-                    </SspartButton>
-                </Box>
+            title={editing ? 'Edit guard-rail' : 'Add guard-rail'}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    onClick={() => void submit()}
+                    disabled={
+                        !title.trim() || !body.trim() || create.isPending || update.isPending
+                    }>
+                    {editing ? 'Save changes' : 'Add rule'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <TextField
+                    label="Title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    fullWidth
+                />
+                <TextField
+                    label="Rule"
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={3}
+                />
             </Box>
-        </Dialog>
+        </SspartDialog>
     );
 }
 

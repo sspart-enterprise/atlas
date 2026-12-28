@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Dialog from '@mui/material/Dialog';
 import type { IIssueLinkRow, IssueType } from '@atlas/shared';
 import { useIssueLinks, useCreateIssueLink } from '../hooks/useIssueLinks.js';
 import { useTasks } from '../hooks/useTasks.js';
@@ -12,9 +11,9 @@ import { useToast } from '../hooks/useToast.js';
 import { KindIcon } from './KindIcon.js';
 import { COLOR } from '../theme/colors.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -154,201 +153,140 @@ export function LinkPickerDialog({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            aria-labelledby="link-picker-title"
-            maxWidth={false}
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: 560,
-                        maxWidth: '92vw',
-                        borderRadius: '14px',
-                        overflow: 'hidden',
-                        m: 1,
-                    },
-                },
-            }}
-        >
-            {/* Header */}
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, pb: 1.5 }}>
-                <Box
-                    sx={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '8px',
-                        background: COLOR.brand.bg,
-                        color: COLOR.brand.fg,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                    }}
-                >
-                    <SspartIcon name='link' size={20} />
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                        id="link-picker-title"
-                        sx={{
-                            fontSize: 18,
-                            fontWeight: 700,
-                            color: COLOR.text.primary,
-                            lineHeight: 1.2,
-                        }}
-                    >
-                        {mode === 'depends_on'
-                            ? 'Add dependency'
-                            : mode === 'tested_by'
-                              ? 'Add test link'
-                              : 'Link an item'}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                        {mode === 'depends_on'
-                            ? 'This item will stay blocked until the picked target reaches done.'
-                            : mode === 'tested_by'
-                              ? 'This item will be the test holder. Pick the item it tests (same task only).'
-                              : 'Search for a related task or sub-task to attach.'}
-                    </Typography>
-                </Box>
-                <Box
-                    sx={{
-                        flexShrink: 0
-                    }}>
-                    <SspartIconButton icon='x' label="Close" onClick={onClose} size="small" />
-                </Box>
-            </Box>
+            title={mode === 'depends_on'
+                ? 'Add dependency'
+                : mode === 'tested_by'
+                  ? 'Add test link'
+                  : 'Link an item'}
+            icon='link'
+            description={mode === 'depends_on'
+                ? 'This item will stay blocked until the picked target reaches done.'
+                : mode === 'tested_by'
+                  ? 'This item will be the test holder. Pick the item it tests (same task only).'
+                  : 'Search for a related task or sub-task to attach.'}
+            actions={<SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                Cancel
+            </SspartButton>}>
 
-            {/* Body */}
-            <Box sx={{ px: 2, pb: 1.5 }}>
-                <TextField
-                    label="Id or title"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    autoFocus
-                    slotProps={{
-                        input: {
-                            sx: {
-                                background: COLOR.bg.elevated,
-                                fontSize: 13,
-                            },
+
+            <TextField
+                label="Id or title"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoFocus
+                slotProps={{
+                    input: {
+                        sx: {
+                            background: COLOR.bg.elevated,
+                            fontSize: 13,
                         },
-                    }}
-                />
+                    },
+                }}
+            />
 
-                {errorMsg && (
-                    <Typography sx={{ mt: 1, fontSize: 12, color: COLOR.error.fg }}>
-                        {errorMsg}
-                    </Typography>
-                )}
 
-                <Box
-                    sx={{
-                        mt: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.5,
-                        maxHeight: '48vh',
-                        overflow: 'auto',
-                    }}
-                >
-                    {query.trim().length === 0 ? (
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                fontStyle: 'italic',
-                                py: 2,
-                                textAlign: 'center',
-                            }}
-                        >
-                            Start typing to search.
-                        </Typography>
-                    ) : matches.length === 0 ? (
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                color: COLOR.text.secondary,
-                                fontStyle: 'italic',
-                                py: 2,
-                                textAlign: 'center',
-                            }}
-                        >
-                            No matches.
-                        </Typography>
-                    ) : (
-                        matches.map((m) => (
-                            <ButtonBase
-                                key={`${m.type}:${m.id}`}
-                                onClick={() => void handlePick(m)}
-                                sx={{
-                                    width: '100%',
-                                    justifyContent: 'stretch',
-                                    textAlign: 'left',
-                                    display: 'grid',
-                                    gridTemplateColumns: '20px 92px 1fr',
-                                    alignItems: 'center',
-                                    gap: 0.75,
-                                    px: 1,
-                                    py: 0.625,
-                                    borderRadius: '8px',
-                                    background: COLOR.bg.elevated,
-                                    border: `1px solid ${COLOR.border.base}`,
-                                    cursor: 'pointer',
-                                    transition: 'border-color 120ms ease',
-                                    '&:hover, &.Mui-focusVisible': {
-                                        borderColor: COLOR.brand.mark,
-                                        background: COLOR.neutral.bg,
-                                    },
-                                }}
-                            >
-                                <KindIcon kind={m.type} size={14} />
-                                <Typography
-                                    component="span"
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
-                                    {m.shortId}
-                                </Typography>
-                                <Typography
-                                    component="span"
-                                    sx={{
-                                        fontSize: 13,
-                                        color: COLOR.text.primary,
-                                        fontWeight: 500,
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    {m.title}
-                                </Typography>
-                            </ButtonBase>
-                        ))
-                    )}
-                </Box>
-            </Box>
 
-            {/* Footer */}
+            {errorMsg && (
+                <Typography sx={{ mt: 1, fontSize: 12, color: COLOR.error.fg }}>
+                    {errorMsg}
+                </Typography>
+            )}
+
+
+
             <Box
                 sx={{
+                    mt: 1,
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    gap: 1,
-                    px: 2,
-                    py: 1.5,
-                    borderTop: `1px solid ${COLOR.border.base}`,
+                    flexDirection: 'column',
+                    gap: 0.5,
+                    maxHeight: '48vh',
+                    overflow: 'auto',
                 }}
             >
-                <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                    Cancel
-                </SspartButton>
+                {query.trim().length === 0 ? (
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            color: COLOR.text.secondary,
+                            fontStyle: 'italic',
+                            py: 2,
+                            textAlign: 'center',
+                        }}
+                    >
+                        Start typing to search.
+                    </Typography>
+                ) : matches.length === 0 ? (
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            color: COLOR.text.secondary,
+                            fontStyle: 'italic',
+                            py: 2,
+                            textAlign: 'center',
+                        }}
+                    >
+                        No matches.
+                    </Typography>
+                ) : (
+                    matches.map((m) => (
+                        <ButtonBase
+                            key={`${m.type}:${m.id}`}
+                            onClick={() => void handlePick(m)}
+                            sx={{
+                                width: '100%',
+                                justifyContent: 'stretch',
+                                textAlign: 'left',
+                                display: 'grid',
+                                gridTemplateColumns: '20px 92px 1fr',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                px: 1,
+                                py: 0.625,
+                                borderRadius: '8px',
+                                background: COLOR.bg.elevated,
+                                border: `1px solid ${COLOR.border.base}`,
+                                cursor: 'pointer',
+                                transition: 'border-color 120ms ease',
+                                '&:hover, &.Mui-focusVisible': {
+                                    borderColor: COLOR.brand.mark,
+                                    background: COLOR.neutral.bg,
+                                },
+                            }}
+                        >
+                            <KindIcon kind={m.type} size={14} />
+                            <Typography
+                                component="span"
+                                sx={{
+                                    fontFamily: MONO,
+                                    fontSize: 12,
+                                    color: COLOR.text.secondary,
+                                }}
+                            >
+                                {m.shortId}
+                            </Typography>
+                            <Typography
+                                component="span"
+                                sx={{
+                                    fontSize: 13,
+                                    color: COLOR.text.primary,
+                                    fontWeight: 500,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {m.title}
+                            </Typography>
+                        </ButtonBase>
+                    ))
+                )}
             </Box>
-        </Dialog>
+
+
+        </SspartDialog>
     );
 }

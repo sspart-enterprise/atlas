@@ -2,10 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
@@ -47,6 +43,8 @@ import { CATEGORY_LABEL, getRuntimeStats } from './agents/agentViewModel.js';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -534,90 +532,16 @@ export function Agents() {
                 />
             )}
 
-            <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>Add Agent</DialogTitle>
-                <DialogContent
-                    sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 2,
-                    }}
-                >
-                    <TextField
-                        label="Agent name"
-                        fullWidth
-                        value={newAgent.name}
-                        onChange={(e) => setNewAgent((p) => ({ ...p, name: e.target.value }))}
-                        placeholder="e.g. PO Writer · Frontend"
-                        autoFocus
-                    />
-                    <FormControl fullWidth>
-                        <InputLabel id="add-agent-category">Category</InputLabel>
-                        <Select
-                            labelId="add-agent-category"
-                            value={newAgent.category}
-                            label="Category"
-                            onChange={(e) =>
-                                setNewAgent((p) => ({
-                                    ...p,
-                                    category: e.target.value as AgentCategory,
-                                }))
-                            }
-                        >
-                            <MenuItem value="software-dev">Software dev</MenuItem>
-                            <MenuItem value="marketing">Marketing</MenuItem>
-                            <MenuItem value="content">Content</MenuItem>
-                            <MenuItem value="design">Design</MenuItem>
-                        </Select>
-                    </FormControl>
-                    <Box sx={{ display: 'flex', gap: 1.5 }}>
-                        <FormControl fullWidth>
-                            <InputLabel id="add-agent-cli">CLI</InputLabel>
-                            <Select
-                                labelId="add-agent-cli"
-                                value={newAgent.cli}
-                                label="CLI"
-                                onChange={(e) =>
-                                    setNewAgent((p) => ({
-                                        ...p,
-                                        cli: e.target.value as AgentCli,
-                                    }))
-                                }
-                            >
-                                {CLI_OPTIONS.map((opt) => (
-                                    <MenuItem key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                        <ModelSelect
-                            cli={newAgent.cli}
-                            value={newAgent.model}
-                            onChange={(v) => setNewAgent((p) => ({ ...p, model: v }))}
-                            fullWidth
-                            showLabel
-                            size="dialog"
-                        />
-                    </Box>
-                    <Box>
-                        <Typography
-                            sx={{
-                                fontSize: 12,
-                                fontWeight: 500,
-                                color: COLOR.text.secondary,
-                                mb: 1,
-                            }}
-                        >
-                            Accent color
-                        </Typography>
-                        <AccentColorPicker
-                            value={newAgent.accent_color}
-                            onChange={(hex) => setNewAgent((p) => ({ ...p, accent_color: hex }))}
-                        />
-                    </Box>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+            <SspartDialog
+                open={addOpen}
+                onClose={() => setAddOpen(false)}
+                title='Add Agent'
+                contentSx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2
+                }}
+                actions={<>
                     <SspartButton tone='neutral' variant='outline' onClick={() => setAddOpen(false)}>
                         Cancel
                     </SspartButton>
@@ -626,8 +550,81 @@ export function Agents() {
                         disabled={!newAgent.name.trim() || saving}>
                         {saving ? 'Adding…' : 'Add Agent'}
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
+                </>}>
+                <TextField
+                    label="Agent name"
+                    fullWidth
+                    value={newAgent.name}
+                    onChange={(e) => setNewAgent((p) => ({ ...p, name: e.target.value }))}
+                    placeholder="e.g. PO Writer · Frontend"
+                    autoFocus
+                />
+                <FormControl fullWidth>
+                    <InputLabel id="add-agent-category">Category</InputLabel>
+                    <Select
+                        labelId="add-agent-category"
+                        value={newAgent.category}
+                        label="Category"
+                        onChange={(e) =>
+                            setNewAgent((p) => ({
+                                ...p,
+                                category: e.target.value as AgentCategory,
+                            }))
+                        }
+                    >
+                        <MenuItem value="software-dev">Software dev</MenuItem>
+                        <MenuItem value="marketing">Marketing</MenuItem>
+                        <MenuItem value="content">Content</MenuItem>
+                        <MenuItem value="design">Design</MenuItem>
+                    </Select>
+                </FormControl>
+                <Box sx={{ display: 'flex', gap: 1.5 }}>
+                    <FormControl fullWidth>
+                        <InputLabel id="add-agent-cli">CLI</InputLabel>
+                        <Select
+                            labelId="add-agent-cli"
+                            value={newAgent.cli}
+                            label="CLI"
+                            onChange={(e) =>
+                                setNewAgent((p) => ({
+                                    ...p,
+                                    cli: e.target.value as AgentCli,
+                                }))
+                            }
+                        >
+                            {CLI_OPTIONS.map((opt) => (
+                                <MenuItem key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                    <ModelSelect
+                        cli={newAgent.cli}
+                        value={newAgent.model}
+                        onChange={(v) => setNewAgent((p) => ({ ...p, model: v }))}
+                        fullWidth
+                        showLabel
+                        size="dialog"
+                    />
+                </Box>
+                <Box>
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            fontWeight: 500,
+                            color: COLOR.text.secondary,
+                            mb: 1,
+                        }}
+                    >
+                        Accent color
+                    </Typography>
+                    <AccentColorPicker
+                        value={newAgent.accent_color}
+                        onChange={(hex) => setNewAgent((p) => ({ ...p, accent_color: hex }))}
+                    />
+                </Box>
+            </SspartDialog>
             <ImportAgentZipModal
                 open={importOpen}
                 onClose={() => setImportOpen(false)}

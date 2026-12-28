@@ -1,9 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
@@ -13,6 +9,8 @@ import { useStartWorkflowRun } from '../../hooks/useWorkflows.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface ReadyItem {
     id: string;
@@ -49,36 +47,18 @@ export function RunWorkflowDialog({
     }
 
     return (
-        <Dialog open onClose={start.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>
-                Run {workflow.name}
-            </DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
-            >
-                <TextField
-                    select
-                    label="Ready task"
-                    value={itemId}
-                    onChange={(e) => setItemId(e.target.value)}
-                    disabled={isLoading}
-                    fullWidth
-                >
-                    {items.map((i) => (
-                        <MenuItem key={i.id} value={i.id}>
-                            {i.id} — {i.title}
-                            {i.queued ? ' (queued here)' : ''}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                {!isLoading && items.length === 0 && (
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        No ready tasks in this project. Move a task to Ready to run it here.
-                    </Typography>
-                )}
-                {start.error && <SspartAlert tone="error">{start.error.message}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={start.isPending}
+            title={<>Run{' '}{workflow.name}
+            </>}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -91,7 +71,28 @@ export function RunWorkflowDialog({
                     onClick={() => void handleStart().catch(() => undefined)}>
                     {start.isPending ? 'Starting…' : 'Start run'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                select
+                label="Ready task"
+                value={itemId}
+                onChange={(e) => setItemId(e.target.value)}
+                disabled={isLoading}
+                fullWidth
+            >
+                {items.map((i) => (
+                    <MenuItem key={i.id} value={i.id}>
+                        {i.id}{' '}—{' '}{i.title}
+                        {i.queued ? ' (queued here)' : ''}
+                    </MenuItem>
+                ))}
+            </TextField>
+            {!isLoading && items.length === 0 && (
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    No ready tasks in this project. Move a task to Ready to run it here.
+                </Typography>
+            )}
+            {start.error && <SspartAlert tone="error">{start.error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }

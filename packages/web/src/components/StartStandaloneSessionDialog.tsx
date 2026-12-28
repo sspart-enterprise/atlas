@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -21,9 +20,9 @@ import { useToast } from '../hooks/useToast.js';
 import { toastFromError } from '../utils/apiErrorToast.js';
 import { COLOR } from '../theme/colors.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
+import { SspartButton } from '@sspart/ui/button';
 
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // Standalone terminal — a PTY on a folder you pick, under a credential you
 // pick. Deliberately NOT a mode on `StartSessionDialog`: there is no project,
@@ -114,223 +113,17 @@ export function StartStandaloneSessionDialog({
             },
         });
     }
-
-    const accent = COLOR.brand.fg;
     const isPending = createMutation.isPending;
 
     return (
-        <Dialog
-            aria-labelledby="start-standalone-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: 720,
-                        maxWidth: '92vw',
-                        borderRadius: '14px',
-                        border: `1px solid ${COLOR.border.base}`,
-                    },
-                },
-            }}
-        >
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    px: 2,
-                    pt: 1.5,
-                    pb: 1,
-                }}
-            >
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75, minWidth: 0 }}>
-                    <SspartIcon
-                        name='folder-open'
-                        size={22}
-                        style={{
-                            color: accent,
-                            marginTop: 1
-                        }} />
-                    <Box sx={{ minWidth: 0 }}>
-                        <Typography
-                            id="start-standalone-title"
-                            sx={{
-                                fontSize: 18,
-                                fontWeight: 700,
-                                color: COLOR.text.primary,
-                                lineHeight: 1.2,
-                            }}
-                        >
-                            Open a standalone terminal
-                        </Typography>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                            Runs the CLI directly in the folder you pick. No worktree, no branch,
-                            and nothing written into the folder.
-                        </Typography>
-                    </Box>
-                </Box>
-                <Box
-                    sx={{
-                        flexShrink: 0
-                    }}>
-                    <SspartIconButton
-                        icon='x'
-                        label="Close"
-                        onClick={handleClose}
-                        size="small"
-                        disabled={isPending} />
-                </Box>
-            </Box>
-
-            <Box sx={{ px: 2, pt: 1.5, pb: 1.5, maxHeight: '62vh', overflow: 'auto' }}>
-                <Box sx={{ mb: 1.5 }}>
-                    <Typography
-                        variant='caption2'
-                        sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
-                    >
-                        CLI
-                    </Typography>
-                    <ToggleButtonGroup
-                        value={cli}
-                        exclusive
-                        onChange={handleCliChange}
-                        disabled={isPending}
-                        size="small"
-                        fullWidth
-                    >
-                        {CLI_OPTIONS.map((opt) => (
-                            <ToggleButton
-                                key={opt.value}
-                                value={opt.value}
-                                sx={{ textTransform: 'none' }}
-                            >
-                                {opt.label}
-                            </ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
-                </Box>
-
-                {runnerMode && (
-                    <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
-                )}
-
-                {(!runnerMode || runnerFs) && (
-                    <Box sx={{ mb: 1.5 }}>
-                        <Typography
-                            variant='caption2'
-                            sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
-                        >
-                            Folder
-                        </Typography>
-                        <FolderPicker
-                            ariaLabel="Folder"
-                            value={folderPath}
-                            onChange={setFolderPath}
-                            placeholder={
-                                runnerMode
-                                    ? "Pick a folder on the runner's machine"
-                                    : 'Pick any folder on this machine'
-                            }
-                            size="small"
-                            onEnterCommit={handleStart}
-                            {...(runnerFs ? { fs: runnerFs } : {})}
-                        />
-                    </Box>
-                )}
-
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-                        columnGap: 2,
-                        rowGap: 1.5,
-                        mb: 1.5,
-                    }}
-                >
-                    {!runnerMode && (
-                        <TextField
-                            select
-                            size="small"
-                            label="Git credentials"
-                            value={credentialId}
-                            onChange={(e) => setCredentialId(e.target.value)}
-                            fullWidth
-                            disabled={isPending}
-                            helperText="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
-                        >
-                            <MenuItem value={NO_CREDENTIAL}>
-                                This machine&apos;s git config
-                            </MenuItem>
-                            {credentials.map((c) => (
-                                <MenuItem key={c.id} value={c.id}>
-                                    {c.label}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                    )}
-                    <TextField
-                        select
-                        size="small"
-                        label="Model"
-                        value={model}
-                        onChange={(e) => setModel(e.target.value)}
-                        fullWidth
-                        disabled={isPending}
-                    >
-                        {modelsForCli.length === 0 ? (
-                            <MenuItem value={defaultModelForCli}>{defaultModelForCli}</MenuItem>
-                        ) : (
-                            modelsForCli.map((m) => (
-                                <MenuItem key={m.id} value={m.model_name}>
-                                    {m.model_name}
-                                    {m.note ? ` — ${m.note}` : ''}
-                                </MenuItem>
-                            ))
-                        )}
-                    </TextField>
-                </Box>
-
-                <Box sx={{ mb: 1.5 }}>
-                    <TextField
-                        size="small"
-                        label="Title (optional)"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Defaults to the folder name"
-                        fullWidth
-                        disabled={isPending}
-                    />
-                </Box>
-
-                <TextField
-                    size="small"
-                    label="Initial prompt (optional)"
-                    value={initialPrompt}
-                    onChange={(e) => setInitialPrompt(e.target.value)}
-                    placeholder="e.g. What files are in this repo?"
-                    helperText="Typed into the PTY after the welcome screen renders."
-                    multiline
-                    minRows={2}
-                    maxRows={6}
-                    fullWidth
-                    disabled={isPending}
-                />
-            </Box>
-
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    gap: 1,
-                    px: 2,
-                    py: 1.5,
-                    borderTop: `1px solid ${COLOR.border.base}`,
-                }}
-            >
+            title="Open a standalone terminal"
+            icon="folder-open"
+            size="md"
+            description='Runs the CLI directly in the folder you pick. No worktree, no branch, and nothing written into the folder.'
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={isPending}>
                     Cancel
                 </SspartButton>
@@ -341,7 +134,153 @@ export function StartStandaloneSessionDialog({
                     icon={'plus'}>
                     {isPending ? 'Opening…' : 'Open terminal'}
                 </SspartButton>
+            </>}>
+
+
+            <Box sx={{ mb: 1.5 }}>
+                <Typography
+                    variant='caption2'
+                    sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
+                >
+                    CLI
+                </Typography>
+                <ToggleButtonGroup
+                    value={cli}
+                    exclusive
+                    onChange={handleCliChange}
+                    disabled={isPending}
+                    size="small"
+                    fullWidth
+                >
+                    {CLI_OPTIONS.map((opt) => (
+                        <ToggleButton
+                            key={opt.value}
+                            value={opt.value}
+                            sx={{ textTransform: 'none' }}
+                        >
+                            {opt.label}
+                        </ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
             </Box>
-        </Dialog>
+
+
+
+            {runnerMode && (
+                <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
+            )}
+
+
+
+            {(!runnerMode || runnerFs) && (
+                <Box sx={{ mb: 1.5 }}>
+                    <Typography
+                        variant='caption2'
+                        sx={{ display: 'block', color: COLOR.text.secondary, mb: 0.5 }}
+                    >
+                        Folder
+                    </Typography>
+                    <FolderPicker
+                        ariaLabel="Folder"
+                        value={folderPath}
+                        onChange={setFolderPath}
+                        placeholder={
+                            runnerMode
+                                ? "Pick a folder on the runner's machine"
+                                : 'Pick any folder on this machine'
+                        }
+                        size="small"
+                        onEnterCommit={handleStart}
+                        {...(runnerFs ? { fs: runnerFs } : {})}
+                    />
+                </Box>
+            )}
+
+
+
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                    columnGap: 2,
+                    rowGap: 1.5,
+                    mb: 1.5,
+                }}
+            >
+                {!runnerMode && (
+                    <TextField
+                        select
+                        size="small"
+                        label="Git credentials"
+                        value={credentialId}
+                        onChange={(e) => setCredentialId(e.target.value)}
+                        fullWidth
+                        disabled={isPending}
+                        helperText="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
+                    >
+                        <MenuItem value={NO_CREDENTIAL}>
+                            This machine&apos;s git config
+                        </MenuItem>
+                        {credentials.map((c) => (
+                            <MenuItem key={c.id} value={c.id}>
+                                {c.label}
+                            </MenuItem>
+                        ))}
+                    </TextField>
+                )}
+                <TextField
+                    select
+                    size="small"
+                    label="Model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    fullWidth
+                    disabled={isPending}
+                >
+                    {modelsForCli.length === 0 ? (
+                        <MenuItem value={defaultModelForCli}>{defaultModelForCli}</MenuItem>
+                    ) : (
+                        modelsForCli.map((m) => (
+                            <MenuItem key={m.id} value={m.model_name}>
+                                {m.model_name}
+                                {m.note ? ` — ${m.note}` : ''}
+                            </MenuItem>
+                        ))
+                    )}
+                </TextField>
+            </Box>
+
+
+
+            <Box sx={{ mb: 1.5 }}>
+                <TextField
+                    size="small"
+                    label="Title (optional)"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Defaults to the folder name"
+                    fullWidth
+                    disabled={isPending}
+                />
+            </Box>
+
+
+
+            <TextField
+                size="small"
+                label="Initial prompt (optional)"
+                value={initialPrompt}
+                onChange={(e) => setInitialPrompt(e.target.value)}
+                placeholder="e.g. What files are in this repo?"
+                helperText="Typed into the PTY after the welcome screen renders."
+                multiline
+                minRows={2}
+                maxRows={6}
+                fullWidth
+                disabled={isPending}
+            />
+
+
+        </SspartDialog>
     );
 }

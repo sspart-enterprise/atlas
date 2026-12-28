@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -11,13 +10,13 @@ import { useRecloneJob } from '../../hooks/useRecloneJob.js';
 import { newJobId } from '../../hooks/sse-hub.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
-import { FormHeading } from '../../components/FormHeading.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -232,512 +231,453 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
     const uncommitted = statusData?.uncommitted ?? 0;
 
     return (
-        <Dialog
-            aria-labelledby="reclone-project-title"
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            maxWidth="md"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: COLOR.bg.elevated,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2.5, pb: 0 }}>
-                <Box
-                    sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor:
-                            view === 'success'
-                                ? 'rgba(49,171,70,.12)'
-                                : view === 'error'
-                                  ? 'rgba(220,38,38,.10)'
-                                  : COLOR.neutral.bg,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}
-                >
-                    {view === 'success' ? (
-                        <SspartIcon
-                            name='check-circle'
-                            size={22}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />
-                    ) : view === 'error' ? (
-                        <SspartIcon
-                            name='alert'
-                            size={22}
-                            style={{
-                                color: COLOR.error.fg
-                            }} />
-                    ) : (
-                        <SspartIcon
-                            name='refresh'
-                            size={20}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />
-                    )}
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="reclone-project-title">
-                        {view === 'confirm' && 'Pull from remote?'}
-                        {view === 'running' && 'Pulling from remote…'}
-                        {view === 'success' && 'Pulled from remote'}
-                        {view === 'error' && 'Pull failed'}
-                    </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                        {view === 'confirm' &&
-                            'Stash local changes, fetch from remote, and fast-forward.'}
-                        {view === 'running' && 'Running git in the background.'}
-                        {view === 'success' && 'Workspace is now in sync with the remote.'}
-                        {view === 'error' && 'A git command failed.'}
-                    </Typography>
-                </Box>
-                {view !== 'running' && (
-                    <SspartIconButton
-                        icon={<SspartIcon
-                            name='x'
-                            size={24}
-                            style={{
-                                color: COLOR.text.secondary
-                            }} />}
-                        label="Close"
-                        onClick={handleClose}
-                        size="small" />
-                )}
-            </Box>
+            persistent={view === 'running'}
+            title={<>
+                {view === 'confirm' && 'Pull from remote?'}
+                {view === 'running' && 'Pulling from remote…'}
+                {view === 'success' && 'Pulled from remote'}
+                {view === 'error' && 'Pull failed'}
+            </>}
+            icon={view === 'success' ? 'check-circle' : view === 'error' ? 'alert' : 'refresh'}
+            description={<>
+                {view === 'confirm' &&
+                    'Stash local changes, fetch from remote, and fast-forward.'}
+                {view === 'running' && 'Running git in the background.'}
+                {view === 'success' && 'Workspace is now in sync with the remote.'}
+                {view === 'error' && 'A git command failed.'}
+            </>}
+            size="md">
 
-            <Box sx={{ p: 2.5, pt: 2 }}>
-                <ProjectChip project={project} repo={repo} displayId={displayId} />
 
-                {view === 'confirm' && (
-                    <>
-                        {statusQuery.isPending ? (
-                            <Box
-                                sx={{
-                                    mt: 2,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    py: 3,
-                                }}
-                            >
-                                <SspartSpinner inline />
-                            </Box>
-                        ) : statusQuery.isError ? (
-                            <Box
-                                sx={{
-                                    mt: 2
-                                }}>
-                                <SspartAlert tone="error">Could not read git status. Is the workspace folder still on disk?
-                                                                </SspartAlert>
-                            </Box>
-                        ) : (
-                            <>
-                                <Box
-                                    sx={{
-                                        mt: 2,
-                                        border: `1px solid ${COLOR.border.base}`,
-                                        borderRadius: '10px',
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    {[
-                                        ['Local HEAD', statusData?.local_head ?? '—', false],
-                                        ['Remote HEAD', statusData?.remote_head ?? '—', false],
-                                        ['Behind', `${statusData?.behind ?? 0} commits`, false],
-                                        [
-                                            'Uncommitted',
-                                            uncommitted > 0
-                                                ? `${uncommitted} modified files`
-                                                : 'clean',
-                                            uncommitted > 0,
-                                        ],
-                                    ].map(([k, v, dirty], i) => (
-                                        <Box
-                                            key={k as string}
-                                            sx={{
-                                                ...KV_ROW_SX,
-                                                borderBottom:
-                                                    i < 3
-                                                        ? `1px solid ${COLOR.border.base}`
-                                                        : 'none',
-                                                bgcolor:
-                                                    i % 2 === 0
-                                                        ? COLOR.bg.elevated
-                                                        : COLOR.neutral.bg,
-                                            }}
-                                        >
-                                            <Typography
-                                                sx={{ fontSize: 12, color: COLOR.text.secondary }}
-                                            >
-                                                {k as string}
-                                            </Typography>
-                                            <Typography
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 12,
-                                                    color: dirty
-                                                        ? COLOR.error.fg
-                                                        : COLOR.text.primary,
-                                                    fontWeight: dirty ? 600 : 400,
-                                                }}
-                                            >
-                                                {v as string}
-                                            </Typography>
-                                        </Box>
-                                    ))}
-                                </Box>
+            <ProjectChip project={project} repo={repo} displayId={displayId} />
 
-                                {uncommitted > 0 && (
-                                    <Box
-                                        sx={{
-                                            mt: 1.5
-                                        }}>
-                                        <SspartAlert tone="warning" icon='warning'>
-                                            <Box component="span" sx={{ fontWeight: 600 }}>
-                                                {uncommitted}{' '}uncommitted files</Box>{' '}will be stashed to{' '}
-                                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                                .git/atlas-stash/
-                                            </Box>{' '}before pulling. Restore them afterwards with{' '}
-                                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                                git stash pop
-                                            </Box>.
-                                                                                </SspartAlert>
-                                    </Box>
-                                )}
-                            </>
-                        )}
 
-                        {submitError &&
-                        submitError.startsWith('Original credential was deleted') ? (
-                            <Box
-                                sx={{
-                                    mt: 1.5
-                                }}>
-                                <SspartAlert tone="error" icon='warning'>
-                                    <strong>Original credential was deleted</strong>
-                                    <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                        Re-attach a credential in Admin → Service credentials before
-                                        pulling.
-                                    </Box>
-                                </SspartAlert>
-                            </Box>
-                        ) : submitError ? (
-                            <Box
-                                sx={{
-                                    mt: 1.5
-                                }}>
-                                <SspartAlert tone="error">
-                                    {submitError}
-                                </SspartAlert>
-                            </Box>
-                        ) : null}
 
-                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
-                                Cancel
-                            </SspartButton>
-                            {submitError &&
-                            submitError.startsWith('Original credential was deleted') ? (
-                                <SspartButton
-                                    onClick={() => {
-                                        onClose();
-                                        navigate('/admin/credentials');
-                                    }}>
-                                    Manage credentials →
-                                </SspartButton>
-                            ) : (
-                                <SspartButton
-                                    tone='success'
-                                    disabled={statusQuery.isPending || statusQuery.isError}
-                                    onClick={() => void startReclone()}
-                                    icon='refresh'>
-                                    {uncommitted > 0 ? 'Stash & pull' : 'Pull'}
-                                </SspartButton>
-                            )}
-                        </Box>
-                    </>
-                )}
-
-                {view === 'running' && (
-                    <>
-                        <Box sx={{ mt: 2, mb: 2 }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                                <Typography
-                                    sx={{
-                                        fontSize: 10,
-                                        fontWeight: 600,
-                                        color: COLOR.text.secondary
-                                    }}
-                                >
-                                    Step {Math.min(stepIndex + 1, STEPS.length)} of {STEPS.length} ·{' '}
-                                    {activeStep?.label}
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                    }}
-                                >
-                                    {Math.floor(elapsedMs / 1000)}s
-                                </Typography>
-                            </Box>
-                            <LinearProgress
-                                variant="determinate"
-                                value={(stepIndex / STEPS.length) * 100}
-                                sx={{
-                                    height: 6,
-                                    borderRadius: 3,
-                                    bgcolor: COLOR.neutral.bg,
-                                    '& .MuiLinearProgress-bar': {
-                                        bgcolor: COLOR.brand.fill,
-                                    },
-                                }}
-                            />
-                        </Box>
-
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
-                            {STEPS.map((s, i) => {
-                                const done = i < stepIndex;
-                                const active = i === stepIndex;
-                                return (
-                                    <Box
-                                        key={s.key}
-                                        sx={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 1,
-                                            p: 1,
-                                            border: `1px solid ${active ? COLOR.brand.mark : COLOR.border.base}`,
-                                            bgcolor: active ? 'rgba(0,122,201,.04)' : 'transparent',
-                                            borderRadius: '8px',
-                                        }}
-                                    >
-                                        {done ? (
-                                            <SspartIcon
-                                                name='check-circle'
-                                                size={18}
-                                                style={{
-                                                    color: COLOR.brand.fg
-                                                }} />
-                                        ) : active ? (
-                                            <SspartSpinner size='small' inline />
-                                        ) : (
-                                            <SspartIcon
-                                                name='circle'
-                                                size={18}
-                                                style={{
-                                                    color: COLOR.text.tertiary
-                                                }} />
-                                        )}
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                color:
-                                                    done || active
-                                                        ? COLOR.text.primary
-                                                        : COLOR.text.secondary,
-                                                fontWeight: active ? 600 : 400,
-                                            }}
-                                        >
-                                            {s.label}
-                                        </Typography>
-                                    </Box>
-                                );
-                            })}
-                        </Box>
-
-                        <Typography
-                            sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.5
-                            }}
-                        >
-                            git · live output
-                        </Typography>
-                        <Box
-                            ref={terminalRef}
-                            sx={{
-                                bgcolor: CODE_COLOR.terminalBg,
-                                color: CODE_COLOR.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 1.5,
-                                height: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
-                        </Box>
-
+            {view === 'confirm' && (
+                <>
+                    {statusQuery.isPending ? (
                         <Box
                             sx={{
                                 mt: 2,
                                 display: 'flex',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
+                                justifyContent: 'center',
+                                py: 3,
                             }}
                         >
-                            <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
-                                Closing disabled — pull in progress
-                            </Typography>
-                            <SspartButton disabled icon={<SspartSpinner size='small' inline />}>
-                                Pulling…
-                            </SspartButton>
+                            <SspartSpinner inline />
                         </Box>
-                    </>
-                )}
-
-                {view === 'success' && (
-                    <>
+                    ) : statusQuery.isError ? (
                         <Box
                             sx={{
                                 mt: 2
                             }}>
-                            <SspartAlert tone='success' icon='check-circle'>
-                                <strong>
-                                    {job.commitsPulled === null
-                                        ? 'Pull complete'
-                                        : job.commitsPulled > 0
-                                          ? `Fast-forwarded ${job.commitsPulled} commit${job.commitsPulled === 1 ? '' : 's'}`
-                                          : 'Already up to date'}
-                                    {filesChanged > 0 &&
-                                        ` · ${filesChanged} file${filesChanged === 1 ? '' : 's'} changed`}
-                                    {` · ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
-                                </strong>
-                                {job.stashPath && (
+                            <SspartAlert tone="error">Could not read git status. Is the workspace folder still on disk?
+                                                            </SspartAlert>
+                        </Box>
+                    ) : (
+                        <>
+                            <Box
+                                sx={{
+                                    mt: 2,
+                                    border: `1px solid ${COLOR.border.base}`,
+                                    borderRadius: '10px',
+                                    overflow: 'hidden',
+                                }}
+                            >
+                                {[
+                                    ['Local HEAD', statusData?.local_head ?? '—', false],
+                                    ['Remote HEAD', statusData?.remote_head ?? '—', false],
+                                    ['Behind', `${statusData?.behind ?? 0} commits`, false],
+                                    [
+                                        'Uncommitted',
+                                        uncommitted > 0
+                                            ? `${uncommitted} modified files`
+                                            : 'clean',
+                                        uncommitted > 0,
+                                    ],
+                                ].map(([k, v, dirty], i) => (
                                     <Box
+                                        key={k as string}
                                         sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 12,
-                                            color: COLOR.text.secondary,
-                                            mt: 0.25,
+                                            ...KV_ROW_SX,
+                                            borderBottom:
+                                                i < 3
+                                                    ? `1px solid ${COLOR.border.base}`
+                                                    : 'none',
+                                            bgcolor:
+                                                i % 2 === 0
+                                                    ? COLOR.bg.elevated
+                                                    : COLOR.neutral.bg,
                                         }}
-                                    >Your stashed files are kept in{' '}{job.stashPath}
+                                    >
+                                        <Typography
+                                            sx={{ fontSize: 12, color: COLOR.text.secondary }}
+                                        >
+                                            {k as string}
+                                        </Typography>
+                                        <Typography
+                                            sx={{
+                                                fontFamily: MONO,
+                                                fontSize: 12,
+                                                color: dirty
+                                                    ? COLOR.error.fg
+                                                    : COLOR.text.primary,
+                                                fontWeight: dirty ? 600 : 400,
+                                            }}
+                                        >
+                                            {v as string}
+                                        </Typography>
                                     </Box>
-                                )}
-                            </SspartAlert>
-                        </Box>
+                                ))}
+                            </Box>
 
-                        <Typography
-                            sx={{
-                                mt: 2,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.5
-                            }}
-                        >
-                            git · transcript
-                        </Typography>
+                            {uncommitted > 0 && (
+                                <Box
+                                    sx={{
+                                        mt: 1.5
+                                    }}>
+                                    <SspartAlert tone="warning" icon='warning'>
+                                        <Box component="span" sx={{ fontWeight: 600 }}>
+                                            {uncommitted}{' '}uncommitted files</Box>{' '}will be stashed to{' '}
+                                        <Box component="span" sx={{ fontFamily: MONO }}>
+                                            .git/atlas-stash/
+                                        </Box>{' '}before pulling. Restore them afterwards with{' '}
+                                        <Box component="span" sx={{ fontFamily: MONO }}>
+                                            git stash pop
+                                        </Box>.
+                                                                            </SspartAlert>
+                                </Box>
+                            )}
+                        </>
+                    )}
+
+                    {submitError &&
+                    submitError.startsWith('Original credential was deleted') ? (
                         <Box
                             sx={{
-                                bgcolor: CODE_COLOR.terminalBg,
-                                color: CODE_COLOR.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 1.5,
-                                maxHeight: 160,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.lines.slice(-30).join('\n')}
-                            {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
-                        </Box>
-
-                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <SspartButton tone='success' endIcon='arrow-right' onClick={() => void openProject()}>
-                                Open project
-                            </SspartButton>
-                        </Box>
-                    </>
-                )}
-
-                {view === 'error' && (
-                    <>
-                        <Box
-                            sx={{
-                                mt: 2
+                                mt: 1.5
                             }}>
-                            <SspartAlert tone="error" icon='alert'>
-                                <strong>{activeStep?.label}{' '}failed</strong>
+                            <SspartAlert tone="error" icon='warning'>
+                                <strong>Original credential was deleted</strong>
                                 <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                    Possible cause: diverged history, missing branch, or auth failure.
-                                    See stderr below.
+                                    Re-attach a credential in Admin → Service credentials before
+                                    pulling.
                                 </Box>
                             </SspartAlert>
                         </Box>
-
-                        <Typography
-                            sx={{
-                                mt: 2,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.5
-                            }}
-                        >
-                            git · stderr
-                        </Typography>
+                    ) : submitError ? (
                         <Box
                             sx={{
-                                bgcolor: CODE_COLOR.terminalBg,
-                                color: CODE_COLOR.terminalFgErr,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 1.5,
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                            }}
-                        >
-                            {job.errorDetail ||
-                                job.lines.slice(-30).join('\n') ||
-                                'No stderr captured.'}
+                                mt: 1.5
+                            }}>
+                            <SspartAlert tone="error">
+                                {submitError}
+                            </SspartAlert>
                         </Box>
+                    ) : null}
 
-                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                                Close
-                            </SspartButton>
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={handleClose}>
+                            Cancel
+                        </SspartButton>
+                        {submitError &&
+                        submitError.startsWith('Original credential was deleted') ? (
                             <SspartButton
                                 onClick={() => {
-                                    setRecloneId(null);
-                                    setView('confirm');
+                                    onClose();
+                                    navigate('/admin/credentials');
                                 }}>
-                                Try again
+                                Manage credentials →
                             </SspartButton>
+                        ) : (
+                            <SspartButton
+                                tone='success'
+                                disabled={statusQuery.isPending || statusQuery.isError}
+                                onClick={() => void startReclone()}
+                                icon='refresh'>
+                                {uncommitted > 0 ? 'Stash & pull' : 'Pull'}
+                            </SspartButton>
+                        )}
+                    </Box>
+                </>
+            )}
+
+
+
+            {view === 'running' && (
+                <>
+                    <Box sx={{ mt: 2, mb: 2 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                            <Typography
+                                sx={{
+                                    fontSize: 10,
+                                    fontWeight: 600,
+                                    color: COLOR.text.secondary
+                                }}
+                            >Step{' '}{Math.min(stepIndex + 1, STEPS.length)}{' '}of{' '}{STEPS.length}{' '}·{' '}
+                                {activeStep?.label}
+                            </Typography>
+                            <Typography
+                                sx={{
+                                    fontFamily: MONO,
+                                    fontSize: 11,
+                                    color: COLOR.text.secondary,
+                                }}
+                            >
+                                {Math.floor(elapsedMs / 1000)}s
+                            </Typography>
                         </Box>
-                    </>
-                )}
-            </Box>
-        </Dialog>
+                        <LinearProgress
+                            variant="determinate"
+                            value={(stepIndex / STEPS.length) * 100}
+                            sx={{
+                                height: 6,
+                                borderRadius: 3,
+                                bgcolor: COLOR.neutral.bg,
+                                '& .MuiLinearProgress-bar': {
+                                    bgcolor: COLOR.brand.fill,
+                                },
+                            }}
+                        />
+                    </Box>
+
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
+                        {STEPS.map((s, i) => {
+                            const done = i < stepIndex;
+                            const active = i === stepIndex;
+                            return (
+                                <Box
+                                    key={s.key}
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        p: 1,
+                                        border: `1px solid ${active ? COLOR.brand.mark : COLOR.border.base}`,
+                                        bgcolor: active ? 'rgba(0,122,201,.04)' : 'transparent',
+                                        borderRadius: '8px',
+                                    }}
+                                >
+                                    {done ? (
+                                        <SspartIcon
+                                            name='check-circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.brand.fg
+                                            }} />
+                                    ) : active ? (
+                                        <SspartSpinner size='small' inline />
+                                    ) : (
+                                        <SspartIcon
+                                            name='circle'
+                                            size={18}
+                                            style={{
+                                                color: COLOR.text.tertiary
+                                            }} />
+                                    )}
+                                    <Typography
+                                        sx={{
+                                            fontSize: 13,
+                                            color:
+                                                done || active
+                                                    ? COLOR.text.primary
+                                                    : COLOR.text.secondary,
+                                            fontWeight: active ? 600 : 400,
+                                        }}
+                                    >
+                                        {s.label}
+                                    </Typography>
+                                </Box>
+                            );
+                        })}
+                    </Box>
+
+                    <Typography
+                        sx={{
+                            fontSize: 10,
+                            fontWeight: 600,
+                            color: COLOR.text.secondary,
+                            mb: 0.5
+                        }}
+                    >
+                        git · live output
+                    </Typography>
+                    <Box
+                        ref={terminalRef}
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            height: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-200).join('\n') || 'Waiting for output…'}
+                    </Box>
+
+                    <Box
+                        sx={{
+                            mt: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                        }}
+                    >
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                            Closing disabled — pull in progress
+                        </Typography>
+                        <SspartButton disabled icon={<SspartSpinner size='small' inline />}>
+                            Pulling…
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+
+
+            {view === 'success' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone='success' icon='check-circle'>
+                            <strong>
+                                {job.commitsPulled === null
+                                    ? 'Pull complete'
+                                    : job.commitsPulled > 0
+                                      ? `Fast-forwarded ${job.commitsPulled} commit${job.commitsPulled === 1 ? '' : 's'}`
+                                      : 'Already up to date'}
+                                {filesChanged > 0 &&
+                                    ` · ${filesChanged} file${filesChanged === 1 ? '' : 's'} changed`}
+                                {` · ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
+                            </strong>
+                            {job.stashPath && (
+                                <Box
+                                    sx={{
+                                        fontFamily: MONO,
+                                        fontSize: 12,
+                                        color: COLOR.text.secondary,
+                                        mt: 0.25,
+                                    }}
+                                >Your stashed files are kept in{' '}{job.stashPath}
+                                </Box>
+                            )}
+                        </SspartAlert>
+                    </Box>
+
+                    <Typography
+                        sx={{
+                            mt: 2,
+                            fontSize: 10,
+                            fontWeight: 600,
+                            color: COLOR.text.secondary,
+                            mb: 0.5
+                        }}
+                    >
+                        git · transcript
+                    </Typography>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 160,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.lines.slice(-30).join('\n')}
+                        {`\n\nCompleted in ${Math.max(1, Math.round(elapsedMs / 1000))}s`}
+                    </Box>
+
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='success' endIcon='arrow-right' onClick={() => void openProject()}>
+                            Open project
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+
+
+            {view === 'error' && (
+                <>
+                    <Box
+                        sx={{
+                            mt: 2
+                        }}>
+                        <SspartAlert tone="error" icon='alert'>
+                            <strong>{activeStep?.label}{' '}failed</strong>
+                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                                Possible cause: diverged history, missing branch, or auth failure.
+                                See stderr below.
+                            </Box>
+                        </SspartAlert>
+                    </Box>
+
+                    <Typography
+                        sx={{
+                            mt: 2,
+                            fontSize: 10,
+                            fontWeight: 600,
+                            color: COLOR.text.secondary,
+                            mb: 0.5
+                        }}
+                    >
+                        git · stderr
+                    </Typography>
+                    <Box
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgErr,
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            maxHeight: 200,
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                        }}
+                    >
+                        {job.errorDetail ||
+                            job.lines.slice(-30).join('\n') ||
+                            'No stderr captured.'}
+                    </Box>
+
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Close
+                        </SspartButton>
+                        <SspartButton
+                            onClick={() => {
+                                setRecloneId(null);
+                                setView('confirm');
+                            }}>
+                            Try again
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
+
+
+        </SspartDialog>
     );
 }

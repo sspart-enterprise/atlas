@@ -1,8 +1,4 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -31,6 +27,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -170,41 +168,13 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
         (diff.data?.uncommitted.total_files ?? 0) + (diff.data?.committed.total_files ?? 0);
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={handleClose}
-            fullWidth
-            maxWidth={false}
-            fullScreen={isNarrow}
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: '96vw',
-                        maxWidth: 1500,
-                        height: '90vh',
-                        maxHeight: '90vh',
-                        display: 'flex',
-                        flexDirection: 'column',
-                    },
-                },
-            }}
-        >
-            <DialogTitle
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    pb: 0.5,
-                }}
-            >
-                {/* `component="span"`: MuiDialogTitle already renders the
-                    heading element, so a nested h3 is invalid HTML and React
-                    warns about it. We only want the h3 type scale here. */}
-                <Typography variant='h6' component="span">
-                    Stop session — review &amp; finalize
-                </Typography>
-                <Stack
+            title="Stop session — review & finalize"
+            size="xl"
+            sx={{ '& .MuiDialog-paper': { maxWidth: 1500, height: '90vh' } }}
+            subtitle={(branch || ahead > 0) && <Stack
                     direction="row"
                     spacing={0.5}
                     sx={{
@@ -216,66 +186,18 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                     )}
                     {ahead > 0 && (
                         <Typography variant='caption2' sx={{ color: COLOR.text.secondary }}>
-                            {ahead} commit{ahead === 1 ? '' : 's'} ahead of origin
-                        </Typography>
+                            {ahead}{' '}commit{ahead === 1 ? '' : 's'}{' '}ahead of origin</Typography>
                     )}
-                </Stack>
-            </DialogTitle>
-
-            <DialogContent
-                dividers
-                sx={{ p: 0, display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}
-            >
-                {isLoading ? (
-                    <Stack
-                        direction="row"
-                        spacing={0.5}
-                        sx={{
-                            alignItems: 'center',
-                            p: 2,
-                        }}
-                    >
-                        <SspartSpinner size='small' inline />
-                        <Typography variant='caption' component='p'>Inspecting worktree…</Typography>
-                    </Stack>
-                ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
-                    <Box sx={{ p: 1.5, width: '100%' }}>
-                        <SspartAlert>No changes to review, so nothing will be pushed. The local worktree is
-                                                        removed.
-                                                    </SspartAlert>
-                    </Box>
-                ) : (
-                    <Suspense fallback={<Box
-                        sx={{
-                            flex: 1,
-                            m: 1
-                        }}>
-                        <SspartSkeleton variant='rect' />
-                    </Box>}>
-                        <StopSessionReviewPanel
-                            sessionId={sessionId}
-                            summary={diff.data}
-                            isLoading={diff.isPending}
-                            error={(diff.error as Error | null) ?? null}
-                            scope={scope}
-                            onScopeChange={setScope}
-                            selected={selected}
-                            onToggle={(path, next) =>
-                                setSelected((prev) => ({ ...prev, [path]: next }))
-                            }
-                            onToggleAll={toggleAll}
-                            viewMode={prefs.viewMode}
-                            onViewModeChange={(v: DiffViewMode) => setPref('viewMode', v)}
-                            wrap={prefs.wrap}
-                            onWrapChange={(w) => setPref('wrap', w)}
-                        />
-                    </Suspense>
-                )}
-            </DialogContent>
-
-            <DialogActions
-                sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 0.75, px: 1.5, py: 1 }}
-            >
+                </Stack>}
+            fullScreen={isNarrow}
+            dividers
+            contentSx={{
+                display: 'flex',
+                flex: 1,
+                minHeight: 0,
+                overflow: 'hidden'
+            }}
+            actions={<>
                 {unstaged.length > 0 && (
                     <TextField
                         label="Commit message"
@@ -360,7 +282,52 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                           ? 'The branch is always pushed — the worktree is deleted on close. Unchecking only skips opening a pull request.'
                           : 'Nothing to push, so there is no pull request to open.'}
                 </Typography>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            {isLoading ? (
+                <Stack
+                    direction="row"
+                    spacing={0.5}
+                    sx={{
+                        alignItems: 'center',
+                        p: 2,
+                    }}
+                >
+                    <SspartSpinner size='small' inline />
+                    <Typography variant='caption' component='p'>Inspecting worktree…</Typography>
+                </Stack>
+            ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
+                <Box sx={{ p: 1.5, width: '100%' }}>
+                    <SspartAlert>No changes to review, so nothing will be pushed. The local worktree is
+                                                    removed.
+                                                </SspartAlert>
+                </Box>
+            ) : (
+                <Suspense fallback={<Box
+                    sx={{
+                        flex: 1,
+                        m: 1
+                    }}>
+                    <SspartSkeleton variant='rect' />
+                </Box>}>
+                    <StopSessionReviewPanel
+                        sessionId={sessionId}
+                        summary={diff.data}
+                        isLoading={diff.isPending}
+                        error={(diff.error as Error | null) ?? null}
+                        scope={scope}
+                        onScopeChange={setScope}
+                        selected={selected}
+                        onToggle={(path, next) =>
+                            setSelected((prev) => ({ ...prev, [path]: next }))
+                        }
+                        onToggleAll={toggleAll}
+                        viewMode={prefs.viewMode}
+                        onViewModeChange={(v: DiffViewMode) => setPref('viewMode', v)}
+                        wrap={prefs.wrap}
+                        onWrapChange={(w) => setPref('wrap', w)}
+                    />
+                </Suspense>
+            )}
+        </SspartDialog>
     );
 }

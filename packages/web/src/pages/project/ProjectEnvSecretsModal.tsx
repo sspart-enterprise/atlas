@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import InputBase from '@mui/material/InputBase';
@@ -15,12 +14,13 @@ import {
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -451,537 +451,465 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
     const scopeName = repo ? repo.name : project.name;
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="md"
-            fullWidth
-            aria-labelledby="project-secrets-title"
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        boxShadow: '0 16px 40px rgba(0,0,14,.14)',
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ p: 0 }}>
-                <Box
+            title={<>{repo ? 'Repo Secrets' : 'Project Secrets'}{' '}<Box
+                    component="span"
                     sx={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 1.25,
-                        px: 2,
-                        pt: 2,
-                        pb: 1.5,
-                    }}
-                >
-                    <Box
-                        sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '8px',
-                            bgcolor: COLOR.neutral.bg,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: COLOR.text.secondary,
-                        }}
-                    >
-                        <SspartIcon name='key' size={20} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <Typography
-                                id="project-secrets-title"
-                                sx={{
-                                    fontSize: 16,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                }}
-                            >
-                                {repo ? 'Repo Secrets' : 'Project Secrets'}
-                            </Typography>
-                            <Box
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    px: 0.5,
-                                    py: 0.125,
-                                    borderRadius: '4px',
-                                    bgcolor: COLOR.neutral.bg,
-                                }}
-                            >
-                                {displayId}
-                            </Box>
-                        </Box>
-                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
-                            Substituted into <strong>{scopeName}</strong>&apos;s setup script as{' '}
-                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                ${'{variable.KEY}'}
-                            </Box>{' '}
-                            — not passed to agent runs.
-                            {repo
-                                ? ' A key here wins over the same key in Project Secrets and Shared Secrets.'
-                                : ''}{' '}
-                            Runs already set up keep the previous values.
-                        </Typography>
-                    </Box>
-                    <SspartIconButton icon='x' label="Close" onClick={onClose} size="small" />
-                </Box>
-
-                <Box sx={{ px: 2, pb: 1.5 }}>
-                    {noWorkspace ? (
-                        <SspartAlert tone="warning">This project has no repos yet, so nothing on disk to inject into. Add a
-                                                        repo before managing secrets.
-                                                    </SspartAlert>
-                    ) : (
-                        <SspartAlert tone='success' icon='lock'>Encrypted at rest with AES-256-GCM. Merged with{' '}
-                            {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
-                                                        the setup runner substitutes{' '}
-                            <Box component="span" sx={{ fontFamily: MONO }}>
-                                ${'{variable.KEY}'}
-                            </Box>{' '}placeholders in this{' '}{repo ? 'repo' : 'project'}'s setup script.
-                                                        Never echoed to logs.
-                                                    </SspartAlert>
-                    )}
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        px: 2,
-                        pb: 1.5,
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            flex: 1,
-                            minWidth: 220,
-                            px: 0.75,
-                            py: 0.375,
-                            border: `1px solid ${COLOR.border.base}`,
-                            borderRadius: '8px',
-                            bgcolor: COLOR.bg.elevated,
-                        }}
-                    >
-                        <SspartIcon
-                            name='search'
-                            size={16}
-                            style={{
-                                color: COLOR.text.secondary,
-                                marginRight: 4
-                            }} />
-                        <InputBase
-                            inputProps={{ 'aria-label': 'Search variables by key' }}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search by key (e.g. STRIPE_)"
-                            sx={{
-                                flex: 1,
-                                fontSize: 13,
-                                fontFamily: MONO,
-                                '& input::placeholder': {
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                    fontStyle: 'italic',
-                                },
-                            }}
-                        />
-                    </Box>
-                    <SspartButton
-                        tone='neutral'
-                        variant='outline'
-                        size="small"
-                        icon='upload'
-                        onClick={onPickImport}
-                        disabled={!data}
-                    >
-                        Import
-                    </SspartButton>
-                    <SspartButton
-                        tone='neutral'
-                        variant='outline'
-                        size="small"
-                        icon='download'
-                        onClick={onExport}
-                        disabled={rows.length === 0}
-                    >
-                        Export
-                    </SspartButton>
-                    <SspartButton
-                        tone='neutral'
-                        variant='outline'
-                        size="small"
-                        icon={revealAll ? 'eyeoff' : 'eye'}
-                        disabled={reveal.isPending}
-                        onClick={() => {
-                            void toggleRevealAll();
-                        }}
-                    >
-                        {revealAll ? 'Hide all' : 'Reveal all'}
-                    </SspartButton>
-                    {/* Hidden file picker driven by the Import button.
-                        `accept` is permissive — any text-ish JSON file
-                        works; parseJsonSecrets validates the content. */}
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="application/json,.json"
-                        style={{ display: 'none' }}
-                        onChange={onImportFile}
-                    />
-                </Box>
-
-                <Box sx={{ px: 2 }}>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                            gap: 0.5,
-                            px: 0.75,
-                            pb: 0.25,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary
-                        }}
-                    >
-                        <Box>Key</Box>
-                        <Box>Value</Box>
-                        <Box>Scope</Box>
-                        <Box />
-                    </Box>
-
-                    <Box
-                        sx={{
-                            border: `1px solid ${COLOR.border.base}`,
-                            borderRadius: '10px',
-                            overflow: 'hidden',
-                            maxHeight: 360,
-                            overflowY: 'auto',
-                        }}
-                    >
-                        {isError ? (
-                            <Box
-                                role="alert"
-                                sx={{
-                                    p: 2,
-                                    textAlign: 'center',
-                                    color: COLOR.error.fg,
-                                    fontSize: 13,
-                                }}
-                            >
-                                Could not load this {repo ? 'repo' : 'project'}&apos;s secrets.
-                                Close and try again.
-                            </Box>
-                        ) : isLoading ? (
-                            <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}>
-                                <SspartSpinner size='small' inline />
-                            </Box>
-                        ) : filteredRows.length === 0 ? (
-                            <Box
-                                sx={{
-                                    p: 2.5,
-                                    textAlign: 'center',
-                                    color: COLOR.text.secondary,
-                                    fontSize: 12,
-                                }}
-                            >
-                                {rows.length === 0
-                                    ? 'No secrets yet — click "Add variable" to create one.'
-                                    : 'No keys match your search.'}
-                            </Box>
-                        ) : (
-                            filteredRows.map((r, i) => (
-                                <Box
-                                    key={r.rid}
-                                    sx={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '1fr 1.4fr 92px 32px',
-                                        gap: 0.5,
-                                        alignItems: 'center',
-                                        px: 0.75,
-                                        py: 0.5,
-                                        bgcolor: r.isNew
-                                            ? 'rgba(49,171,70,.06)'
-                                            : COLOR.bg.elevated,
-                                        borderTop:
-                                            i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
-                                        '&:hover': {
-                                            bgcolor: r.isNew
-                                                ? 'rgba(49,171,70,.10)'
-                                                : COLOR.neutral.bg,
-                                        },
-                                    }}
-                                >
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
-                                        {r.isNew && (
-                                            <Box
-                                                sx={{
-                                                    fontFamily: MONO,
-                                                    fontSize: 9,
-                                                    fontWeight: 600,
-                                                    letterSpacing: '0.06em',
-                                                    color: COLOR.success.fg,
-                                                    bgcolor: 'rgba(49,171,70,.12)',
-                                                    px: 0.375,
-                                                    py: 0.125,
-                                                    borderRadius: '3px',
-                                                }}
-                                            >
-                                                NEW
-                                            </Box>
-                                        )}
-                                        <TextField
-                                            size="small"
-                                            variant="standard"
-                                            value={r.key}
-                                            onChange={(e) =>
-                                                updateRow(r.rid, {
-                                                    key: e.target.value.toUpperCase(),
-                                                })
-                                            }
-                                            placeholder="MY_KEY"
-                                            error={Boolean(errors[r.rid])}
-                                            helperText={errors[r.rid]}
-                                            slotProps={{
-                                                htmlInput: { 'aria-label': 'Variable name' },
-                                                input: {
-                                                    disableUnderline: true,
-                                                    sx: {
-                                                        fontFamily: MONO,
-                                                        fontSize: 12.5,
-                                                        fontWeight: 600,
-                                                        color: COLOR.text.primary,
-                                                    },
-                                                },
-                                            }}
-                                            sx={{ flex: 1 }}
-                                        />
-                                    </Box>
-                                    <TextField
-                                        size="small"
-                                        variant="standard"
-                                        type={
-                                            revealAll || r.revealed || r.revealedValue !== null
-                                                ? 'text'
-                                                : 'password'
-                                        }
-                                        value={r.revealedValue ?? r.value}
-                                        onChange={(e) =>
-                                            updateRow(r.rid, {
-                                                value: e.target.value,
-                                                revealedValue: null,
-                                            })
-                                        }
-                                        placeholder={
-                                            isStoredAndUntyped(r)
-                                                ? '••••••••  (click Reveal to show, or type to replace)'
-                                                : 'value'
-                                        }
-                                        slotProps={{
-                                            htmlInput: {
-                                                'aria-label': `Value of ${r.key || 'new variable'}`,
-                                            },
-                                            input: {
-                                                disableUnderline: true,
-                                                // Read-only while a freshly-revealed
-                                                // stored value is on screen so an
-                                                // accidental keystroke can't turn a
-                                                // reveal into a silent rewrite.
-                                                readOnly: r.revealedValue !== null,
-                                                sx: {
-                                                    fontFamily: MONO,
-                                                    fontSize: 12.5,
-                                                    color: COLOR.text.primary,
-                                                },
-                                                endAdornment: (
-                                                    <InputAdornment position="end">
-                                                        <SspartIconButton
-                                                            icon={r.revealed ||
-                                                            r.revealedValue !== null ? 'eyeoff' : 'eye'}
-                                                            label={
-                                                                r.revealed ||
-                                                                r.revealedValue !== null
-                                                                    ? 'Hide'
-                                                                    : 'Reveal'
-                                                            }
-                                                            size="small"
-                                                            disabled={reveal.isPending}
-                                                            onClick={() => {
-                                                                if (isStoredAndUntyped(r)) {
-                                                                    if (
-                                                                        r.revealedValue !== null
-                                                                    ) {
-                                                                        clearReveal(r.rid);
-                                                                    } else {
-                                                                        void revealRow(
-                                                                            r.rid,
-                                                                            r.originalKey!
-                                                                        );
-                                                                    }
-                                                                    return;
-                                                                }
-                                                                updateRow(r.rid, {
-                                                                    revealed: !r.revealed,
-                                                                });
-                                                            }} />
-                                                        <SspartIconButton
-                                                            icon='copy'
-                                                            label="Copy"
-                                                            size="small"
-                                                            onClick={() => {
-                                                                // Copying used to put the empty
-                                                                // string on the clipboard for
-                                                                // every stored row.
-                                                                const shown =
-                                                                    r.revealedValue ?? r.value;
-                                                                if (shown !== '') {
-                                                                    void copy(
-                                                                        shown,
-                                                                        r.key || 'value'
-                                                                    );
-                                                                    return;
-                                                                }
-                                                                if (!isStoredAndUntyped(r))
-                                                                    return;
-                                                                void revealRow(
-                                                                    r.rid,
-                                                                    r.originalKey!
-                                                                ).then((v) => {
-                                                                    if (v !== null) {
-                                                                        void copy(
-                                                                            v,
-                                                                            r.key || 'value'
-                                                                        );
-                                                                    }
-                                                                });
-                                                            }} />
-                                                    </InputAdornment>
-                                                ),
-                                            },
-                                        }}
-                                    />
-                                    <Box
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 10,
-                                            fontWeight: 600,
-                                            letterSpacing: '0.04em',
-                                            color: COLOR.text.secondary,
-                                            bgcolor: COLOR.neutral.bg,
-                                            px: 0.5,
-                                            py: 0.25,
-                                            borderRadius: '4px',
-                                            textAlign: 'center',
-                                            width: 'fit-content',
-                                        }}
-                                    >
-                                        {repo ? 'repo' : 'project'}
-                                    </Box>
-                                    <SspartIconButton icon='trash' label="Remove" size="small" onClick={() => removeRow(r.rid)} />
-                                </Box>
-                            ))
-                        )}
-                    </Box>
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 1,
-                        px: 2,
-                        py: 1.5,
-                    }}
-                >
-                    <SspartButton
-                        tone='neutral'
-                        variant='outline'
-                        size="small"
-                        icon='plus'
-                        onClick={addRow}
-                        disabled={!data}
-                    >
-                        Add variable
-                    </SspartButton>
-                    <Typography
-                        sx={{
-                            fontFamily: MONO,
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                        }}
-                    >
-                        {plainCount} key{plainCount === 1 ? '' : 's'}
-                    </Typography>
-                </Box>
-
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 1,
-                        px: 2,
-                        py: 1.5,
-                        borderTop: `1px solid ${COLOR.border.base}`,
+                        fontFamily: MONO,
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        px: 0.5,
+                        py: 0.125,
+                        borderRadius: '4px',
                         bgcolor: COLOR.neutral.bg,
                     }}
                 >
-                    <Box
+                    {displayId}
+                </Box></>}
+            icon='key'
+            description={<>Substituted into{' '}<strong>{scopeName}</strong>'s setup script as{' '}
+                <Box component="span" sx={{ fontFamily: MONO }}>
+                    ${'{variable.KEY}'}
+                </Box>{' '}— not passed to agent runs.
+                                            {repo
+                    ? ' A key here wins over the same key in Project Secrets and Shared Secrets.'
+                    : ''}{' '}Runs already set up keep the previous values.
+                                        </>}
+            size="md"
+            actions={<>
+                <Box
+                    sx={{
+                        mr: 'auto',
+                        fontSize: 12,
+                        color: dirtyCount > 0 ? COLOR.warning.fg : COLOR.text.secondary,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                    }}
+                >
+                    {dirtyCount > 0 && (
+                        <Box
+                            sx={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                bgcolor: COLOR.warning.fill,
+                            }}
+                        />
+                    )}
+                    {dirtyCount > 0
+                        ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
+                        : 'no unsaved changes'}
+                </Box>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        tone='success'
+                        onClick={() => void onSave()}
+                        disabled={
+                            save.isPending ||
+                            hasErrors ||
+                            noWorkspace ||
+                            // Save replaces the whole set: never send it before
+                            // the stored set has loaded, or it would wipe it.
+                            !data ||
+                            dirtyCount === 0
+                        }
+                        loading={save.isPending}>
+                        {save.isPending ? 'Saving…' : 'Save secrets'}
+                    </SspartButton>
+                </Box>
+            </>}>
+            <Box sx={{ px: 2, pb: 1.5 }}>
+                {noWorkspace ? (
+                    <SspartAlert tone="warning">This project has no repos yet, so nothing on disk to inject into. Add a
+                                                    repo before managing secrets.
+                                                </SspartAlert>
+                ) : (
+                    <SspartAlert tone='success' icon='lock'>Encrypted at rest with AES-256-GCM. Merged with{' '}
+                        {repo ? 'Project Secrets and ' : ''}Settings &gt; Shared Secrets before
+                                                    the setup runner substitutes{' '}
+                        <Box component="span" sx={{ fontFamily: MONO }}>
+                            ${'{variable.KEY}'}
+                        </Box>{' '}placeholders in this{' '}{repo ? 'repo' : 'project'}'s setup script.
+                                                    Never echoed to logs.
+                                                </SspartAlert>
+                )}
+            </Box>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.75,
+                    px: 2,
+                    pb: 1.5,
+                    flexWrap: 'wrap',
+                }}
+            >
+                <Box
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flex: 1,
+                        minWidth: 220,
+                        px: 0.75,
+                        py: 0.375,
+                        border: `1px solid ${COLOR.border.base}`,
+                        borderRadius: '8px',
+                        bgcolor: COLOR.bg.elevated,
+                    }}
+                >
+                    <SspartIcon
+                        name='search'
+                        size={16}
+                        style={{
+                            color: COLOR.text.secondary,
+                            marginRight: 4
+                        }} />
+                    <InputBase
+                        inputProps={{ 'aria-label': 'Search variables by key' }}
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search by key (e.g. STRIPE_)"
                         sx={{
-                            fontSize: 12,
-                            color: dirtyCount > 0 ? COLOR.warning.fg : COLOR.text.secondary,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5,
+                            flex: 1,
+                            fontSize: 13,
+                            fontFamily: MONO,
+                            '& input::placeholder': {
+                                fontFamily: '"Inter", system-ui, sans-serif',
+                                fontStyle: 'italic',
+                            },
                         }}
-                    >
-                        {dirtyCount > 0 && (
+                    />
+                </Box>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='upload'
+                    onClick={onPickImport}
+                    disabled={!data}
+                >
+                    Import
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='download'
+                    onClick={onExport}
+                    disabled={rows.length === 0}
+                >
+                    Export
+                </SspartButton>
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon={revealAll ? 'eyeoff' : 'eye'}
+                    disabled={reveal.isPending}
+                    onClick={() => {
+                        void toggleRevealAll();
+                    }}
+                >
+                    {revealAll ? 'Hide all' : 'Reveal all'}
+                </SspartButton>
+                {/* Hidden file picker driven by the Import button.
+                    `accept` is permissive — any text-ish JSON file
+                    works; parseJsonSecrets validates the content. */}
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    style={{ display: 'none' }}
+                    onChange={onImportFile}
+                />
+            </Box>
+            <Box sx={{ px: 2 }}>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1.4fr 92px 32px',
+                        gap: 0.5,
+                        px: 0.75,
+                        pb: 0.25,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: COLOR.text.secondary
+                    }}
+                >
+                    <Box>Key</Box>
+                    <Box>Value</Box>
+                    <Box>Scope</Box>
+                    <Box />
+                </Box>
+
+                <Box
+                    sx={{
+                        border: `1px solid ${COLOR.border.base}`,
+                        borderRadius: '10px',
+                        overflow: 'hidden',
+                        maxHeight: 360,
+                        overflowY: 'auto',
+                    }}
+                >
+                    {isError ? (
+                        <Box
+                            role="alert"
+                            sx={{
+                                p: 2,
+                                textAlign: 'center',
+                                color: COLOR.error.fg,
+                                fontSize: 13,
+                            }}
+                        >Could not load this{' '}{repo ? 'repo' : 'project'}'s secrets.
+                                                            Close and try again.
+                                                        </Box>
+                    ) : isLoading ? (
+                        <Box sx={{ p: 2, display: 'flex', justifyContent: 'center' }}>
+                            <SspartSpinner size='small' inline />
+                        </Box>
+                    ) : filteredRows.length === 0 ? (
+                        <Box
+                            sx={{
+                                p: 2.5,
+                                textAlign: 'center',
+                                color: COLOR.text.secondary,
+                                fontSize: 12,
+                            }}
+                        >
+                            {rows.length === 0
+                                ? 'No secrets yet — click "Add variable" to create one.'
+                                : 'No keys match your search.'}
+                        </Box>
+                    ) : (
+                        filteredRows.map((r, i) => (
                             <Box
+                                key={r.rid}
                                 sx={{
-                                    width: 6,
-                                    height: 6,
-                                    borderRadius: '50%',
-                                    bgcolor: COLOR.warning.fill,
+                                    display: 'grid',
+                                    gridTemplateColumns: '1fr 1.4fr 92px 32px',
+                                    gap: 0.5,
+                                    alignItems: 'center',
+                                    px: 0.75,
+                                    py: 0.5,
+                                    bgcolor: r.isNew
+                                        ? 'rgba(49,171,70,.06)'
+                                        : COLOR.bg.elevated,
+                                    borderTop:
+                                        i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
+                                    '&:hover': {
+                                        bgcolor: r.isNew
+                                            ? 'rgba(49,171,70,.10)'
+                                            : COLOR.neutral.bg,
+                                    },
                                 }}
-                            />
-                        )}
-                        {dirtyCount > 0
-                            ? `${dirtyCount} unsaved change${dirtyCount === 1 ? '' : 's'}`
-                            : 'no unsaved changes'}
-                    </Box>
-                    <Box sx={{ display: 'flex', gap: 0.5 }}>
-                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                            Cancel
-                        </SspartButton>
-                        <SspartButton
-                            tone='success'
-                            onClick={() => void onSave()}
-                            disabled={
-                                save.isPending ||
-                                hasErrors ||
-                                noWorkspace ||
-                                // Save replaces the whole set: never send it before
-                                // the stored set has loaded, or it would wipe it.
-                                !data ||
-                                dirtyCount === 0
-                            }
-                            loading={save.isPending}>
-                            {save.isPending ? 'Saving…' : 'Save secrets'}
-                        </SspartButton>
-                    </Box>
+                            >
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
+                                    {r.isNew && (
+                                        <Box
+                                            sx={{
+                                                fontFamily: MONO,
+                                                fontSize: 9,
+                                                fontWeight: 600,
+                                                letterSpacing: '0.06em',
+                                                color: COLOR.success.fg,
+                                                bgcolor: 'rgba(49,171,70,.12)',
+                                                px: 0.375,
+                                                py: 0.125,
+                                                borderRadius: '3px',
+                                            }}
+                                        >
+                                            NEW
+                                        </Box>
+                                    )}
+                                    <TextField
+                                        size="small"
+                                        variant="standard"
+                                        value={r.key}
+                                        onChange={(e) =>
+                                            updateRow(r.rid, {
+                                                key: e.target.value.toUpperCase(),
+                                            })
+                                        }
+                                        placeholder="MY_KEY"
+                                        error={Boolean(errors[r.rid])}
+                                        helperText={errors[r.rid]}
+                                        slotProps={{
+                                            htmlInput: { 'aria-label': 'Variable name' },
+                                            input: {
+                                                disableUnderline: true,
+                                                sx: {
+                                                    fontFamily: MONO,
+                                                    fontSize: 12.5,
+                                                    fontWeight: 600,
+                                                    color: COLOR.text.primary,
+                                                },
+                                            },
+                                        }}
+                                        sx={{ flex: 1 }}
+                                    />
+                                </Box>
+                                <TextField
+                                    size="small"
+                                    variant="standard"
+                                    type={
+                                        revealAll || r.revealed || r.revealedValue !== null
+                                            ? 'text'
+                                            : 'password'
+                                    }
+                                    value={r.revealedValue ?? r.value}
+                                    onChange={(e) =>
+                                        updateRow(r.rid, {
+                                            value: e.target.value,
+                                            revealedValue: null,
+                                        })
+                                    }
+                                    placeholder={
+                                        isStoredAndUntyped(r)
+                                            ? '••••••••  (click Reveal to show, or type to replace)'
+                                            : 'value'
+                                    }
+                                    slotProps={{
+                                        htmlInput: {
+                                            'aria-label': `Value of ${r.key || 'new variable'}`,
+                                        },
+                                        input: {
+                                            disableUnderline: true,
+                                            // Read-only while a freshly-revealed
+                                            // stored value is on screen so an
+                                            // accidental keystroke can't turn a
+                                            // reveal into a silent rewrite.
+                                            readOnly: r.revealedValue !== null,
+                                            sx: {
+                                                fontFamily: MONO,
+                                                fontSize: 12.5,
+                                                color: COLOR.text.primary,
+                                            },
+                                            endAdornment: (
+                                                <InputAdornment position="end">
+                                                    <SspartIconButton
+                                                        icon={r.revealed ||
+                                                        r.revealedValue !== null ? 'eyeoff' : 'eye'}
+                                                        label={
+                                                            r.revealed ||
+                                                            r.revealedValue !== null
+                                                                ? 'Hide'
+                                                                : 'Reveal'
+                                                        }
+                                                        size="small"
+                                                        disabled={reveal.isPending}
+                                                        onClick={() => {
+                                                            if (isStoredAndUntyped(r)) {
+                                                                if (
+                                                                    r.revealedValue !== null
+                                                                ) {
+                                                                    clearReveal(r.rid);
+                                                                } else {
+                                                                    void revealRow(
+                                                                        r.rid,
+                                                                        r.originalKey!
+                                                                    );
+                                                                }
+                                                                return;
+                                                            }
+                                                            updateRow(r.rid, {
+                                                                revealed: !r.revealed,
+                                                            });
+                                                        }} />
+                                                    <SspartIconButton
+                                                        icon='copy'
+                                                        label="Copy"
+                                                        size="small"
+                                                        onClick={() => {
+                                                            // Copying used to put the empty
+                                                            // string on the clipboard for
+                                                            // every stored row.
+                                                            const shown =
+                                                                r.revealedValue ?? r.value;
+                                                            if (shown !== '') {
+                                                                void copy(
+                                                                    shown,
+                                                                    r.key || 'value'
+                                                                );
+                                                                return;
+                                                            }
+                                                            if (!isStoredAndUntyped(r))
+                                                                return;
+                                                            void revealRow(
+                                                                r.rid,
+                                                                r.originalKey!
+                                                            ).then((v) => {
+                                                                if (v !== null) {
+                                                                    void copy(
+                                                                        v,
+                                                                        r.key || 'value'
+                                                                    );
+                                                                }
+                                                            });
+                                                        }} />
+                                                </InputAdornment>
+                                            ),
+                                        },
+                                    }}
+                                />
+                                <Box
+                                    sx={{
+                                        fontFamily: MONO,
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                        letterSpacing: '0.04em',
+                                        color: COLOR.text.secondary,
+                                        bgcolor: COLOR.neutral.bg,
+                                        px: 0.5,
+                                        py: 0.25,
+                                        borderRadius: '4px',
+                                        textAlign: 'center',
+                                        width: 'fit-content',
+                                    }}
+                                >
+                                    {repo ? 'repo' : 'project'}
+                                </Box>
+                                <SspartIconButton icon='trash' label="Remove" size="small" onClick={() => removeRow(r.rid)} />
+                            </Box>
+                        ))
+                    )}
                 </Box>
             </Box>
-        </Dialog>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                    px: 2,
+                    py: 1.5,
+                }}
+            >
+                <SspartButton
+                    tone='neutral'
+                    variant='outline'
+                    size="small"
+                    icon='plus'
+                    onClick={addRow}
+                    disabled={!data}
+                >
+                    Add variable
+                </SspartButton>
+                <Typography
+                    sx={{
+                        fontFamily: MONO,
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                    }}
+                >
+                    {plainCount}{' '}key{plainCount === 1 ? '' : 's'}
+                </Typography>
+            </Box>
+        </SspartDialog>
     );
 }

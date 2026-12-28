@@ -2,10 +2,6 @@ import Link from '@mui/material/Link';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -37,6 +33,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
+import { SspartDialog } from '@sspart/ui/overlays';
+
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
 /** Create and edit share one dialog: a name and an optional IdP group. */
@@ -58,27 +56,28 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
         else create.mutate(input, { onSuccess: close });
     };
     return (
-        <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
-            <DialogTitle>{team ? 'Edit team' : 'New team'}</DialogTitle>
-            <DialogContent>
-                <Stack spacing={1} sx={{ pt: 0.5 }}>
-                    <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
-                    <TextField
-                        label="IdP group"
-                        value={idpGroup}
-                        onChange={(e) => setIdpGroup(e.target.value)}
-                        helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
-                    />
-                    {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
-                </Stack>
-            </DialogContent>
-            <DialogActions>
+        <SspartDialog
+            open={open}
+            onClose={close}
+            title={team ? 'Edit team' : 'New team'}
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={close}>Cancel</SspartButton>
                 <SspartButton onClick={submit} disabled={!name.trim() || busy}>
                     {team ? 'Save' : 'Create team'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Stack spacing={1} sx={{ pt: 0.5 }}>
+                <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+                <TextField
+                    label="IdP group"
+                    value={idpGroup}
+                    onChange={(e) => setIdpGroup(e.target.value)}
+                    helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
+                />
+                {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
+            </Stack>
+        </SspartDialog>
     );
 }
 

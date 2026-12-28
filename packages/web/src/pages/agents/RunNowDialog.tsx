@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
@@ -17,6 +13,8 @@ import { ApiErrorAlert } from '../../components/ApiErrorAlert.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -56,46 +54,11 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
     });
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
             onClose={onClose}
-            fullWidth
-            maxWidth="sm"
-            slotProps={{
-                paper: { sx: { borderRadius: '12px' } },
-            }}
-        >
-            <DialogTitle
-                sx={{
-                    fontSize: 18,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    pb: 0.5,
-                }}
-            >
-                {`Run ${agent.name}`}
-            </DialogTitle>
-            <DialogContent sx={{ pt: 0.5 }}>
-                <Typography
-                    sx={{
-                        fontSize: 12.5,
-                        color: COLOR.text.secondary,
-                        mb: 1.5,
-                    }}
-                >
-                    Starts a run with no item. It spawns immediately and streams output into the
-                    Runs tab. To run an agent on an item, assign the item to a workflow.
-                </Typography>
-
-                {triggerRun.error && (
-                    <Box sx={{ mb: 1 }}>
-                        <ApiErrorAlert error={triggerRun.error} contextLabel="Couldn't start run" />
-                    </Box>
-                )}
-
-                <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.5, gap: 0.5, flexWrap: 'wrap' }}>
+            title={`Run ${agent.name}`}
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
                 </SspartButton>
@@ -113,13 +76,30 @@ export function RunNowDialog({ open, agent, onClose }: Props) {
                     icon='play'>
                     {triggerRun.isPending ? 'Starting…' : 'Run now'}
                 </SspartButton>
-            </DialogActions>
+            </>}>
+            <Typography
+                sx={{
+                    fontSize: 12.5,
+                    color: COLOR.text.secondary,
+                    mb: 1.5,
+                }}
+            >
+                Starts a run with no item. It spawns immediately and streams output into the
+                Runs tab. To run an agent on an item, assign the item to a workflow.
+            </Typography>
 
+            {triggerRun.error && (
+                <Box sx={{ mb: 1 }}>
+                    <ApiErrorAlert error={triggerRun.error} contextLabel="Couldn't start run" />
+                </Box>
+            )}
+
+            <CliUnavailableAlert cli={agent.cli} sx={{ mb: 1 }} />
             <PromptPreviewDialog
                 open={previewOpen}
                 data={compilePreview.data ?? null}
                 onClose={() => setPreviewOpen(false)}
             />
-        </Dialog>
+        </SspartDialog>
     );
 }

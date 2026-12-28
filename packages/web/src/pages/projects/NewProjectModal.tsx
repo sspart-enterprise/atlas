@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
@@ -178,91 +177,70 @@ export function NewProjectModal({ open, onClose }: Props) {
     const helper = prefixHelperText();
 
     return (
-        <Dialog
-            aria-labelledby="new-project-title"
+        <SspartDialog
             open={open}
-            onClose={submitting ? undefined : onClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{ paper: { sx: { borderRadius: '12px' } } }}
-        >
-            <Box sx={{ p: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 2 }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                            id="new-project-title"
-                            component="h2"
-                            sx={{ fontSize: 18, fontWeight: 600, color: COLOR.text.primary }}
-                        >
-                            New project
-                        </Typography>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
-                            A project holds your Tasks and its repos. You&apos;ll add repos next.
-                        </Typography>
-                    </Box>
-                    <SspartIconButton icon='x' label="Close" onClick={onClose} disabled={submitting} />
-                </Box>
-
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <TextField
-                        fullWidth
-                        size="small"
-                        required
-                        autoFocus
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Atlas Web"
-                    />
-                    <TextField
-                        fullWidth
-                        size="small"
-                        required
-                        label="Issue key prefix"
-                        value={issueKeyPrefix}
-                        onChange={(e) => {
-                            setPrefixTouched(true);
-                            setIssueKeyPrefix(
-                                e.target.value
-                                    .toUpperCase()
-                                    .replace(/[^A-Z]/g, '')
-                                    .slice(0, 3)
-                            );
-                        }}
-                        placeholder="ATL"
-                        slotProps={{
-                            htmlInput: {
-                                maxLength: 3,
-                                style: { fontFamily: MONO, letterSpacing: '0.08em' },
-                            },
-                            ...(prefixStatus.kind === 'ok' && {
-                                formHelperText: { sx: { color: COLOR.brand.fg } },
-                            }),
-                        }}
-                        error={helper.error}
-                        helperText={helper.text}
-                    />
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Description"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        multiline
-                        minRows={2}
-                    />
-                    {submitError && <SspartAlert tone="error">{submitError}</SspartAlert>}
-                </Box>
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2.5 }}>
-                    <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={submitting}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton onClick={() => void handleCreate()} disabled={!canSubmit}>
-                        {submitting ? 'Creating…' : 'Create project'}
-                    </SspartButton>
-                </Box>
+            onClose={onClose}
+            persistent={submitting}
+            title='New project'
+            description={'A project holds your Tasks and its repos. You\'ll add repos next.'}
+            actions={<>
+                <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={submitting}>
+                    Cancel
+                </SspartButton>
+                <SspartButton onClick={() => void handleCreate()} disabled={!canSubmit}>
+                    {submitting ? 'Creating…' : 'Create project'}
+                </SspartButton>
+            </>}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <TextField
+                    fullWidth
+                    size="small"
+                    required
+                    autoFocus
+                    label="Name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Atlas Web"
+                />
+                <TextField
+                    fullWidth
+                    size="small"
+                    required
+                    label="Issue key prefix"
+                    value={issueKeyPrefix}
+                    onChange={(e) => {
+                        setPrefixTouched(true);
+                        setIssueKeyPrefix(
+                            e.target.value
+                                .toUpperCase()
+                                .replace(/[^A-Z]/g, '')
+                                .slice(0, 3)
+                        );
+                    }}
+                    placeholder="ATL"
+                    slotProps={{
+                        htmlInput: {
+                            maxLength: 3,
+                            style: { fontFamily: MONO, letterSpacing: '0.08em' },
+                        },
+                        ...(prefixStatus.kind === 'ok' && {
+                            formHelperText: { sx: { color: COLOR.brand.fg } },
+                        }),
+                    }}
+                    error={helper.error}
+                    helperText={helper.text}
+                />
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    multiline
+                    minRows={2}
+                />
+                {submitError && <SspartAlert tone="error">{submitError}</SspartAlert>}
             </Box>
-        </Dialog>
+        </SspartDialog>
     );
 }

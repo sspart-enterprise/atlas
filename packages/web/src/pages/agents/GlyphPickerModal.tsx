@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import type { IAgent } from '@atlas/shared';
@@ -13,6 +9,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { iconFor } from '../../theme/icons.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // The stored names; `theme/icons.ts` says how each is drawn.
 const GLYPHS: ReadonlyArray<{ icon: string; label: string }> = [
@@ -78,98 +76,89 @@ export function GlyphPickerModal({ open, agent, currentGlyph, onClose }: Props) 
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle
-                sx={{
-                    fontSize: 17,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    pb: 0.5,
-                }}
-            >
-                Replace glyph
-            </DialogTitle>
-            <DialogContent sx={{ pt: 0.5 }}>
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
-                    The glyph appears on this agent&apos;s avatar, card, and chip across the app.
-                </Typography>
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: 0.75,
-                    }}
-                >
-                    {GLYPHS.map((g) => {
-                        const isSelected = g.icon === selected;
-                        return (
-                            <Box
-                                key={g.icon}
-                                role="button"
-                                aria-label={g.label}
-                                aria-pressed={isSelected}
-                                onClick={() => setSelected(g.icon)}
-                                sx={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: 0.375,
-                                    height: 92,
-                                    px: 0.5,
-                                    border: `2px solid ${
-                                        isSelected ? agent.accent_color : COLOR.border.base
-                                    }`,
-                                    background: isSelected
-                                        ? hexToRgba(agent.accent_color, 0.06)
-                                        : COLOR.bg.elevated,
-                                    borderRadius: '10px',
-                                    cursor: 'pointer',
-                                    transition: 'border-color 120ms ease, background 120ms ease',
-                                    '&:hover': {
-                                        borderColor: isSelected
-                                            ? agent.accent_color
-                                            : COLOR.border.control,
-                                        background: hexToRgba(agent.accent_color, 0.04),
-                                    },
-                                }}
-                            >
-                                <SspartIcon
-                                    name={iconFor(g.icon)}
-                                    size={26}
-                                    style={{
-                                        color: isSelected
-                                            ? agent.accent_color
-                                            : COLOR.text.secondary
-                                    }} />
-                                <Typography
-                                    sx={{
-                                        fontSize: 10.5,
-                                        color: COLOR.text.secondary,
-                                        textAlign: 'center',
-                                        lineHeight: 1.2,
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 2,
-                                        WebkitBoxOrient: 'vertical',
-                                        overflow: 'hidden',
-                                        width: '100%',
-                                    }}
-                                >
-                                    {g.label}
-                                </Typography>
-                            </Box>
-                        );
-                    })}
-                </Box>
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title='Replace glyph'
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={handleSave} disabled={updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
+                The glyph appears on this agent&apos;s avatar, card, and chip across the app.
+            </Typography>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gap: 0.75,
+                }}
+            >
+                {GLYPHS.map((g) => {
+                    const isSelected = g.icon === selected;
+                    return (
+                        <Box
+                            key={g.icon}
+                            role="button"
+                            aria-label={g.label}
+                            aria-pressed={isSelected}
+                            onClick={() => setSelected(g.icon)}
+                            sx={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 0.375,
+                                height: 92,
+                                px: 0.5,
+                                border: `2px solid ${
+                                    isSelected ? agent.accent_color : COLOR.border.base
+                                }`,
+                                background: isSelected
+                                    ? hexToRgba(agent.accent_color, 0.06)
+                                    : COLOR.bg.elevated,
+                                borderRadius: '10px',
+                                cursor: 'pointer',
+                                transition: 'border-color 120ms ease, background 120ms ease',
+                                '&:hover': {
+                                    borderColor: isSelected
+                                        ? agent.accent_color
+                                        : COLOR.border.control,
+                                    background: hexToRgba(agent.accent_color, 0.04),
+                                },
+                            }}
+                        >
+                            <SspartIcon
+                                name={iconFor(g.icon)}
+                                size={26}
+                                style={{
+                                    color: isSelected
+                                        ? agent.accent_color
+                                        : COLOR.text.secondary
+                                }} />
+                            <Typography
+                                sx={{
+                                    fontSize: 10.5,
+                                    color: COLOR.text.secondary,
+                                    textAlign: 'center',
+                                    lineHeight: 1.2,
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                    width: '100%',
+                                }}
+                            >
+                                {g.label}
+                            </Typography>
+                        </Box>
+                    );
+                })}
+            </Box>
+        </SspartDialog>
     );
 }

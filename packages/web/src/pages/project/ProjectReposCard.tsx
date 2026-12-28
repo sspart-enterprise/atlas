@@ -1,10 +1,6 @@
 import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
@@ -39,6 +35,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -356,97 +354,16 @@ function EditRepoDialog({
     }
 
     return (
-        <Dialog open onClose={update.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 600 }}>
-                Edit{' '}
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={update.isPending}
+            title={<>Edit{' '}
                 <Box component="span" sx={{ fontFamily: MONO }}>
                     {repo.name}
                 </Box>
-            </DialogTitle>
-            <DialogContent>
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Default branch"
-                    value={branch}
-                    onChange={(e) => setBranch(e.target.value)}
-                    sx={{ mt: 0.5 }}
-                />
-                <Box sx={{ mt: 1 }}>
-                    {mismatch && (
-                        <Box
-                            sx={{
-                                mb: 1
-                            }}>
-                            <SspartAlert tone="warning">
-                                {mismatch.label}{' '}is a{' '}{GIT_PROVIDER_LABELS[mismatch.host]}{' '}credential, but this is a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}repo. Pushes and pull requests stop until you pick a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}credential.
-                                                        </SspartAlert>
-                        </Box>
-                    )}
-                    <CredentialSelect
-                        // The server refuses a credential of another provider, and a member a
-                        // Generic one other than the repo's own (it fits any host).
-                        credentials={credentials.filter(
-                            (c) =>
-                                c.host === repo.provider &&
-                                (isOrgAdmin || c.host !== 'generic' || c.id === repo.credential_id)
-                        )}
-                        value={shownCredentialId}
-                        onChange={setCredentialId}
-                        onManage={() => {
-                            onClose();
-                            navigate('/admin/credentials');
-                        }}
-                        githubHost={githubHost}
-                        emptyMessage={`Add a ${GIT_PROVIDER_LABELS[repo.provider]} credential in Admin → Service credentials first.`}
-                    />
-                </Box>
-                {repo.provider === 'generic' && (
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Branch link"
-                        value={template}
-                        onChange={(e) => setTemplate(e.target.value)}
-                        placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
-                        helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
-                        slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
-                        sx={{ mt: 1 }}
-                    />
-                )}
-                <TextField
-                    fullWidth
-                    size="small"
-                    type="number"
-                    label="Tasks at once"
-                    value={limit}
-                    onChange={(e) => setLimit(e.target.value)}
-                    error={!limitValid}
-                    helperText={
-                        limitValid
-                            ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
-                            : 'Enter a whole number from 1 to 10.'
-                    }
-                    sx={{ mt: 1 }}
-                    slotProps={{
-                        htmlInput: { min: 1, max: 10, step: 1 },
-                    }}
-                />
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 1 }}>
-                    This repo&apos;s setup scripts live on the Setup tab.
-                </Typography>
-                {update.isError && (
-                    <Box
-                        sx={{
-                            mt: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {update.error instanceof Error ? update.error.message : 'Could not save'}
-                        </SspartAlert>
-                    </Box>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
+            </>}
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='ghost'
@@ -459,7 +376,88 @@ function EditRepoDialog({
                     disabled={!branch.trim() || !limitValid || update.isPending}>
                     {update.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                fullWidth
+                size="small"
+                label="Default branch"
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                sx={{ mt: 0.5 }}
+            />
+            <Box sx={{ mt: 1 }}>
+                {mismatch && (
+                    <Box
+                        sx={{
+                            mb: 1
+                        }}>
+                        <SspartAlert tone="warning">
+                            {mismatch.label}{' '}is a{' '}{GIT_PROVIDER_LABELS[mismatch.host]}{' '}credential, but this is a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}repo. Pushes and pull requests stop until you pick a{' '}{GIT_PROVIDER_LABELS[repo.provider]}{' '}credential.
+                                                    </SspartAlert>
+                    </Box>
+                )}
+                <CredentialSelect
+                    // The server refuses a credential of another provider, and a member a
+                    // Generic one other than the repo's own (it fits any host).
+                    credentials={credentials.filter(
+                        (c) =>
+                            c.host === repo.provider &&
+                            (isOrgAdmin || c.host !== 'generic' || c.id === repo.credential_id)
+                    )}
+                    value={shownCredentialId}
+                    onChange={setCredentialId}
+                    onManage={() => {
+                        onClose();
+                        navigate('/admin/credentials');
+                    }}
+                    githubHost={githubHost}
+                    emptyMessage={`Add a ${GIT_PROVIDER_LABELS[repo.provider]} credential in Admin → Service credentials first.`}
+                />
+            </Box>
+            {repo.provider === 'generic' && (
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Branch link"
+                    value={template}
+                    onChange={(e) => setTemplate(e.target.value)}
+                    placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
+                    helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
+                    slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
+                    sx={{ mt: 1 }}
+                />
+            )}
+            <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Tasks at once"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                error={!limitValid}
+                helperText={
+                    limitValid
+                        ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
+                        : 'Enter a whole number from 1 to 10.'
+                }
+                sx={{ mt: 1 }}
+                slotProps={{
+                    htmlInput: { min: 1, max: 10, step: 1 },
+                }}
+            />
+            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 1 }}>
+                This repo&apos;s setup scripts live on the Setup tab.
+            </Typography>
+            {update.isError && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {update.error instanceof Error ? update.error.message : 'Could not save'}
+                    </SspartAlert>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }

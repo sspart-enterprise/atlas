@@ -2,10 +2,6 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -26,6 +22,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartDialog } from '@sspart/ui/overlays';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -260,76 +257,17 @@ function SourceDialog({
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? `Edit ${title} source` : `Add ${title} source`}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {noRepo ? (
-                    <Typography sx={{ fontSize: 14 }}>
-                        Attach a {host} credential to a repo on the Repos tab first.
-                    </Typography>
-                ) : (
-                    <>
-                        {!source && (
-                            <TextField
-                                select
-                                label="Repo"
-                                value={effectiveRepo}
-                                onChange={(e) => setRepoId(e.target.value)}
-                                fullWidth
-                            >
-                                {repos.map((r) => (
-                                    <MenuItem key={r.id} value={r.id}>
-                                        {r.name}
-                                    </MenuItem>
-                                ))}
-                            </TextField>
-                        )}
-                        <Autocomplete
-                            multiple
-                            freeSolo
-                            options={[] as string[]}
-                            value={labels}
-                            onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
-                            renderValue={(v, getProps) =>
-                                v.map((l, i) => {
-                                    const { key, ...p } = getProps({ index: i });
-                                    return <Chip key={key} label={l} size="small" {...p} />;
-                                })
-                            }
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Labels"
-                                    error={tooLong.length > 0}
-                                    helperText={
-                                        tooLong.length > 0
-                                            ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                            : labelHelp
-                                    }
-                                />
-                            )}
-                        />
-                        <TextField
-                            select
-                            label="Workflow"
-                            value={workflowId}
-                            onChange={(e) => setWorkflowId(e.target.value)}
-                            fullWidth
-                        >
-                            <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                            {options.map((w) => (
-                                <MenuItem key={w.id} value={w.id}>
-                                    {w.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                    </>
-                )}
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? `Edit ${title} source` : `Add ${title} source`}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
@@ -338,7 +276,68 @@ function SourceDialog({
                         {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
                     </SspartButton>
                 )}
-            </DialogActions>
-        </Dialog>
+            </>}>
+            {noRepo ? (
+                <Typography sx={{ fontSize: 14 }}>Attach a{' '}{host}{' '}credential to a repo on the Repos tab first.</Typography>
+            ) : (
+                <>
+                    {!source && (
+                        <TextField
+                            select
+                            label="Repo"
+                            value={effectiveRepo}
+                            onChange={(e) => setRepoId(e.target.value)}
+                            fullWidth
+                        >
+                            {repos.map((r) => (
+                                <MenuItem key={r.id} value={r.id}>
+                                    {r.name}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    )}
+                    <Autocomplete
+                        multiple
+                        freeSolo
+                        options={[] as string[]}
+                        value={labels}
+                        onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
+                        renderValue={(v, getProps) =>
+                            v.map((l, i) => {
+                                const { key, ...p } = getProps({ index: i });
+                                return <Chip key={key} label={l} size="small" {...p} />;
+                            })
+                        }
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label="Labels"
+                                error={tooLong.length > 0}
+                                helperText={
+                                    tooLong.length > 0
+                                        ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                                        : labelHelp
+                                }
+                            />
+                        )}
+                    />
+                    <TextField
+                        select
+                        label="Workflow"
+                        value={workflowId}
+                        onChange={(e) => setWorkflowId(e.target.value)}
+                        fullWidth
+                    >
+                        <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
+                        {options.map((w) => (
+                            <MenuItem key={w.id} value={w.id}>
+                                {w.name}
+                            </MenuItem>
+                        ))}
+                    </TextField>
+                </>
+            )}
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

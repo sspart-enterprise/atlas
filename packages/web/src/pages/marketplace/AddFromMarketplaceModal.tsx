@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
@@ -11,6 +7,8 @@ import { COLOR } from '../../theme/colors.js';
 import { CliUnavailableAlert } from '../../components/CliUnavailableAlert.js';
 import { useMarketplaceAgentFull } from '../../hooks/useMarketplace.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -47,105 +45,102 @@ export function AddFromMarketplaceModal({
     const canSubmit = trimmed.length > 0 && !busy;
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 600 }}>Add {agent.name} to your agents</DialogTitle>
-            <DialogContent>
-                <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
-                    A fresh copy of the catalog entry will be created in your local agents. You can
-                    edit prompts, settings, and checklists after install — your changes never go
-                    back to the marketplace.
-                </Typography>
-                <InstallHints agentId={agent.id} />
-                {isRename ? (
-                    <Box
-                        sx={{
-                            p: 1.25,
-                            borderRadius: 1.5,
-                            bgcolor: COLOR.warning.bg,
-                            border: `1px solid ${COLOR.warning.text}`,
-                            mb: 1.5,
-                        }}
-                    >
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                color: COLOR.warning.text,
-                                fontWeight: 500,
-                                mb: 1,
-                            }}
-                        >
-                            <code>{slugTaken!.conflictingId}</code> is already in use locally
-                            (likely a previously-installed or detached copy). Pick a different slug
-                            for this fresh copy — the existing local agent stays untouched.
-                        </Typography>
-                        <TextField
-                            fullWidth
-                            size="small"
-                            label="New slug"
-                            value={slug}
-                            onChange={(e) => setSlug(e.target.value)}
-                            autoFocus
-                            helperText="Kebab-case, unique across your local agents."
-                        />
-                    </Box>
-                ) : (
-                    <Box
-                        sx={{
-                            p: 1.25,
-                            borderRadius: 1.5,
-                            // Use the theme `cloud` token so the surface flips
-                            // correctly between light (#F0F0F0) and dark
-                            // (#1F1F1F). The previous hardcoded `#F8F9FB`
-                            // stayed light in dark mode and rendered as a
-                            // bright rectangle inside the modal chrome.
-                            bgcolor: COLOR.neutral.bg,
-                            border: `1px solid ${COLOR.border.base}`,
-                            fontSize: 13,
-                            mb: 1.5,
-                        }}
-                    >
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                local slug
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                            >
-                                {agent.id}
-                            </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                catalog version
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                            >
-                                v{agent.version}
-                            </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                kind
-                            </Typography>
-                            <Typography
-                                sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
-                            >
-                                {agent.kind_slug}
-                            </Typography>
-                        </Box>
-                    </Box>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title={<>Add{' '}{agent.name}{' '}to your agents</>}
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={() => onConfirm(trimmed)} disabled={!canSubmit}>
                     {busy ? 'Adding…' : isRename ? 'Install at new slug' : 'Add to my agents'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
+                A fresh copy of the catalog entry will be created in your local agents. You can
+                edit prompts, settings, and checklists after install — your changes never go
+                back to the marketplace.
+            </Typography>
+            <InstallHints agentId={agent.id} />
+            {isRename ? (
+                <Box
+                    sx={{
+                        p: 1.25,
+                        borderRadius: 1.5,
+                        bgcolor: COLOR.warning.bg,
+                        border: `1px solid ${COLOR.warning.text}`,
+                        mb: 1.5,
+                    }}
+                >
+                    <Typography
+                        sx={{
+                            fontSize: 13,
+                            color: COLOR.warning.text,
+                            fontWeight: 500,
+                            mb: 1,
+                        }}
+                    >
+                        <code>{slugTaken!.conflictingId}</code>{' '}is already in use locally (likely a previously-installed or detached copy). Pick a different slug for this fresh copy — the existing local agent stays untouched.</Typography>
+                    <TextField
+                        fullWidth
+                        size="small"
+                        label="New slug"
+                        value={slug}
+                        onChange={(e) => setSlug(e.target.value)}
+                        autoFocus
+                        helperText="Kebab-case, unique across your local agents."
+                    />
+                </Box>
+            ) : (
+                <Box
+                    sx={{
+                        p: 1.25,
+                        borderRadius: 1.5,
+                        // Use the theme `cloud` token so the surface flips
+                        // correctly between light (#F0F0F0) and dark
+                        // (#1F1F1F). The previous hardcoded `#F8F9FB`
+                        // stayed light in dark mode and rendered as a
+                        // bright rectangle inside the modal chrome.
+                        bgcolor: COLOR.neutral.bg,
+                        border: `1px solid ${COLOR.border.base}`,
+                        fontSize: 13,
+                        mb: 1.5,
+                    }}
+                >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            local slug
+                        </Typography>
+                        <Typography
+                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
+                        >
+                            {agent.id}
+                        </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            catalog version
+                        </Typography>
+                        <Typography
+                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
+                        >
+                            v{agent.version}
+                        </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                            kind
+                        </Typography>
+                        <Typography
+                            sx={{ fontSize: 12, fontFamily: '"JetBrains Mono", monospace' }}
+                        >
+                            {agent.kind_slug}
+                        </Typography>
+                    </Box>
+                </Box>
+            )}
+        </SspartDialog>
     );
 }
 

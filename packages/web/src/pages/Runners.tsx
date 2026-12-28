@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
@@ -31,6 +27,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
+import { SspartDialog } from '@sspart/ui/overlays';
+
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
 function statusOf(r: IRunner): { label: string; tone: 'success' | 'neutral' | 'error' } {
@@ -48,40 +46,41 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
     const n = Number(slots);
     const slotsBad = !Number.isInteger(n) || n < 1 || n > 32;
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>Edit runner {r.name}</DialogTitle>
-            <DialogContent>
-                <Stack spacing={1} sx={{ pt: 0.5 }}>
-                    {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
-                    <TextField
-                        label="Labels"
-                        size="small"
-                        value={labelsText}
-                        onChange={(e) => setLabelsText(e.target.value)}
-                        error={labelsBad}
-                        helperText={labelsBad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
-                    />
-                    <TextField
-                        label="Tasks at once"
-                        type="number"
-                        size="small"
-                        value={slots}
-                        onChange={(e) => setSlots(e.target.value)}
-                        error={slotsBad}
-                        helperText={slotsBad ? 'A whole number from 1 to 32' : 'Queued Tasks this runner works on at the same time'}
-                        slotProps={{ htmlInput: { min: 1, max: 32, step: 1 } }}
-                    />
-                </Stack>
-            </DialogContent>
-            <DialogActions>
+        <SspartDialog
+            open
+            onClose={onClose}
+            title={<>Edit runner{' '}{r.name}</>}
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose}>Cancel</SspartButton>
                 <SspartButton
                     disabled={labelsBad || slotsBad || update.isPending}
                     onClick={() => update.mutate({ id: r.id, data: { labels, max_parallel_jobs: n } }, { onSuccess: onClose })}>
                     Save
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Stack spacing={1} sx={{ pt: 0.5 }}>
+                {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
+                <TextField
+                    label="Labels"
+                    size="small"
+                    value={labelsText}
+                    onChange={(e) => setLabelsText(e.target.value)}
+                    error={labelsBad}
+                    helperText={labelsBad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
+                />
+                <TextField
+                    label="Tasks at once"
+                    type="number"
+                    size="small"
+                    value={slots}
+                    onChange={(e) => setSlots(e.target.value)}
+                    error={slotsBad}
+                    helperText={slotsBad ? 'A whole number from 1 to 32' : 'Queued Tasks this runner works on at the same time'}
+                    slotProps={{ htmlInput: { min: 1, max: 32, step: 1 } }}
+                />
+            </Stack>
+        </SspartDialog>
     );
 }
 

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -11,14 +10,14 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { CATEGORY_LABEL, getAgentView } from './agentViewModel.js';
-import { FormHeading } from '../../components/FormHeading.js';
-
 import { SspartIcon } from '@sspart/ui/icon';
-import { iconFor } from '../../theme/icons.js';
 
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { iconFor } from '../../theme/icons.js';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = font.mono;
 
@@ -126,344 +125,284 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
     }
 
     return (
-        <Dialog
-            aria-labelledby="duplicate-agent-title"
+        <SspartDialog
             open={open}
-            onClose={view === 'submitting' ? undefined : onClose}
-            maxWidth="sm"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        bgcolor: COLOR.bg.elevated,
-                        boxShadow: '0 24px 48px rgba(0,0,0,.18)',
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 2, pb: 0 }}>
+            onClose={onClose}
+            persistent={view === 'submitting'}
+            title={<>
+                {view === 'confirm' && 'Duplicate agent?'}
+                {view === 'submitting' && 'Duplicating agent…'}
+                {view === 'success' && 'Agent duplicated'}
+                {view === 'error' && 'Duplicate failed'}
+            </>}
+            icon={view === 'success' ? 'check-circle' : view === 'error' ? 'alert' : 'copy'}
+            description={<>
+                {view === 'confirm' &&
+                    'A new agent will be created with the same prompt, model, and configuration. You can rename it before saving.'}
+                {view === 'submitting' && 'Creating the new agent in the registry.'}
+                {view === 'success' &&
+                    "The duplicate was created in Paused state so it doesn't pick up work until you review it."}
+                {view === 'error' && 'The server rejected the duplicate request.'}
+            </>}>
+
+
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 1,
+                    p: 1.25,
+                    bgcolor: hexToRgba(agent.accent_color, 0.06),
+                    border: `1px solid ${hexToRgba(agent.accent_color, 0.2)}`,
+                    borderRadius: '10px',
+                    mb: view === 'confirm' ? 1.5 : 0,
+                }}
+            >
                 <Box
                     sx={{
                         width: 36,
                         height: 36,
-                        borderRadius: '10px',
-                        bgcolor:
-                            view === 'success'
-                                ? 'rgba(49,171,70,.12)'
-                                : view === 'error'
-                                  ? 'rgba(220,38,38,.10)'
-                                  : 'rgba(0,122,201,.12)',
+                        borderRadius: '8px',
+                        background: hexToRgba(agent.accent_color, 0.18),
+                        border: `1px solid ${hexToRgba(agent.accent_color, 0.3)}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        flexShrink: 0,
                     }}
                 >
-                    {view === 'success' ? (
-                        <SspartIcon
-                            name='check-circle'
-                            size={22}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />
-                    ) : view === 'error' ? (
-                        <SspartIcon
-                            name='alert'
-                            size={22}
-                            style={{
-                                color: COLOR.error.fg
-                            }} />
-                    ) : (
-                        <SspartIcon
-                            name='copy'
-                            size={20}
-                            style={{
-                                color: COLOR.brand.fg
-                            }} />
-                    )}
+                    <SspartIcon
+                        name={iconFor(view_.glyph)}
+                        size={20}
+                        style={{
+                            color: agent.accent_color
+                        }} />
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="duplicate-agent-title">
-                        {view === 'confirm' && 'Duplicate agent?'}
-                        {view === 'submitting' && 'Duplicating agent…'}
-                        {view === 'success' && 'Agent duplicated'}
-                        {view === 'error' && 'Duplicate failed'}
-                    </FormHeading>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                        {view === 'confirm' &&
-                            'A new agent will be created with the same prompt, model, and configuration. You can rename it before saving.'}
-                        {view === 'submitting' && 'Creating the new agent in the registry.'}
-                        {view === 'success' &&
-                            "The duplicate was created in Paused state so it doesn't pick up work until you review it."}
-                        {view === 'error' && 'The server rejected the duplicate request.'}
-                    </Typography>
-                </Box>
-                {view !== 'submitting' && (
-                    <SspartIconButton
-                        icon={<SspartIcon
-                            name='x'
-                            size={24}
-                            style={{
-                                color: COLOR.text.secondary
-                            }} />}
-                        label="Close"
-                        onClick={onClose}
-                        size="small" />
-                )}
-            </Box>
-
-            <Box sx={{ p: 2, pt: 1.5 }}>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 1,
-                        p: 1.25,
-                        bgcolor: hexToRgba(agent.accent_color, 0.06),
-                        border: `1px solid ${hexToRgba(agent.accent_color, 0.2)}`,
-                        borderRadius: '10px',
-                        mb: view === 'confirm' ? 1.5 : 0,
-                    }}
-                >
                     <Box
                         sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '8px',
-                            background: hexToRgba(agent.accent_color, 0.18),
-                            border: `1px solid ${hexToRgba(agent.accent_color, 0.3)}`,
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
+                            gap: 0.75,
+                            flexWrap: 'wrap',
                         }}
                     >
-                        <SspartIcon
-                            name={iconFor(view_.glyph)}
-                            size={20}
-                            style={{
-                                color: agent.accent_color
-                            }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Box
+                        <Typography
                             sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 0.75,
-                                flexWrap: 'wrap',
+                                fontSize: 13.5,
+                                fontWeight: 600,
+                                color: COLOR.text.primary,
                             }}
                         >
+                            {agent.name}
+                        </Typography>
+                        <Box
+                            sx={{
+                                fontFamily: MONO,
+                                fontSize: 10,
+                                fontWeight: 600,
+                                px: 0.5,
+                                py: 0.125,
+                                bgcolor: COLOR.neutral.bg,
+                                color: COLOR.text.secondary,
+                                borderRadius: '4px',
+                            }}
+                        >
+                            {CATEGORY_LABEL[agent.category]}
+                        </Box>
+                    </Box>
+                    <Typography
+                        sx={{
+                            fontFamily: MONO,
+                            fontSize: 11,
+                            color: COLOR.text.secondary,
+                            mt: 0.25,
+                        }}
+                    >
+                        {agent.cli}{' '}·{' '}{agent.model}{' '}·{' '}{agent.effort}{' '}effort · prompt v{agent.prompt_version}
+                    </Typography>
+                </Box>
+            </Box>
+
+
+
+            {view === 'confirm' && (
+                <>
+                    <Typography
+                        sx={{
+                            fontSize: 10,
+                            fontWeight: 600,
+                            color: COLOR.text.secondary,
+                            mb: 0.75
+                        }}
+                    >
+                        New agent name
+                    </Typography>
+                    <TextField
+                        slotProps={{ htmlInput: { 'aria-label': 'New agent name' } }}
+                        fullWidth
+                        size="small"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        autoFocus
+                        sx={{
+                            '& .MuiOutlinedInput-root': { fontSize: 13.5 },
+                            mb: 0.75,
+                        }}
+                    />
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            p: 1,
+                            borderRadius: '8px',
+                            bgcolor: COLOR.neutral.bg,
+                            mb: 0.5,
+                        }}
+                    >
+                        <Box>
+                            <Typography
+                                sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 0.125 }}
+                            >
+                                New slug
+                            </Typography>
                             <Typography
                                 sx={{
-                                    fontSize: 13.5,
-                                    fontWeight: 600,
+                                    fontFamily: MONO,
+                                    fontSize: 12.5,
+                                    fontWeight: 500,
                                     color: COLOR.text.primary,
                                 }}
                             >
-                                {agent.name}
+                                {newId.replace(/^agent-/, '')}
                             </Typography>
-                            <Box
-                                sx={{
-                                    fontFamily: MONO,
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    px: 0.5,
-                                    py: 0.125,
-                                    bgcolor: COLOR.neutral.bg,
-                                    color: COLOR.text.secondary,
-                                    borderRadius: '4px',
-                                }}
-                            >
-                                {CATEGORY_LABEL[agent.category]}
-                            </Box>
                         </Box>
-                        <Typography
-                            sx={{
-                                fontFamily: MONO,
-                                fontSize: 11,
-                                color: COLOR.text.secondary,
-                                mt: 0.25,
-                            }}
-                        >
-                            {agent.cli} · {agent.model} · {agent.effort} effort · prompt v
-                            {agent.prompt_version}
-                        </Typography>
-                    </Box>
-                </Box>
-
-                {view === 'confirm' && (
-                    <>
-                        <Typography
-                            sx={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.75
-                            }}
-                        >
-                            New agent name
-                        </Typography>
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'New agent name' } }}
-                            fullWidth
-                            size="small"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            autoFocus
-                            sx={{
-                                '& .MuiOutlinedInput-root': { fontSize: 13.5 },
-                                mb: 0.75,
-                            }}
-                        />
                         <Box
                             sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                p: 1,
-                                borderRadius: '8px',
+                                px: 0.75,
+                                py: 0.25,
                                 bgcolor: COLOR.neutral.bg,
-                                mb: 0.5,
+                                color: COLOR.text.secondary,
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                borderRadius: '4px'
                             }}
                         >
-                            <Box>
-                                <Typography
-                                    sx={{ fontSize: 11, color: COLOR.text.secondary, mb: 0.125 }}
-                                >
-                                    New slug
-                                </Typography>
-                                <Typography
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 12.5,
-                                        fontWeight: 500,
-                                        color: COLOR.text.primary,
-                                    }}
-                                >
-                                    {newId.replace(/^agent-/, '')}
-                                </Typography>
-                            </Box>
-                            <Box
-                                sx={{
-                                    px: 0.75,
-                                    py: 0.25,
-                                    bgcolor: COLOR.neutral.bg,
-                                    color: COLOR.text.secondary,
-                                    fontSize: 10.5,
-                                    fontWeight: 600,
-                                    borderRadius: '4px'
-                                }}
-                            >
-                                Created paused
-                            </Box>
+                            Created paused
                         </Box>
+                    </Box>
 
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 1.25 }}>
-                            {['Prompt history starts fresh', 'Allowed tools start empty'].map(
-                                (t) => (
-                                    <Box
-                                        key={t}
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 1.25 }}>
+                        {['Prompt history starts fresh', 'Allowed tools start empty'].map(
+                            (t) => (
+                                <Box
+                                    key={t}
+                                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
+                                >
+                                    <SspartIcon
+                                        name='circle'
+                                        size={14}
+                                        style={{
+                                            color: COLOR.text.secondary
+                                        }} />
+                                    <Typography
+                                        sx={{ fontSize: 12, color: COLOR.text.secondary }}
                                     >
-                                        <SspartIcon
-                                            name='circle'
-                                            size={14}
-                                            style={{
-                                                color: COLOR.text.secondary
-                                            }} />
-                                        <Typography
-                                            sx={{ fontSize: 12, color: COLOR.text.secondary }}
-                                        >
-                                            {t}
-                                        </Typography>
-                                    </Box>
-                                )
-                            )}
-                        </Box>
+                                        {t}
+                                    </Typography>
+                                </Box>
+                            )
+                        )}
+                    </Box>
 
-                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                                Cancel
-                            </SspartButton>
-                            <SspartButton
-                                onClick={() => {
-                                    void handleSubmit();
-                                }}
-                                disabled={!canSubmit}
-                                icon='copy'>
-                                Duplicate agent
-                            </SspartButton>
-                        </Box>
-                    </>
-                )}
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Cancel
+                        </SspartButton>
+                        <SspartButton
+                            onClick={() => {
+                                void handleSubmit();
+                            }}
+                            disabled={!canSubmit}
+                            icon='copy'>
+                            Duplicate agent
+                        </SspartButton>
+                    </Box>
+                </>
+            )}
 
-                {view === 'submitting' && (
+
+
+            {view === 'submitting' && (
+                <Box
+                    sx={{
+                        mt: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        py: 2,
+                    }}
+                >
                     <Box
                         sx={{
-                            mt: 2,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            py: 2,
-                        }}
-                    >
-                        <Box
-                            sx={{
-                                mr: 1
-                            }}>
-                            <SspartSpinner inline />
-                        </Box>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                            Creating{' '}
-                            <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600 }}>
-                                {trimmedName}
-                            </Box>
-                            …
-                        </Typography>
+                            mr: 1
+                        }}>
+                        <SspartSpinner inline />
                     </Box>
-                )}
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                        Creating{' '}
+                        <Box component="span" sx={{ fontFamily: MONO, fontWeight: 600 }}>
+                            {trimmedName}
+                        </Box>
+                        …
+                    </Typography>
+                </Box>
+            )}
 
-                {view === 'success' && (
-                    <Box sx={{ mt: 1.5 }}>
-                        <SspartAlert tone='success' icon='check-circle'>
-                            <strong>{trimmedName}</strong>{' '}is ready.<Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                It starts paused — review the prompt and checklist, then flip status
-                                to Active.
-                            </Box>
-                        </SspartAlert>
-                        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                                Stay here
-                            </SspartButton>
-                            <SspartButton onClick={handleOpenCopy}>
-                                Open duplicate →
-                            </SspartButton>
-                        </Box>
-                    </Box>
-                )}
 
-                {view === 'error' && (
-                    <Box sx={{ mt: 1.5 }}>
-                        <SspartAlert tone="error" icon='alert'>
-                            <strong>Could not duplicate</strong>
-                            <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                                {error ?? 'The server rejected the request.'}
-                            </Box>
-                        </SspartAlert>
-                        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
-                            <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
-                                Close
-                            </SspartButton>
-                            <SspartButton onClick={() => setView('confirm')}>
-                                Try again
-                            </SspartButton>
+
+            {view === 'success' && (
+                <Box sx={{ mt: 1.5 }}>
+                    <SspartAlert tone='success' icon='check-circle'>
+                        <strong>{trimmedName}</strong>{' '}is ready.<Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                            It starts paused — review the prompt and checklist, then flip status
+                            to Active.
                         </Box>
+                    </SspartAlert>
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Stay here
+                        </SspartButton>
+                        <SspartButton onClick={handleOpenCopy}>
+                            Open duplicate →
+                        </SspartButton>
                     </Box>
-                )}
-            </Box>
-        </Dialog>
+                </Box>
+            )}
+
+
+
+            {view === 'error' && (
+                <Box sx={{ mt: 1.5 }}>
+                    <SspartAlert tone="error" icon='alert'>
+                        <strong>Could not duplicate</strong>
+                        <Box sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
+                            {error ?? 'The server rejected the request.'}
+                        </Box>
+                    </SspartAlert>
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
+                        <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
+                            Close
+                        </SspartButton>
+                        <SspartButton onClick={() => setView('confirm')}>
+                            Try again
+                        </SspartButton>
+                    </Box>
+                </Box>
+            )}
+
+
+        </SspartDialog>
     );
 }

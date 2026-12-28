@@ -1,8 +1,4 @@
 import { useRef, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
@@ -13,6 +9,8 @@ import { COLOR } from '../../theme/colors.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -84,100 +82,98 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
     };
 
     return (
-        <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 600 }}>Import agent from zip</DialogTitle>
-            <DialogContent>
-                <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
-                    Upload an agent bundle (manifest.json + prompt.md + memory.md +
-                    checklists.json). The imported agent is fully owned locally — no link to the
-                    marketplace, no upgrade tracking.
-                </Typography>
-                <Box
-                    onClick={() => fileRef.current?.click()}
-                    {...keyActivate(() => fileRef.current?.click())}
-                    sx={{
-                        border: `2px dashed ${COLOR.border.base}`,
-                        borderRadius: 2,
-                        p: 2,
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        mb: 1.5,
-                        '&:hover': { borderColor: COLOR.border.strong },
-                    }}
-                >
-                    <SspartIcon
-                        name='upload'
-                        size={36}
-                        style={{
-                            color: COLOR.text.secondary,
-                            marginBottom: 4
-                        }} />
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        {file ? file.name : 'Click to choose a .zip file'}
-                    </Typography>
-                </Box>
-                <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".zip,application/zip"
-                    style={{ display: 'none' }}
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                />
-                {slugTaken ? (
-                    <Box
-                        sx={{
-                            p: 1.25,
-                            borderRadius: 1.5,
-                            bgcolor: COLOR.warning.bg,
-                            border: `1px solid ${COLOR.warning.text}`,
-                            mb: 1,
-                        }}
-                    >
-                        <Typography
-                            sx={{
-                                fontSize: 13,
-                                color: COLOR.warning.text,
-                                fontWeight: 500,
-                                mb: 1,
-                            }}
-                        >
-                            <code>{slugTaken.conflictingId}</code> is already in use locally. Pick a
-                            different slug — your existing agent stays untouched.
-                        </Typography>
-                        <TextField
-                            fullWidth
-                            size="small"
-                            label="New slug"
-                            value={agentId}
-                            onChange={(e) => setAgentId(e.target.value)}
-                            autoFocus
-                        />
-                    </Box>
-                ) : (
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Override slug (optional)"
-                        placeholder="leave blank to use manifest.id"
-                        value={agentId}
-                        onChange={(e) => setAgentId(e.target.value)}
-                        sx={{ mb: 1 }}
-                    />
-                )}
-                {error && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 1 }}>
-                        {error}
-                    </Typography>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.25 }}>
+        <SspartDialog
+            open={open}
+            onClose={handleClose}
+            title='Import agent from zip'
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={handleClose} disabled={uploading}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={handleSubmit} disabled={!file || uploading}>
                     {uploading ? 'Importing…' : slugTaken ? 'Import at new slug' : 'Import'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 13.5, color: COLOR.text.secondary, mb: 1.5 }}>
+                Upload an agent bundle (manifest.json + prompt.md + memory.md +
+                checklists.json). The imported agent is fully owned locally — no link to the
+                marketplace, no upgrade tracking.
+            </Typography>
+            <Box
+                onClick={() => fileRef.current?.click()}
+                {...keyActivate(() => fileRef.current?.click())}
+                sx={{
+                    border: `2px dashed ${COLOR.border.base}`,
+                    borderRadius: 2,
+                    p: 2,
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    mb: 1.5,
+                    '&:hover': { borderColor: COLOR.border.strong },
+                }}
+            >
+                <SspartIcon
+                    name='upload'
+                    size={36}
+                    style={{
+                        color: COLOR.text.secondary,
+                        marginBottom: 4
+                    }} />
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    {file ? file.name : 'Click to choose a .zip file'}
+                </Typography>
+            </Box>
+            <input
+                ref={fileRef}
+                type="file"
+                accept=".zip,application/zip"
+                style={{ display: 'none' }}
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            {slugTaken ? (
+                <Box
+                    sx={{
+                        p: 1.25,
+                        borderRadius: 1.5,
+                        bgcolor: COLOR.warning.bg,
+                        border: `1px solid ${COLOR.warning.text}`,
+                        mb: 1,
+                    }}
+                >
+                    <Typography
+                        sx={{
+                            fontSize: 13,
+                            color: COLOR.warning.text,
+                            fontWeight: 500,
+                            mb: 1,
+                        }}
+                    >
+                        <code>{slugTaken.conflictingId}</code>{' '}is already in use locally. Pick a different slug — your existing agent stays untouched.</Typography>
+                    <TextField
+                        fullWidth
+                        size="small"
+                        label="New slug"
+                        value={agentId}
+                        onChange={(e) => setAgentId(e.target.value)}
+                        autoFocus
+                    />
+                </Box>
+            ) : (
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Override slug (optional)"
+                    placeholder="leave blank to use manifest.id"
+                    value={agentId}
+                    onChange={(e) => setAgentId(e.target.value)}
+                    sx={{ mb: 1 }}
+                />
+            )}
+            {error && (
+                <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 1 }}>
+                    {error}
+                </Typography>
+            )}
+        </SspartDialog>
     );
 }

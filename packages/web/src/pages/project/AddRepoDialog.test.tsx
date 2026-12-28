@@ -316,7 +316,8 @@ describe('AddRepoDialog', () => {
             clone_id: cloneId,
         });
         // Busy: no way out until the clone ends.
-        expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 
         pushSse({
             type: 'clone_completed',

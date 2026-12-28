@@ -2,10 +2,6 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
@@ -46,6 +42,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartDialog } from '@sspart/ui/overlays';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -357,22 +354,17 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <Dialog open onClose={setKey.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Linear</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <TextField
-                    label="API key"
-                    type="password"
-                    autoComplete="off"
-                    value={key}
-                    onChange={(e) => setKeyText(e.target.value)}
-                    helperText="A Linear personal API key from Settings → Security & access. Comments appear as its owner."
-                    fullWidth
-                    autoFocus
-                />
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={setKey.isPending}
+            title='Connect Linear'
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -383,8 +375,19 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                 <SspartButton onClick={() => void save()} disabled={!key.trim() || setKey.isPending}>
                     {setKey.isPending ? 'Saving…' : 'Connect'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                label="API key"
+                type="password"
+                autoComplete="off"
+                value={key}
+                onChange={(e) => setKeyText(e.target.value)}
+                helperText="A Linear personal API key from Settings → Security & access. Comments appear as its owner."
+                fullWidth
+                autoFocus
+            />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }
 
@@ -430,102 +433,108 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>{source ? 'Edit Linear source' : 'Add Linear source'}</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {!source && (
-                    <TextField
-                        select
-                        label="Team"
-                        value={effectiveTeam}
-                        onChange={(e) => setTeamId(e.target.value)}
-                        fullWidth
-                        disabled={teams.isLoading}
-                        error={Boolean(teams.error)}
-                        helperText={teams.error ? errText(teams.error, 'Could not load the teams') : undefined}
-                    >
-                        {(teams.data ?? []).map((t) => (
-                            <MenuItem key={t.id} value={t.id}>
-                                {t.key} · {t.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                )}
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    options={[] as string[]}
-                    value={labels}
-                    onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
-                    renderValue={(v, getProps) =>
-                        v.map((l, i) => {
-                            const { key, ...p } = getProps({ index: i });
-                            return <Chip key={key} label={l} size="small" {...p} />;
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label="Labels"
-                            error={tooLong.length > 0}
-                            helperText={
-                                tooLong.length > 0
-                                    ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                    : personal
-                                      ? 'Optional on a personal source: an issue must carry all of these.'
-                                      : 'An issue must carry all of these.'
-                            }
-                        />
-                    )}
-                />
-                <TextField
-                    select
-                    label="Repos"
-                    value={effectiveRepos}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={effectiveRepos.length === 0}
-                    helperText={
-                        effectiveRepos.length === 0
-                            ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                            : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                    }
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                    <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <FormControlLabel
-                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
-                    label="Personal: each member adds their own filter, run as them"
-                />
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit Linear source' : 'Add Linear source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            {!source && (
+                <TextField
+                    select
+                    label="Team"
+                    value={effectiveTeam}
+                    onChange={(e) => setTeamId(e.target.value)}
+                    fullWidth
+                    disabled={teams.isLoading}
+                    error={Boolean(teams.error)}
+                    helperText={teams.error ? errText(teams.error, 'Could not load the teams') : undefined}
+                >
+                    {(teams.data ?? []).map((t) => (
+                        <MenuItem key={t.id} value={t.id}>
+                            {t.key}{' '}·{' '}{t.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
+            <Autocomplete
+                multiple
+                freeSolo
+                options={[] as string[]}
+                value={labels}
+                onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
+                renderValue={(v, getProps) =>
+                    v.map((l, i) => {
+                        const { key, ...p } = getProps({ index: i });
+                        return <Chip key={key} label={l} size="small" {...p} />;
+                    })
+                }
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        label="Labels"
+                        error={tooLong.length > 0}
+                        helperText={
+                            tooLong.length > 0
+                                ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                                : personal
+                                  ? 'Optional on a personal source: an issue must carry all of these.'
+                                  : 'An issue must carry all of these.'
+                        }
+                    />
+                )}
+            />
+            <TextField
+                select
+                label="Repos"
+                value={effectiveRepos}
+                onChange={(e) =>
+                    setRepoIds(
+                        typeof e.target.value === 'string'
+                            ? e.target.value.split(',')
+                            : (e.target.value as unknown as string[])
+                    )
+                }
+                slotProps={{ select: { multiple: true } }}
+                fullWidth
+                error={effectiveRepos.length === 0}
+                helperText={
+                    effectiveRepos.length === 0
+                        ? 'Pick at least one repo: an imported Task needs a repo to work on.'
+                        : 'The repos these Tasks work on; the first holds the Task-wide files.'
+                }
+            >
+                {repos.map((r) => (
+                    <MenuItem key={r.id} value={r.id}>
+                        {r.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
+                <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
+                {options.map((w) => (
+                    <MenuItem key={w.id} value={w.id}>
+                        {w.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <FormControlLabel
+                control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                label="Personal: each member adds their own filter, run as them"
+            />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

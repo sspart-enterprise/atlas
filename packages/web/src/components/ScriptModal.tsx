@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
 // Used by both Atlas-level and project-level Scripts tabs.
@@ -131,151 +129,13 @@ export function ScriptModal({
     const isEdit = !!editing?.id;
 
     return (
-        <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-            <DialogTitle
-                sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-            >
-                {/* `component="span"`: MuiDialogTitle already renders the
-                    heading element (h2), so a nested h6 is invalid HTML and
-                    React warns "In HTML, <h6> cannot be a child of <h2>" on
-                    every render. Same fix as StopSessionModal — we only want
-                    the h6 type scale. */}
-                <Typography variant='subtitle2' component="span" sx={{ fontWeight: 700 }}>
-                    {isEdit ? 'Edit script' : 'Add script'}
-                </Typography>
-                <SspartIconButton icon='x' label="Close" size="small" onClick={onClose} />
-            </DialogTitle>
-            <DialogContent dividers>
-                {error ? (
-                    <Box
-                        sx={{
-                            mb: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {error}
-                        </SspartAlert>
-                    </Box>
-                ) : null}
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-                    <TextField
-                        label="Slug (id)"
-                        value={id}
-                        onChange={(e) => setId(e.target.value)}
-                        fullWidth
-                        required
-                        autoFocus={!isEdit}
-                        disabled={submitting || isEdit}
-                        helperText={
-                            isEdit
-                                ? 'Slug is immutable. Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
-                                : 'Lowercase kebab-case (a-z, 0-9, hyphens). Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
-                        }
-                        slotProps={{
-                            input: {
-                                sx: {
-                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                    fontSize: 13,
-                                },
-                            },
-                        }}
-                    />
-                    {!isEdit && slugSuggestions ? (
-                        <Box>
-                            <Typography
-                                variant='caption2'
-                                sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
-                            >
-                                A project script with the same slug overrides the workspace script.
-                                {slugSuggestions.length > 0 ? ' Override one:' : ''}
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                                {slugSuggestions.map((s) => (
-                                    <SspartButton
-                                        key={s.id}
-                                        size="small"
-                                        tone="neutral"
-                                        variant={id === s.id ? 'solid' : 'outline'}
-                                        disabled={submitting}
-                                        onClick={() => {
-                                            setId(s.id);
-                                            // Start the override from the workspace script, not from blank.
-                                            if (!name.trim()) setName(s.name);
-                                            if (!bodySh.trim()) setBodySh(s.body_sh);
-                                            if (!bodyPs1.trim()) setBodyPs1(s.body_ps1);
-                                        }}
-                                    >
-                                        {s.id}
-                                    </SspartButton>
-                                ))}
-                            </Box>
-                        </Box>
-                    ) : null}
-                    <TextField
-                        label="Name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        fullWidth
-                        autoFocus={isEdit}
-                        required
-                        disabled={submitting}
-                    />
-                    <TextField
-                        label="Description (optional)"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        fullWidth
-                        multiline
-                        minRows={2}
-                        maxRows={5}
-                        disabled={submitting}
-                    />
-                    <TextField
-                        label=".sh body (POSIX)"
-                        value={bodySh}
-                        onChange={(e) => setBodySh(e.target.value)}
-                        fullWidth
-                        required
-                        multiline
-                        minRows={10}
-                        maxRows={24}
-                        placeholder={
-                            '#!/usr/bin/env bash\nset -eu\n# exit 0 on pass, exit 1 on violation\n'
-                        }
-                        disabled={submitting}
-                        slotProps={{
-                            input: {
-                                sx: {
-                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                    fontSize: 13,
-                                },
-                            },
-                        }}
-                    />
-                    <TextField
-                        label=".ps1 body (Windows PowerShell)"
-                        value={bodyPs1}
-                        onChange={(e) => setBodyPs1(e.target.value)}
-                        fullWidth
-                        required
-                        multiline
-                        minRows={10}
-                        maxRows={24}
-                        placeholder={
-                            "$ErrorActionPreference = 'Stop'\n# exit 0 on pass, exit 1 on violation\n"
-                        }
-                        disabled={submitting}
-                        slotProps={{
-                            input: {
-                                sx: {
-                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                    fontSize: 13,
-                                },
-                            },
-                        }}
-                    />
-                </Box>
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, py: 1, justifyContent: 'space-between' }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title={isEdit ? 'Edit script' : 'Add script'}
+            size="md"
+            dividers
+            actions={<>
                 {isEdit && onDelete ? (
                     <SspartButton
                         tone='error'
@@ -305,7 +165,135 @@ export function ScriptModal({
                         {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add script'}
                     </SspartButton>
                 </Box>
-            </DialogActions>
+            </>}>
+            {error ? (
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error}
+                    </SspartAlert>
+                </Box>
+            ) : null}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                <TextField
+                    label="Slug (id)"
+                    value={id}
+                    onChange={(e) => setId(e.target.value)}
+                    fullWidth
+                    required
+                    autoFocus={!isEdit}
+                    disabled={submitting || isEdit}
+                    helperText={
+                        isEdit
+                            ? 'Slug is immutable. Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
+                            : 'Lowercase kebab-case (a-z, 0-9, hyphens). Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
+                    }
+                    slotProps={{
+                        input: {
+                            sx: {
+                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                fontSize: 13,
+                            },
+                        },
+                    }}
+                />
+                {!isEdit && slugSuggestions ? (
+                    <Box>
+                        <Typography
+                            variant='caption2'
+                            sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
+                        >
+                            A project script with the same slug overrides the workspace script.
+                            {slugSuggestions.length > 0 ? ' Override one:' : ''}
+                        </Typography>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                            {slugSuggestions.map((s) => (
+                                <SspartButton
+                                    key={s.id}
+                                    size="small"
+                                    tone="neutral"
+                                    variant={id === s.id ? 'solid' : 'outline'}
+                                    disabled={submitting}
+                                    onClick={() => {
+                                        setId(s.id);
+                                        // Start the override from the workspace script, not from blank.
+                                        if (!name.trim()) setName(s.name);
+                                        if (!bodySh.trim()) setBodySh(s.body_sh);
+                                        if (!bodyPs1.trim()) setBodyPs1(s.body_ps1);
+                                    }}
+                                >
+                                    {s.id}
+                                </SspartButton>
+                            ))}
+                        </Box>
+                    </Box>
+                ) : null}
+                <TextField
+                    label="Name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    fullWidth
+                    autoFocus={isEdit}
+                    required
+                    disabled={submitting}
+                />
+                <TextField
+                    label="Description (optional)"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    maxRows={5}
+                    disabled={submitting}
+                />
+                <TextField
+                    label=".sh body (POSIX)"
+                    value={bodySh}
+                    onChange={(e) => setBodySh(e.target.value)}
+                    fullWidth
+                    required
+                    multiline
+                    minRows={10}
+                    maxRows={24}
+                    placeholder={
+                        '#!/usr/bin/env bash\nset -eu\n# exit 0 on pass, exit 1 on violation\n'
+                    }
+                    disabled={submitting}
+                    slotProps={{
+                        input: {
+                            sx: {
+                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                fontSize: 13,
+                            },
+                        },
+                    }}
+                />
+                <TextField
+                    label=".ps1 body (Windows PowerShell)"
+                    value={bodyPs1}
+                    onChange={(e) => setBodyPs1(e.target.value)}
+                    fullWidth
+                    required
+                    multiline
+                    minRows={10}
+                    maxRows={24}
+                    placeholder={
+                        "$ErrorActionPreference = 'Stop'\n# exit 0 on pass, exit 1 on violation\n"
+                    }
+                    disabled={submitting}
+                    slotProps={{
+                        input: {
+                            sx: {
+                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                fontSize: 13,
+                            },
+                        },
+                    }}
+                />
+            </Box>
             <ConfirmActionModal
                 open={confirmDeleteOpen}
                 title="Delete this script?"
@@ -315,6 +303,6 @@ export function ScriptModal({
                 onConfirm={() => void handleDelete()}
                 onCancel={() => setConfirmDeleteOpen(false)}
             />
-        </Dialog>
+        </SspartDialog>
     );
 }

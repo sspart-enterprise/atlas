@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -30,7 +29,6 @@ import { api } from '../../api/api.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
-import { FormHeading } from '../../components/FormHeading.js';
 import {
     ConnectErrorDetails,
     CredentialSelect,
@@ -39,10 +37,11 @@ import {
 } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
 import { SspartIcon } from '@sspart/ui/icon';
-
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -243,320 +242,296 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     }
 
     return (
-        <Dialog
-            aria-labelledby="add-repo-title"
+        <SspartDialog
             open
-            onClose={busy ? undefined : onClose}
-            // Wide while cloning, so git's long lines fit the log.
-            maxWidth={cloneId ? 'md' : 'sm'}
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '14px',
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, p: 2, pb: 0 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <FormHeading id="add-repo-title">Add repo</FormHeading>
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
-                        Tasks in this project can then pick it alongside the others.
-                    </Typography>
-                </Box>
-                <SspartIconButton
-                    icon={<SspartIcon
-                        name='x'
-                        size={24}
-                        style={{
-                            color: COLOR.text.secondary
-                        }} />}
-                    label="Close"
-                    onClick={onClose}
-                    size="small"
-                    disabled={busy} />
-            </Box>
+            onClose={onClose}
+            persistent={busy}
+            title='Add repo'
+            size={cloneId ? 'md' : 'sm'}
+            description='Tasks in this project can then pick it alongside the others.'>
 
-            <Box sx={{ p: 2 }}>
-                {connectError ? (
-                    <ConnectErrorDetails error={connectError} folder={folder} repoUrl={repoUrl} />
-                ) : cloneId ? (
-                    <>
-                        {job.status === 'error' ? (
-                            <Box
-                                sx={{
-                                    mb: 1
-                                }}>
-                                <SspartAlert tone="error">
-                                    {job.errorDetail}
-                                </SspartAlert>
-                            </Box>
-                        ) : (
-                            <LinearProgress
-                                {...(percent !== null && job.status === 'cloning'
-                                    ? { variant: 'determinate', value: percent }
-                                    : {})}
-                                sx={{ mb: 1 }}
-                            />
-                        )}
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: COLOR.text.secondary,
-                                mb: 0.5
-                            }}
-                        >
-                            git · live output
-                        </Typography>
+
+            {connectError ? (
+                <ConnectErrorDetails error={connectError} folder={folder} repoUrl={repoUrl} />
+            ) : cloneId ? (
+                <>
+                    {job.status === 'error' ? (
                         <Box
-                            ref={terminalRef}
-                            data-testid="clone-log"
                             sx={{
-                                bgcolor: CODE_COLOR.terminalBg,
-                                color: CODE_COLOR.terminalFgOk,
-                                fontFamily: MONO,
-                                fontSize: 12,
-                                lineHeight: 1.6,
-                                borderRadius: '8px',
-                                p: 1.5,
-                                height: { xs: 240, sm: 320 },
-                                overflow: 'auto',
-                                // One git line per row; scroll sideways rather than wrap.
-                                whiteSpace: 'pre',
-                            }}
-                        >
-                            {job.lines.length > 0 ? job.lines.slice(-500).join('\n') : 'Cloning…'}
+                                mb: 1
+                            }}>
+                            <SspartAlert tone="error">
+                                {job.errorDetail}
+                            </SspartAlert>
                         </Box>
-                    </>
-                ) : (
-                    <>
-                        <CredentialSelect
-                            credentials={offered}
-                            value={credentialId}
-                            onChange={pickCredential}
-                            onManage={manageCredentials}
-                            githubHost={host}
-                            {...(urlValid &&
-                                typedUrl && {
-                                    emptyMessage: `Add a ${GIT_PROVIDER_LABELS[provider]} credential in Admin → Service credentials first.`,
-                                })}
+                    ) : (
+                        <LinearProgress
+                            {...(percent !== null && job.status === 'cloning'
+                                ? { variant: 'determinate', value: percent }
+                                : {})}
+                            sx={{ mb: 1 }}
                         />
+                    )}
+                    <Typography
+                        sx={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: COLOR.text.secondary,
+                            mb: 0.5
+                        }}
+                    >
+                        git · live output
+                    </Typography>
+                    <Box
+                        ref={terminalRef}
+                        data-testid="clone-log"
+                        sx={{
+                            bgcolor: CODE_COLOR.terminalBg,
+                            color: CODE_COLOR.terminalFgOk,
+                            fontFamily: MONO,
+                            fontSize: 12,
+                            lineHeight: 1.6,
+                            borderRadius: '8px',
+                            p: 1.5,
+                            height: { xs: 240, sm: 320 },
+                            overflow: 'auto',
+                            // One git line per row; scroll sideways rather than wrap.
+                            whiteSpace: 'pre',
+                        }}
+                    >
+                        {job.lines.length > 0 ? job.lines.slice(-500).join('\n') : 'Cloning…'}
+                    </Box>
+                </>
+            ) : (
+                <>
+                    <CredentialSelect
+                        credentials={offered}
+                        value={credentialId}
+                        onChange={pickCredential}
+                        onManage={manageCredentials}
+                        githubHost={host}
+                        {...(urlValid &&
+                            typedUrl && {
+                                emptyMessage: `Add a ${GIT_PROVIDER_LABELS[provider]} credential in Admin → Service credentials first.`,
+                            })}
+                    />
 
-                        {mode === 'connect' && (
-                            <>
-                                <Typography sx={LABEL_SX}>Existing folder</Typography>
-                                <Box sx={{ mb: 1.5 }}>
-                                    <FolderPicker
-                                        ariaLabel="Existing folder"
-                                        value={folder}
-                                        onChange={handleFolderChange}
-                                        size="small"
-                                        textFieldSx={inputSx}
-                                    />
-                                </Box>
-                            </>
-                        )}
-
-                        {typedUrl ? (
-                            <>
-                                <TextField
-                                    fullWidth
+                    {mode === 'connect' && (
+                        <>
+                            <Typography sx={LABEL_SX}>Existing folder</Typography>
+                            <Box sx={{ mb: 1.5 }}>
+                                <FolderPicker
+                                    ariaLabel="Existing folder"
+                                    value={folder}
+                                    onChange={handleFolderChange}
                                     size="small"
-                                    required
-                                    label="Repository URL"
-                                    value={repoUrl}
-                                    onChange={(e) => setRepoUrl(e.target.value)}
-                                    placeholder={`https://${host}/acme/orion-web.git`}
-                                    error={userinfo !== undefined}
-                                    helperText={
-                                        userinfo !== undefined
-                                            ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
-                                            : mode !== 'connect'
-                                              ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
-                                              : "We verify this matches the folder's remote."
-                                    }
-                                    sx={{ mb: urlValid ? 0.5 : 1.5 }}
+                                    textFieldSx={inputSx}
                                 />
-                                {urlValid && (
-                                    <Typography
-                                        sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}
-                                    >
-                                        {provider === 'generic'
-                                            ? 'Generic git: push only (no pull requests)'
-                                            : GIT_PROVIDER_LABELS[provider]}
-                                    </Typography>
-                                )}
+                            </Box>
+                        </>
+                    )}
 
-                                {mode !== 'connect' && (
-                                    <Link
-                                        component="button"
-                                        type="button"
-                                        onClick={() => {
-                                            setPasteUrl(false);
-                                            setRepoUrl('');
-                                        }}
-                                        sx={{ fontSize: 12, mb: 1.5, display: 'block' }}
-                                    >
-                                        Pick from the list instead
-                                    </Link>
-                                )}
-                            </>
-                        ) : (
-                            credentialId !== '' && (
-                                <>
-                                    <RepoPicker
-                                        credentialId={credentialId}
-                                        projectId={projectId}
-                                        selectedUrl={trimmedUrl}
-                                        onPick={pickRepo}
-                                        onPaste={() => setPasteUrl(true)}
-                                    />
-                                    {urlValid && (
-                                        <Typography
-                                            sx={{
-                                                fontSize: 12,
-                                                color: COLOR.text.secondary,
-                                                mb: 1.5,
-                                                fontFamily: MONO,
-                                            }}
-                                        >
-                                            {trimmedUrl}
-                                        </Typography>
-                                    )}
-                                </>
-                            )
-                        )}
-
-                        <Box
-                            sx={{
-                                display: 'grid',
-                                gridTemplateColumns: {
-                                    xs: '1fr',
-                                    md: mode === 'connect' ? '1fr' : '1fr 1fr',
-                                },
-                                gap: 1.5,
-                                mb: 1.5,
-                            }}
-                        >
+                    {typedUrl ? (
+                        <>
                             <TextField
                                 fullWidth
                                 size="small"
                                 required
-                                label="Name"
-                                value={name}
-                                onChange={(e) => setNameChoice(e.target.value)}
-                                error={nameInvalid}
+                                label="Repository URL"
+                                value={repoUrl}
+                                onChange={(e) => setRepoUrl(e.target.value)}
+                                placeholder={`https://${host}/acme/orion-web.git`}
+                                error={userinfo !== undefined}
                                 helperText={
-                                    nameInvalid
-                                        ? 'Lowercase letters, digits and dashes (max 40).'
-                                        : "The repo's folder in a Task's workspace."
+                                    userinfo !== undefined
+                                        ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
+                                        : mode !== 'connect'
+                                          ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
+                                          : "We verify this matches the folder's remote."
                                 }
-                                slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
+                                sx={{ mb: urlValid ? 0.5 : 1.5 }}
                             />
-                            {mode !== 'connect' && (
-                                <TextField
-                                    fullWidth
-                                    size="small"
-                                    label="Default branch"
-                                    value={defaultBranch}
-                                    onChange={(e) => setDefaultBranch(e.target.value)}
-                                />
-                            )}
-                        </Box>
-
-                        <Accordion
-                            disableGutters
-                            elevation={0}
-                            defaultExpanded={false}
-                            sx={{
-                                border: `1px solid ${COLOR.border.base}`,
-                                borderRadius: '8px',
-                                '&:before': { display: 'none' },
-                            }}
-                        >
-                            <AccordionSummary expandIcon={<SspartIcon name='down' size={24} />}>
-                                <Typography sx={{ fontSize: 13 }}>Advanced</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                <ToggleButtonGroup
-                                    exclusive
-                                    fullWidth
-                                    size="small"
-                                    value={mode}
-                                    onChange={(_, next: Mode | null) => next && setMode(next)}
-                                    sx={{
-                                        mb: 0.5,
-                                        '& .MuiToggleButton-root': { textTransform: 'none' },
-                                    }}
+                            {urlValid && (
+                                <Typography
+                                    sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}
                                 >
-                                    <ToggleButton value="link">Link only</ToggleButton>
-                                    <ToggleButton value="clone">Clone on the server</ToggleButton>
-                                    {isOrgAdmin && (
-                                        <ToggleButton value="connect">
-                                            Use existing folder
-                                        </ToggleButton>
-                                    )}
-                                </ToggleButtonGroup>
-                                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                    {mode === 'link'
-                                        ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
-                                        : mode === 'clone'
-                                          ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
-                                          : "Registers a clone already on the server's disk."}
+                                    {provider === 'generic'
+                                        ? 'Generic git: push only (no pull requests)'
+                                        : GIT_PROVIDER_LABELS[provider]}
                                 </Typography>
-                            </AccordionDetails>
-                        </Accordion>
-                    </>
-                )}
+                            )}
 
-                {submitError && (
-                    <Box
-                        sx={{
-                            mt: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {submitError}
-                        </SspartAlert>
-                    </Box>
-                )}
-
-                <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
-                        Cancel
-                    </SspartButton>
-                    {connectError ? (
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            onClick={() => setConnectError(null)}
-                        >
-                            Edit details
-                        </SspartButton>
-                    ) : job.status === 'error' ? (
-                        <SspartButton
-                            tone='neutral'
-                            variant='outline'
-                            onClick={() => setCloneId(null)}
-                        >
-                            Edit details
-                        </SspartButton>
+                            {mode !== 'connect' && (
+                                <Link
+                                    component="button"
+                                    type="button"
+                                    onClick={() => {
+                                        setPasteUrl(false);
+                                        setRepoUrl('');
+                                    }}
+                                    sx={{ fontSize: 12, mb: 1.5, display: 'block' }}
+                                >
+                                    Pick from the list instead
+                                </Link>
+                            )}
+                        </>
                     ) : (
-                        !cloneId && (
-                            <SspartButton onClick={() => void submit()} disabled={!canSubmit}>
-                                {mode === 'link'
-                                    ? 'Link repo'
-                                    : mode === 'clone'
-                                      ? 'Clone repo'
-                                      : 'Verify & add'}
-                            </SspartButton>
+                        credentialId !== '' && (
+                            <>
+                                <RepoPicker
+                                    credentialId={credentialId}
+                                    projectId={projectId}
+                                    selectedUrl={trimmedUrl}
+                                    onPick={pickRepo}
+                                    onPaste={() => setPasteUrl(true)}
+                                />
+                                {urlValid && (
+                                    <Typography
+                                        sx={{
+                                            fontSize: 12,
+                                            color: COLOR.text.secondary,
+                                            mb: 1.5,
+                                            fontFamily: MONO,
+                                        }}
+                                    >
+                                        {trimmedUrl}
+                                    </Typography>
+                                )}
+                            </>
                         )
                     )}
+
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gridTemplateColumns: {
+                                xs: '1fr',
+                                md: mode === 'connect' ? '1fr' : '1fr 1fr',
+                            },
+                            gap: 1.5,
+                            mb: 1.5,
+                        }}
+                    >
+                        <TextField
+                            fullWidth
+                            size="small"
+                            required
+                            label="Name"
+                            value={name}
+                            onChange={(e) => setNameChoice(e.target.value)}
+                            error={nameInvalid}
+                            helperText={
+                                nameInvalid
+                                    ? 'Lowercase letters, digits and dashes (max 40).'
+                                    : "The repo's folder in a Task's workspace."
+                            }
+                            slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
+                        />
+                        {mode !== 'connect' && (
+                            <TextField
+                                fullWidth
+                                size="small"
+                                label="Default branch"
+                                value={defaultBranch}
+                                onChange={(e) => setDefaultBranch(e.target.value)}
+                            />
+                        )}
+                    </Box>
+
+                    <Accordion
+                        disableGutters
+                        elevation={0}
+                        defaultExpanded={false}
+                        sx={{
+                            border: `1px solid ${COLOR.border.base}`,
+                            borderRadius: '8px',
+                            '&:before': { display: 'none' },
+                        }}
+                    >
+                        <AccordionSummary expandIcon={<SspartIcon name='down' size={24} />}>
+                            <Typography sx={{ fontSize: 13 }}>Advanced</Typography>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            <ToggleButtonGroup
+                                exclusive
+                                fullWidth
+                                size="small"
+                                value={mode}
+                                onChange={(_, next: Mode | null) => next && setMode(next)}
+                                sx={{
+                                    mb: 0.5,
+                                    '& .MuiToggleButton-root': { textTransform: 'none' },
+                                }}
+                            >
+                                <ToggleButton value="link">Link only</ToggleButton>
+                                <ToggleButton value="clone">Clone on the server</ToggleButton>
+                                {isOrgAdmin && (
+                                    <ToggleButton value="connect">
+                                        Use existing folder
+                                    </ToggleButton>
+                                )}
+                            </ToggleButtonGroup>
+                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                                {mode === 'link'
+                                    ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
+                                    : mode === 'clone'
+                                      ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
+                                      : "Registers a clone already on the server's disk."}
+                            </Typography>
+                        </AccordionDetails>
+                    </Accordion>
+                </>
+            )}
+
+
+
+            {submitError && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {submitError}
+                    </SspartAlert>
                 </Box>
+            )}
+
+
+
+            <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
+                    Cancel
+                </SspartButton>
+                {connectError ? (
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => setConnectError(null)}
+                    >
+                        Edit details
+                    </SspartButton>
+                ) : job.status === 'error' ? (
+                    <SspartButton
+                        tone='neutral'
+                        variant='outline'
+                        onClick={() => setCloneId(null)}
+                    >
+                        Edit details
+                    </SspartButton>
+                ) : (
+                    !cloneId && (
+                        <SspartButton onClick={() => void submit()} disabled={!canSubmit}>
+                            {mode === 'link'
+                                ? 'Link repo'
+                                : mode === 'clone'
+                                  ? 'Clone repo'
+                                  : 'Verify & add'}
+                        </SspartButton>
+                    )
+                )}
             </Box>
-        </Dialog>
+
+
+        </SspartDialog>
     );
 }

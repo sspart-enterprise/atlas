@@ -1,9 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
@@ -28,6 +24,8 @@ import {
 } from './labels.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const BLANK = 'blank';
 
@@ -155,89 +153,18 @@ export function NewWorkflowDialog({
     }
 
     return (
-        <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>New workflow</DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-            >
-                <TextField
-                    select
-                    label="Project"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    fullWidth
-                    helperText="Workflows run on one project's repository and items."
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-
-                <Box
-                    role="radiogroup"
-                    aria-label="Start from"
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                        gap: 1.5,
-                    }}
-                >
-                    <OptionCard
-                        title={loopOnly ? 'Blank loop workflow' : 'Blank'}
-                        description={
-                            loopOnly
-                                ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
-                                : 'A Start and an End node. Drag agents in and connect them yourself.'
-                        }
-                        meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
-                        selected={choice === BLANK}
-                        onClick={() => setChoice(BLANK)}
-                    />
-                    {!loopOnly && templates.map((t) => (
-                        <OptionCard
-                            key={t.id}
-                            title={t.name}
-                            description={t.description}
-                            meta={`${INPUT_KIND_LABEL[t.input_kind]} · ${deliveryLabel(t)}`}
-                            selected={choice === t.id}
-                            onClick={() => setChoice(t.id)}
-                        >
-                            <AgentChips
-                                ids={templateAgentIds(t, templates)}
-                                agentsById={agentsById}
-                            />
-                        </OptionCard>
-                    ))}
-                </Box>
-
-                {choice === BLANK && !loopOnly && (
-                    <TextField
-                        select
-                        label="Runs when"
-                        value={trigger}
-                        onChange={(e) => setTrigger(e.target.value as WorkflowTrigger)}
-                        fullWidth
-                        helperText="A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."
-                    >
-                        {WORKFLOW_TRIGGERS.map((t) => (
-                            <MenuItem key={t} value={t}>
-                                {TRIGGER_LABEL[t]}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                )}
-
-                {missing.length > 0 && (
-                    <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                        Installs from the marketplace:{' '}
-                        {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
-                    </Typography>
-                )}
-                {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            persistent={pending}
+            title='New workflow'
+            size="md"
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>
                     Cancel
                 </SspartButton>
@@ -246,7 +173,83 @@ export function NewWorkflowDialog({
                     disabled={!projectId || pending}>
                     {pending ? 'Creating…' : 'Create workflow'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                select
+                label="Project"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                fullWidth
+                helperText="Workflows run on one project's repository and items."
+            >
+                {projects.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                        {p.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+
+            <Box
+                role="radiogroup"
+                aria-label="Start from"
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                    gap: 1.5,
+                }}
+            >
+                <OptionCard
+                    title={loopOnly ? 'Blank loop workflow' : 'Blank'}
+                    description={
+                        loopOnly
+                            ? 'Runs once per repo, started by a For-each step. A Start and an End node; add its steps yourself.'
+                            : 'A Start and an End node. Drag agents in and connect them yourself.'
+                    }
+                    meta={loopOnly ? 'Once per repo · Push + PR' : 'Per Task · Push + PR'}
+                    selected={choice === BLANK}
+                    onClick={() => setChoice(BLANK)}
+                />
+                {!loopOnly && templates.map((t) => (
+                    <OptionCard
+                        key={t.id}
+                        title={t.name}
+                        description={t.description}
+                        meta={`${INPUT_KIND_LABEL[t.input_kind]} · ${deliveryLabel(t)}`}
+                        selected={choice === t.id}
+                        onClick={() => setChoice(t.id)}
+                    >
+                        <AgentChips
+                            ids={templateAgentIds(t, templates)}
+                            agentsById={agentsById}
+                        />
+                    </OptionCard>
+                ))}
+            </Box>
+
+            {choice === BLANK && !loopOnly && (
+                <TextField
+                    select
+                    label="Runs when"
+                    value={trigger}
+                    onChange={(e) => setTrigger(e.target.value as WorkflowTrigger)}
+                    fullWidth
+                    helperText="A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."
+                >
+                    {WORKFLOW_TRIGGERS.map((t) => (
+                        <MenuItem key={t} value={t}>
+                            {TRIGGER_LABEL[t]}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
+
+            {missing.length > 0 && (
+                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                    Installs from the marketplace:{' '}
+                    {missing.map((id) => agentLabel(id, agentsById)).join(', ')}
+                </Typography>
+            )}
+            {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
+        </SspartDialog>
     );
 }

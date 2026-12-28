@@ -960,7 +960,7 @@ describe('ProjectEnvSecretsModal — copy and a11y', () => {
         renderWithProviders(
             <ProjectEnvSecretsModal open project={project} displayId="ACM" onClose={vi.fn()} />
         );
-        expect(screen.getByRole('dialog', { name: 'Project Secrets' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Project Secrets ACM' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
         expect(screen.queryByText(/Injected into every agent run/)).not.toBeInTheDocument();
         expect(screen.getByText(/not passed to agent runs/)).toBeInTheDocument();

@@ -1,16 +1,12 @@
 import { useState, useEffect } from 'react';
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import { COLOR } from '../theme/colors.js';
-import { FormHeading } from './FormHeading.js';
 import { ENTITY_LABELS, type DeletableEntityKind } from './deleteLabels.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
-
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -57,80 +53,41 @@ export function ConfirmDeleteModal({ open, entityKind, entityTitle, onConfirm, o
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open={open}
-            onClose={busy ? undefined : onClose}
-            aria-labelledby="confirm-delete-title"
-            maxWidth="xs"
-            fullWidth
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '12px',
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
-        >
-            <Box sx={{ p: 2.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
-                    <Box
-                        sx={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: '8px',
-                            bgcolor: 'rgba(220,38,38,0.12)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                        }}
-                    >
-                        <SspartIcon
-                            name='trash'
-                            size={20}
-                            style={{
-                                color: COLOR.error.fg
-                            }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <FormHeading id="confirm-delete-title">
-                            Delete this {labels.lower}?
-                        </FormHeading>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}>
-                            {labels.singular} <strong>{entityTitle}</strong> {labels.describeImpact}
-                        </Typography>
-                    </Box>
-                    <SspartIconButton icon='x' label="Close" size="small" onClick={onClose} disabled={busy} />
+            onClose={onClose}
+            persistent={busy}
+            title={<>Delete this{' '}{labels.lower}?
+                                        </>}
+            icon='trash'
+            description={<>
+                {labels.singular} <strong>{entityTitle}</strong> {labels.describeImpact}
+            </>}
+            size="xs"
+            actions={<>
+                <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
+                    Cancel
+                </SspartButton>
+                <SspartButton
+                    tone='error'
+                    onClick={handleConfirm}
+                    disabled={busy}
+                    loading={busy}
+                    icon={'trash'}>
+                    {busy ? 'Deleting…' : `Delete ${labels.lower}`}
+                </SspartButton>
+            </>}>
+            {error && (
+                <Box
+                    sx={{
+                        mb: 1.5
+                    }}>
+                    <SspartAlert tone="error">
+                        {error}
+                    </SspartAlert>
                 </Box>
-
-                {error && (
-                    <Box
-                        sx={{
-                            mb: 1.5
-                        }}>
-                        <SspartAlert tone="error">
-                            {error}
-                        </SspartAlert>
-                    </Box>
-                )}
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                    <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
-                        Cancel
-                    </SspartButton>
-                    <SspartButton
-                        tone='error'
-                        onClick={handleConfirm}
-                        disabled={busy}
-                        loading={busy}
-                        icon={'trash'}>
-                        {busy ? 'Deleting…' : `Delete ${labels.lower}`}
-                    </SspartButton>
-                </Box>
-            </Box>
-        </Dialog>
+            )}
+        </SspartDialog>
     );
 }
 

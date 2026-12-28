@@ -2,10 +2,6 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
@@ -47,6 +43,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 const DEFAULT_TYPES = ['Task', 'Bug', 'User Story'];
@@ -352,31 +350,17 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
     }
 
     return (
-        <Dialog open onClose={setKey.isPending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>Connect Azure DevOps</DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <TextField
-                    label="Organization URL"
-                    value={orgUrl}
-                    onChange={(e) => setOrgUrl(e.target.value)}
-                    placeholder="https://dev.azure.com/your-org"
-                    helperText="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
-                    fullWidth
-                    autoFocus
-                    sx={{ mt: 0.5 }}
-                />
-                <TextField
-                    label="Personal access token"
-                    type="password"
-                    autoComplete="off"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    helperText="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
-                    fullWidth
-                />
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={setKey.isPending}
+            title='Connect Azure DevOps'
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5
+            }}
+            actions={<>
                 <SspartButton
                     tone='neutral'
                     variant='outline'
@@ -389,8 +373,28 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
                     disabled={!orgUrl.trim() || !token.trim() || setKey.isPending}>
                     {setKey.isPending ? 'Saving…' : 'Connect'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <TextField
+                label="Organization URL"
+                value={orgUrl}
+                onChange={(e) => setOrgUrl(e.target.value)}
+                placeholder="https://dev.azure.com/your-org"
+                helperText="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
+                fullWidth
+                autoFocus
+                sx={{ mt: 0.5 }}
+            />
+            <TextField
+                label="Personal access token"
+                type="password"
+                autoComplete="off"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                helperText="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
+                fullWidth
+            />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }
 
@@ -453,146 +457,150 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
     }
 
     return (
-        <Dialog open onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600 }}>
-                {source ? 'Edit Azure DevOps source' : 'Add Azure DevOps source'}
-            </DialogTitle>
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {!source && (
-                    <TextField
-                        select
-                        label="Azure project"
-                        value={effectiveProject}
-                        onChange={(e) => {
-                            setAzdoProjectId(e.target.value);
-                            setArea(null);
-                            setDoneState(null);
-                        }}
-                        fullWidth
-                        disabled={projects.isLoading}
-                        error={Boolean(projects.error)}
-                        helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                        sx={{ mt: 0.5 }}
-                    >
-                        {(projects.data ?? []).map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                )}
-                <TextField
-                    select
-                    label="Area path"
-                    value={effectiveArea}
-                    onChange={(e) => setArea(e.target.value)}
-                    fullWidth
-                    disabled={areas.isLoading}
-                    error={Boolean(areas.error)}
-                    helperText={
-                        areas.error
-                            ? errText(areas.error, 'Could not load the areas')
-                            : 'Work items under this area (and its children) are imported.'
-                    }
-                >
-                    {areaOptions.map((a) => (
-                        <MenuItem key={a} value={a} sx={{ fontFamily: MONO, fontSize: 13 }}>
-                            {a}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    options={DEFAULT_TYPES}
-                    value={types}
-                    onChange={(_, v) => {
-                        setTypes([...new Set(v.map((x) => x.trim()).filter(Boolean))]);
-                        setDoneState(null);
-                    }}
-                    renderValue={(v, getProps) =>
-                        v.map((t, i) => {
-                            const { key, ...p } = getProps({ index: i });
-                            return <Chip key={key} label={t} size="small" {...p} />;
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label="Work item types"
-                            error={types.length === 0}
-                            helperText={types.length === 0 ? 'Pick at least one work item type.' : 'As your process names them.'}
-                        />
-                    )}
-                />
-                <TextField
-                    select
-                    label="Done state"
-                    value={effectiveDone}
-                    onChange={(e) => setDoneState(e.target.value)}
-                    fullWidth
-                    disabled={states.isLoading}
-                    error={Boolean(states.error)}
-                    helperText={
-                        states.error
-                            ? errText(states.error, 'Could not load the states')
-                            : 'Set on the work item when its Task is done; every type must have it.'
-                    }
-                >
-                    {stateOptions.map((s) => (
-                        <MenuItem key={s} value={s}>
-                            {s}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    label="Repos"
-                    value={effectiveRepos}
-                    onChange={(e) =>
-                        setRepoIds(
-                            typeof e.target.value === 'string'
-                                ? e.target.value.split(',')
-                                : (e.target.value as unknown as string[])
-                        )
-                    }
-                    slotProps={{ select: { multiple: true } }}
-                    fullWidth
-                    error={effectiveRepos.length === 0}
-                    helperText={
-                        effectiveRepos.length === 0
-                            ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                            : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                    }
-                >
-                    {repos.map((r) => (
-                        <MenuItem key={r.id} value={r.id}>
-                            {r.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                    <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <FormControlLabel
-                    control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
-                    label="Personal: each member adds their own query, run as them"
-                />
-                {error && <SspartAlert tone="error">{error}</SspartAlert>}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open
+            onClose={onClose}
+            persistent={busy}
+            title={source ? 'Edit Azure DevOps source' : 'Add Azure DevOps source'}
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={busy}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={() => void save()} disabled={!canSave}>
                     {busy ? 'Saving…' : source ? 'Save' : 'Add source'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            {!source && (
+                <TextField
+                    select
+                    label="Azure project"
+                    value={effectiveProject}
+                    onChange={(e) => {
+                        setAzdoProjectId(e.target.value);
+                        setArea(null);
+                        setDoneState(null);
+                    }}
+                    fullWidth
+                    disabled={projects.isLoading}
+                    error={Boolean(projects.error)}
+                    helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
+                    sx={{ mt: 0.5 }}
+                >
+                    {(projects.data ?? []).map((p) => (
+                        <MenuItem key={p.id} value={p.id}>
+                            {p.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
+            <TextField
+                select
+                label="Area path"
+                value={effectiveArea}
+                onChange={(e) => setArea(e.target.value)}
+                fullWidth
+                disabled={areas.isLoading}
+                error={Boolean(areas.error)}
+                helperText={
+                    areas.error
+                        ? errText(areas.error, 'Could not load the areas')
+                        : 'Work items under this area (and its children) are imported.'
+                }
+            >
+                {areaOptions.map((a) => (
+                    <MenuItem key={a} value={a} sx={{ fontFamily: MONO, fontSize: 13 }}>
+                        {a}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <Autocomplete
+                multiple
+                freeSolo
+                options={DEFAULT_TYPES}
+                value={types}
+                onChange={(_, v) => {
+                    setTypes([...new Set(v.map((x) => x.trim()).filter(Boolean))]);
+                    setDoneState(null);
+                }}
+                renderValue={(v, getProps) =>
+                    v.map((t, i) => {
+                        const { key, ...p } = getProps({ index: i });
+                        return <Chip key={key} label={t} size="small" {...p} />;
+                    })
+                }
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        label="Work item types"
+                        error={types.length === 0}
+                        helperText={types.length === 0 ? 'Pick at least one work item type.' : 'As your process names them.'}
+                    />
+                )}
+            />
+            <TextField
+                select
+                label="Done state"
+                value={effectiveDone}
+                onChange={(e) => setDoneState(e.target.value)}
+                fullWidth
+                disabled={states.isLoading}
+                error={Boolean(states.error)}
+                helperText={
+                    states.error
+                        ? errText(states.error, 'Could not load the states')
+                        : 'Set on the work item when its Task is done; every type must have it.'
+                }
+            >
+                {stateOptions.map((s) => (
+                    <MenuItem key={s} value={s}>
+                        {s}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <TextField
+                select
+                label="Repos"
+                value={effectiveRepos}
+                onChange={(e) =>
+                    setRepoIds(
+                        typeof e.target.value === 'string'
+                            ? e.target.value.split(',')
+                            : (e.target.value as unknown as string[])
+                    )
+                }
+                slotProps={{ select: { multiple: true } }}
+                fullWidth
+                error={effectiveRepos.length === 0}
+                helperText={
+                    effectiveRepos.length === 0
+                        ? 'Pick at least one repo: an imported Task needs a repo to work on.'
+                        : 'The repos these Tasks work on; the first holds the Task-wide files.'
+                }
+            >
+                {repos.map((r) => (
+                    <MenuItem key={r.id} value={r.id}>
+                        {r.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
+                <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
+                {options.map((w) => (
+                    <MenuItem key={w.id} value={w.id}>
+                        {w.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <FormControlLabel
+                control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+                label="Personal: each member adds their own query, run as them"
+            />
+            {error && <SspartAlert tone="error">{error}</SspartAlert>}
+        </SspartDialog>
     );
 }

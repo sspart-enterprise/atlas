@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
@@ -10,6 +6,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { AccentColorPicker } from '../settings/AccentColorPicker.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -48,32 +46,24 @@ export function EditAgentColorModal({ open, agent, onClose }: Props) {
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle
-                sx={{
-                    fontSize: 17,
-                    fontWeight: 700,
-                    color: COLOR.text.primary,
-                    pb: 0.5,
-                }}
-            >
-                Edit accent color
-            </DialogTitle>
-            <DialogContent sx={{ pt: 0.5 }}>
-                <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
-                    The accent appears on this agent&apos;s avatar, card border, and chip across the
-                    app.
-                </Typography>
-                <AccentColorPicker value={color} onChange={setColor} />
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.5 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title='Edit accent color'
+            size="xs"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose}>
                     Cancel
                 </SspartButton>
                 <SspartButton onClick={handleSave} disabled={updateAgent.isPending}>
                     {updateAgent.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mb: 1.5 }}>
+                The accent appears on this agent&apos;s avatar, card border, and chip across the
+                app.
+            </Typography>
+            <AccentColorPicker value={color} onChange={setColor} />
+        </SspartDialog>
     );
 }

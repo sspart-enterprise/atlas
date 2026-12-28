@@ -1,10 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IProjectRepo } from '@atlas/shared';
@@ -20,9 +16,11 @@ import { RequiredToolsCard } from './RequiredToolsCard.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -287,152 +285,133 @@ function SetupScriptsDialog({
     }
 
     return (
-        <Dialog
+        <SspartDialog
             open
             onClose={requestClose}
-            fullScreen={fullScreen}
-            maxWidth="lg"
-            fullWidth
-            aria-labelledby="setup-dialog-title"
-        >
-            <DialogTitle
-                id="setup-dialog-title"
-                sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pr: 3 }}
-            >
-                <Box component="span" sx={{ fontSize: 16, fontWeight: 600 }}>
-                    Setup scripts ·{' '}
+            title={<>
+                Setup scripts ·{' '}
                     <Box component="span" sx={{ fontFamily: MONO, overflowWrap: 'anywhere' }}>
                         {repo.name}
                     </Box>
-                </Box>
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        right: 8,
-                        top: 8
-                    }}>
-                    <SspartIconButton icon='x' label="Close" onClick={requestClose} />
-                </Box>
-            </DialogTitle>
-            <DialogContent dividers>
-                <Typography
-                    sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}
-                >
-                    The API host runs the PowerShell script on Windows and the shell script
-                    elsewhere. Leave a script blank if it isn&apos;t needed.
-                </Typography>
-
-                {update.isError && (
-                    <Box
-                        sx={{
-                            mb: 1
-                        }}>
-                        <SspartAlert tone="error">Could not save:{' '}
-                            {update.error instanceof Error ? update.error.message : 'unknown error'}.
-                                                    Your edits are still here.
-                                                </SspartAlert>
-                    </Box>
-                )}
-
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Test command"
-                    value={testCmd}
-                    onChange={(e) => setTestCmd(e.target.value)}
-                    placeholder="make test"
-                    helperText="Run by Script steps with no command and by agents as the declared suite"
-                    slotProps={{
-                        htmlInput: { spellCheck: false, maxLength: 1000 },
-                        input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
-                    }}
-                    sx={{ mb: 1 }}
-                />
-
-                <SecretsHelp />
-
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
-                        gap: 1.5,
-                    }}
-                >
-                    <ScriptEditor
-                        ext=".sh"
-                        label="Bash / POSIX shell"
-                        ariaLabel="Bash setup script"
-                        value={sh}
-                        onChange={setSh}
-                        placeholder={
-                            '#!/usr/bin/env bash\nset -euo pipefail\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n'
-                        }
-                    />
-                    <ScriptEditor
-                        ext=".ps1"
-                        label="Windows PowerShell"
-                        ariaLabel="PowerShell setup script"
-                        value={ps1}
-                        onChange={setPs1}
-                        placeholder={
-                            "$ErrorActionPreference = 'Stop'\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n"
-                        }
-                    />
-                </Box>
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, py: 0.75, gap: 0.5, flexWrap: 'wrap' }}>
-                {confirmDiscard ? (
-                    <>
-                        <Typography
-                            role="alert"
-                            sx={{ fontSize: 13, color: COLOR.text.primary, mr: 'auto' }}
-                        >
-                            Discard your unsaved changes?
-                        </Typography>
-                        <SspartButton tone='neutral' variant='ghost' onClick={() => setConfirmDiscard(false)}>
-                            Keep editing
-                        </SspartButton>
-                        <SspartButton tone='error' onClick={onClose}>
-                            Discard
-                        </SspartButton>
-                    </>
-                ) : (
-                    <>
-                        {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
-                        <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                            <SspartButton
-                                tone='neutral'
-                                variant='outline'
-                                onClick={() => setTesting(true)}
-                                disabled={dirty}
-                                aria-describedby={dirty ? 'setup-test-save-first' : undefined}
-                            >
-                                Test on my runner
-                            </SspartButton>
-                            {dirty && (
-                                <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                    Save first: the test runs the saved script.
-                                </Typography>
-                            )}
-                        </Box>
-                        <SspartButton tone='neutral' variant='ghost' onClick={requestClose}>
-                            Cancel
-                        </SspartButton>
+            </>}
+            size="lg"
+            fullScreen={fullScreen}
+            dividers
+            actions={confirmDiscard ? (
+                <>
+                    <Typography
+                        role="alert"
+                        sx={{ fontSize: 13, color: COLOR.text.primary, mr: 'auto' }}
+                    >
+                        Discard your unsaved changes?
+                    </Typography>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setConfirmDiscard(false)}>
+                        Keep editing
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={onClose}>
+                        Discard
+                    </SspartButton>
+                </>
+            ) : (
+                <>
+                    {/* The test runs the saved script, so it waits for unsaved edits to be saved. */}
+                    <Box sx={{ mr: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                         <SspartButton
-                            onClick={() => void save()}
-                            disabled={!dirty || update.isPending}
-                            loading={update.isPending}>
-                            {update.isPending ? 'Saving…' : 'Save scripts'}
+                            tone='neutral'
+                            variant='outline'
+                            onClick={() => setTesting(true)}
+                            disabled={dirty}
+                            aria-describedby={dirty ? 'setup-test-save-first' : undefined}
+                        >
+                            Test on my runner
                         </SspartButton>
-                    </>
-                )}
-            </DialogActions>
+                        {dirty && (
+                            <Typography id="setup-test-save-first" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                                Save first: the test runs the saved script.
+                            </Typography>
+                        )}
+                    </Box>
+                    <SspartButton tone='neutral' variant='ghost' onClick={requestClose}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton
+                        onClick={() => void save()}
+                        disabled={!dirty || update.isPending}
+                        loading={update.isPending}>
+                        {update.isPending ? 'Saving…' : 'Save scripts'}
+                    </SspartButton>
+                </>
+            )}>
+            <Typography
+                sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1, lineHeight: 1.5 }}
+            >
+                The API host runs the PowerShell script on Windows and the shell script
+                elsewhere. Leave a script blank if it isn&apos;t needed.
+            </Typography>
+
+            {update.isError && (
+                <Box
+                    sx={{
+                        mb: 1
+                    }}>
+                    <SspartAlert tone="error">Could not save:{' '}
+                        {update.error instanceof Error ? update.error.message : 'unknown error'}.
+                                                Your edits are still here.
+                                            </SspartAlert>
+                </Box>
+            )}
+
+            <TextField
+                fullWidth
+                size="small"
+                label="Test command"
+                value={testCmd}
+                onChange={(e) => setTestCmd(e.target.value)}
+                placeholder="make test"
+                helperText="Run by Script steps with no command and by agents as the declared suite"
+                slotProps={{
+                    htmlInput: { spellCheck: false, maxLength: 1000 },
+                    input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
+                }}
+                sx={{ mb: 1 }}
+            />
+
+            <SecretsHelp />
+
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+                    gap: 1.5,
+                }}
+            >
+                <ScriptEditor
+                    ext=".sh"
+                    label="Bash / POSIX shell"
+                    ariaLabel="Bash setup script"
+                    value={sh}
+                    onChange={setSh}
+                    placeholder={
+                        '#!/usr/bin/env bash\nset -euo pipefail\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n'
+                    }
+                />
+                <ScriptEditor
+                    ext=".ps1"
+                    label="Windows PowerShell"
+                    ariaLabel="PowerShell setup script"
+                    value={ps1}
+                    onChange={setPs1}
+                    placeholder={
+                        "$ErrorActionPreference = 'Stop'\n\n# Symlinks, env scaffolding, tool checks — anything one-shot per worktree.\n"
+                    }
+                />
+            </Box>
             {testing && (
                 <Suspense fallback={null}>
                     <SetupTestDialog projectId={projectId} repo={repo} onClose={() => setTesting(false)} />
                 </Suspense>
             )}
-        </Dialog>
+        </SspartDialog>
     );
 }
 

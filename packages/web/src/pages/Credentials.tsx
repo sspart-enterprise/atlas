@@ -2,10 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCredentials } from '../hooks/useCredentials.js';
 import { useToast } from '../hooks/useToast.js';
@@ -26,6 +22,8 @@ import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 export function Credentials() {
     useSetPageTitle('Service credentials');
@@ -143,22 +141,12 @@ export function Credentials() {
                 </Suspense>
             )}
 
-            <Dialog
+            <SspartDialog
                 open={Boolean(deleteId)}
                 onClose={() => setDeleteId(null)}
-                maxWidth="xs"
-                fullWidth
-            >
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>Delete credential?</DialogTitle>
-                <DialogContent>
-                    <Typography
-                        sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
-                    >
-                        This will not affect projects already cloned — but new clones using this
-                        credential will fail until you replace it.
-                    </Typography>
-                </DialogContent>
-                <DialogActions sx={{ p: 2 }}>
+                title='Delete credential?'
+                size="xs"
+                actions={<>
                     <SspartButton tone='neutral' variant='ghost' onClick={() => setDeleteId(null)}>
                         Cancel
                     </SspartButton>
@@ -168,8 +156,14 @@ export function Credentials() {
                         disabled={deleteMut.isPending}>
                         Delete
                     </SspartButton>
-                </DialogActions>
-            </Dialog>
+                </>}>
+                <Typography
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, lineHeight: 1.6 }}
+                >
+                    This will not affect projects already cloned — but new clones using this
+                    credential will fail until you replace it.
+                </Typography>
+            </SspartDialog>
 
             {/* Mobile: the add action is a FAB, like every other add page. */}
             <PageFab onClick={openAdd} label="Add credential" />

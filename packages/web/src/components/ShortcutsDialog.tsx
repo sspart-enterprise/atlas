@@ -1,7 +1,7 @@
-import Dialog from '@mui/material/Dialog';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface IShortcutsDialogProps {
     open: boolean;
@@ -70,48 +70,12 @@ function Kbd({ children }: { children: React.ReactNode }) {
 
 export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
     return (
-        <Dialog
-            aria-labelledby="shortcuts-title"
+        <SspartDialog
             open={open}
             onClose={onClose}
-            maxWidth="sm"
-            fullWidth
-            sx={{
-                '& .MuiBackdrop-root': {
-                    backgroundColor: 'rgba(46, 46, 46, 0.4)',
-                },
-            }}
-            slotProps={{
-                paper: {
-                    sx: {
-                        borderRadius: '8px',
-                        boxShadow: COLOR.shadow.xl,
-                        p: 3,
-                        bgcolor: 'background.paper',
-                        position: 'relative',
-                        zIndex: 1,
-                        m: { xs: 1, sm: 2 },
-                        maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' },
-                    },
-                },
-            }}
+            title="Keyboard shortcuts"
+            description="Press ? from anywhere to open this dialog."
         >
-            <Box>
-                <Typography
-                    id="shortcuts-title"
-                    sx={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: COLOR.text.primary,
-                        letterSpacing: '-0.01em',
-                    }}
-                >
-                    Keyboard Shortcuts
-                </Typography>
-                <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.5 }}>
-                    Press ? from anywhere to open this dialog.
-                </Typography>
-            </Box>
 
             {SECTIONS.map((section) => (
                 <Box key={section.title} sx={{ mt: 2 }}>
@@ -140,7 +104,7 @@ export function ShortcutsDialog({ open, onClose }: IShortcutsDialogProps) {
                     </Box>
                 </Box>
             ))}
-        </Dialog>
+        </SspartDialog>
     );
 }
 

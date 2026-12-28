@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IScratchPad } from '@atlas/shared';
@@ -11,6 +10,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
 import { SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartDialog } from '@sspart/ui/overlays';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -155,34 +155,13 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
 
     return (
         <>
-            <Dialog
+            <SspartDialog
                 aria-label="Scratch pad note"
                 open={open}
                 onClose={flushAndClose}
-                maxWidth="md"
-                fullWidth
-                slotProps={{
-                    paper: {
-                        sx: {
-                            minHeight: '70vh',
-                            maxHeight: '90vh',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            borderRadius: '12px',
-                        },
-                    },
-                }}
-            >
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        px: 1.5,
-                        pt: 1.25,
-                        pb: 0.75,
-                    }}
-                >
+                size="md"
+                stickyTop={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     <TextField
                         slotProps={{
                             htmlInput: { 'aria-label': 'Title' },
@@ -218,20 +197,15 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                                 disabled={!tile} />
                         </span>
                     </SspartTooltip>
-                    <SspartIconButton icon='x' label="Close" size="small" onClick={flushAndClose} />
                 </Box>
-
+                }
+                actions={
+                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                        {savedLabel}
+                    </Typography>
+                }
+            >
                 <Box
-                    sx={{
-                        flex: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        px: 1.5,
-                        pb: 1,
-                        minHeight: 0,
-                    }}
-                >
-                    <Box
                         component="textarea"
                         value={body}
                         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
@@ -255,22 +229,7 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                             '&::placeholder': { color: COLOR.text.secondary },
                         }}
                     />
-                </Box>
-
-                <Box
-                    sx={{
-                        px: 1.5,
-                        py: 0.75,
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        borderTop: `1px solid ${COLOR.border.base}`,
-                    }}
-                >
-                    <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
-                        {savedLabel}
-                    </Typography>
-                </Box>
-            </Dialog>
+            </SspartDialog>
             {tile && (
                 <ConfirmDeleteModal
                     open={showDeleteModal}

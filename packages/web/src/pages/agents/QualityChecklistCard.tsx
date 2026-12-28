@@ -2,17 +2,16 @@ import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
-import Dialog from '@mui/material/Dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { COLOR } from '../../theme/colors.js';
-import { FormHeading } from '../../components/FormHeading.js';
 import { FormSection } from '../../components/FormSection.js';
-
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface ChecklistDraft {
     key: string; // stable client-side row key (id-as-string for persisted, "new-…" for unsaved)
@@ -190,48 +189,25 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                 </Box>
             )}
 
-            <Dialog
-                aria-labelledby="delete-check-title"
+            <SspartDialog
                 open={pendingDeleteCheck !== null}
                 onClose={() => setPendingDeleteIdx(null)}
-                maxWidth="xs"
-                fullWidth
-                slotProps={{
-                    paper: { sx: { borderRadius: '12px', m: { xs: 1, sm: 2 } } },
-                }}
-            >
-                <Box sx={{ p: 2.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <FormHeading id="delete-check-title">
-                                Delete this checklist item?
-                            </FormHeading>
-                            <Typography
-                                sx={{ fontSize: 13, color: COLOR.text.secondary, mt: 0.25 }}
-                            >
-                                <strong>
-                                    {pendingDeleteCheck?.label.trim() || 'this checklist item'}
-                                </strong>{' '}
-                                will be removed. The change is local until you click{' '}
-                                <strong>Save checklist</strong>.
-                            </Typography>
-                        </Box>
-                        <SspartIconButton
-                            icon='x'
-                            label="Close"
-                            size="small"
-                            onClick={() => setPendingDeleteIdx(null)} />
-                    </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-                        <SspartButton tone='neutral' variant='ghost' onClick={() => setPendingDeleteIdx(null)}>
-                            Cancel
-                        </SspartButton>
-                        <SspartButton tone='error' onClick={confirmRemove} icon='trash'>
-                            Delete item
-                        </SspartButton>
-                    </Box>
-                </Box>
-            </Dialog>
+                title='Delete this checklist item?'
+                description={<>
+                    <strong>
+                        {pendingDeleteCheck?.label.trim() || 'this checklist item'}
+                    </strong>{' '}will be removed. The change is local until you click{' '}
+                    <strong>Save checklist</strong>.
+                                                </>}
+                size="xs"
+                actions={<>
+                    <SspartButton tone='neutral' variant='ghost' onClick={() => setPendingDeleteIdx(null)}>
+                        Cancel
+                    </SspartButton>
+                    <SspartButton tone='error' onClick={confirmRemove} icon='trash'>
+                        Delete item
+                    </SspartButton>
+                </>} />
         </FormSection>
     );
 }

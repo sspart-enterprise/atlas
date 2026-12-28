@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Checkbox from '@mui/material/Checkbox';
@@ -14,6 +10,8 @@ import { DiffViewer, JsonDiff } from '../../components/DiffViewer.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 interface Props {
     open: boolean;
@@ -109,63 +107,12 @@ export function AcceptUpgradeModal({
     };
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-            <DialogTitle sx={{ fontWeight: 600 }}>Review marketplace upgrade</DialogTitle>
-            <DialogContent>
-                {loading && (
-                    <Typography sx={{ color: COLOR.text.secondary }}>Loading diff…</Typography>
-                )}
-                {error && <Typography sx={{ color: COLOR.error.fg }}>{error}</Typography>}
-                {diff && (
-                    <Box>
-                        <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>
-                            Marketplace v{diff.marketplace_version} · your version v
-                            {diff.local_pulled_version ?? '?'}. Pick which fields to apply; your
-                            current values are kept for any field you leave unchecked.
-                        </Typography>
-                        {FIELDS.map(({ key, label }) => {
-                            const field = diff.fields[key];
-                            if (!field.changed) return null;
-                            const isJson = key === 'settings_json' || key === 'checklists';
-                            return (
-                                <Box key={key} sx={{ mb: 2 }}>
-                                    <FormControlLabel
-                                        control={
-                                            <Checkbox
-                                                size="small"
-                                                checked={selected.has(key)}
-                                                onChange={() => toggle(key)}
-                                            />
-                                        }
-                                        label={
-                                            <Typography sx={{ fontSize: 14, fontWeight: 500 }}>
-                                                Apply {label}
-                                            </Typography>
-                                        }
-                                        sx={{ mb: 0.5 }}
-                                    />
-                                    {isJson ? (
-                                        <JsonDiff from={field.from} to={field.to} maxHeight={240} />
-                                    ) : (
-                                        <DiffViewer
-                                            from={String(field.from)}
-                                            to={String(field.to)}
-                                            maxHeight={280}
-                                        />
-                                    )}
-                                </Box>
-                            );
-                        })}
-                        {FIELDS.every((f) => !diff.fields[f.key].changed) && (
-                            <Typography sx={{ color: COLOR.text.secondary, fontSize: 13 }}>
-                                The catalog version is identical to your local agent. You can
-                                dismiss to clear the upgrade indicator.
-                            </Typography>
-                        )}
-                    </Box>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 1.5, pb: 1.25, gap: 0.5 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            title='Review marketplace upgrade'
+            size="lg"
+            actions={<>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={submitting}>
                     Cancel
                 </SspartButton>
@@ -181,7 +128,56 @@ export function AcceptUpgradeModal({
                     disabled={submitting || selected.size === 0}>
                     {submitting ? 'Applying…' : `Accept selected (${selected.size})`}
                 </SspartButton>
-            </DialogActions>
+            </>}>
+            {loading && (
+                <Typography sx={{ color: COLOR.text.secondary }}>Loading diff…</Typography>
+            )}
+            {error && <Typography sx={{ color: COLOR.error.fg }}>{error}</Typography>}
+            {diff && (
+                <Box>
+                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary, mb: 1.5 }}>Marketplace v{diff.marketplace_version}{' '}· your version v{diff.local_pulled_version ?? '?'}. Pick which fields to apply; your
+                                                    current values are kept for any field you leave unchecked.
+                                                </Typography>
+                    {FIELDS.map(({ key, label }) => {
+                        const field = diff.fields[key];
+                        if (!field.changed) return null;
+                        const isJson = key === 'settings_json' || key === 'checklists';
+                        return (
+                            <Box key={key} sx={{ mb: 2 }}>
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            size="small"
+                                            checked={selected.has(key)}
+                                            onChange={() => toggle(key)}
+                                        />
+                                    }
+                                    label={
+                                        <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Apply{' '}{label}
+                                        </Typography>
+                                    }
+                                    sx={{ mb: 0.5 }}
+                                />
+                                {isJson ? (
+                                    <JsonDiff from={field.from} to={field.to} maxHeight={240} />
+                                ) : (
+                                    <DiffViewer
+                                        from={String(field.from)}
+                                        to={String(field.to)}
+                                        maxHeight={280}
+                                    />
+                                )}
+                            </Box>
+                        );
+                    })}
+                    {FIELDS.every((f) => !diff.fields[f.key].changed) && (
+                        <Typography sx={{ color: COLOR.text.secondary, fontSize: 13 }}>
+                            The catalog version is identical to your local agent. You can
+                            dismiss to clear the upgrade indicator.
+                        </Typography>
+                    )}
+                </Box>
+            )}
             <ConfirmActionModal
                 open={confirmAccept}
                 title={`Apply ${selected.size} field${selected.size === 1 ? '' : 's'} from the catalog?`}
@@ -213,6 +209,6 @@ export function AcceptUpgradeModal({
                 onConfirm={handleDismissConfirmed}
                 onCancel={() => setConfirmDismiss(false)}
             />
-        </Dialog>
+        </SspartDialog>
     );
 }

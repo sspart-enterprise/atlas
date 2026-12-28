@@ -1,9 +1,5 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
@@ -17,6 +13,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartDialog } from '@sspart/ui/overlays';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -68,70 +66,17 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
     }
 
     return (
-        <Dialog open={open} onClose={pending ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontSize: 18, fontWeight: 600, pb: 1 }}>Import workflow</DialogTitle>
-            <DialogContent
-                sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-            >
-                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                    Upload a workflow bundle exported from Atlas. Its sub-workflows are created with
-                    it, and any agent it uses that you don&apos;t have is installed from the bundle.
-                    Agents you already have are used as they are.
-                </Typography>
-                <TextField
-                    select
-                    label="Project"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    fullWidth
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <Box
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Choose a .zip file"
-                    onClick={() => fileRef.current?.click()}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click();
-                    }}
-                    sx={{
-                        border: `2px dashed ${COLOR.border.base}`,
-                        borderRadius: 2,
-                        p: 2,
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        '&:hover': { borderColor: COLOR.border.strong },
-                    }}
-                >
-                    <SspartIcon
-                        name='upload'
-                        size={36}
-                        style={{
-                            color: COLOR.text.secondary,
-                            marginBottom: 4
-                        }} />
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        {file ? file.name : 'Click to choose a .zip file'}
-                    </Typography>
-                </Box>
-                <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".zip,application/zip"
-                    hidden
-                    data-testid="workflow-zip-input"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                />
-                {importWorkflow.error && (
-                    <SspartAlert tone="error">{importWorkflow.error.message}</SspartAlert>
-                )}
-            </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+        <SspartDialog
+            open={open}
+            onClose={onClose}
+            persistent={pending}
+            title='Import workflow'
+            contentSx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2
+            }}
+            actions={<>
                 <SspartButton tone='neutral' variant='outline' onClick={onClose} disabled={pending}>
                     Cancel
                 </SspartButton>
@@ -140,7 +85,64 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                     disabled={!projectId || !file || pending}>
                     {pending ? 'Importing…' : 'Import'}
                 </SspartButton>
-            </DialogActions>
-        </Dialog>
+            </>}>
+            <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                Upload a workflow bundle exported from Atlas. Its sub-workflows are created with
+                it, and any agent it uses that you don&apos;t have is installed from the bundle.
+                Agents you already have are used as they are.
+            </Typography>
+            <TextField
+                select
+                label="Project"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                fullWidth
+            >
+                {projects.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                        {p.name}
+                    </MenuItem>
+                ))}
+            </TextField>
+            <Box
+                role="button"
+                tabIndex={0}
+                aria-label="Choose a .zip file"
+                onClick={() => fileRef.current?.click()}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click();
+                }}
+                sx={{
+                    border: `2px dashed ${COLOR.border.base}`,
+                    borderRadius: 2,
+                    p: 2,
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    '&:hover': { borderColor: COLOR.border.strong },
+                }}
+            >
+                <SspartIcon
+                    name='upload'
+                    size={36}
+                    style={{
+                        color: COLOR.text.secondary,
+                        marginBottom: 4
+                    }} />
+                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
+                    {file ? file.name : 'Click to choose a .zip file'}
+                </Typography>
+            </Box>
+            <input
+                ref={fileRef}
+                type="file"
+                accept=".zip,application/zip"
+                hidden
+                data-testid="workflow-zip-input"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            {importWorkflow.error && (
+                <SspartAlert tone="error">{importWorkflow.error.message}</SspartAlert>
+            )}
+        </SspartDialog>
     );
 }
