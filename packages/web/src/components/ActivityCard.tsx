@@ -109,14 +109,12 @@ function CommentRow({
 }) {
     const agent = comment.agent_id ? agentsById.get(comment.agent_id) : null;
     const personName = useUserNames();
-    // An agent comment with no agent_id is the workflow itself speaking
-    // (e.g. "waiting for you" when a run parks).
+    // An agent comment with no agent and no name is the workflow itself speaking
+    // (e.g. "waiting for you" when a run parks). A deleted agent leaves its name.
     const name =
         comment.author === 'owner'
             ? (personName(comment.author_user_id) ?? ownerName)
-            : comment.agent_id
-              ? (agent?.name ?? 'Agent')
-              : 'Workflow';
+            : (agent?.name ?? comment.agent_name ?? (comment.agent_id ? 'Agent' : 'Workflow'));
     const color =
         comment.author === 'owner' ? ownerAccent : (agent?.accent_color ?? ATLAS_PALETTE.slate);
     const isAgent = comment.author === 'agent';

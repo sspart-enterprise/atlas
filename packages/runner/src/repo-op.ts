@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -37,13 +37,29 @@ async function resolveBase(clone: string, defaultBranch: string): Promise<string
     throw new Error(`no commit to check out in ${clone}`);
 }
 
+/**
+ * The bash to spawn. On Windows a bare `bash` is often WSL's launcher (first on
+ * PATH wherever Docker Desktop is), which cannot use the Windows paths it is
+ * given; Git is required, so use the one it ships: `<git>/bin/bash.exe`.
+ * A copy of the server's: the runner may not import the API.
+ */
+function gitBash(): string {
+    if (process.platform !== 'win32') return 'bash';
+    try {
+        const exe = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).trim(), '..', '..', '..', 'bin', 'bash.exe');
+        return existsSync(exe) ? exe : 'bash';
+    } catch {
+        return 'bash';
+    }
+}
+
 function runScript(bodySh: string, evidence: Record<string, string>): Promise<IRepoOpResult> {
     const dir = mkdtempSync(join(tmpdir(), 'atlas-test-check-'));
     for (const [name, content] of Object.entries(evidence)) writeFileSync(join(dir, basename(name)), content);
     writeFileSync(join(dir, 'check.sh'), bodySh);
     return new Promise<IRepoOpResult>((resolve) => {
         let out = '';
-        const child = spawn('bash', ['check.sh'], { cwd: dir, windowsHide: true, env: withJobEnv(process.env) });
+        const child = spawn(gitBash(), ['check.sh'], { cwd: dir, windowsHide: true, env: withJobEnv(process.env) });
         const timer = setTimeout(() => {
             child.kill('SIGKILL');
             resolve({ kind: 'errored', reason: `the script ran past ${SCRIPT_TIMEOUT_MS / 1000}s` });

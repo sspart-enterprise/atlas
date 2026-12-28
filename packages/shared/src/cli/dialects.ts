@@ -190,14 +190,14 @@ const copilot: ICliDialectSpec = {
                 // `~/.copilot/agents/X.md`, user-level only, so the agent file is
                 // named per run to avoid collisions across worktrees.
                 '-p',
-                `Execute the atlas-${input.slug} agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work.`,
+                `Execute the atlas-${input.slug} agent — read .atlas/constitution.md, .atlas/current-task.md, .atlas/outcome.md, and the relevant template, then complete the work. Your final summary (task_complete) must be the \`atlas-outcome\` block that .atlas/outcome.md describes.`,
                 '--agent',
                 `atlas-${input.runId}`,
                 '--model',
                 input.model,
                 // The long form of `--reasoning-effort`; it takes the same six values as Claude's `--effort`.
-                '--effort',
-                input.effort,
+                // `auto` (the only model some plans accept) rejects the flag.
+                ...(input.model === 'auto' ? [] : ['--effort', input.effort]),
                 // Required for a non-interactive run.
                 '--allow-all-tools',
                 // Same-named, so it replaces the headerless `atlas` entry in ~/.copilot/mcp-config.json.

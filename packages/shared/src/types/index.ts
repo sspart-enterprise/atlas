@@ -1229,6 +1229,8 @@ export interface IComment {
     /** `owner` = a person (see `author_user_id`), kept from the single-user schema. */
     author: 'owner' | 'agent';
     agent_id: string | null;
+    /** The agent's name when it wrote this; kept after the agent is deleted, which nulls `agent_id`. */
+    agent_name: string | null;
     author_user_id?: string | null;
     issue_type: IssueType;
     issue_id: string;

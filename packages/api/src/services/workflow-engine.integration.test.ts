@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ScriptStepLogModule from './script-step-log.js';
 import type * as ExternalLinksModule from './external-links.js';
 import type * as WorktreeOrchestratorModule from './worktree-orchestrator.js';
@@ -9,7 +9,7 @@ import { sql } from 'kysely';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { IssueStatus, IWorkflowGraph, RunOutcomeKind, RunStatus } from '@atlas/shared';
 
 // The engine is exercised against the real DB; only the parts that would
@@ -222,6 +222,18 @@ afterAll(async () => {
     for (const d of replicaDbs) await d.destroy();
     await closeTestDb();
 });
+
+// Every run without a repo of its own works here: a real checkout with one
+// change, since a commit that fails parks the run and no change opens no PR.
+const RUN_DIR = '/tmp/atlas-wf-test';
+beforeAll(() => {
+    rmSync(RUN_DIR, { recursive: true, force: true });
+    initRepo(RUN_DIR);
+    writeFileSync(join(RUN_DIR, 'work.txt'), 'done by the agent\n');
+    execFileSync('git', ['-C', RUN_DIR, 'add', '-A']);
+    execFileSync('git', ['-C', RUN_DIR, 'commit', '-qm', 'work']);
+});
+afterAll(() => rmSync(RUN_DIR, { recursive: true, force: true }));
 
 describe('workflow engine — happy path', () => {
     it('runs every step back-to-back in one worktree and delivers one PR at End', async () => {
@@ -529,6 +541,42 @@ describe('workflow engine — a crashed step is retried once', () => {
 });
 
 describe('workflow engine — stop, reconcile, dispatch', () => {
+    // The Owner stops the run and closes the Task while delivery is pushing:
+    // whatever the push returns, the stop and the Owner's status stand.
+    for (const push of [
+        { pushed: false, alreadyUpToDate: false, error: 'project credential_id is not configured' },
+        { pushed: true, alreadyUpToDate: false },
+    ]) {
+        it(`a stop during delivery stays stopped (push ${push.pushed ? 'ok' : 'failed'})`, async () => {
+            const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+            git.pushWorktree.mockImplementationOnce(async () => {
+                await cancelWorkflowRun(runId);
+                await testDb.updateTable('items').set({ status: 'done' }).where('id', '=', 'ATL-2').execute();
+                return push;
+            });
+            await finishStep('completed', 'done');
+            await finishStep('completed', 'done');
+            expect(await runOf(runId)).toMatchObject({ status: 'cancelled' });
+            expect(await itemOf('ATL-2')).toMatchObject({ status: 'done' });
+            expect(git.openPullRequest).not.toHaveBeenCalled();
+            expect(await tickWorkflowDispatch()).toBe(0);
+        });
+    }
+
+    it('a stop while the worktree is being prepared starts no agent', async () => {
+        let runId = '';
+        git.ensureWorktree.mockImplementationOnce(async () => {
+            runId = (await testDb.selectFrom('workflow_runs').select('id').executeTakeFirstOrThrow()).id;
+            await cancelWorkflowRun(runId);
+            await testDb.updateTable('items').set({ status: 'done' }).where('id', '=', 'ATL-2').execute();
+            return { path: '/tmp/atlas-wf-test', branch: 'atlas/task/ATL-2', freshlyCreated: true };
+        });
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        expect(spawned).toHaveLength(0);
+        expect(await runOf(runId)).toMatchObject({ status: 'cancelled' });
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'done' });
+    });
+
     it('stopping a step cancels the run, keeps pushed work, and opens no PR', async () => {
         const runId = await startWorkflowRun('wf-dev', 'ATL-2');
         await finishStep('cancelled', null);
@@ -820,6 +868,24 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         expect(await itemOf('ATL-2')).toMatchObject({ status: 'in_review' });
     });
 
+    // A commit that fails must park with its own reason — pushing on past it
+    // surfaced only GitHub's "No commits between main and …".
+    it('parks with the commit error, and pushes nothing, when the commit fails', async () => {
+        await startWorkflowRun('wf-dev', 'ATL-2');
+        writeFileSync(join(ws, 'core', 'api.txt'), 'endpoint\n');
+        mkdirSync(join(ws, 'core', '.husky', '_'), { recursive: true });
+        writeFileSync(join(ws, 'core', '.husky', '_', 'pre-commit'), '#!/bin/sh\necho "hook says no" >&2\nexit 1\n', { mode: 0o755 });
+        const runId = (await testDb.selectFrom('workflow_runs').select('id').where('item_id', '=', 'ATL-2').executeTakeFirstOrThrow()).id;
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+
+        const run = await runOf(runId);
+        expect(run).toMatchObject({ status: 'waiting_for_owner', parked_node_id: 'end' });
+        expect(run.park_reason).toMatch(/^core: Commit failed: .*hook says no/s);
+        expect(git.pushWorktree).not.toHaveBeenCalledWith(join(ws, 'core'), expect.anything(), expect.anything(), expect.anything());
+        expect(execFileSync('git', ['-C', join(ws, 'core'), 'status', '--porcelain'], { encoding: 'utf8' })).toContain('api.txt');
+    });
+
     it('skips a repo the Task did not change', async () => {
         const runId = await startWorkflowRun('wf-dev', 'ATL-2');
         writeFileSync(join(ws, 'core', 'api.txt'), 'endpoint\n');
@@ -953,6 +1019,28 @@ describe('workflow engine — multi-repo Tasks (ADR 0017/0018)', () => {
         } finally {
             git.pushWorktree.mockImplementation((async () => ({ pushed: true, alreadyUpToDate: false })) as never);
         }
+    });
+});
+
+// Found live: a single-repo Task that needed no change opened a PR holding
+// only Atlas's own .gitignore commit.
+describe('workflow engine — a single-repo Task with no changes', () => {
+    let dir = '';
+    beforeEach(() => {
+        dir = join(mkdtempSync(join(tmpdir(), 'atlas-single-')), 'wt');
+        initRepo(dir);
+        git.ensureWorktree.mockResolvedValueOnce({ path: dir, branch: 'atlas/task/ATL-2', freshlyCreated: true } as never);
+    });
+    afterEach(() => rmSync(dirname(dir), { recursive: true, force: true }));
+
+    it('pushes nothing, opens no PR, and finishes the Task as done', async () => {
+        const runId = await startWorkflowRun('wf-dev', 'ATL-2');
+        await finishStep('completed', 'done');
+        await finishStep('completed', 'done');
+        expect(git.pushWorktree).not.toHaveBeenCalled();
+        expect(git.openPullRequest).not.toHaveBeenCalled();
+        expect(await runOf(runId)).toMatchObject({ status: 'completed', pr_url: null });
+        expect(await itemOf('ATL-2')).toMatchObject({ status: 'done' });
     });
 });
 
@@ -2653,7 +2741,7 @@ describe('workflow engine — End merges the default branch', () => {
         expect((await runOf(runId)).park_reason).toContain('conflicts with main (a, b, c, d, e and 2 more).');
     });
 
-    it('a credential of another provider: End commits nothing and the merge refuses before any fetch', async () => {
+    it('a credential of another provider: End commits nothing, says why, and stops before any fetch', async () => {
         const real = await vi.importActual<typeof WorktreeOrchestratorModule>('./worktree-orchestrator.js');
         const root = mkdtempSync(join(tmpdir(), 'atlas-end-mismatch-'));
         try {
@@ -2680,7 +2768,7 @@ describe('workflow engine — End merges the default branch', () => {
             const runId = await toEnd();
             expect(await runOf(runId)).toMatchObject({
                 status: 'waiting_for_owner',
-                park_reason: `Could not merge main into atlas/wf/ATL-2: ${msg}. Resume the run to retry delivery.`,
+                park_reason: `Commit failed: ${msg}. Resume the run to retry delivery.`,
             });
             // commitPending refused too: the leftover file was not committed under that credential.
             expect(g(wt, 'status', '--porcelain')).toBe('?? left.txt');

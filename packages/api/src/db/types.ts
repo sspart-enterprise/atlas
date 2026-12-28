@@ -1075,6 +1075,8 @@ export interface CommentsTable {
     id: Generated<number>;
     author: 'owner' | 'agent';
     agent_id: StrN;
+    // Stamped by an insert trigger; survives the agent being deleted.
+    agent_name: ColumnType<string | null, string | null | undefined, string | null | undefined>;
     item_id: string;
     body: string;
     edited_at: TSn;

@@ -298,7 +298,7 @@ async function main(): Promise<void> {
         await server.listen({ port: PORT, host: HOST });
         setReplicaState('ready');
         console.log(
-            `\nAtlas API running at http://${HOST}:${PORT} (env: ${isDev ? 'dev' : 'prod'})\n`,
+            `\nAtlas API running at http://${HOST}:${PORT} (env: ${process.env['ATLAS_ENV']?.toLowerCase() === 'prod' || !isDev ? 'prod' : 'dev'})\n`,
         );
         // A fresh install prints a one-time token for /setup.
         await ensureSetupToken({

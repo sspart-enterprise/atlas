@@ -128,6 +128,7 @@ function asComment(row: {
     id: number;
     author: 'owner' | 'agent';
     agent_id: string | null;
+    agent_name: string | null;
     author_user_id: string | null;
     item_id: string;
     body: string;
@@ -138,6 +139,7 @@ function asComment(row: {
         id: row.id,
         author: row.author,
         agent_id: row.agent_id,
+        agent_name: row.agent_name,
         author_user_id: row.author_user_id,
         issue_type,
         issue_id: row.item_id,

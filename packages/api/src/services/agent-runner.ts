@@ -68,6 +68,7 @@ import {
     atlasMcpConfigJson,
     CLI_DIALECT,
     CLI_DIALECTS,
+    copilotFinalReport,
     type AgentCli,
     type ICliDialectSpec,
     type ApiErrorKind,
@@ -1046,6 +1047,11 @@ function spawnCli(opts: SpawnCliOptions): void {
         }
 
         if (code === 0) {
+            if (CLI_DIALECT[agent.cli] === 'copilot') {
+                const home = process.env['COPILOT_HOME']?.trim() || join(homedir(), '.copilot');
+                const report = copilotFinalReport(output, (id) => readFileSync(join(home, 'session-state', id, 'events.jsonl'), 'utf8'));
+                if (report) output += `${redactSecretValues(report, redact)}\n`;
+            }
             await completeRun(runId, agent.id, issueType, issueId, output);
         } else {
             await errorRun(

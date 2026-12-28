@@ -23,7 +23,7 @@
 // the lock is not re-entrant — never wrap them in another lock here.
 
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -679,7 +679,11 @@ async function prepareWorktree(run: RunRow, pushUpstream: boolean): Promise<Erro
             if (!repo.git_path) {
                 throw new Error(workspace ? `Repo ${repo.name} has no cloned repository on disk` : 'Project has no cloned repository on disk');
             }
-            if (run.worktree_path) await commitPending(path, repo.credential_id, run.id, repo.git_url);
+            // ensureWorktree resets what is left uncommitted, so going on past
+            // a failed commit would throw the earlier steps' work away. A repo not
+            // prepared yet has no checkout to commit in.
+            const committed = run.worktree_path && existsSync(path) ? await commitPending(path, repo.credential_id, run.id, repo.git_url) : null;
+            if (committed?.startsWith(COMMIT_FAILED)) throw new Error(`${repo.name}: ${committed}`);
             // item: null — the path lives on workflow_runs only. Writing it to
             // items.worktree_path would let the boot orphan reaper push and
             // delete the shared worktree between steps.
@@ -1578,12 +1582,19 @@ function openSubtasksQuery(taskId: string, graph: IWorkflowGraph, node: IWorkflo
     return q;
 }
 
-async function runNextSubtask(run: RunRow, node: IWorkflowNode): Promise<void> {
-    await db
+/** Moves a run onto `nodeId`. False when it was stopped meanwhile (say, while its checkout was prepared): it stays stopped. */
+async function enterNode(runId: string, nodeId: string): Promise<boolean> {
+    const live = await db
         .updateTable('workflow_runs')
-        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null, park_hint: null })
-        .where('id', '=', run.id)
-        .execute();
+        .set({ current_node_id: nodeId, status: 'running', parked_node_id: null, park_reason: null, park_hint: null })
+        .where('id', '=', runId)
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    return Number(live.numUpdatedRows) > 0;
+}
+
+async function runNextSubtask(run: RunRow, node: IWorkflowNode): Promise<void> {
+    if (!(await enterNode(run.id, node.id))) return;
     run.current_node_id = node.id;
     run.status = 'running';
     broadcastRun(run, 'running', node.id);
@@ -1607,11 +1618,7 @@ async function spawnNode(run: RunRow, node: IWorkflowNode, retryOf?: string): Pr
         await parkFailed(run, node.id, `Agent ${agentId} is missing or inactive`, 'missing_agent');
         return;
     }
-    await db
-        .updateTable('workflow_runs')
-        .set({ current_node_id: node.id, status: 'running', parked_node_id: null, park_reason: null, park_hint: null })
-        .where('id', '=', run.id)
-        .execute();
+    if (!(await enterNode(run.id, node.id))) return;
     run.current_node_id = node.id;
     const item = run.item_id ? await loadItem(run.item_id) : undefined;
     if (item) {
@@ -1896,7 +1903,8 @@ async function park(
     // Questions, reviews and loop limits carry no hint.
     const parked = failed ? await parkHint(run, reason, evidence, repoId) : null;
     const hint = parked?.hint ?? null;
-    await db
+    // A run stopped meanwhile (say, during delivery's push) stays stopped, and its Task keeps the status the stop gave it.
+    const live = await db
         .updateTable('workflow_runs')
         .set({
             status: 'waiting_for_owner',
@@ -1906,7 +1914,9 @@ async function park(
             park_hint: hint ? JSON.stringify(hint) : null,
         })
         .where('id', '=', run.id)
-        .execute();
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    if (Number(live.numUpdatedRows) === 0) return;
     run.status = 'waiting_for_owner';
     await recordRunEvent(run.id, 'parked', reason, kind);
     broadcastRun(run, 'waiting_for_owner', nodeId);
@@ -2139,6 +2149,9 @@ export async function continueResumedRun(runId: string): Promise<void> {
 
 // ─── End / cancel ───────────────────────────────────────────────────────────
 
+/** How `commitPending` (here and the runner's, in runner/src/git.ts) starts its message when nothing was committed. */
+const COMMIT_FAILED = 'could not commit leftover changes: ';
+
 async function commitPending(worktreePath: string, credentialId: string | null, runId: string, gitUrl: string): Promise<string | null> {
     let auth: Awaited<ReturnType<typeof buildGitAuth>> = null;
     try {
@@ -2309,8 +2322,8 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
     ].join('\n');
     const opened: { repo: (typeof repos)[number]['repo']; path: string; base: string; url: string }[] = [];
 
-    // ADR 0017 — each repo of the Task delivers on its own; a multi-repo Task
-    // skips the repos it did not change (their PR would be empty).
+    // ADR 0017 — each repo of the Task delivers on its own, and a repo the
+    // Task did not change is skipped (its PR would be empty).
     for (const { repo, path } of repos) {
         const tag = workspace ? `${repo.name}: ` : '';
         const fail = (why: string) => {
@@ -2332,6 +2345,12 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             }
             const committed = await ops.commitPending(repo, path);
             if (committed) log.push(tag + committed);
+            // Pushing past a failed commit reports the host's "No commits between …" instead of why the work never landed.
+            // A stopped run still pushes what it had committed.
+            if (opts.openPr && committed?.startsWith(COMMIT_FAILED)) {
+                fail(`${tag}Commit failed: ${committed.slice(COMMIT_FAILED.length)}`);
+                continue;
+            }
             // ADR 0040 — Tasks sharing a repo merge its moved default branch in
             // first, so the PR is not conflicting and `hasChanges` compares
             // against the base this branch now contains.
@@ -2347,7 +2366,8 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
                 }
                 if (sync.merged) log.push(`${tag}merged ${base}`);
             }
-            if (workspace && !(await ops.hasChanges(repo, path, base))) {
+            // A single repo too: a Task that needed no change would open a PR holding only Atlas's .gitignore commit.
+            if (!(await ops.hasChanges(repo, path, base))) {
                 log.push(`${tag}no changes`);
                 continue;
             }
@@ -2366,7 +2386,9 @@ async function deliver(run: RunRow, opts: { openPr: boolean }): Promise<Delivery
             if (workspace) await db.updateTable('workflow_runs').set({ updated_at: new Date().toISOString() }).where('id', '=', run.id).execute();
         }
 
-        const wantsPr = opts.openPr && workflow.raises_pr && workflow.push_code && !workflow.push_to_default && pushOk;
+        // A run stopped mid-push opens no PR.
+        const stopped = (await loadRun(run.id))?.status === 'cancelled';
+        const wantsPr = !stopped && opts.openPr && workflow.raises_pr && workflow.push_code && !workflow.push_to_default && pushOk;
         if (wantsPr && providerFor(repo.git_url).pr === null) {
             // A push-only host: the branch is the deliverable. Its link is a
             // `branch` link, never `items.pr_url`, so nothing reads it as a PR.
@@ -2489,11 +2511,13 @@ async function finishRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
     }
 
     const now = new Date().toISOString();
-    await db
+    const live = await db
         .updateTable('workflow_runs')
         .set({ status: 'completed', finished_at: now, pr_url: delivery.prUrl, pr_urls: JSON.stringify(delivery.prUrls) as never })
         .where('id', '=', run.id)
-        .execute();
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    if (Number(live.numUpdatedRows) === 0) return;
     broadcastRun(run, 'completed', endNode.id);
     if (run.foreach_child) {
         // No notification per repo (call 11): the parent reports the batch.
@@ -2589,11 +2613,13 @@ async function skipRepoRun(run: RunRow, endNode: IWorkflowNode): Promise<void> {
             appLog().warn({ err, runId: run.id }, '[workflow] skipped repo run: worktree cleanup failed');
         }
     }
-    await db
+    const live = await db
         .updateTable('workflow_runs')
         .set({ status: 'completed', result: 'skipped', finished_at: new Date().toISOString(), current_node_id: endNode.id })
         .where('id', '=', run.id)
-        .execute();
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    if (Number(live.numUpdatedRows) === 0) return;
     broadcastRun(run, 'completed', endNode.id);
     await onForeachChildDone(run.id);
 }
@@ -2604,17 +2630,22 @@ async function finishChildRun(run: RunRow, endNode: IWorkflowNode): Promise<void
     if (run.worktree_path) {
         const ops = deliveryOps(run);
         try {
-            for (const { repo, path } of (await runRepos(run)).repos) await ops.commitPending(repo, path);
+            for (const { repo, path } of (await runRepos(run)).repos) {
+                const committed = await ops.commitPending(repo, path);
+                if (committed?.startsWith(COMMIT_FAILED)) throw new Error(`${repo.name}: ${committed}`);
+            }
         } catch (err) {
             await parkFailed(run, endNode.id, `Could not commit the sub-task's changes: ${(err as Error).message}`, failureKind(err, 'delivery_failed'));
             return;
         }
     }
-    await db
+    const live = await db
         .updateTable('workflow_runs')
         .set({ status: 'completed', finished_at: new Date().toISOString(), current_node_id: endNode.id })
         .where('id', '=', run.id)
-        .execute();
+        .where('status', '!=', 'cancelled')
+        .executeTakeFirst();
+    if (Number(live.numUpdatedRows) === 0) return;
     broadcastRun(run, 'completed', endNode.id);
     const workflow = await loadWorkflow(run.workflow_id);
     if (run.item_id) {

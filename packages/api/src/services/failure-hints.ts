@@ -224,12 +224,13 @@ const RULES: Rule[] = [
             m[1] === '401' ? 'The app ID or private key is wrong. Update the credential.' : "The app is not installed on this repository's owner. Install it on GitHub, then reply to continue.";
         return hint('github_app', `${who} could not get a token (HTTP ${m[1]})`, fix, null, ctx.viewerOrgAdmin ? ADMIN_CREDENTIALS : null);
     },
-    // git over HTTPS: "fatal: Authentication failed for '<url>'", "The requested URL returned error: 401";
+    // git over HTTPS: "fatal: Authentication failed for '<url>'", with prompts off an expired token is
+    // "could not read Username for '<url>': terminal prompts disabled", "The requested URL returned error: 401";
     // GitLab: "HTTP Basic: Access denied" (https://docs.gitlab.com/topics/git/troubleshooting_git/);
     // Bitbucket: "Invalid username or password"; GitHub REST and gh: "Bad credentials"
     // (https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api).
     (t, ctx) => {
-        if (!/Authentication failed for|Invalid username or password|HTTP Basic: Access denied|returned error: 401|Bad credentials/i.test(t)) return null;
+        if (!/Authentication failed for|could not read Username|terminal prompts disabled|Invalid username or password|HTTP Basic: Access denied|returned error: 401|Bad credentials/i.test(t)) return null;
         const p = parts(ctx);
         const message = `${p.Host} rejected ${p.who}`;
         if (!ctx.credential) return hint('credential_rejected', message, `On ${p.on}, sign in to ${p.host} again (gh auth login, glab auth login, or your git credential helper).`);

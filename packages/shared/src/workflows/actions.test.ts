@@ -70,6 +70,15 @@ describe('buildHttpRequest', () => {
         expect(r.url).toBe('https://h/?t=');
         expect(r.missing).toEqual(['secret:TOK in the URL']);
     });
+
+    it('names a value missing in two places once', () => {
+        expect(buildHttpRequest({ method: 'GET', url: 'https://h/{{a}}', headers: { t: '{{a}}' } }, {}, {}).missing).toEqual(['a']);
+    });
+
+    it('reports a value missing from a JSON body', () => {
+        const r = buildHttpRequest({ method: 'POST', url: 'https://h/', headers: { 'Content-Type': 'application/json' }, body: '{"v":"{{gone}}","s":"{{secret:NOPE}}"}' }, {}, {});
+        expect(r.missing).toEqual(['gone', 'secret:NOPE']);
+    });
     it('percent-encodes var values in the URL only; headers and body stay raw', () => {
         const r = buildHttpRequest(
             { method: 'POST', url: 'https://h/{{p}}?q={{q}}', headers: { X: '{{q}}' }, body: '{{q}}' },
