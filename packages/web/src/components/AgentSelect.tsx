@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { SdlcRole } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
+import { SspartAutocomplete } from '@sspart/ui/inputs';
 
 // Searchable assignee picker used by TaskNew.
 // Each row shows: accent dot + agent name + designation (or category fallback
@@ -29,23 +28,11 @@ interface Props {
     /** When provided, Owner appears as the first option with id 'OWNER'. */
     ownerName?: string | undefined;
     placeholder?: string | undefined;
-    /** MUI floating label rendered by the inner TextField. Omit when the
-     *  caller renders its own external Typography label above the field —
-     *  but then pass `ariaLabel`, or the input ends up with no accessible
-     *  name at all (an external <Typography> is not associated with it). */
-    label?: string | undefined;
-    /** Accessible name for the inner input. Use when `label` is omitted
-     *  because the caller draws its own visual label. */
+    /** Names the field: the caller draws its own visual label. */
     ariaLabel?: string | undefined;
-    /** Forwarded to Autocomplete so callers can control size in dense forms. */
-    size?: 'small' | 'medium';
     /** Agents with this role_id are listed first under a "Suggested" group. */
     suggestedRole?: SdlcRole | undefined;
 }
-
-const filterOptions = createFilterOptions<AgentSelectOption>({
-    stringify: (option) => `${option.name} ${option.designation}`,
-});
 
 export function AgentSelect({
     agents,
@@ -53,9 +40,7 @@ export function AgentSelect({
     onChange,
     ownerName,
     placeholder,
-    label,
     ariaLabel,
-    size = 'medium',
     suggestedRole,
 }: Props) {
     const options = useMemo<AgentSelectOption[]>(() => {
@@ -89,113 +74,39 @@ export function AgentSelect({
     const selected = options.find((o) => o.id === value) ?? null;
 
     return (
-        <Autocomplete
+        <SspartAutocomplete
+            aria-label={ariaLabel}
+            placeholder={placeholder ?? 'Pick an assignee…'}
             options={options}
             value={selected}
-            onChange={(_, v) => onChange(v?.id ?? '')}
-            getOptionLabel={(o) => o.name}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            filterOptions={filterOptions}
-            {...(hasSuggested
-                ? {
-                      groupBy: (o: AgentSelectOption) =>
-                          o.suggested ? 'Suggested' : 'Everyone else',
-                  }
-                : {})}
-            // When Owner is in the list, clearing has no useful meaning — Owner is
-            // the neutral fallback. Without an Owner option, allow clearing (the
-            // parent treats empty as "no assignee yet" and converts to null on
-            // submit).
-            disableClearable={Boolean(ownerName)}
-            size={size}
-            renderInput={(params) => (
-                <TextField
-                    {...params}
-                    label={label}
-                    placeholder={placeholder ?? 'Pick an assignee…'}
-                    sx={{
-                        '& .MuiOutlinedInput-root': {
-                            background: COLOR.bg.elevated,
-                            fontSize: 13,
-                            fontFamily: '"Inter", system-ui, sans-serif',
-                        },
-                    }}
-                    slotProps={{
-                        ...params.slotProps,
-
-                        input: {
-                            ...params.slotProps.input,
-                            startAdornment: selected ? (
-                                <Box
-                                    sx={{
-                                        width: 12,
-                                        height: 12,
-                                        borderRadius: '50%',
-                                        background: selected.accent_color,
-                                        ml: 0.5,
-                                        mr: 0.25,
-                                        flexShrink: 0,
-                                    }}
-                                />
-                            ) : null,
-                        },
-
-                        htmlInput: {
-                            ...params.slotProps.htmlInput,
-                            ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
-                        },
-                    }}
-                />
-            )}
-            renderOption={(props, option) => {
-                const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & {
-                    key: string;
-                };
-                return (
+            onChange={(v) => onChange(v?.id ?? '')}
+            getLabel={(o) => o.name}
+            searchText={(o) => `${o.name} ${o.designation}`}
+            isEqual={(a, b) => a.id === b.id}
+            {...(hasSuggested && {
+                groupBy: (o: AgentSelectOption) => (o.suggested ? 'Suggested' : 'Everyone else'),
+            })}
+            // Owner is the neutral fallback, so with it in the list there is nothing to clear to.
+            clearable={!ownerName}
+            renderOption={(o) => (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     <Box
-                        component="li"
-                        key={key}
-                        {...rest}
                         sx={{
-                            display: 'flex !important',
-                            alignItems: 'center',
-                            gap: 0.75,
-                            py: 0.5,
+                            width: 14,
+                            height: 14,
+                            borderRadius: '50%',
+                            background: o.accent_color,
+                            flexShrink: 0,
                         }}
-                    >
-                        <Box
-                            sx={{
-                                width: 14,
-                                height: 14,
-                                borderRadius: '50%',
-                                background: option.accent_color,
-                                flexShrink: 0,
-                            }}
-                        />
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    fontWeight: 500,
-                                    color: COLOR.text.primary,
-                                    lineHeight: 1.3,
-                                }}
-                            >
-                                {option.name}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    lineHeight: 1.3,
-                                }}
-                            >
-                                {option.designation}
-                            </Typography>
-                        </Box>
+                    />
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 500 }}>{o.name}</Typography>
+                        <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>
+                            {o.designation}
+                        </Typography>
                     </Box>
-                );
-            }}
+                </Box>
+            )}
         />
     );
 }

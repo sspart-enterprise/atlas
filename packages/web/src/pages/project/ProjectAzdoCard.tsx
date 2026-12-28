@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IAzdoSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
@@ -42,7 +38,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 
-import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -508,29 +504,16 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         label: a
                     })
                 ))} />
-            <Autocomplete
-                multiple
-                freeSolo
-                options={DEFAULT_TYPES}
+            <SspartTagsInput
+                label="Work item types"
+                suggestions={DEFAULT_TYPES}
                 value={types}
-                onChange={(_, v) => {
-                    setTypes([...new Set(v.map((x) => x.trim()).filter(Boolean))]);
+                onChange={(v) => {
+                    setTypes(v);
                     setDoneState(null);
                 }}
-                renderValue={(v, getProps) =>
-                    v.map((t, i) => {
-                        const { key, ...p } = getProps({ index: i });
-                        return <Chip key={key} label={t} size="small" {...p} />;
-                    })
-                }
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Work item types"
-                        error={types.length === 0}
-                        helperText={types.length === 0 ? 'Pick at least one work item type.' : 'As your process names them.'}
-                    />
-                )}
+                error={types.length === 0 ? 'Pick at least one work item type.' : null}
+                hint="As your process names them."
             />
             <SspartSelect
                 label="Done state"
@@ -549,32 +532,14 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         label: s
                     })
                 ))} />
-            <TextField
-                select
+            <SspartMultiSelect
                 label="Repos"
                 value={effectiveRepos}
-                onChange={(e) =>
-                    setRepoIds(
-                        typeof e.target.value === 'string'
-                            ? e.target.value.split(',')
-                            : (e.target.value as unknown as string[])
-                    )
-                }
-                slotProps={{ select: { multiple: true } }}
-                fullWidth
-                error={effectiveRepos.length === 0}
-                helperText={
-                    effectiveRepos.length === 0
-                        ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                        : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                }
-            >
-                {repos.map((r) => (
-                    <MenuItem key={r.id} value={r.id}>
-                        {r.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={effectiveRepos.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
             <SspartSelect
                 label="Workflow"
                 value={workflowId}

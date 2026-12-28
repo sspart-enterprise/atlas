@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Checkbox from '@mui/material/Checkbox';
 import Typography from '@mui/material/Typography';
 import type { CliSessionDiffFile } from '@atlas/shared';
 import { MOTION } from '../../theme/tokens.js';
@@ -10,6 +9,7 @@ import { describeStatus, statusColor, statusLetter } from './fileStatus.js';
 import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartCheckbox } from '@sspart/ui/inputs';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -119,17 +119,16 @@ export function DiffFileList({
                             }}
                         >
                             {selectable && (
-                                <Checkbox
-                                    size="small"
-                                    checked={Boolean(selected[f.path])}
-                                    onChange={(e) => onToggle(f.path, e.target.checked)}
-                                    // The row's onClick selects the file for
-                                    // viewing; the checkbox means "stage this".
-                                    // Without this the two fight.
-                                    onClick={(e) => e.stopPropagation()}
-                                    slotProps={{ input: { 'aria-label': `Stage ${f.path}` } }}
-                                    sx={{ p: 0.25 }}
-                                />
+                                // The row opens the file; the checkbox stages it. Without this the two fight.
+                                <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex' }}>
+                                    <SspartCheckbox
+                                        size="small"
+                                        label={`Stage ${f.path}`}
+                                        hideLabel
+                                        checked={Boolean(selected[f.path])}
+                                        onChange={(on) => onToggle(f.path, on)}
+                                    />
+                                </Box>
                             )}
                             <SspartTooltip title={describeStatus(f.status)}>
                                 <Typography

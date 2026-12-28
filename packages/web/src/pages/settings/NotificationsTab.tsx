@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import {
     EXTERNAL_NOTIFICATION_EVENT_KEYS,
     EXTERNAL_NOTIFICATION_EVENT_LABELS,
@@ -31,7 +29,7 @@ import { WebPushRow } from './WebPushRow.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSwitch, SspartTextField, SspartSelect } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -339,20 +337,29 @@ export function NotificationsTab() {
             >
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Provider">
-                        <Select
-                            size="small"
-                            value={provider}
-                            inputProps={{ 'aria-label': 'Notification provider' }}
-                            onChange={(e) =>
-                                commitProvider(e.target.value as ExternalNotificationProvider)
-                            }
-                            sx={{ minWidth: 240 }}
-                        >
-                            <MenuItem value="telegram">Telegram</MenuItem>
-                            <MenuItem value="teams">Microsoft Teams</MenuItem>
-                            <MenuItem value="slack">Slack</MenuItem>
-                            <MenuItem value="email">Email</MenuItem>
-                        </Select>
+                        <Box
+                            sx={{
+                                minWidth: 240
+                            }}>
+                            <SspartSelect
+                                aria-label='Notification provider'
+                                value={provider}
+                                onChange={(v) =>
+                                    commitProvider(v as ExternalNotificationProvider)}
+                                options={[{
+                                    value: "telegram",
+                                    label: 'Telegram'
+                                }, {
+                                    value: "teams",
+                                    label: 'Microsoft Teams'
+                                }, {
+                                    value: "slack",
+                                    label: 'Slack'
+                                }, {
+                                    value: "email",
+                                    label: 'Email'
+                                }]} />
+                        </Box>
                     </Row>
                     <Divider />
                     {provider === 'telegram' && (

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
-import Radio from '@mui/material/Radio';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -21,7 +20,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -313,127 +312,45 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                                     </SspartAlert>
                     </Box>
 
-                    <Typography
-                        sx={{
-                            mt: 2,
-                            fontSize: 10,
-                            fontWeight: 600,
-                            color: COLOR.text.secondary,
-                            mb: 1
-                        }}
-                    >
-                        What should we delete?
-                    </Typography>
-
-                    <Box
-                        onClick={() => setMode('unregister')}
-                        sx={{
-                            p: 1.5,
-                            border: `2px solid ${mode === 'unregister' ? COLOR.brand.mark : COLOR.border.base}`,
-                            bgcolor:
-                                mode === 'unregister' ? 'rgba(0,122,201,.04)' : 'transparent',
-                            borderRadius: '10px',
-                            display: 'flex',
-                            gap: 1,
-                            cursor: 'pointer',
-                            mb: 1,
-                        }}
-                    >
-                        <Radio
-                            checked={mode === 'unregister'}
-                            onChange={() => setMode('unregister')}
-                            name="delete-mode"
-                            size="small"
-                            slotProps={{ input: { 'aria-label': 'Remove from Atlas only' } }}
-                            sx={{ p: 0, mt: 0.25 }}
+                    <Box sx={{ mt: 2 }}>
+                        <SspartRadioGroup
+                            label="What should we delete?"
+                            variant="card"
+                            value={mode}
+                            onChange={setMode}
+                            options={[
+                                {
+                                    value: 'unregister',
+                                    label: 'Remove from Atlas only',
+                                    description: (
+                                        <>
+                                            Unregister the project from Atlas. The workspace folder on disk is kept
+                                            untouched, so you can still open it in your editor — but the project's DB
+                                            content (all issues, runs, comments, notifications) is wiped and cannot be
+                                            recovered.
+                                            <ConfirmChips
+                                                items={['folder kept', 'all issues wiped', 'runs + history wiped']}
+                                            />
+                                        </>
+                                    ),
+                                },
+                                {
+                                    value: 'purge',
+                                    label: 'Delete project and content',
+                                    description: (
+                                        <>
+                                            <SspartBadge tone="error">Destructive</SspartBadge> Everything above, plus
+                                            recursively remove the workspace folder from disk. Uncommitted local changes
+                                            will be lost. The remote git repo is untouched.
+                                            <ConfirmChips
+                                                items={['folder wiped', 'all issues wiped', 'runs + history wiped']}
+                                            />
+                                        </>
+                                    ),
+                                },
+                            ]}
                         />
-                        <Box sx={{ flex: 1 }}>
-                            <Typography
-                                sx={{
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                }}
-                            >
-                                Remove from Atlas only
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                    mt: 0.25,
-                                    lineHeight: 1.5,
-                                }}
-                            >
-                                Unregister the project from Atlas. The workspace folder on disk
-                                is kept untouched, so you can still open it in your editor — but
-                                the project's DB content (all issues, runs, comments,
-                                notifications) is wiped and cannot be recovered.
-                            </Typography>
-                            <ConfirmChips
-                                items={[
-                                    'folder kept',
-                                    'all issues wiped',
-                                    'runs + history wiped',
-                                ]}
-                            />
-                        </Box>
                     </Box>
-
-                    <Box
-                        onClick={() => setMode('purge')}
-                        sx={{
-                            p: 1.5,
-                            border: `2px solid ${mode === 'purge' ? COLOR.error.mark : COLOR.border.base}`,
-                            bgcolor: mode === 'purge' ? 'rgba(220,38,38,.04)' : 'transparent',
-                            borderRadius: '10px',
-                            display: 'flex',
-                            gap: 1,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <Radio
-                            checked={mode === 'purge'}
-                            onChange={() => setMode('purge')}
-                            name="delete-mode"
-                            size="small"
-                            slotProps={{
-                                input: { 'aria-label': 'Delete project and content' },
-                            }}
-                            sx={{ p: 0, mt: 0.25 }}
-                        />
-                        <Box sx={{ flex: 1 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: COLOR.text.primary,
-                                    }}
-                                >
-                                    Delete project and content
-                                </Typography>
-                                <SspartBadge tone="error">Destructive</SspartBadge>
-                            </Box>
-                            <Typography
-                                sx={{
-                                    fontSize: 12,
-                                    color: COLOR.text.secondary,
-                                    mt: 0.25,
-                                    lineHeight: 1.5,
-                                }}
-                            >
-                                Everything above, plus recursively remove the workspace folder
-                                from disk. Uncommitted local changes will be lost. The remote
-                                git repo is untouched.
-                            </Typography>
-                            <ConfirmChips
-                                items={[
-                                    'folder wiped',
-                                    'all issues wiped',
-                                    'runs + history wiped',
-                                ]}
-                            />
                             {mode === 'purge' && (
                                 <Box sx={{ mt: 1 }}>
                                     <Box
@@ -457,8 +374,6 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                         mono />
                                 </Box>
                             )}
-                        </Box>
-                    </Box>
 
                     {submitError && (
                         <Box

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { AgentCli, ICliSession } from '@atlas/shared';
@@ -219,26 +217,20 @@ export function StartStandaloneSessionDialog({
                             })
                         ))]} />
                 )}
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Model"
                     value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    fullWidth
+                    onChange={setModel}
                     disabled={isPending}
-                >
-                    {modelsForCli.length === 0 ? (
-                        <MenuItem value={defaultModelForCli}>{defaultModelForCli}</MenuItem>
-                    ) : (
-                        modelsForCli.map((m) => (
-                            <MenuItem key={m.id} value={m.model_name}>
-                                {m.model_name}
-                                {m.note ? ` — ${m.note}` : ''}
-                            </MenuItem>
-                        ))
-                    )}
-                </TextField>
+                    options={
+                        modelsForCli.length === 0
+                            ? [{ value: defaultModelForCli, label: defaultModelForCli }]
+                            : modelsForCli.map((m) => ({
+                                  value: m.model_name,
+                                  label: m.note ? `${m.model_name} — ${m.note}` : m.model_name,
+                              }))
+                    }
+                />
             </Box>
 
             <Box sx={{ mb: 1.5 }}>

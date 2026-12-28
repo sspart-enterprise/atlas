@@ -28,12 +28,7 @@ import { api } from '../../api/api.js';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
-import {
-    ConnectErrorDetails,
-    CredentialSelect,
-    LABEL_SX,
-    inputSx,
-} from '../projects/RepoFormParts.js';
+import { ConnectErrorDetails, CredentialSelect, LABEL_SX } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
@@ -325,7 +320,6 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                                     value={folder}
                                     onChange={handleFolderChange}
                                     size="small"
-                                    textFieldSx={inputSx}
                                 />
                             </Box>
                         </>

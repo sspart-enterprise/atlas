@@ -260,7 +260,7 @@ describe('ProjectAzdoCard', () => {
         await waitFor(() => expect(dialog.getByLabelText('Area path')).toHaveTextContent('Fabrikam'));
         await waitFor(() => expect(dialog.getByLabelText('Done state')).toHaveTextContent('Closed'));
         expect(calls.statesAsked).toContain('proj-1:Task,Bug,User Story');
-        expect(dialog.getByLabelText('Repos')).toHaveTextContent('api, web');
+        expect(dialog.getByLabelText('Repos')).toHaveTextContent(/api.*web/);
 
         await userEvent.click(dialog.getByLabelText('Azure project'));
         await userEvent.click(await screen.findByRole('option', { name: 'Contoso' }));

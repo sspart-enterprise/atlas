@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Link from '@mui/material/Link';
 import {
     CONDITION_OPS,
@@ -25,7 +23,7 @@ import type { AgentSummary } from '../../api/types.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
 
 interface Props {
     workflow: IWorkflow;
@@ -294,21 +292,20 @@ function BoundedNumberField({
     }
     const invalid = !parseBounded(raw, min, max).ok;
     return (
-        <TextField
+        <SspartTextField
             label={label}
-            size="small"
             type="number"
             value={raw}
             placeholder={placeholder}
-            onChange={(e) => {
-                setRaw(e.target.value);
-                const parsed = parseBounded(e.target.value, min, max);
+            onChange={(v) => {
+                setRaw(v);
+                const parsed = parseBounded(v, min, max);
                 if (parsed.ok) onValue(parsed.value);
             }}
-            error={invalid}
-            helperText={invalid ? `Enter a whole number from ${min} to ${max}; not saved` : helperText}
-            slotProps={{ htmlInput: { min, max }, ...(placeholder ? { inputLabel: { shrink: true } } : {}) }}
-            fullWidth
+            error={invalid ? `Enter a whole number from ${min} to ${max}; not saved` : null}
+            hint={helperText}
+            min={min}
+            max={max}
         />
     );
 }
@@ -328,7 +325,6 @@ function ForeachPanel({
     const dangling = node.data.sub_workflow_id != null && !picked;
     const { data: repos = [] } = useProjectRepos(workflow.project_id ?? '');
     const chosen = node.data.repo_ids ?? [];
-    const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <SspartSelect
@@ -357,35 +353,14 @@ function ForeachPanel({
                     Open {picked.name}
                 </Link>
             )}
-            <TextField
-                select
+            <SspartMultiSelect
                 label="Repos"
-                size="small"
                 value={chosen}
-                onChange={(e) => {
-                    const v = e.target.value as unknown as string[];
-                    onNodeData({ repo_ids: v.length > 0 ? v : undefined });
-                }}
-                slotProps={{
-                    select: {
-                        multiple: true,
-                        displayEmpty: true,
-                        renderValue: (v) =>
-                            (v as string[]).length === 0
-                                ? 'All repos'
-                                : (v as string[]).map(repoName).join(', '),
-                    },
-                    inputLabel: { shrink: true },
-                }}
-                helperText="Empty loops over every repo of the project"
-                fullWidth
-            >
-                {repos.map((r) => (
-                    <MenuItem key={r.id} value={r.id}>
-                        {r.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={(v) => onNodeData({ repo_ids: v.length > 0 ? v : undefined })}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                emptyText="All repos"
+                hint="Empty loops over every repo of the project"
+            />
             <BoundedNumberField
                 label="Max parallel"
                 value={node.data.max_parallel}

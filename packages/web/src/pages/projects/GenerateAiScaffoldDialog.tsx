@@ -1,9 +1,6 @@
+import Box from '@mui/material/Box';
 import { useEffect, useMemo, useState } from 'react';
 import DialogContentText from '@mui/material/DialogContentText';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import { useNavigate } from 'react-router-dom';
 import type { IProject } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -12,6 +9,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // Theme 09b — confirms the AI-Readiness Agent trigger. The Owner
 // is already on the Project Detail page so we don't re-state the
@@ -79,21 +78,22 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                 </SspartButton>
             </>}>
             {readyRepos.length > 1 && (
-                <FormControl fullWidth size="small" sx={{ mt: 0.5, mb: 1.5 }}>
-                    <InputLabel id="ai-scaffold-repo">Repo</InputLabel>
-                    <Select
-                        labelId="ai-scaffold-repo"
+                <Box
+                    sx={{
+                        mt: 0.5,
+                        mb: 1.5
+                    }}>
+                    <SspartSelect
                         label="Repo"
                         value={repoId}
-                        onChange={(e) => setRepoId(e.target.value)}
-                    >
-                        {readyRepos.map((repo) => (
-                            <MenuItem key={repo.id} value={repo.id}>
-                                {repo.name}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                        onChange={setRepoId}
+                        options={readyRepos.map((repo) => (
+                            ({
+                                value: repo.id,
+                                label: repo.name
+                            })
+                        ))} />
+                </Box>
             )}
             <DialogContentText sx={{ mb: 1 }}>
                 {selected ? (

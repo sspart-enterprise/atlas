@@ -3,8 +3,6 @@ import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
@@ -12,6 +10,8 @@ import { FormHeading } from '../../components/FormHeading.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface IAwaitingYouPanelProps {
     rows: AwaitingItem[];
@@ -78,29 +78,25 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                         {filtered.length}
                     </Box>
                 </Box>
-                <Select
-                    size="small"
-                    variant="outlined"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value as FilterValue)}
-                    inputProps={{ 'aria-label': 'Filter Awaiting You by type' }}
+                <Box
                     sx={{
-                        borderRadius: '6px',
-                        fontSize: 13,
-                        color: COLOR.text.primary,
-                        width: { xs: '100%', sm: 'auto' },
-                        '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: COLOR.border.base,
-                        },
-                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: COLOR.border.base,
-                        },
-                    }}
-                >
-                    <MenuItem value="all">All types</MenuItem>
-                    <MenuItem value="task">Tasks</MenuItem>
-                    <MenuItem value="sub_task">Sub-tasks</MenuItem>
-                </Select>
+                        width: { xs: '100%', sm: 'auto' }
+                    }}>
+                    <SspartSelect
+                        aria-label='Filter Awaiting You by type'
+                        value={filter}
+                        onChange={(v) => setFilter(v as FilterValue)}
+                        options={[{
+                            value: "all",
+                            label: 'All types'
+                        }, {
+                            value: "task",
+                            label: 'Tasks'
+                        }, {
+                            value: "sub_task",
+                            label: 'Sub-tasks'
+                        }]} />
+                </Box>
             </Box>
 
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mt: 2 }} />

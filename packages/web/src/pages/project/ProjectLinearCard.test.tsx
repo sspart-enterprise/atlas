@@ -276,7 +276,7 @@ describe('ProjectLinearCard', () => {
         const dialog = within(await screen.findByRole('dialog', { name: 'Add Linear source' }));
         const add = dialog.getByRole('button', { name: 'Add source' });
         await waitFor(() => expect(dialog.getByLabelText('Team')).toHaveTextContent('ENG · Engineering'));
-        expect(dialog.getByLabelText('Repos')).toHaveTextContent('api, web');
+        expect(dialog.getByLabelText('Repos')).toHaveTextContent(/api.*web/);
         expect(add).toBeDisabled();
         await userEvent.type(dialog.getByLabelText('Labels'), 'atlas{Enter}');
         expect(add).toBeEnabled();
@@ -304,7 +304,7 @@ describe('ProjectLinearCard', () => {
         await userEvent.click(await screen.findByRole('button', { name: /Add Linear source/ }));
         const dialog = within(await screen.findByRole('dialog'));
         await userEvent.type(dialog.getByLabelText('Labels'), 'atlas{Enter}');
-        await waitFor(() => expect(dialog.getByLabelText('Repos')).toHaveTextContent('api, web'));
+        await waitFor(() => expect(dialog.getByLabelText('Repos')).toHaveTextContent(/api.*web/));
         await userEvent.click(dialog.getByLabelText('Repos'));
         const listbox = within(await screen.findByRole('listbox'));
         await userEvent.click(listbox.getByRole('option', { name: 'api' }));

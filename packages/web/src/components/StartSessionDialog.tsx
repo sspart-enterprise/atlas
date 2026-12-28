@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import Autocomplete from '@mui/material/Autocomplete';
 import type { AgentCli, ICliSession, IIssueTreeResponse } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -26,7 +23,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
 
 interface ItemPickerOption {
     id: string;
@@ -260,49 +257,34 @@ export function StartSessionDialog({
                             })
                         ))} />
                 )}
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Model"
                     value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    fullWidth
+                    onChange={setModel}
                     disabled={isPending}
-                >
-                    {modelsForCli.length === 0 ? (
-                        <MenuItem value={defaultModelForCli}>{defaultModelForCli}</MenuItem>
-                    ) : (
-                        modelsForCli.map((m) => (
-                            <MenuItem key={m.id} value={m.model_name}>
-                                {m.model_name}
-                                {m.note ? ` — ${m.note}` : ''}
-                            </MenuItem>
-                        ))
-                    )}
-                </TextField>
+                    options={
+                        modelsForCli.length === 0
+                            ? [{ value: defaultModelForCli, label: defaultModelForCli }]
+                            : modelsForCli.map((m) => ({
+                                  value: m.model_name,
+                                  label: m.note ? `${m.model_name} — ${m.note}` : m.model_name,
+                              }))
+                    }
+                />
             </Box>
 
             <Box sx={{ mb: 1.5 }}>
-                <Autocomplete<ItemPickerOption>
+                <SspartAutocomplete<ItemPickerOption>
+                    label="Item (optional)"
+                    placeholder={projectId ? 'Search by id or title…' : 'Pick a project first'}
+                    hint="Anchors the session to an Atlas item — Atlas writes the item context into `.atlas/current-task.md` (with your initial prompt appended). Sub-tasks created from the CLI nest under this item."
                     options={itemOptions}
                     value={itemOptions.find((o) => o.id === itemId) ?? null}
-                    onChange={(_, next) => setItemId(next?.id ?? '')}
+                    onChange={(next) => setItemId(next?.id ?? '')}
                     groupBy={(o) => o.groupLabel}
-                    getOptionLabel={(o) => `${o.id} — ${o.title}`}
-                    isOptionEqualToValue={(a, b) => a.id === b.id}
+                    getLabel={(o) => `${o.id} — ${o.title}`}
+                    isEqual={(a, b) => a.id === b.id}
                     disabled={!projectId || isPending}
-                    fullWidth
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            size="small"
-                            label="Item (optional)"
-                            placeholder={
-                                projectId ? 'Search by id or title…' : 'Pick a project first'
-                            }
-                            helperText="Anchors the session to an Atlas item — Atlas writes the item context into `.atlas/current-task.md` (with your initial prompt appended). Sub-tasks created from the CLI nest under this item."
-                        />
-                    )}
                 />
             </Box>
 

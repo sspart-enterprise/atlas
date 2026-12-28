@@ -1,10 +1,6 @@
 import { useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { ILinearSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
@@ -39,7 +35,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -460,59 +456,29 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         })
                     ))} />
             )}
-            <Autocomplete
-                multiple
-                freeSolo
-                options={[] as string[]}
+            <SspartTagsInput
+                label="Labels"
                 value={labels}
-                onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
-                renderValue={(v, getProps) =>
-                    v.map((l, i) => {
-                        const { key, ...p } = getProps({ index: i });
-                        return <Chip key={key} label={l} size="small" {...p} />;
-                    })
+                onChange={setLabels}
+                error={
+                    tooLong.length > 0
+                        ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                        : null
                 }
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Labels"
-                        error={tooLong.length > 0}
-                        helperText={
-                            tooLong.length > 0
-                                ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                : personal
-                                  ? 'Optional on a personal source: an issue must carry all of these.'
-                                  : 'An issue must carry all of these.'
-                        }
-                    />
-                )}
+                hint={
+                    personal
+                        ? 'Optional on a personal source: an issue must carry all of these.'
+                        : 'An issue must carry all of these.'
+                }
             />
-            <TextField
-                select
+            <SspartMultiSelect
                 label="Repos"
                 value={effectiveRepos}
-                onChange={(e) =>
-                    setRepoIds(
-                        typeof e.target.value === 'string'
-                            ? e.target.value.split(',')
-                            : (e.target.value as unknown as string[])
-                    )
-                }
-                slotProps={{ select: { multiple: true } }}
-                fullWidth
-                error={effectiveRepos.length === 0}
-                helperText={
-                    effectiveRepos.length === 0
-                        ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                        : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                }
-            >
-                {repos.map((r) => (
-                    <MenuItem key={r.id} value={r.id}>
-                        {r.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={effectiveRepos.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
             <SspartSelect
                 label="Workflow"
                 value={workflowId}

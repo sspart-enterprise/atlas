@@ -1,11 +1,7 @@
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
-import { useSspartMode } from '@sspart/ui/theme';
-import { SspartIcon } from '@sspart/ui/icon';
+import { SspartTagsInput } from '@sspart/ui/inputs';
 
 interface Props {
     labels: string[];
@@ -15,40 +11,7 @@ interface Props {
     helperText?: string;
 }
 
-// Same palette + hashing as LabelsRailRow — palette source-of-truth is
-// LABEL_COLORS in tokens.ts so the same label hashes to the same colour
-// everywhere it appears.
-const LABEL_KEYS = Object.keys(LABEL_COLORS) as LabelColorKey[];
-
-function labelColorIndex(label: string): number {
-    let h = 5381;
-    for (let i = 0; i < label.length; i++) {
-        h = (h << 5) + h + label.charCodeAt(i);
-        h |= 0;
-    }
-    return Math.abs(h) % LABEL_KEYS.length;
-}
-
-const CHIP_FONT = '"JetBrains Mono", monospace';
-
 export function LabelsFormField({ labels, onChange, suggestions, helperText }: Props) {
-    const { mode } = useSspartMode();
-    const labelColor = (l: string): LabelColorPair =>
-        LABEL_COLORS[LABEL_KEYS[labelColorIndex(l)]!]![mode];
-
-    function commit(next: readonly string[]) {
-        const seen = new Set<string>();
-        const cleaned: string[] = [];
-        for (const raw of next) {
-            const v = raw.trim().slice(0, 40);
-            if (!v || seen.has(v)) continue;
-            seen.add(v);
-            cleaned.push(v);
-            if (cleaned.length >= 20) break;
-        }
-        onChange(cleaned);
-    }
-
     return (
         <Box>
             <Typography
@@ -64,97 +27,16 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                     — optional, press Enter to add
                 </Box>
             </Typography>
-            <Autocomplete
-                multiple
-                freeSolo
-                size="small"
+            <SspartTagsInput
+                aria-label="Labels"
+                mono
                 value={labels}
-                options={suggestions.filter((s) => !labels.includes(s))}
-                onChange={(_e, next) => commit(next as string[])}
-                renderValue={(value, getItemProps) =>
-                    value.map((option, index) => {
-                        const c = labelColor(option);
-                        const { key, onDelete, ...tagProps } = getItemProps({ index });
-                        return (
-                            <Box
-                                key={key}
-                                {...tagProps}
-                                sx={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 0.25,
-                                    height: 24,
-                                    px: 0.5,
-                                    m: 0.125,
-                                    background: c.bg,
-                                    color: c.fg,
-                                    border: `1px solid ${c.border}`,
-                                    borderRadius: '4px',
-                                    fontFamily: CHIP_FONT,
-                                    fontSize: 11.5,
-                                    lineHeight: 1,
-                                    cursor: 'default',
-                                }}
-                            >
-                                <span>{option}</span>
-                                <Box
-                                    component="span"
-                                    onMouseDown={(e: React.MouseEvent) => e.preventDefault()}
-                                    onClick={(e: React.MouseEvent<HTMLSpanElement>) => onDelete(e)}
-                                    sx={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: 14,
-                                        height: 14,
-                                        borderRadius: '50%',
-                                        cursor: 'pointer',
-                                        opacity: 0.6,
-                                        transition: 'opacity 120ms ease, background 120ms ease',
-                                        '&:hover': {
-                                            opacity: 1,
-                                            background: `${c.border}80`,
-                                        },
-                                    }}
-                                >
-                                    <SspartIcon name='x' size={11} />
-                                </Box>
-                            </Box>
-                        );
-                    })
-                }
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        placeholder={labels.length === 0 ? 'Type a label and press Enter…' : ''}
-                        helperText={helperText}
-                        sx={{
-                            '& .MuiOutlinedInput-root': {
-                                fontSize: 13,
-                                background: COLOR.bg.elevated,
-                                fontFamily: CHIP_FONT,
-                            },
-                        }}
-                        slotProps={{
-                            ...params.slotProps,
-                            htmlInput: { ...params.slotProps.htmlInput, 'aria-label': 'Labels' },
-                        }}
-                    />
-                )}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            mt: 0.25,
-                            boxShadow: '0 8px 24px rgba(15,23,42,.12)',
-                            border: `1px solid ${COLOR.border.base}`,
-                            '& .MuiAutocomplete-option': {
-                                fontSize: 12.5,
-                                fontFamily: CHIP_FONT,
-                                py: 0.375,
-                            },
-                        },
-                    },
-                }}
+                onChange={onChange}
+                suggestions={suggestions.filter((s) => !labels.includes(s))}
+                max={20}
+                maxLength={40}
+                placeholder={labels.length === 0 ? 'Type a label and press Enter…' : ''}
+                hint={helperText ?? ''}
             />
         </Box>
     );

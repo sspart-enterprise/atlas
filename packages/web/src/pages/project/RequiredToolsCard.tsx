@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { RUNNER_PROBED_TOOLS, RunnerToolNameSchema } from '@atlas/shared';
 import { useProject, useUpdateProject } from '../../hooks/useProjects.js';
@@ -14,6 +12,7 @@ import { useProjectRole } from '../../hooks/useTeam.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartTagsInput } from '@sspart/ui/inputs';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -51,23 +50,16 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                 </Box>
             )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    size="small"
-                    options={[...RUNNER_PROBED_TOOLS]}
-                    value={tools}
-                    onChange={(_e, v) => setTools([...new Set(v.map((t) => t.trim().toLowerCase()).filter(Boolean))])}
-                    sx={{ flex: 1, maxWidth: 520 }}
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            label="Required tools"
-                            error={bad.length > 0}
-                            helperText={bad.length > 0 ? `${bad.join(', ')}: ${TOOL_RULE}` : 'Pick or type a tool, then press Enter.'}
-                        />
-                    )}
-                />
+                <Box sx={{ flex: 1, maxWidth: 520 }}>
+                    <SspartTagsInput
+                        label="Required tools"
+                        suggestions={[...RUNNER_PROBED_TOOLS]}
+                        value={tools}
+                        onChange={(v) => setTools([...new Set(v.map((t) => t.toLowerCase()))])}
+                        error={bad.length > 0 ? `${bad.join(', ')}: ${TOOL_RULE}` : null}
+                        hint="Pick or type a tool, then press Enter."
+                    />
+                </Box>
                 <SspartButton
                     disabled={!dirty || bad.length > 0 || tools.length > 20 || update.isPending}
                     onClick={() => update.mutate({ id: projectId, data: { required_tools: tools } })}>

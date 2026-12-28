@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import RadioGroup from '@mui/material/RadioGroup';
-import Radio from '@mui/material/Radio';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormLabel from '@mui/material/FormLabel';
 import {
     SetReminderSchema,
     type SetReminderInput,
@@ -21,7 +17,8 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartCheckbox, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { SspartCheckbox, SspartSwitch, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -44,6 +41,7 @@ const WEEKDAYS: { value: number; label: string }[] = [
 ];
 
 export function NewReminderModal({ open, onClose, editing }: Props) {
+    const isMobile = useIsMobile();
     const toast = useToast();
     const createReminder = useCreateReminder();
     const updateReminder = useUpdateReminder();
@@ -219,42 +217,18 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                     onChange={setBody} />
 
                 <Box>
-                    <FormLabel sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        Schedule
-                    </FormLabel>
-                    <RadioGroup
-                        row
+                    <SspartRadioGroup
+                        label="Schedule"
+                        direction={'row'}
                         value={kind}
-                        onChange={(_, v) => setKind(v as ReminderScheduleKind)}
-                        // Two by two on a phone: four in a row left "Cron" alone on a second line.
-                        sx={{
-                            mt: 0.5,
-                            display: 'grid',
-                            gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, auto)' },
-                            justifyContent: 'start',
-                        }}
-                    >
-                        <FormControlLabel
-                            value="once"
-                            control={<Radio size="small" />}
-                            label="Once"
-                        />
-                        <FormControlLabel
-                            value="daily"
-                            control={<Radio size="small" />}
-                            label="Daily"
-                        />
-                        <FormControlLabel
-                            value="weekly"
-                            control={<Radio size="small" />}
-                            label="Weekly"
-                        />
-                        <FormControlLabel
-                            value="cron"
-                            control={<Radio size="small" />}
-                            label="Cron"
-                        />
-                    </RadioGroup>
+                        onChange={setKind}
+                        options={[
+                            { value: 'once', label: 'Once' },
+                            { value: 'daily', label: 'Daily' },
+                            { value: 'weekly', label: 'Weekly' },
+                            { value: 'cron', label: 'Cron' },
+                        ]}
+                    />
 
                     {kind === 'once' && (
                         <Box sx={{ mt: 1, width: 280, maxWidth: '100%' }}>
@@ -302,37 +276,17 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                 </Box>
 
                 <Box sx={{ display: askAssistant ? 'none' : undefined }}>
-                    <FormLabel sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                        Channel
-                    </FormLabel>
-                    <RadioGroup
-                        row
+                    <SspartRadioGroup
+                        label="Channel"
+                        direction={isMobile ? 'column' : 'row'}
                         value={channel}
-                        onChange={(_, v) => setChannel(v as ReminderChannel)}
-                        // A column on a phone, so "Both" never sits alone on a second line.
-                        sx={{
-                            mt: 0.5,
-                            display: 'grid',
-                            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, auto)' },
-                            justifyContent: 'start',
-                        }}
-                    >
-                        <FormControlLabel
-                            value="notification"
-                            control={<Radio size="small" />}
-                            label="In-app"
-                        />
-                        <FormControlLabel
-                            value="external"
-                            control={<Radio size="small" />}
-                            label="External Notification"
-                        />
-                        <FormControlLabel
-                            value="both"
-                            control={<Radio size="small" />}
-                            label="Both"
-                        />
-                    </RadioGroup>
+                        onChange={setChannel}
+                        options={[
+                            { value: 'notification', label: 'In-app' },
+                            { value: 'external', label: 'External Notification' },
+                            { value: 'both', label: 'Both' },
+                        ]}
+                    />
                 </Box>
 
                 {error && (

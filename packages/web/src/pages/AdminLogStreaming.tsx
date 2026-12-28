@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import FormControl from '@mui/material/FormControl';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormLabel from '@mui/material/FormLabel';
 import Link from '@mui/material/Link';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type {
     CreateLogSinkInput,
@@ -44,7 +38,7 @@ import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -166,19 +160,15 @@ function SinkDialog({
                             placeholder="https://siem.example.com/hook"
                             hint="https only, with no username or password in it"
                             onChange={setUrl} />
-                        <TextField
+                        <SspartTextField
                             label="Signing secret"
                             type="password"
                             value={secret}
-                            onChange={(e) => setSecret(e.target.value)}
+                            onChange={setSecret}
                             required={sink === null}
                             autoComplete="new-password"
-                            helperText={
-                                sink
-                                    ? 'Leave empty to keep the saved secret'
-                                    : 'At least 16 characters'
-                            }
-                            slotProps={{ htmlInput: { minLength: 16 } }}
+                            hint={sink ? 'Leave empty to keep the saved secret' : 'At least 16 characters'}
+                            minLength={16}
                         />
                         {sink?.secret_set && (
                             <Typography
@@ -220,20 +210,16 @@ function SinkDialog({
                     hint="Only certificates signed by this CA are trusted"
                     onChange={setCa}
                     mono />
-                <FormControl>
-                    <FormLabel id="sink-from-label">Start from</FormLabel>
-                    <RadioGroup
-                        aria-labelledby="sink-from-label"
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                    <SspartRadioGroup
+                        label="Start from"
                         value={from}
-                        onChange={(e) => setFrom(e.target.value as 'now' | 'date')}
-                    >
-                        <FormControlLabel value="now" control={<Radio />} label="Now" />
-                        <FormControlLabel
-                            value="date"
-                            control={<Radio />}
-                            label="A date and time"
-                        />
-                    </RadioGroup>
+                        onChange={setFrom}
+                        options={[
+                            { value: 'now', label: 'Now' },
+                            { value: 'date', label: 'A date and time' },
+                        ]}
+                    />
                     {from === 'date' && (
                         <SspartTextField
                             type="datetime-local"
@@ -254,7 +240,7 @@ function SinkDialog({
                                 : 'This sink is off. Picking a date turns it on and sends the events from that date.'}
                         </Typography>
                     )}
-                </FormControl>
+                </Box>
                 {mutation.error && <SspartAlert tone="error">{mutation.error.message}</SspartAlert>}
             </Stack>
         </SspartDialog>

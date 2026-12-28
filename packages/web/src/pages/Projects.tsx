@@ -5,10 +5,6 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import MuiPagination from '@mui/material/Pagination';
 import { BrandedFallback } from '../components/BrandedFallback.js';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
 import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
 import { useAllRepos } from '../hooks/useProjectRepos.js';
@@ -32,6 +28,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const MONO_FONT = '"JetBrains Mono", monospace';
 
@@ -315,23 +313,27 @@ export function Projects() {
                     <Box sx={{ mt: 2.5, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                         <ProjectFilterChips value={filter} onChange={setFilter} counts={counts} />
                         {teamOptions.length > 0 && (
-                            <FormControl size="small" sx={{ minWidth: 160 }}>
-                                <InputLabel id="projects-team-filter">Team</InputLabel>
-                                <Select
-                                    labelId="projects-team-filter"
+                            <Box
+                                sx={{
+                                    minWidth: 160
+                                }}>
+                                <SspartSelect
                                     label="Team"
                                     value={teamFilter}
-                                    onChange={(e) => setTeamFilter(String(e.target.value))}
-                                >
-                                    <MenuItem value="">All teams</MenuItem>
-                                    {teamOptions.map(([id, name]) => (
-                                        <MenuItem key={id} value={id}>
-                                            {name}
-                                        </MenuItem>
-                                    ))}
-                                    <MenuItem value="-">No team</MenuItem>
-                                </Select>
-                            </FormControl>
+                                    onChange={(v) => setTeamFilter(String(v))}
+                                    options={[{
+                                        value: "",
+                                        label: 'All teams'
+                                    }, ...teamOptions.map(([id, name]) => (
+                                        ({
+                                            value: id,
+                                            label: name
+                                        })
+                                    )), {
+                                        value: "-",
+                                        label: 'No team'
+                                    }]} />
+                            </Box>
                         )}
                     </Box>
 
@@ -416,23 +418,23 @@ export function Projects() {
                                 {Math.min(page * limit, totalProjects)} of {totalProjects}
                             </Typography>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                <FormControl size="small" sx={{ minWidth: 110 }}>
-                                    <InputLabel id="projects-rows-per-page">Rows</InputLabel>
-                                    <Select
-                                        labelId="projects-rows-per-page"
+                                <Box
+                                    sx={{
+                                        minWidth: 110
+                                    }}>
+                                    <SspartSelect
                                         label="Rows"
                                         value={limit}
-                                        onChange={(e) => {
-                                            setPaging(1, Number(e.target.value));
+                                        onChange={(v) => {
+                                            setPaging(1, Number(v));
                                         }}
-                                    >
-                                        {ROW_OPTIONS.map((n) => (
-                                            <MenuItem key={n} value={n}>
-                                                {n}
-                                            </MenuItem>
-                                        ))}
-                                    </Select>
-                                </FormControl>
+                                        options={ROW_OPTIONS.map((n) => (
+                                            ({
+                                                value: n,
+                                                label: String(n)
+                                            })
+                                        ))} />
+                                </Box>
                                 <MuiPagination
                                     page={page}
                                     count={pageCount}

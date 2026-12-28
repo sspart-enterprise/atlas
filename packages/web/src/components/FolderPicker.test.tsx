@@ -192,17 +192,6 @@ describe('FolderPicker', () => {
         expect(screen.getByRole('button', { name: /Browse/i })).toBeInTheDocument();
     });
 
-    it('renders with textFieldSx prop (truthy branch of textFieldSx ternary)', () => {
-        renderWithProviders(
-            <FolderPicker
-                value="/some/path"
-                onChange={vi.fn()}
-                textFieldSx={{ backgroundColor: 'red' }}
-            />
-        );
-        expect(screen.getByRole('textbox')).toBeInTheDocument();
-    });
-
     it('renders with size=small (default is medium; exercises size prop)', () => {
         renderWithProviders(<FolderPicker value="" onChange={vi.fn()} size="small" />);
         expect(screen.getByRole('textbox')).toBeInTheDocument();
@@ -214,11 +203,6 @@ describe('FolderPicker', () => {
         );
         const input = screen.getByRole('textbox') as HTMLInputElement;
         expect(input.placeholder).toBe('/enter/a/path');
-    });
-
-    it('renders with error=true prop (error branch)', () => {
-        renderWithProviders(<FolderPicker value="/bad/path" onChange={vi.fn()} error={true} />);
-        expect(screen.getByRole('textbox')).toBeInTheDocument();
     });
 
     it('renders with autoFocus=true prop (autoFocus branch)', () => {

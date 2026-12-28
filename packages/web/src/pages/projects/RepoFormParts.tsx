@@ -1,7 +1,5 @@
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
@@ -10,6 +8,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
@@ -54,6 +53,7 @@ export function CredentialSelect({
     githubHost = 'github.com',
     emptyMessage = 'No credentials saved yet. Add a Personal Access Token first.',
 }: CredentialSelectProps) {
+    const known = credentials.some((c) => c.id === value);
     return (
         <>
             <Typography sx={LABEL_SX}>
@@ -92,98 +92,29 @@ export function CredentialSelect({
                     </SspartAlert>
                 </Box>
             ) : (
-                <Select
-                    fullWidth
-                    size="small"
-                    // The label above is a Typography, not an InputLabel: name the combobox.
-                    inputProps={{ 'aria-label': 'Git credential' }}
-                    value={value}
-                    onChange={(e) => onChange(e.target.value as string)}
-                    sx={{ ...inputSx, mb: 1.5 }}
-                    renderValue={(id) => {
-                        const c = credentials.find((x) => x.id === id);
-                        if (!c) return <em>Pick a credential</em>;
-                        return (
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                {c.host === 'github' && (
-                                    <SspartIcon
-                                        name='branch'
-                                        size={16}
-                                        style={{
-                                            color: COLOR.text.secondary
-                                        }} />
-                                )}
-                                <Typography
-                                    sx={{
-                                        fontSize: 13,
-                                        color: COLOR.text.primary,
-                                        fontWeight: 500,
-                                    }}
-                                >
-                                    {GIT_PROVIDER_LABELS[c.host]} · {c.label}
-                                </Typography>
-                                <Box
-                                    sx={{
-                                        fontFamily: MONO,
-                                        fontSize: 10,
-                                        fontWeight: 600,
-                                        px: 0.5,
-                                        py: 0.125,
-                                        bgcolor: COLOR.neutral.bg,
-                                        color: COLOR.text.secondary,
-                                        borderRadius: '4px',
-                                    }}
-                                >
-                                    {c.kind === 'github_app' ? 'App' : 'PAT'}
-                                </Box>
-                            </Box>
-                        );
-                    }}
-                >
-                    {credentials.map((c) => (
-                        <MenuItem key={c.id} value={c.id}>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    width: '100%',
-                                }}
-                            >
-                                {c.host === 'github' && (
-                                    <SspartIcon
-                                        name='branch'
-                                        size={16}
-                                        style={{
-                                            color: COLOR.text.secondary
-                                        }} />
-                                )}
-                                <Box sx={{ flex: 1, minWidth: 0 }}>
-                                    <Typography
-                                        sx={{
-                                            fontSize: 13,
-                                            color: COLOR.text.primary,
-                                            fontWeight: 500,
-                                        }}
-                                    >
-                                        {GIT_PROVIDER_LABELS[c.host]} · {c.label}
-                                    </Typography>
-                                    <Typography
-                                        sx={{
-                                            fontFamily: MONO,
-                                            fontSize: 11,
-                                            color: COLOR.text.secondary,
-                                        }}
-                                    >
-                                        {/* Only GitHub has its host here: the prop carries no other. */}
-                                        {c.host === 'github' && `${githubHost} · `}
-                                        {c.scope || 'repo'}
-                                    </Typography>
-                                </Box>
-                            </Box>
-                        </MenuItem>
-                    ))}
-                </Select>
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartSelect
+                        aria-label="Git credential"
+                        value={known ? value : ''}
+                        onChange={onChange}
+                        options={[
+                            ...(known
+                                ? []
+                                : [{ value: '', label: 'Pick a credential', disabled: true }]),
+                            ...credentials.map((c) => ({
+                                value: c.id,
+                                label: [
+                                    GIT_PROVIDER_LABELS[c.host],
+                                    c.label,
+                                    c.kind === 'github_app' ? 'App' : 'PAT',
+                                    // Only GitHub has its host here: the prop carries no other.
+                                    ...(c.host === 'github' ? [githubHost] : []),
+                                    c.scope || 'repo',
+                                ].join(' · '),
+                            })),
+                        ]}
+                    />
+                </Box>
             )}
         </>
     );

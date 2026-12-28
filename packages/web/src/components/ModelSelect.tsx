@@ -1,26 +1,13 @@
-import { useMemo } from 'react';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import Typography from '@mui/material/Typography';
 import type { AgentCli, ICliModel } from '@atlas/shared';
+import { SspartSelect } from '@sspart/ui/inputs';
 import { useCliModels } from '../hooks/useCliModels.js';
-import { COLOR } from '../theme/colors.js';
-import { font } from '@sspart/core/tokens';
 
 interface Props {
     cli: AgentCli;
     value: string;
     onChange: (next: string) => void;
-    /** When true, render with a floating `Label`; otherwise embed unlabelled
-     *  inside an existing form row. */
+    /** Show the label; without it the field is still named "Model" for screen readers. */
     showLabel?: boolean | undefined;
-    fullWidth?: boolean | undefined;
-    /** Sizing variant — `dense` matches the OverviewTab CLI dropdown
-     *  (180px min-width, mono-font value), `dialog` matches the New-Agent
-     *  modal field (form-control min-width 0, full width, normal padding). */
-    size?: 'dense' | 'dialog' | undefined;
 }
 
 /** Registry order for one CLI; the first entry is that CLI's default model. */
@@ -30,108 +17,37 @@ export function modelsForCli(all: ICliModel[], cli: AgentCli): ICliModel[] {
         .sort((a, b) => a.sort_order - b.sort_order || a.model_name.localeCompare(b.model_name));
 }
 
-const MENU_PROPS = {
-    slotProps: {
-        paper: {
-            sx: { maxHeight: 320 },
-        },
-    },
-} as const;
-
-export function ModelSelect({
-    cli,
-    value,
-    onChange,
-    showLabel = false,
-    fullWidth = true,
-    size = 'dense',
-}: Props) {
+export function ModelSelect({ cli, value, onChange, showLabel = false }: Props) {
     const { data: allModels = [] } = useCliModels();
-
-    const options = useMemo(() => modelsForCli(allModels, cli), [allModels, cli]);
-
-    const valueIsKnown = options.some((m) => m.model_name === value);
-    const hasOptions = options.length > 0;
-
-    const selectSx =
-        size === 'dialog'
-            ? {
-                  fontSize: 13.5,
-              }
-            : {
-                  fontSize: 13.5,
-                  minWidth: 180,
-                  '& .MuiOutlinedInput-input': {
-                      fontFamily: font.mono,
-                      fontSize: 12.5,
-                      py: 0.5,
-                  },
-              };
-
-    // Unlabelled inside a form row, the combobox still needs a name (WCAG 4.1.2).
-    const labelProps = showLabel
-        ? ({ labelId: `model-select-${cli}`, label: 'Model' } as const)
-        : ({ inputProps: { 'aria-label': 'Model' } } as const);
+    const models = modelsForCli(allModels, cli);
+    const known = models.some((m) => m.model_name === value);
 
     return (
-        <FormControl fullWidth={fullWidth} size={size === 'dense' ? 'small' : 'medium'}>
-            {showLabel && <InputLabel id={`model-select-${cli}`}>Model</InputLabel>}
-            <Select
-                {...labelProps}
-                value={hasOptions ? value : ''}
-                onChange={(e) => onChange(e.target.value)}
-                displayEmpty
-                MenuProps={MENU_PROPS}
-                sx={selectSx}
-                renderValue={(v) => {
-                    const str = String(v ?? '');
-                    if (!str) {
-                        return (
-                            <Typography
-                                component="span"
-                                sx={{ fontSize: 13, color: COLOR.text.secondary }}
-                            >
-                                {hasOptions ? 'Pick a model…' : 'No models registered for this CLI'}
-                            </Typography>
-                        );
-                    }
-                    return str;
-                }}
-            >
-                {!hasOptions && (
-                    <MenuItem disabled value="">
-                        No models registered for this CLI
-                    </MenuItem>
-                )}
-                {options.map((m) => (
-                    <MenuItem key={m.id} value={m.model_name} sx={{ fontSize: 13 }}>
-                        {m.model_name}
-                        {m.note && (
-                            <Typography
-                                component="span"
-                                sx={{
-                                    ml: 0.5,
-                                    color: COLOR.text.secondary,
-                                    fontSize: 11,
-                                }}
-                            >
-                                · {m.note}
-                            </Typography>
-                        )}
-                    </MenuItem>
-                ))}
-                {!valueIsKnown && value && hasOptions && (
-                    <MenuItem disabled value={value}>
-                        {value}{' '}
-                        <Typography
-                            component="span"
-                            sx={{ ml: 0.5, color: COLOR.text.secondary, fontSize: 11 }}
-                        >
-                            · current (not in registry)
-                        </Typography>
-                    </MenuItem>
-                )}
-            </Select>
-        </FormControl>
+        <SspartSelect
+            {...(showLabel ? { label: 'Model' } : { 'aria-label': 'Model' })}
+            value={models.length > 0 ? value : ''}
+            onChange={onChange}
+            options={[
+                ...(models.length === 0 || !value
+                    ? [
+                          {
+                              value: '',
+                              label:
+                                  models.length > 0
+                                      ? 'Pick a model…'
+                                      : 'No models registered for this CLI',
+                              disabled: true,
+                          },
+                      ]
+                    : []),
+                ...models.map((m) => ({
+                    value: m.model_name,
+                    label: m.note ? `${m.model_name} · ${m.note}` : m.model_name,
+                })),
+                ...(models.length > 0 && value && !known
+                    ? [{ value, label: `${value} · current (not in registry)`, disabled: true }]
+                    : []),
+            ]}
+        />
     );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IScratchPad } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
@@ -10,6 +9,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal.js';
 import { SspartIconButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // Plain Google-Keep-style modal editor for a single Scratch Pad tile.
 //   • Edits live in local state, NOT in the React Query cache, so typing
@@ -161,29 +161,12 @@ export function ScratchPadEditor({ open, onClose, tile }: ScratchPadEditorProps)
                 size="md"
                 stickyTop={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <TextField
-                        slotProps={{
-                            htmlInput: { 'aria-label': 'Title' },
-
-                            input: {
-                                disableUnderline: true,
-                                sx: {
-                                    fontSize: '1.25rem',
-                                    fontWeight: 600,
-                                    color: COLOR.text.primary,
-                                    '& input::placeholder': {
-                                        color: COLOR.text.secondary,
-                                        opacity: 1,
-                                        fontWeight: 500,
-                                    },
-                                },
-                            },
-                        }}
+                    <SspartTextField
+                        quiet
+                        aria-label="Title"
                         value={title}
-                        onChange={(e) => setTitle(e.target.value)}
+                        onChange={setTitle}
                         placeholder="Title (auto from first 3 words if blank)"
-                        variant="standard"
-                        fullWidth
                     />
                     <SspartIconButton
                                 icon='trash'

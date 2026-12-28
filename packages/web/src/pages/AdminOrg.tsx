@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import type { IOrgSettings } from '@atlas/shared';
 import type { UpdateOrgSettingsInput } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -15,7 +13,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
 
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
@@ -50,18 +48,14 @@ function OrgForm({ org }: { org: IOrgSettings }) {
                 hint="Shown on the sign-in page and in Preferences."
                 onChange={setName}
                 maxLength={200} />
-            <Autocomplete
+            <SspartAutocomplete
+                label="Scheduling timezone"
+                hint="Scheduled workflows fire on this clock. Changing it re-times every schedule."
                 options={zones}
                 value={timezone}
-                onChange={(_e, v) => setTimezone(v)}
-                disableClearable
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Scheduling timezone"
-                        helperText="Scheduled workflows fire on this clock. Changing it re-times every schedule."
-                    />
-                )}
+                onChange={(v) => v && setTimezone(v)}
+                getLabel={(z) => z}
+                clearable={false}
             />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {save.isSuccess && !dirty && <SspartAlert tone="success">Org settings saved.</SspartAlert>}

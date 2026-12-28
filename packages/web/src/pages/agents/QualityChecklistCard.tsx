@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { useAgentChecklists } from '../../hooks/useAgents.js';
@@ -12,6 +11,7 @@ import { FormSection } from '../../components/FormSection.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface ChecklistDraft {
     key: string; // stable client-side row key (id-as-string for persisted, "new-…" for unsaved)
@@ -133,27 +133,13 @@ export function QualityChecklistCard({ agentId }: { agentId: string }) {
                             '&:last-of-type': { borderBottom: 'none' },
                         }}
                     >
-                        <TextField
-                            fullWidth
-                            variant="standard"
+                        <SspartTextField
+                            quiet
+                            aria-label="Checklist item"
                             value={c.label}
-                            onChange={(e) =>
-                                setChecks((xs) =>
-                                    xs.map((x, i) =>
-                                        i === idx ? { ...x, label: e.target.value } : x
-                                    )
-                                )
+                            onChange={(label) =>
+                                setChecks((xs) => xs.map((x, i) => (i === idx ? { ...x, label } : x)))
                             }
-                            slotProps={{
-                                input: { disableUnderline: true },
-                                htmlInput: { 'aria-label': 'Checklist item' },
-                            }}
-                            sx={{
-                                '& .MuiInputBase-input': {
-                                    fontSize: 13,
-                                    color: COLOR.text.primary,
-                                },
-                            }}
                         />
                         <SspartIconButton
                             icon='trash'

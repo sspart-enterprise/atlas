@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
@@ -10,8 +9,6 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
-
-const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
 
 interface Props {
@@ -201,33 +198,28 @@ export function NewProjectModal({ open, onClose }: Props) {
                     value={name}
                     placeholder="Atlas Web"
                     onChange={setName} />
-                <TextField
-                    fullWidth
-                    size="small"
+                <SspartTextField
                     required
                     label="Issue key prefix"
                     value={issueKeyPrefix}
-                    onChange={(e) => {
+                    onChange={(v) => {
                         setPrefixTouched(true);
                         setIssueKeyPrefix(
-                            e.target.value
+                            v
                                 .toUpperCase()
                                 .replace(/[^A-Z]/g, '')
                                 .slice(0, 3)
                         );
                     }}
                     placeholder="ATL"
-                    slotProps={{
-                        htmlInput: {
-                            maxLength: 3,
-                            style: { fontFamily: MONO, letterSpacing: '0.08em' },
-                        },
-                        ...(prefixStatus.kind === 'ok' && {
-                            formHelperText: { sx: { color: COLOR.brand.fg } },
-                        }),
-                    }}
-                    error={helper.error}
-                    helperText={helper.text}
+                    maxLength={3}
+                    mono
+                    error={helper.error ? helper.text : null}
+                    hint={
+                        <Box component="span" sx={prefixStatus.kind === 'ok' ? { color: COLOR.brand.fg } : {}}>
+                            {helper.text}
+                        </Box>
+                    }
                 />
                 <SspartTextField
                     label="Description"

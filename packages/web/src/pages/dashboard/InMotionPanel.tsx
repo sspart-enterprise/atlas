@@ -2,8 +2,6 @@ import { useState, useMemo } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
@@ -13,6 +11,8 @@ import type { AgentSummary } from '../../api/types.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface IInMotionPanelProps {
     rows: QueueItem[];
@@ -87,28 +87,20 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                         {filtered.length}
                     </Box>
                 </Box>
-                <Select
-                    size="small"
-                    variant="outlined"
+                <SspartSelect
+                    aria-label='Filter In Motion by type'
                     value={filter}
-                    onChange={(e) => setFilter(e.target.value as FilterValue)}
-                    inputProps={{ 'aria-label': 'Filter In Motion by type' }}
-                    sx={{
-                        borderRadius: '6px',
-                        fontSize: 13,
-                        color: COLOR.text.primary,
-                        '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: COLOR.border.base,
-                        },
-                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: COLOR.border.base,
-                        },
-                    }}
-                >
-                    <MenuItem value="all">All types</MenuItem>
-                    <MenuItem value="task">Tasks</MenuItem>
-                    <MenuItem value="sub_task">Sub-tasks</MenuItem>
-                </Select>
+                    onChange={(v) => setFilter(v as FilterValue)}
+                    options={[{
+                        value: "all",
+                        label: 'All types'
+                    }, {
+                        value: "task",
+                        label: 'Tasks'
+                    }, {
+                        value: "sub_task",
+                        label: 'Sub-tasks'
+                    }]} />
             </Box>
 
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mt: 2 }} />

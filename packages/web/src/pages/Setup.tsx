@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import Autocomplete from '@mui/material/Autocomplete';
 import Stack from '@mui/material/Stack';
 import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
 import Stepper from '@mui/material/Stepper';
-import TextField from '@mui/material/TextField';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -135,18 +133,14 @@ export function Setup() {
                             autoFocus
                             required
                             onChange={setOrgName} />
-                        <Autocomplete
+                        <SspartAutocomplete
+                            label="Timezone"
+                            hint="Schedules run on this clock."
                             options={zones}
                             value={timezone}
-                            onChange={(_e, v) => setTimezone(v)}
-                            disableClearable
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Timezone"
-                                    helperText="Schedules run on this clock."
-                                />
-                            )}
+                            onChange={(v) => v && setTimezone(v)}
+                            getLabel={(z) => z}
+                            clearable={false}
                         />
                         <SspartAlert>Single sign-on is set up after you sign in, under Admin → SSO. It
                                                         supports OpenID Connect and SAML 2.0.

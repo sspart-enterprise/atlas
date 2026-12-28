@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -21,7 +19,7 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
 
 interface Props {
     agent: IAgent;
@@ -152,60 +150,48 @@ export function OverviewTabContent({ agent, view }: Props) {
                 <FormSection label="Configuration">
                     <CliUnavailableAlert cli={cli} sx={{ mb: 1 }} />
                     <FormRow label="CLI">
-                        <Select
-                            inputProps={{ 'aria-label': 'CLI' }}
-                            size="small"
+                        <SspartSelect
+                            aria-label='CLI'
                             value={cli}
-                            onChange={(e) => handleCliChange(e.target.value as IAgent['cli'])}
-                            fullWidth
-                            sx={{
-                                fontSize: 13.5,
-                                '& .MuiOutlinedInput-input': {
-                                    fontFamily: font.mono,
-                                    fontSize: 12.5,
-                                    py: 0.5,
-                                },
-                            }}
-                        >
-                            {AGENT_CLIS.map((value) => (
-                                <MenuItem key={value} value={value}>
-                                    {value}
-                                </MenuItem>
-                            ))}
-                        </Select>
+                            onChange={(v) => handleCliChange(v as IAgent['cli'])}
+                            options={AGENT_CLIS.map((value) => (
+                                ({
+                                    value: value,
+                                    label: value
+                                })
+                            ))} />
                     </FormRow>
                     <FormRow label="Model">
                         <ModelSelect
                             cli={cli}
                             value={model}
                             onChange={setModel}
-                            fullWidth
-                            size="dense"
                         />
                     </FormRow>
                     <FormRow label="Effort">
-                        <Select
-                            inputProps={{ 'aria-label': 'Effort' }}
-                            size="small"
+                        <SspartSelect
+                            aria-label='Effort'
                             value={effort}
-                            onChange={(e) => setEffort(e.target.value as IAgent['effort'])}
-                            fullWidth
-                            sx={{
-                                fontSize: 13.5,
-                                '& .MuiOutlinedInput-input': {
-                                    fontFamily: font.mono,
-                                    fontSize: 12.5,
-                                    py: 0.5,
-                                },
-                            }}
-                        >
-                            <MenuItem value="none">none</MenuItem>
-                            <MenuItem value="low">low</MenuItem>
-                            <MenuItem value="medium">medium</MenuItem>
-                            <MenuItem value="high">high</MenuItem>
-                            <MenuItem value="xhigh">xhigh</MenuItem>
-                            <MenuItem value="max">max</MenuItem>
-                        </Select>
+                            onChange={(v) => setEffort(v as IAgent['effort'])}
+                            options={[{
+                                value: "none",
+                                label: 'none'
+                            }, {
+                                value: "low",
+                                label: 'low'
+                            }, {
+                                value: "medium",
+                                label: 'medium'
+                            }, {
+                                value: "high",
+                                label: 'high'
+                            }, {
+                                value: "xhigh",
+                                label: 'xhigh'
+                            }, {
+                                value: "max",
+                                label: 'max'
+                            }]} />
                     </FormRow>
 
                     <Box

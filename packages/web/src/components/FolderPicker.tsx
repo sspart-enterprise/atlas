@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Popover from '@mui/material/Popover';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -15,6 +14,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -26,12 +26,9 @@ interface Props {
      *  associated with the input — without this it has no accessible name. */
     ariaLabel?: string;
     placeholder?: string;
-    error?: boolean;
     autoFocus?: boolean;
     fullWidth?: boolean;
     size?: 'small' | 'medium';
-    textFieldSx?: object;
-    inputStyle?: CSSProperties;
     onEnterCommit?: () => void;
     /** Whose folders to browse — a runner's (`api.runners.fs(id)`, `local.rpc`).
      *  Without one the picker is a plain path field: the server lists no folders. */
@@ -48,11 +45,9 @@ export function FolderPicker(props: Props) {
         onChange,
         ariaLabel,
         placeholder,
-        error = false,
         autoFocus = false,
         fullWidth = true,
         size = 'medium',
-        textFieldSx,
         onEnterCommit,
         fs,
     } = props;
@@ -229,31 +224,17 @@ export function FolderPicker(props: Props) {
                 flex: fullWidth ? 1 : undefined,
             }}
         >
-            <TextField
+            <SspartTextField
+                aria-label={ariaLabel}
                 value={value}
-                onChange={(e) => onChange(e.target.value)}
-                {...(placeholder !== undefined ? { placeholder } : {})}
-                error={error}
+                onChange={onChange}
+                placeholder={placeholder}
                 autoFocus={autoFocus}
                 size={size}
                 fullWidth={fullWidth}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' && onEnterCommit) onEnterCommit();
-                }}
-                {...(textFieldSx ? { sx: textFieldSx } : {})}
-                slotProps={{
-                    input: {
-                        endAdornment: statAdornment ? (
-                            <Box sx={{ display: 'flex', alignItems: 'center', mr: 0.25 }}>
-                                {statAdornment}
-                            </Box>
-                        ) : null,
-                        sx: { fontFamily: MONO, fontSize: 14 },
-                    },
-                    // Merged here on purpose: a second `slotProps` prop would
-                    // replace this object wholesale rather than merge.
-                    ...(ariaLabel !== undefined ? { htmlInput: { 'aria-label': ariaLabel } } : {}),
-                }}
+                mono
+                onEnter={() => onEnterCommit?.()}
+                suffix={statAdornment}
             />
             {fs && (
                 <SspartButton

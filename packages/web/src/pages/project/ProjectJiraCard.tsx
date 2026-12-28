@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IJiraSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
@@ -34,7 +32,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 
-import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -439,28 +437,14 @@ function JiraSourceDialog({
                         label: w.name
                     })
                 ))]} />
-            <TextField
-                select
+            <SspartMultiSelect
                 label="Repos"
                 value={repoIds}
-                onChange={(e) =>
-                    setRepoIds(
-                        typeof e.target.value === 'string'
-                            ? e.target.value.split(',')
-                            : (e.target.value as unknown as string[])
-                    )
-                }
-                slotProps={{ select: { multiple: true } }}
-                fullWidth
-                error={repoIds.length === 0}
-                helperText="The repos these Tasks work on; the first holds the Task-wide files."
-            >
-                {repos.map((r) => (
-                    <MenuItem key={r.id} value={r.id}>
-                        {r.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={repoIds.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );

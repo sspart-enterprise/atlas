@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
 import { githubIssueHooks } from '../../hooks/useGithubIssues.js';
@@ -20,7 +17,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartSelect, SspartTagsInput } from '@sspart/ui/inputs';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -291,30 +288,16 @@ function SourceDialog({
                                 })
                             ))} />
                     )}
-                    <Autocomplete
-                        multiple
-                        freeSolo
-                        options={[] as string[]}
+                    <SspartTagsInput
+                        label="Labels"
                         value={labels}
-                        onChange={(_, v) => setLabels(v.map((x) => x.trim()).filter(Boolean))}
-                        renderValue={(v, getProps) =>
-                            v.map((l, i) => {
-                                const { key, ...p } = getProps({ index: i });
-                                return <Chip key={key} label={l} size="small" {...p} />;
-                            })
+                        onChange={setLabels}
+                        error={
+                            tooLong.length > 0
+                                ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
+                                : null
                         }
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                label="Labels"
-                                error={tooLong.length > 0}
-                                helperText={
-                                    tooLong.length > 0
-                                        ? `A label can be at most 50 characters: ${tooLong.join(', ')}`
-                                        : labelHelp
-                                }
-                            />
-                        )}
+                        hint={labelHelp}
                     />
                     <SspartSelect
                         label="Workflow"

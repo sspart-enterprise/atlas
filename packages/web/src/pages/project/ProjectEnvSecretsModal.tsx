@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import InputBase from '@mui/material/InputBase';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
 import type { IProject } from '@atlas/shared';
 import {
     useProjectEnv,
@@ -14,13 +11,13 @@ import {
 import { useProjectRepos } from '../../hooks/useProjectRepos.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+import { SspartSearchField, SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -550,40 +547,12 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                     flexWrap: 'wrap',
                 }}
             >
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        flex: 1,
-                        minWidth: 220,
-                        px: 0.75,
-                        py: 0.375,
-                        border: `1px solid ${COLOR.border.base}`,
-                        borderRadius: '8px',
-                        bgcolor: COLOR.bg.elevated,
-                    }}
-                >
-                    <SspartIcon
-                        name='search'
-                        size={16}
-                        style={{
-                            color: COLOR.text.secondary,
-                            marginRight: 4
-                        }} />
-                    <InputBase
-                        inputProps={{ 'aria-label': 'Search variables by key' }}
+                <Box sx={{ flex: 1, minWidth: 180 }}>
+                    <SspartSearchField
+                        aria-label="Search variables by key"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={setSearch}
                         placeholder="Search by key (e.g. STRIPE_)"
-                        sx={{
-                            flex: 1,
-                            fontSize: 13,
-                            fontFamily: MONO,
-                            '& input::placeholder': {
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                                fontStyle: 'italic',
-                            },
-                        }}
                     />
                 </Box>
                 <SspartButton
@@ -727,71 +696,32 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                             NEW
                                         </Box>
                                     )}
-                                    <TextField
-                                        size="small"
-                                        variant="standard"
+                                    <SspartTextField
+                                        quiet
+                                        mono
+                                        aria-label="Variable name"
                                         value={r.key}
-                                        onChange={(e) =>
-                                            updateRow(r.rid, {
-                                                key: e.target.value.toUpperCase(),
-                                            })
-                                        }
+                                        onChange={(v) => updateRow(r.rid, { key: v.toUpperCase() })}
                                         placeholder="MY_KEY"
-                                        error={Boolean(errors[r.rid])}
-                                        helperText={errors[r.rid]}
-                                        slotProps={{
-                                            htmlInput: { 'aria-label': 'Variable name' },
-                                            input: {
-                                                disableUnderline: true,
-                                                sx: {
-                                                    fontFamily: MONO,
-                                                    fontSize: 12.5,
-                                                    fontWeight: 600,
-                                                    color: COLOR.text.primary,
-                                                },
-                                            },
-                                        }}
-                                        sx={{ flex: 1 }}
+                                        error={errors[r.rid]}
                                     />
                                 </Box>
-                                <TextField
-                                    size="small"
-                                    variant="standard"
-                                    type={
-                                        revealAll || r.revealed || r.revealedValue !== null
-                                            ? 'text'
-                                            : 'password'
-                                    }
+                                <SspartTextField
+                                    quiet
+                                    mono
+                                    aria-label={`Value of ${r.key || 'new variable'}`}
+                                    // Read-only while a revealed stored value shows, so a stray key can't replace it.
+                                    readOnly={r.revealedValue !== null}
+                                    type={revealAll || r.revealed || r.revealedValue !== null ? 'text' : 'password'}
                                     value={r.revealedValue ?? r.value}
-                                    onChange={(e) =>
-                                        updateRow(r.rid, {
-                                            value: e.target.value,
-                                            revealedValue: null,
-                                        })
-                                    }
+                                    onChange={(value) => updateRow(r.rid, { value, revealedValue: null })}
                                     placeholder={
                                         isStoredAndUntyped(r)
                                             ? '••••••••  (click Reveal to show, or type to replace)'
                                             : 'value'
                                     }
-                                    slotProps={{
-                                        htmlInput: {
-                                            'aria-label': `Value of ${r.key || 'new variable'}`,
-                                        },
-                                        input: {
-                                            disableUnderline: true,
-                                            // Read-only while a freshly-revealed
-                                            // stored value is on screen so an
-                                            // accidental keystroke can't turn a
-                                            // reveal into a silent rewrite.
-                                            readOnly: r.revealedValue !== null,
-                                            sx: {
-                                                fontFamily: MONO,
-                                                fontSize: 12.5,
-                                                color: COLOR.text.primary,
-                                            },
-                                            endAdornment: (
-                                                <InputAdornment position="end">
+                                    suffix={
+                                        <>
                                                     <SspartIconButton
                                                         icon={r.revealed ||
                                                         r.revealedValue !== null ? 'eyeoff' : 'eye'}
@@ -852,10 +782,8 @@ export function ProjectEnvSecretsModal({ open, project, displayId, repo = null, 
                                                                 }
                                                             });
                                                         }} />
-                                                </InputAdornment>
-                                            ),
-                                        },
-                                    }}
+                                        </>
+                                    }
                                 />
                                 <Box
                                     sx={{

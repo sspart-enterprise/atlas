@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Switch from '@mui/material/Switch';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import type { IProjectGuardrail } from '@atlas/shared';
@@ -438,11 +437,13 @@ export function ProjectGuardrailsBody({
                                 Enabled
                             </Typography>
                             {/* A status, not a control: disabled so it is not offered as a toggle that does nothing. */}
-                            <Switch
+                            <SspartSwitch
+                                label="Guard-rails enabled"
+                                hideLabel
                                 checked
                                 disabled
                                 size="small"
-                                slotProps={{ input: { 'aria-label': 'Guard-rails enabled' } }}
+                                onChange={() => {}}
                             />
                         </Box>
                     </Box>

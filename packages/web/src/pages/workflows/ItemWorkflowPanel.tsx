@@ -1,11 +1,10 @@
+import Box from '@mui/material/Box';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
@@ -23,6 +22,8 @@ import { LIVE_WORKFLOW_RUN_STATUSES } from '../../theme/workflowRunStatusPalette
 import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface Props {
     itemId: string;
@@ -104,31 +105,32 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                         Create a workflow
                     </Link>
                 ) : (
-                    <Select
-                        size="small"
-                        variant="standard"
-                        disableUnderline
-                        value={workflowId ?? ''}
-                        displayEmpty
-                        inputProps={{ 'aria-label': 'Workflow' }}
-                        onChange={(e) =>
-                            setWorkflow.mutate(
-                                { itemId, workflowId: e.target.value || null },
-                                { onError: onError('Could not change workflow') }
-                            )
-                        }
-                        sx={{ fontSize: 12.5, color: COLOR.text.primary, maxWidth: 180 }}
-                    >
-                        <MenuItem value="">None</MenuItem>
-                        {workflowId && !options.some((w) => w.id === workflowId) && (
-                            <MenuItem value={workflowId}>Current workflow</MenuItem>
-                        )}
-                        {options.map((w) => (
-                            <MenuItem key={w.id} value={w.id}>
-                                {w.name}
-                            </MenuItem>
-                        ))}
-                    </Select>
+                    <Box
+                        sx={{
+                            maxWidth: 180
+                        }}>
+                        <SspartSelect
+                            aria-label='Workflow'
+                            value={workflowId ?? ''}
+                            quiet
+                            onChange={(v) =>
+                                setWorkflow.mutate(
+                                    { itemId, workflowId: v || null },
+                                    { onError: onError('Could not change workflow') }
+                                )}
+                            options={[{
+                                value: "",
+                                label: 'None'
+                            }, ...(workflowId && !options.some((w) => w.id === workflowId) ? [{
+                                value: workflowId,
+                                label: 'Current workflow'
+                            }] : []), ...options.map((w) => (
+                                ({
+                                    value: w.id,
+                                    label: w.name
+                                })
+                            ))]} />
+                    </Box>
                 )}
             </InfoRow>
             {latest && (

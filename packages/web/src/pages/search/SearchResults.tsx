@@ -1,8 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import type { IAgent } from '@atlas/shared';
 import { ProjectTag, StatusChip } from '../../components/index.js';
 import { COLOR } from '../../theme/colors.js';
@@ -20,6 +18,8 @@ import { keyActivate } from '../../utils/keyActivate.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../../theme/icons.js';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -106,28 +106,21 @@ export function SearchResults({
                         style={{
                             color: COLOR.text.secondary
                         }} />
-                    <Select
-                        inputProps={{ 'aria-label': 'Sort results' }}
+                    <SspartSelect
+                        aria-label='Sort results'
                         value={sort}
-                        onChange={(e) => onSortChange(e.target.value as SortKey)}
-                        variant="standard"
-                        disableUnderline
-                        sx={{
-                            fontSize: 12.5,
-                            color: COLOR.text.primary,
-                            '& .MuiSelect-select': { py: 0 },
-                        }}
-                    >
-                        <MenuItem value="updated_desc" sx={{ fontSize: 13 }}>
-                            Updated · newest first
-                        </MenuItem>
-                        <MenuItem value="updated_asc" sx={{ fontSize: 13 }}>
-                            Updated · oldest first
-                        </MenuItem>
-                        <MenuItem value="type" sx={{ fontSize: 13 }}>
-                            Type · grouped
-                        </MenuItem>
-                    </Select>
+                        quiet
+                        onChange={(v) => onSortChange(v as SortKey)}
+                        options={[{
+                            value: "updated_desc",
+                            label: 'Updated · newest first'
+                        }, {
+                            value: "updated_asc",
+                            label: 'Updated · oldest first'
+                        }, {
+                            value: "type",
+                            label: 'Type · grouped'
+                        }]} />
                 </Box>
             </Box>
 

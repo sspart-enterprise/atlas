@@ -3,8 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
@@ -28,6 +26,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const GRID_SX = {
     display: 'grid',
@@ -96,21 +96,24 @@ export function Queue() {
                 subtitle={<>{stats.map(([label, n]) => `${n} ${label}`).join(' · ')}</>}
                 actions={
                     <>
-                        <Select
-                            size="small"
-                            value={projectId}
-                            displayEmpty
-                            onChange={(e) => setProjectId(e.target.value)}
-                            inputProps={{ 'aria-label': 'Project' }}
-                            sx={{ fontSize: 13, minWidth: 180 }}
-                        >
-                            <MenuItem value="">All projects</MenuItem>
-                            {projects.map((p) => (
-                                <MenuItem key={p.id} value={p.id}>
-                                    {p.name}
-                                </MenuItem>
-                            ))}
-                        </Select>
+                        <Box
+                            sx={{
+                                minWidth: 180
+                            }}>
+                            <SspartSelect
+                                aria-label='Project'
+                                value={projectId}
+                                onChange={setProjectId}
+                                options={[{
+                                    value: "",
+                                    label: 'All projects'
+                                }, ...projects.map((p) => (
+                                    ({
+                                        value: p.id,
+                                        label: p.name
+                                    })
+                                ))]} />
+                        </Box>
                     </>
                 }
             />

@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { LABEL_COLORS, type LabelColorKey, type LabelColorPair } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import { useSspartMode } from '@sspart/ui/theme';
 
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartTagsInput } from '@sspart/ui/inputs';
 
 interface Props {
     labels: string[];
@@ -161,123 +160,17 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                     </Box>
                 )
             ) : editing ? (
-                <Autocomplete
-                    multiple
-                    freeSolo
-                    size="small"
-                    open
+                <SspartTagsInput
+                    aria-label="Labels"
                     autoFocus
+                    mono
                     value={displayValue}
-                    options={optionPool}
-                    onChange={(_e, next) => {
-                        // Staging only — never fires the parent mutation
-                        // until `flush()` runs on blur. This is what makes
-                        // chip add/remove feel instant.
-                        setStaged(clean(next as string[]));
-                    }}
-                    onBlur={() => {
-                        void flush();
-                    }}
-                    renderValue={(value, getItemProps) =>
-                        value.map((option, index) => {
-                            const c = labelColor(option);
-                            const { key, onDelete, ...tagProps } = getItemProps({ index });
-                            return (
-                                <Box
-                                    key={key}
-                                    {...tagProps}
-                                    sx={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 0.25,
-                                        height: 22,
-                                        px: 0.5,
-                                        m: 0.125,
-                                        background: c.bg,
-                                        color: c.fg,
-                                        border: `1px solid ${c.border}`,
-                                        borderRadius: '4px',
-                                        fontFamily: CHIP_FONT,
-                                        fontSize: 11,
-                                        lineHeight: 1,
-                                        cursor: 'default',
-                                    }}
-                                >
-                                    <span>{option}</span>
-                                    <Box
-                                        component="span"
-                                        onMouseDown={(e: React.MouseEvent) => {
-                                            // Prevent the input from losing
-                                            // focus before delete fires.
-                                            e.preventDefault();
-                                        }}
-                                        onClick={(e: React.MouseEvent<HTMLSpanElement>) => {
-                                            onDelete(e);
-                                        }}
-                                        sx={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            width: 14,
-                                            height: 14,
-                                            borderRadius: '50%',
-                                            cursor: 'pointer',
-                                            opacity: 0.6,
-                                            transition: 'opacity 120ms ease',
-                                            '&:hover': {
-                                                opacity: 1,
-                                                background: `${c.border}80`,
-                                            },
-                                        }}
-                                    >
-                                        <SspartIcon name='x' size={10} />
-                                    </Box>
-                                </Box>
-                            );
-                        })
-                    }
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            autoFocus
-                            placeholder={labels.length === 0 ? 'Type a label…' : ''}
-                            variant="outlined"
-                            slotProps={{
-                                ...params.slotProps,
-
-                                input: {
-                                    ...params.slotProps.input,
-                                    sx: {
-                                        fontSize: 12,
-                                        fontFamily: CHIP_FONT,
-                                        py: '4px !important',
-                                        '& fieldset': {
-                                            borderColor: COLOR.brand.mark,
-                                        },
-                                    },
-                                },
-
-                                htmlInput: {
-                                    ...params.slotProps.htmlInput,
-                                    'aria-label': 'Labels',
-                                },
-                            }}
-                        />
-                    )}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                mt: 0.25,
-                                boxShadow: '0 8px 24px rgba(15,23,42,.12)',
-                                border: `1px solid ${COLOR.border.base}`,
-                                '& .MuiAutocomplete-option': {
-                                    fontSize: 12,
-                                    fontFamily: CHIP_FONT,
-                                    py: 0.375,
-                                },
-                            },
-                        },
-                    }}
+                    suggestions={optionPool}
+                    // Staged only: `flush` saves once, on blur.
+                    onChange={(next) => setStaged(clean(next))}
+                    onBlur={() => void flush()}
+                    placeholder={labels.length === 0 ? 'Type a label…' : ''}
+                    hint=""
                 />
             ) : labels.length === 0 ? (
                 <Box

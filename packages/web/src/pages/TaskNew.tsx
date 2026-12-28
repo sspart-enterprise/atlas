@@ -2,10 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
 import type { IssuePriority } from '@atlas/shared';
 import { AgentSelect } from '../components/AgentSelect.js';
 import { RepoSelect } from '../components/RepoSelect.js';
@@ -28,7 +24,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartSelect } from '@sspart/ui/inputs';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -318,52 +314,29 @@ export function TaskNew() {
                         >
                             Project
                         </Typography>
-                        <FormControl
-                            fullWidth
+                        <SspartSelect
+                            aria-label="Project"
+                            value={projectId}
                             disabled={projectMissing}
-                            error={Boolean(showError('project'))}
-                        >
-                            <InputLabel shrink={false} sx={{ display: 'none' }}>
-                                Project
-                            </InputLabel>
-                            <Select
-                                inputProps={{ 'aria-label': 'Project' }}
-                                value={projectId}
-                                onChange={(e) => {
-                                    setProjectId(e.target.value);
-                                    setRepoChoice(null);
-                                    setWorkflowChoice(null);
-                                    touch('project');
-                                }}
-                                onBlur={() => touch('project')}
-                                displayEmpty
-                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
-                            >
-                                <MenuItem value="" disabled>
-                                    <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                                        Choose a project…
-                                    </Typography>
-                                </MenuItem>
-                                {projects.map((p) => (
-                                    <MenuItem key={p.id} value={p.id} sx={{ fontSize: 13 }}>
-                                        {p.name}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                            {showError('project') && (
-                                <Typography
-                                    sx={{ fontSize: 11, color: COLOR.error.fg, mt: 0.25 }}
-                                >
-                                    {showError('project')}
-                                </Typography>
-                            )}
-                            {readOnlyEverywhere && (
+                            error={showError('project')}
+                            onChange={(v) => {
+                                setProjectId(v);
+                                setRepoChoice(null);
+                                setWorkflowChoice(null);
+                                touch('project');
+                            }}
+                            onBlur={() => touch('project')}
+                            options={[
+                                { value: '', label: 'Choose a project…', disabled: true },
+                                ...projects.map((p) => ({ value: p.id, label: p.name })),
+                            ]}
+                        />
+                        {readOnlyEverywhere && (
                                 <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, mt: 0.25 }}>
                                     You can read your projects but not add Tasks to them. Ask a project
                                     admin for the member role.
                                 </Typography>
                             )}
-                        </FormControl>
                     </Box>
                     <Box>
                         <Typography
@@ -376,23 +349,16 @@ export function TaskNew() {
                         >
                             Priority
                         </Typography>
-                        <FormControl fullWidth>
-                            <InputLabel shrink={false} sx={{ display: 'none' }}>
-                                Priority
-                            </InputLabel>
-                            <Select
-                                inputProps={{ 'aria-label': 'Priority' }}
-                                value={priority}
-                                onChange={(e) => setPriority(e.target.value as IssuePriority)}
-                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
-                            >
-                                {PRIORITY_OPTIONS.map((p) => (
-                                    <MenuItem key={p.value} value={p.value} sx={{ fontSize: 13 }}>
-                                        {p.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
+                        <SspartSelect
+                            aria-label='Priority'
+                            value={priority}
+                            onChange={(v) => setPriority(v as IssuePriority)}
+                            options={PRIORITY_OPTIONS.map((p) => (
+                                ({
+                                    value: p.value,
+                                    label: p.label
+                                })
+                            ))} />
                     </Box>
                 </Box>
 
@@ -446,24 +412,19 @@ export function TaskNew() {
                             — starts on Submit; Save as draft never starts it
                         </Box>
                     </Typography>
-                    <FormControl fullWidth>
-                        <Select
-                            inputProps={{ 'aria-label': 'Workflow' }}
-                            value={workflowId}
-                            onChange={(e) => setWorkflowChoice(e.target.value)}
-                            displayEmpty
-                            sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
-                        >
-                            <MenuItem value="" sx={{ fontSize: 13 }}>
-                                None — save for later
-                            </MenuItem>
-                            {taskWorkflows.map((w) => (
-                                <MenuItem key={w.id} value={w.id} sx={{ fontSize: 13 }}>
-                                    {w.name}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
+                    <SspartSelect
+                        aria-label='Workflow'
+                        value={workflowId}
+                        onChange={setWorkflowChoice}
+                        options={[{
+                            value: "",
+                            label: 'None — save for later'
+                        }, ...taskWorkflows.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
                 </Box>
 
                 <Box
@@ -491,23 +452,19 @@ export function TaskNew() {
                                 — defaults to you
                             </Box>
                         </Typography>
-                        <FormControl fullWidth>
-                            <Select
-                                inputProps={{ 'aria-label': 'Reporter' }}
-                                value={reporterId}
-                                onChange={(e) => setReporterId(e.target.value)}
-                                sx={{ background: COLOR.bg.elevated, fontSize: 13 }}
-                            >
-                                <MenuItem value="OWNER" sx={{ fontSize: 13 }}>
-                                    {ownerName} (Owner)
-                                </MenuItem>
-                                {activeAgents.map((w) => (
-                                    <MenuItem key={w.id} value={w.id} sx={{ fontSize: 13 }}>
-                                        {w.name}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
+                        <SspartSelect
+                            aria-label='Reporter'
+                            value={reporterId}
+                            onChange={setReporterId}
+                            options={[{
+                                value: "OWNER",
+                                label: `${ownerName} (Owner)`
+                            }, ...activeAgents.map((w) => (
+                                ({
+                                    value: w.id,
+                                    label: w.name
+                                })
+                            ))]} />
                     </Box>
                     <Box>
                         <Typography

@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react';
-import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IAsanaSource, IAsanaUserFilter, IProject } from '@atlas/shared';
@@ -42,7 +38,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 
-import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
 
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -358,20 +354,12 @@ function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; qu
                 label="Assigned to me"
                 checked={f.assignee === 'me'}
                 onChange={(on) => change({ assignee: on ? 'me' : null })} />
-            <Autocomplete
-                multiple
-                freeSolo
-                size="small"
-                options={[] as string[]}
+            <SspartTagsInput
+                label="Tags"
+                hint="Optional: a task must carry all of these."
                 value={f.tags}
-                onChange={(_, v) => change({ tags: v.map((x) => x.trim()).filter(Boolean).slice(0, 10) })}
-                renderValue={(v, getProps) =>
-                    v.map((l, i) => {
-                        const { key, ...p } = getProps({ index: i });
-                        return <Chip key={key} label={l} size="small" {...p} />;
-                    })
-                }
-                renderInput={(params) => <TextField {...params} label="Tags" helperText="Optional: a task must carry all of these." />}
+                onChange={(tags) => change({ tags })}
+                max={10}
             />
             <SspartSelect
                 label="Section"
@@ -558,59 +546,27 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         ))]} />
                 </>
             )}
-            <Autocomplete
-                multiple
-                freeSolo
-                options={[] as string[]}
+            <SspartTagsInput
+                label="Tags"
                 value={tags}
-                onChange={(_, v) => setTags(v.map((x) => x.trim()).filter(Boolean))}
-                renderValue={(v, getProps) =>
-                    v.map((l, i) => {
-                        const { key, ...p } = getProps({ index: i });
-                        return <Chip key={key} label={l} size="small" {...p} />;
-                    })
+                onChange={setTags}
+                error={
+                    tooLong.length > 0
+                        ? `A tag can be at most 50 characters: ${tooLong.join(', ')}`
+                        : tags.length > 10
+                          ? 'At most 10 tags.'
+                          : null
                 }
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Tags"
-                        error={tooLong.length > 0 || tags.length > 10}
-                        helperText={
-                            tooLong.length > 0
-                                ? `A tag can be at most 50 characters: ${tooLong.join(', ')}`
-                                : tags.length > 10
-                                  ? 'At most 10 tags.'
-                                  : 'Optional: a task must carry all of these.'
-                        }
-                    />
-                )}
+                hint="Optional: a task must carry all of these."
             />
-            <TextField
-                select
+            <SspartMultiSelect
                 label="Repos"
                 value={effectiveRepos}
-                onChange={(e) =>
-                    setRepoIds(
-                        typeof e.target.value === 'string'
-                            ? e.target.value.split(',')
-                            : (e.target.value as unknown as string[])
-                    )
-                }
-                slotProps={{ select: { multiple: true } }}
-                fullWidth
-                error={effectiveRepos.length === 0}
-                helperText={
-                    effectiveRepos.length === 0
-                        ? 'Pick at least one repo: an imported Task needs a repo to work on.'
-                        : 'The repos these Tasks work on; the first holds the Task-wide files.'
-                }
-            >
-                {repos.map((r) => (
-                    <MenuItem key={r.id} value={r.id}>
-                        {r.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setRepoIds}
+                options={repos.map((r) => ({ value: r.id, label: r.name }))}
+                error={effectiveRepos.length === 0 ? 'Pick at least one repo: an imported Task needs a repo to work on.' : null}
+                hint="The repos these Tasks work on; the first holds the Task-wide files."
+            />
             <SspartSelect
                 label="Workflow"
                 value={workflowId}

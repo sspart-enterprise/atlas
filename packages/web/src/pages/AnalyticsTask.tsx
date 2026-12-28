@@ -7,8 +7,6 @@ import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
 import Pagination from '@mui/material/Pagination';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import Chip from '@mui/material/Chip';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import type { IssueType } from '@atlas/shared';
@@ -30,6 +28,8 @@ import {
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -498,20 +498,22 @@ export function AnalyticsTask() {
                         <Typography id="analytics-task-rows-label" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Rows per page
                         </Typography>
-                        <Select
-                            size="small"
-                            labelId="analytics-task-rows-label"
+                        <SspartSelect
                             value={limit}
-                            onChange={(e) => {
-                                setLimit(Number(e.target.value));
+                            onChange={(v) => {
+                                setLimit(Number(v));
                                 setPage(1);
                             }}
-                            sx={{ fontSize: 12, height: 32 }}
-                        >
-                            <MenuItem value={25}>25</MenuItem>
-                            <MenuItem value={50}>50</MenuItem>
-                            <MenuItem value={100}>100</MenuItem>
-                        </Select>
+                            options={[{
+                                value: 25,
+                                label: '25'
+                            }, {
+                                value: 50,
+                                label: '50'
+                            }, {
+                                value: 100,
+                                label: '100'
+                            }]} />
                         <Typography sx={{ fontSize: 12, color: COLOR.text.secondary, ml: 1 }}>
                             {children.data?.total ?? 0} total
                         </Typography>

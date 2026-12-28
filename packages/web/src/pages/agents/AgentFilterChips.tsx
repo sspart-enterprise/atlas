@@ -1,7 +1,5 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
 import type { AgentCategory, SdlcRole } from '@atlas/shared';
 import { SDLC_ROLES, SDLC_ROLE_LABELS } from '@atlas/shared';
 import { FilterPill } from '../../components/filterPrimitives.js';
@@ -9,6 +7,8 @@ import { COLOR } from '../../theme/colors.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../../theme/icons.js';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 export type FilterKey = 'all' | AgentCategory | 'favorites';
 export type SortKey = 'category-role' | 'role' | 'last-run' | 'queue-depth';
@@ -151,56 +151,42 @@ export function AgentFilterChips({
                         <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Role:
                         </Typography>
-                        <Select
-                            inputProps={{ 'aria-label': 'Filter by role' }}
+                        <SspartSelect
+                            aria-label='Filter by role'
                             value={role}
-                            onChange={(e) => onRoleChange(e.target.value as RoleFilterKey)}
-                            variant="standard"
-                            disableUnderline
-                            sx={{
-                                fontSize: 12.5,
-                                fontWeight: 500,
-                                color: COLOR.text.primary,
-                                '& .MuiSelect-select': { py: 0.25, pr: 1.5 },
-                            }}
-                        >
-                            <MenuItem value="all">
-                                All roles{roleCounts ? ` (${roleCounts.all})` : ''}
-                            </MenuItem>
-                            {SDLC_ROLES.map((r) => {
-                                const n = roleCounts?.[r] ?? 0;
-                                return (
-                                    <MenuItem key={r} value={r}>
-                                        {SDLC_ROLE_LABELS[r]}
-                                        {roleCounts ? ` (${n})` : ''}
-                                    </MenuItem>
-                                );
-                            })}
-                        </Select>
+                            quiet
+                            onChange={(v) => onRoleChange(v as RoleFilterKey)}
+                            options={[{
+                                value: "all",
+                                label: `All roles${roleCounts ? ` (${roleCounts.all})` : ''}`
+                            }, ...SDLC_ROLES.map(r => ({
+                                value: r,
+                                label: `${SDLC_ROLE_LABELS[r]}${roleCounts ? ` (${roleCounts?.[r] ?? 0})` : ''}`
+                            }))]} />
                     </Box>
                 ) : null}
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                         Sort:
                     </Typography>
-                    <Select
-                        inputProps={{ 'aria-label': 'Sort agents' }}
+                    <SspartSelect
+                        aria-label='Sort agents'
                         value={sort}
-                        onChange={(e) => onSortChange(e.target.value as SortKey)}
-                        variant="standard"
-                        disableUnderline
-                        sx={{
-                            fontSize: 12.5,
-                            fontWeight: 500,
-                            color: COLOR.text.primary,
-                            '& .MuiSelect-select': { py: 0.25, pr: 1.5 },
-                        }}
-                    >
-                        <MenuItem value="category-role">Category, then role</MenuItem>
-                        <MenuItem value="role">Role A → Z</MenuItem>
-                        <MenuItem value="last-run">Last run</MenuItem>
-                        <MenuItem value="queue-depth">Queue depth</MenuItem>
-                    </Select>
+                        quiet
+                        onChange={(v) => onSortChange(v as SortKey)}
+                        options={[{
+                            value: "category-role",
+                            label: 'Category, then role'
+                        }, {
+                            value: "role",
+                            label: 'Role A → Z'
+                        }, {
+                            value: "last-run",
+                            label: 'Last run'
+                        }, {
+                            value: "queue-depth",
+                            label: 'Queue depth'
+                        }]} />
                 </Box>
             </Box>
         </Box>

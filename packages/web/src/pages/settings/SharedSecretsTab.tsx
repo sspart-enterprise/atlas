@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import InputBase from '@mui/material/InputBase';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import {
     useEnvironmentSecrets,
@@ -16,6 +14,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // 2026-06-10 — UI surface for the global tier of the two-scope secrets
 // model. Per-project secrets stay on the Project Detail page; this tab
@@ -355,67 +354,30 @@ export function SharedSecretsTab() {
                                         : `1px solid ${COLOR.border.base}`,
                             }}
                         >
-                            <InputBase
-                                inputProps={{ 'aria-label': 'Secret name' }}
-                                value={row.key}
-                                onChange={(e) =>
-                                    updateRow(row.rid, { key: e.target.value.toUpperCase() })
-                                }
-                                placeholder="UPPER_SNAKE_CASE"
-                                sx={{
-                                    gridColumn: { xs: '1 / -1', sm: 'auto' },
-                                    fontFamily: MONO,
-                                    fontSize: 13,
-                                    color: COLOR.text.primary,
-                                    px: 0.5,
-                                    py: 0.25,
-                                    bgcolor: COLOR.neutral.bg,
-                                    borderRadius: 0.5,
-                                    border:
+                            <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+                                <SspartTextField
+                                    quiet
+                                    mono
+                                    aria-label="Secret name"
+                                    value={row.key}
+                                    onChange={(v) => updateRow(row.rid, { key: v.toUpperCase() })}
+                                    placeholder="UPPER_SNAKE_CASE"
+                                    error={
                                         row.key !== '' && !KEY_RE.test(row.key)
-                                            ? `1px solid ${COLOR.error.mark}`
-                                            : `1px solid transparent`,
-                                }}
-                            />
-                            <TextField
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': `Value of ${row.key || 'new secret'}`,
-                                    },
-
-                                    input: {
-                                        disableUnderline: true,
-                                        // Read-only when we're displaying a
-                                        // freshly-revealed stored value —
-                                        // prevents accidental edit of a
-                                        // still-live reveal. Owner clicks the
-                                        // hide icon to close.
-                                        readOnly: row.revealedValue !== null,
-                                        sx: {
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                            bgcolor: COLOR.neutral.bg,
-                                            borderRadius: 0.5,
-                                            px: 0.5,
-                                            py: 0.25,
-                                        },
-                                    },
-                                }}
+                                            ? 'Capital letters, digits and underscores'
+                                            : null
+                                    }
+                                />
+                            </Box>
+                            <SspartTextField
+                                quiet
+                                mono
+                                aria-label={`Value of ${row.key || 'new secret'}`}
+                                // Read-only while a revealed stored value shows, so a stray key can't replace it.
+                                readOnly={row.revealedValue !== null}
                                 value={row.revealedValue ?? row.value}
-                                onChange={(e) => {
-                                    // Typing into the field is "replace the
-                                    // stored value" — drops the transient
-                                    // revealedValue if any.
-                                    updateRow(row.rid, {
-                                        value: e.target.value,
-                                        revealedValue: null,
-                                    });
-                                }}
-                                type={
-                                    row.revealed || row.revealedValue !== null ? 'text' : 'password'
-                                }
-                                variant="standard"
-                                fullWidth
+                                onChange={(value) => updateRow(row.rid, { value, revealedValue: null })}
+                                type={row.revealed || row.revealedValue !== null ? 'text' : 'password'}
                                 placeholder={
                                     row.hasStoredValue && row.value === ''
                                         ? '••••••••  (click Reveal to show, or type to replace)'

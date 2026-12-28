@@ -192,7 +192,7 @@ describe('AddRepoDialog', () => {
         fireEvent.change(url(), { target: { value: 'https://gitlab.example.com/grp/sub/proj.git' } });
         expect(name()).toHaveValue('proj');
         expect(screen.getByText('GitLab')).toBeInTheDocument();
-        expect(screen.getByText('GitLab · GL bot')).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Git credential' })).toHaveTextContent('GitLab · GL bot');
         fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Git credential' }));
         expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('GL bot')]);
         fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });

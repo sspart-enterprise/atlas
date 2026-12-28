@@ -381,7 +381,12 @@ describe('ProjectReposCard', () => {
         const combo = dialog.getByRole('combobox');
         expect(combo).not.toHaveTextContent('Old gen');
         fireEvent.mouseDown(combo);
-        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        expect(
+            screen
+                .getAllByRole('option')
+                .filter((o) => o.getAttribute('aria-disabled') !== 'true')
+                .map((o) => o.textContent)
+        ).toEqual([
             expect.stringContaining('BB app'),
         ]);
     });

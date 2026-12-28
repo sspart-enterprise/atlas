@@ -2,13 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
-import Select from '@mui/material/Select';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import Radio from '@mui/material/Radio';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import RadioGroup from '@mui/material/RadioGroup';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
@@ -24,7 +17,7 @@ import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartRadioGroup, SspartSelect } from '@sspart/ui/inputs';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -400,84 +393,24 @@ export function CredentialModal({ open, mode, onClose }: Props) {
 
             {view === 'kind' && (
                 <>
-                    <Typography sx={SECTION_LABEL_SX}>Credential type</Typography>
-                    <RadioGroup
+                    <SspartRadioGroup
+                        label="Credential type"
+                        variant="card"
                         value={chosenKind}
-                        onChange={(e) => setChosenKind(e.target.value as 'pat' | 'app')}
-                    >
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 1,
-                            }}
-                        >
-                            <FormControlLabel
-                                value="pat"
-                                control={<Radio sx={{ color: COLOR.brand.fg }} />}
-                                label={
-                                    <Box>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                color: COLOR.text.primary,
-                                            }}
-                                        >
-                                            Personal Access Token
-                                        </Typography>
-                                        <Typography
-                                            sx={{ fontSize: 11, color: COLOR.text.secondary }}
-                                        >
-                                            GitHub · GitLab · any git host
-                                        </Typography>
-                                    </Box>
-                                }
-                                sx={{
-                                    border: `1px solid ${chosenKind === 'pat' ? COLOR.brand.mark : COLOR.border.base}`,
-                                    borderRadius: '10px',
-                                    m: 0,
-                                    p: 1.25,
-                                    bgcolor:
-                                        chosenKind === 'pat'
-                                            ? COLOR.neutral.bg
-                                            : 'transparent',
-                                }}
-                            />
-                            <FormControlLabel
-                                value="app"
-                                control={<Radio sx={{ color: COLOR.brand.fg }} />}
-                                label={
-                                    <Box>
-                                        <Typography
-                                            sx={{
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                color: COLOR.text.primary,
-                                            }}
-                                        >
-                                            GitHub App
-                                        </Typography>
-                                        <Typography
-                                            sx={{ fontSize: 11, color: COLOR.text.secondary }}
-                                        >
-                                            Commits &amp; PRs authored as a bot identity
-                                        </Typography>
-                                    </Box>
-                                }
-                                sx={{
-                                    border: `1px solid ${chosenKind === 'app' ? COLOR.brand.mark : COLOR.border.base}`,
-                                    borderRadius: '10px',
-                                    m: 0,
-                                    p: 1.25,
-                                    bgcolor:
-                                        chosenKind === 'app'
-                                            ? COLOR.neutral.bg
-                                            : 'transparent',
-                                }}
-                            />
-                        </Box>
-                    </RadioGroup>
+                        onChange={setChosenKind}
+                        options={[
+                            {
+                                value: 'pat',
+                                label: 'Personal Access Token',
+                                description: 'GitHub · GitLab · any git host',
+                            },
+                            {
+                                value: 'app',
+                                label: 'GitHub App',
+                                description: 'Commits & PRs authored as a bot identity',
+                            },
+                        ]}
+                    />
 
                     <Box
                         sx={{
@@ -512,38 +445,22 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                             mb: 1.5,
                         }}
                     >
-                        <FormControl fullWidth size="small">
-                            <InputLabel id="credential-host-label">Host</InputLabel>
-                            <Select
-                                labelId="credential-host-label"
-                                label="Host"
-                                value={chosenKind === 'app' ? 'github' : host}
-                                onChange={(e) => setHost(e.target.value as CredentialHost)}
-                                disabled={mode.kind === 'edit' || chosenKind === 'app'}
-                            >
-                                <MenuItem value="github">
-                                    <Box
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
-                                    >
-                                        <SspartIcon name='branch' size={16} />
-                                        GitHub
-                                    </Box>
-                                </MenuItem>
-                                <MenuItem value="gitlab">{GIT_PROVIDER_LABELS.gitlab}</MenuItem>
-                                <MenuItem value="bitbucket">
-                                    {GIT_PROVIDER_LABELS.bitbucket}
-                                </MenuItem>
-                                {/* Hidden, not greyed, until an admin sets the host. */}
-                                {(settings?.bitbucket_dc_host || host === 'bitbucket_dc') && (
-                                    <MenuItem value="bitbucket_dc">
-                                        {GIT_PROVIDER_LABELS.bitbucket_dc}
-                                    </MenuItem>
-                                )}
-                                <MenuItem value="generic">
-                                    {GIT_PROVIDER_LABELS.generic}
-                                </MenuItem>
-                            </Select>
-                        </FormControl>
+                        <SspartSelect
+                            label="Host"
+                            value={chosenKind === 'app' ? 'github' : host}
+                            onChange={setHost}
+                            disabled={mode.kind === 'edit' || chosenKind === 'app'}
+                            options={[
+                                { value: 'github', label: 'GitHub' },
+                                { value: 'gitlab', label: GIT_PROVIDER_LABELS.gitlab },
+                                { value: 'bitbucket', label: GIT_PROVIDER_LABELS.bitbucket },
+                                // Hidden, not greyed, until an admin sets the host.
+                                ...(settings?.bitbucket_dc_host || host === 'bitbucket_dc'
+                                    ? [{ value: 'bitbucket_dc' as const, label: GIT_PROVIDER_LABELS.bitbucket_dc }]
+                                    : []),
+                                { value: 'generic', label: GIT_PROVIDER_LABELS.generic },
+                            ]}
+                        />
                         <SspartTextField
                             required
                             label="Label"

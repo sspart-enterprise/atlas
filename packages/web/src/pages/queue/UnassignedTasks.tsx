@@ -1,14 +1,14 @@
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import type { ITask, IWorkflow } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface Props {
     tasks: ITask[];
@@ -108,23 +108,25 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                     Create a workflow
                                 </Link>
                             ) : (
-                                <Select
-                                    size="small"
-                                    value=""
-                                    displayEmpty
-                                    onChange={(e) => onPick(t.id, e.target.value)}
-                                    inputProps={{ 'aria-label': `Workflow for ${t.id}` }}
-                                    sx={{ fontSize: 12.5, minWidth: 160 }}
-                                >
-                                    <MenuItem value="" disabled>
-                                        Pick a workflow
-                                    </MenuItem>
-                                    {options.map((w) => (
-                                        <MenuItem key={w.id} value={w.id}>
-                                            {w.name}
-                                        </MenuItem>
-                                    ))}
-                                </Select>
+                                <Box
+                                    sx={{
+                                        minWidth: 160
+                                    }}>
+                                    <SspartSelect
+                                        aria-label={`Workflow for ${t.id}`}
+                                        value=""
+                                        onChange={(v) => onPick(t.id, v)}
+                                        options={[{
+                                            value: "",
+                                            label: 'Pick a workflow',
+                                            disabled: true
+                                        }, ...options.map((w) => (
+                                            ({
+                                                value: w.id,
+                                                label: w.name
+                                            })
+                                        ))]} />
+                                </Box>
                             )}
                         </Box>
                     );

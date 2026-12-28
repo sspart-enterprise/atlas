@@ -1,11 +1,10 @@
 import { useState, useEffect, type KeyboardEvent } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import { COLOR } from '../theme/colors.js';
 import { PAGE_TITLE_SX } from './PageHeader.js';
 
 import { SspartIconButton } from '@sspart/ui/button';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     value: string;
@@ -43,7 +42,7 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
         }
         setEditing(false);
     };
-    const handleKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const handleKey = (e: KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             void save();
@@ -56,25 +55,12 @@ export function EditableTitle({ value, onSave, saving = false }: Props) {
     if (editing) {
         return (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}>
-                <TextField
+                <SspartTextField
+                    aria-label="Title"
                     value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
+                    onChange={setDraft}
                     onKeyDown={handleKey}
                     autoFocus
-                    fullWidth
-                    variant="standard"
-                    slotProps={{
-                        htmlInput: { 'aria-label': 'Title' },
-                        input: {
-                            sx: {
-                                fontSize: PAGE_TITLE_SX.fontSize,
-                                fontWeight: 700,
-                                color: COLOR.text.primary,
-                                lineHeight: 1.2,
-                                fontFamily: '"Inter", system-ui, sans-serif',
-                            },
-                        },
-                    }}
                 />
                 <SspartIconButton
                     icon='check'

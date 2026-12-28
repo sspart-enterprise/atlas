@@ -32,39 +32,15 @@ describe('ModelSelect', () => {
         expect(container.firstChild).toBeInTheDocument();
     });
 
-    it('size="dialog" branch — FormControl renders without sizeSmall on FormControl itself', async () => {
-        server.use(http.get(`${BASE}/cli-models`, () => HttpResponse.json([MODEL_CLAUDE])));
-        const { container } = renderWithProviders(
-            <ModelSelect
-                cli="claude"
-                value={MODEL_CLAUDE.model_name}
-                onChange={vi.fn()}
-                size="dialog"
-            />
+    it('shows its label only when asked, and is named "Model" either way', () => {
+        const { unmount } = renderWithProviders(
+            <ModelSelect cli="claude" value="" onChange={vi.fn()} showLabel />
         );
-        // size="dialog" → FormControl gets size="medium" — the FormControl root should NOT have sizeSmall
-        await waitFor(() => {
-            const fc = container.querySelector('.MuiFormControl-root');
-            expect(fc).toBeTruthy();
-            expect(fc?.classList.contains('MuiFormControl-sizeSmall')).toBe(false);
-        });
-    });
-
-    it('showLabel=true — InputLabel element is rendered with id model-select-claude', async () => {
-        server.use(http.get(`${BASE}/cli-models`, () => HttpResponse.json([MODEL_CLAUDE])));
-        const { container } = renderWithProviders(
-            <ModelSelect
-                cli="claude"
-                value={MODEL_CLAUDE.model_name}
-                onChange={vi.fn()}
-                showLabel
-            />
-        );
-        await waitFor(() => {
-            const label = container.querySelector('#model-select-claude');
-            expect(label).toBeTruthy();
-            expect(label?.tagName).toBe('LABEL');
-        });
+        expect(screen.getByText('Model', { selector: '.MuiInputLabel-root' })).toBeInTheDocument();
+        unmount();
+        renderWithProviders(<ModelSelect cli="claude" value="" onChange={vi.fn()} />);
+        expect(screen.getByRole('combobox', { name: 'Model' })).toBeInTheDocument();
+        expect(screen.queryByText('Model', { selector: '.MuiInputLabel-root' })).toBeNull();
     });
 
     it('renderValue — empty string + hasOptions → "Pick a model…" placeholder', async () => {
@@ -120,7 +96,7 @@ describe('ModelSelect', () => {
         fireEvent.mouseDown(combobox);
         await waitFor(() => {
             // The note text is "· fast" but may be in a Typography span
-            expect(screen.getByText(/fast/)).toBeInTheDocument();
+            expect(screen.getByRole('option', { name: /fast/ })).toBeInTheDocument();
         });
     });
 
@@ -136,7 +112,7 @@ describe('ModelSelect', () => {
         const combobox = container.querySelector('[role="combobox"]')!;
         fireEvent.mouseDown(combobox);
         await waitFor(() => {
-            expect(screen.getByText(/not in registry/)).toBeInTheDocument();
+            expect(screen.getByRole('option', { name: /not in registry/ })).toBeInTheDocument();
         });
     });
 
@@ -163,15 +139,4 @@ describe('ModelSelect', () => {
         expect(onChange).toHaveBeenCalledWith(MODEL_CLAUDE.model_name);
     });
 
-    it('fullWidth=false — FormControl renders without fullWidth class', async () => {
-        server.use(http.get(`${BASE}/cli-models`, () => HttpResponse.json([MODEL_CLAUDE])));
-        const { container } = renderWithProviders(
-            <ModelSelect cli="claude" value="" onChange={vi.fn()} fullWidth={false} />
-        );
-        await waitFor(() => {
-            const fc = container.querySelector('.MuiFormControl-root');
-            expect(fc).toBeTruthy();
-            expect(fc?.classList.contains('MuiFormControl-fullWidth')).toBe(false);
-        });
-    });
 });
