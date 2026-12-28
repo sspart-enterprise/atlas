@@ -37,7 +37,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - Card click (or Enter / Space on the focused card) → `/tasks/:id`. A refused move shows **one** toast from `useTransitionTask` (the closure-rule toast, the "Close them too" offer, or "Couldn't move <id>" with the API's reason).
 - A column draws its first 50 cards; **Show N more · M hidden** adds 100 at a time (the header count is the full total). A 2,000-Task kanban used to draw every card — 24k DOM nodes.
 
-**Mobile** — `PageFab` "New task" replaces the header button and the Kanban toggle is dropped. The table draws a card per Task from the same columns (title, ID, assignee, project, status), newest update first, with the same paging. No checkboxes.
+**Mobile** — `PageFab` "New task" replaces the header button and the Kanban toggle is dropped. The table draws a card per Task from the same columns (title, ID, assignee, project, status), newest update first, with the same paging. The title is a link that covers the card. No checkboxes.
 
 ## Why these affordances exist
 - **Global New Task** — the project is picked inside the form, so the Owner doesn't have to open a project first.

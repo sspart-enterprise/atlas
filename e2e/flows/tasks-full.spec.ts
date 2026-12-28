@@ -231,7 +231,7 @@ test.describe('/tasks/new', () => {
         await expect(page.getByRole('button', { name: /^Status/ })).toContainText('Ready');
         // It is on the project's Tasks tab and the list.
         await goto(page, `/projects/${projectId}?tab=tasks`);
-        await expect(page.getByRole('button', { name: new RegExp(id) })).toContainText('Wombat submitted');
+        await expect(page.getByRole('row').filter({ hasText: new RegExp(id) })).toContainText('Wombat submitted');
     });
 
     test('Save as draft lands Draft, with the priority picked', async ({ page, request }) => {

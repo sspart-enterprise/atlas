@@ -1,6 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
+import Box from '@mui/material/Box';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import type { SspartTableProps } from '@sspart/ui/table';
+import { COLOR } from '../theme/colors.js';
+import { TextLink } from './RouterLink.js';
 
 const Table = lazy(() => import('@sspart/ui/table').then((m) => ({ default: m.SspartTable })));
 
@@ -9,7 +12,26 @@ export function LazyTable<R extends object>(props: SspartTableProps<R>) {
     return (
         <Suspense fallback={<SspartSkeleton variant="table" count={5} />}>
             {/* lazy() drops the row type; the props above keep it for callers. */}
-            <Table {...(props as unknown as SspartTableProps<object>)} />
+            <Box sx={{ '& .ss-card': { position: 'relative', '&:active': { background: COLOR.neutral.bg } } }}>
+                <Table {...(props as unknown as SspartTableProps<object>)} />
+            </Box>
         </Suspense>
+    );
+}
+
+/** A phone card's title: a link that covers the whole card. The table's own `onRowClick` makes each card a
+ *  button inside a list, which screen readers reject (axe aria-required-children). */
+export function CardLink({ href, children }: { href: string; children: ReactNode }) {
+    return (
+        <TextLink
+            to={href}
+            underline="none"
+            sx={{
+                '&&': { color: COLOR.text.primary },
+                '&::after': { content: '""', position: 'absolute', inset: 0 },
+            }}
+        >
+            {children}
+        </TextLink>
     );
 }

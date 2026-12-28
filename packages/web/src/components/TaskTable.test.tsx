@@ -180,7 +180,7 @@ describe('TaskTable', () => {
     });
 
     describe('on a phone', () => {
-        it('draws cards: newest first, status and project on them, the whole card opens the Task', async () => {
+        it('draws cards: newest first, status and project on them, the title link opens the Task', async () => {
             onPhone();
             show({
                 rows: [
@@ -194,10 +194,8 @@ describe('TaskTable', () => {
             expect(cards.map((c) => /Older|Newer/.exec(c.textContent ?? '')?.[0])).toEqual(['Newer', 'Older']);
             expect(within(cards[0]!).getByText('In Progress')).toBeInTheDocument();
             expect(within(cards[1]!).getByText('Known')).toBeInTheDocument();
-            // Nothing focusable inside a card that is itself a button (axe nested-interactive).
-            expect(within(cards[0]!).queryAllByRole('link')).toHaveLength(0);
             expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-            cards[1]!.focus();
+            within(cards[1]!).getByRole('link', { name: 'Older' }).focus();
             await userEvent.keyboard('{Enter}');
             expect(await screen.findByText('task page')).toBeInTheDocument();
         });

@@ -14,7 +14,7 @@ import { useUserChips } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
 import { relativeTime } from '../utils/time.js';
 import { AgentChip } from './AgentChip.js';
-import { LazyTable } from './LazyTable.js';
+import { CardLink, LazyTable } from './LazyTable.js';
 import { LiveDot } from './LiveDot.js';
 import { PageFooter } from './PageFooter.js';
 import { ProjectTag } from './ProjectTag.js';
@@ -86,7 +86,7 @@ export function TaskTable({
         );
         const projectTag = (row: ITaskListItem) => {
             const project = projectsById.get(row.project_id);
-            return project && <ProjectTag projectId={project.id} name={project.name} clickable />;
+            return project && <ProjectTag projectId={project.id} name={project.name} clickable={!isMobile} />;
         };
         const flag = <SspartIcon name="flag" size={18} style={{ color: COLOR.brand.fg, flexShrink: 0 }} />;
         const select: SspartColumn<ITaskListItem> = {
@@ -137,10 +137,9 @@ export function TaskTable({
                         {projectTag(row)}
                     </Box>
                 ),
-                // No link: the whole card is the button.
                 renderMobile: (row) => (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <span>{row.title}</span>
+                        <CardLink href={`/tasks/${row.id}`}>{row.title}</CardLink>
                         {tags(row)}
                     </Box>
                 ),
@@ -185,7 +184,7 @@ export function TaskTable({
                 ),
             },
         ];
-    }, [projects, agents, ownerOf, ownerName, ownerAccent, selectedIds, onToggleSelect, selectable]);
+    }, [projects, agents, ownerOf, ownerName, ownerAccent, selectedIds, onToggleSelect, selectable, isMobile]);
 
     return (
         <>
@@ -206,7 +205,7 @@ export function TaskTable({
                     setSort(next.sort);
                     setPaging({ ...paging, page: 1 });
                 }}
-                onRowClick={(row) => navigate(`/tasks/${row.id}`)}
+                {...(!isMobile && { onRowClick: (row: ITaskListItem) => navigate(`/tasks/${row.id}`) })}
                 empty={{
                     titleAs: 'p',
                     title: 'No tasks match this view.',

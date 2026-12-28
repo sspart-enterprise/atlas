@@ -206,7 +206,7 @@ for (const k of KINDS) {
             await picker.getByRole('button', { name: new RegExp(other) }).click();
             await expect(page.getByText(`Linked to ${other}`)).toBeVisible();
             await expect(page.getByText(/Relates to/i).first()).toBeVisible();
-            await expect(page.getByRole('button', { name: new RegExp(`${other}(?!\\d)`) }).first()).toBeVisible();
+            await expect(page.getByRole('row').filter({ hasText: new RegExp(`${other}(?!\\d)`) }).first()).toBeVisible();
 
             await page.getByRole('button', { name: 'Add PR link' }).click();
             const pr = page.getByRole('dialog');
@@ -252,8 +252,8 @@ test.describe('Task-only and sub-task-only', () => {
         expect(full.sub_tasks.map((s) => s.id)).toEqual(order);
         await page.reload();
         // The Sub-tasks table is the first list of these ids on the page (Related items comes later).
-        await expect(page.getByRole('button', { name: new RegExp(`${subIds[1]}(?!\\d)`) }).first()).toBeVisible();
-        const names = await page.getByRole('button', { name: /VTD-\d+/ }).allInnerTexts();
+        await expect(page.getByRole('row').filter({ hasText: new RegExp(`${subIds[1]}(?!\\d)`) }).first()).toBeVisible();
+        const names = await page.getByRole('row').filter({ hasText: /VTD-\d+/ }).allInnerTexts();
         const firstSeen = [...new Set(names.map((t) => /VTD-\d+/.exec(t)?.[0]).filter((x) => order.includes(x)))];
         expect(firstSeen).toEqual(order);
     });
@@ -272,7 +272,7 @@ test.describe('Task-only and sub-task-only', () => {
         const full = await apiGet<{ sub_task: { task_id: string }; related_links: Array<{ to_id?: string; from_id?: string; relation_type: string }> }>(request, `/api/sub-tasks/${clone}/full`);
         expect(full.sub_task.task_id).toBe(taskId);
         expect(JSON.stringify(full.related_links)).toContain(src);
-        await expect(page.getByRole('button', { name: new RegExp(`${src}(?!\\d)`) }).first()).toBeVisible();
+        await expect(page.getByRole('row').filter({ hasText: new RegExp(`${src}(?!\\d)`) }).first()).toBeVisible();
     });
 
     test('the assign lock follows a live workflow run, and the API refuses the move meanwhile', async ({ page, request }) => {

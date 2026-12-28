@@ -88,7 +88,7 @@ describe('WorkItemTable', () => {
         expect(await screen.findByText('Row 120')).toBeInTheDocument();
     });
 
-    it('on a phone: a card that is one button, with no row action inside', async () => {
+    it('on a phone: a card with one link and no row action', async () => {
         window.matchMedia = vi.fn().mockImplementation((query: string) => ({
             matches: query.includes('(max-width'),
             media: query,
@@ -102,7 +102,7 @@ describe('WorkItemTable', () => {
         const card = await screen.findByTestId('sspart-table-card');
         expect(within(card).getByText('In Progress')).toBeInTheDocument();
         expect(within(card).queryAllByRole('button')).toHaveLength(0);
-        await userEvent.click(card);
+        await userEvent.click(within(card).getByRole('link', { name: 'Hello' }));
         expect(await screen.findByText('sub-task page')).toBeInTheDocument();
     });
 });

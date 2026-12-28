@@ -85,7 +85,7 @@ test.describe('/tasks loading and failures', () => {
         await expect(page.getByText('No projects yet')).toHaveCount(0);
         fail = false;
         await page.getByRole('button', { name: 'Retry' }).click();
-        await expect(page.getByRole('button', { name: /Marten task/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /Marten task/ })).toBeVisible();
     });
 });
 

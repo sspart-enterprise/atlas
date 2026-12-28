@@ -11,7 +11,7 @@ import { relativeTime } from '../utils/time.js';
 import { itemPath } from '../utils/itemPath.js';
 import { AgentChip } from './AgentChip.js';
 import { KindIcon } from './KindIcon.js';
-import { LazyTable } from './LazyTable.js';
+import { CardLink, LazyTable } from './LazyTable.js';
 import { LiveDot } from './LiveDot.js';
 import { RowLink } from './RouterLink.js';
 import { StatusChip } from './StatusChip.js';
@@ -37,7 +37,7 @@ interface Props {
     ownerName: string;
     ownerAccent: string;
     headerRight?: ReactNode;
-    /** Desktop only: a phone card is one button, and a button can't hold another. */
+    /** Desktop only: a phone card is one big link. */
     rowActions?: ((row: WorkItemTableRow) => readonly SspartRowAction[]) | undefined;
     /** Render nothing when there are no rows: the page's `+` menu is the add path. */
     hideWhenEmpty?: boolean;
@@ -98,10 +98,9 @@ export function WorkItemTable({
                         ))}
                     </Box>
                 ),
-                // No link: the whole card is the button.
                 renderMobile: (row) => (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <span>{row.title}</span>
+                        <CardLink href={itemPath(row.kind, row.id)}>{row.title}</CardLink>
                         {row.status === 'in_progress' && <LiveDot size={8} />}
                     </Box>
                 ),
@@ -173,7 +172,7 @@ export function WorkItemTable({
                 forceMobile={isMobile}
                 cardWrap
                 {...(rowActions && !isMobile ? { rowActions } : {})}
-                onRowClick={(row) => navigate(itemPath(row.kind, row.id))}
+                {...(!isMobile && { onRowClick: (row: WorkItemTableRow) => navigate(itemPath(row.kind, row.id)) })}
                 empty={{ titleAs: 'p', title: `No ${title.toLowerCase()} yet.` }}
             />
         </Box>
