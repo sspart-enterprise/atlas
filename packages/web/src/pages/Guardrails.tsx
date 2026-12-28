@@ -236,7 +236,8 @@ export function Guardrails() {
                             mt: 3,
                             mx: { xs: -1.5, md: -4 },
                             bottom: {
-                                xs: `calc(${MOBILE_SHELL.bottomNavHeight}px + env(safe-area-inset-bottom))`,
+                                // Measured from main's bottom padding, which already clears the phone's tab bar with room to spare.
+                                xs: `${MOBILE_SHELL.bottomNavHeight - MOBILE_SHELL.fabBottomOffset}px`,
                                 md: 0,
                             },
                             bgcolor: COLOR.bg.elevated,

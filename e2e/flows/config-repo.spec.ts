@@ -51,7 +51,7 @@ test('back up the configuration to git, then restore a changed project from it',
 
     // Nothing changed: no second commit.
     await page.getByRole('button', { name: 'Back up now' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Up to date' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Up to date ·' })).toBeVisible();
     expect(commits()).toBe(1);
 
     sql(`UPDATE projects SET name = 'Changed after backup' WHERE issue_key_prefix = '${PREFIX}'`);
