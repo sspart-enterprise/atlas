@@ -1,11 +1,21 @@
+import { scryptSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { hashPassword, verifyPassword } from './passwords.js';
+import { hashPassword, needsRehash, verifyPassword } from './passwords.js';
 
 describe('passwords', () => {
     it('verifies the password it hashed', async () => {
         const stored = await hashPassword('correct horse battery');
-        expect(stored).toMatch(/^scrypt\$16384\$8\$1\$[^$]+\$[^$]+$/);
+        expect(stored).toMatch(/^\$scrypt\$32768\$8\$1\$[^$]+\$[^$]+$/);
         expect(await verifyPassword('correct horse battery', stored)).toBe(true);
+    });
+
+    it('verifies a hash written before v4, and marks it for replacement', async () => {
+        const salt = Buffer.from('atlas-v3-salt-16');
+        const stored = `scrypt$16384$8$1$${salt.toString('base64')}$${scryptSync('correct horse battery', salt, 64, { N: 16384, r: 8, p: 1 }).toString('base64')}`;
+        expect(await verifyPassword('correct horse battery', stored)).toBe(true);
+        expect(await verifyPassword('correct horse batterz', stored)).toBe(false);
+        expect(needsRehash(stored)).toBe(true);
+        expect(needsRehash(await hashPassword('x'))).toBe(false);
     });
 
     it('rejects a wrong password', async () => {

@@ -1,4 +1,3 @@
-import Knex from 'knex';
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';
@@ -10,7 +9,9 @@ import { syncToolCatalog } from './services/tool-catalog-sync.js';
 import { syncAgentDefaults } from './services/agent-defaults-sync.js';
 import { sweepOrphanSetupTmpfiles } from './services/project-setup-runner.js';
 import { reapOwnZombies, reapRunsOf, reapUnownedRuns } from './services/orphan-runs.js';
-import knexConfig from './db/knex-config.js';
+import { databaseUrl, migrateLatest } from './db/migrate.js';
+import { sql } from 'kysely';
+import { db } from './db/kysely-client.js';
 import { bootStep } from './utils/boot-errors.js';
 import { startMcpHost, stopMcpHost, type IMcpHostHandle } from './plugins/mcp-host.js';
 import { apiPort, assertTrialConfig } from './config.js';
@@ -67,19 +68,6 @@ const SHUTDOWN_BACKGROUND_MS = 10_000;
 let orphanReaperTimer: NodeJS.Timeout | null = null;
 let orphanReaperRunning = false;
 
-async function migrateLatest(): Promise<void> {
-    const knex = Knex(knexConfig);
-    try {
-        const [batch, migrations] = await knex.migrate.latest();
-        if ((migrations as string[]).length > 0) {
-            console.log(`[db] applied batch ${batch}:`);
-            for (const m of migrations as string[]) console.log(`  - ${m}`);
-        }
-    } finally {
-        await knex.destroy();
-    }
-}
-
 async function main(): Promise<void> {
     // Before anything touches a stored secret: a missing or malformed key
     // fails the deploy here instead of on the first decrypt.
@@ -92,28 +80,25 @@ async function main(): Promise<void> {
     // Migrations, seed and catalog syncs run on one replica at a time: a
     // second replica booting beside the first waits here, then finds the
     // work done.
-    const bootKnex = Knex(knexConfig);
-    try {
-        await withBootLock(bootKnex, async () => {
-            await bootStep('migration', migrateLatest);
-            await bootStep('seed', runSeed);
-            // Replace the migration's one-shot tool_catalog seed with a per-boot
-            // re-sync from the canonical MCP tool list in services/tool-catalog-sync.ts.
-            // Keeps the Settings → Allowed Tools matrix in sync with what MCP actually
-            // exposes; updating that list is the only thing needed when MCP gains or
-            // loses a tool.
-            await bootStep('tool catalog sync', syncToolCatalog);
-            // Reapply seeded prompts (only when prompt_version === 1, i.e. owner
-            // hasn't edited). No generated mcp-config.json is needed: a FREEDOM run
-            // inherits the Owner's user-level MCP config (Atlas + Atlassian +
-            // Playwright + …), and an item-attached run is confined instead — Claude
-            // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
-            // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
-            await bootStep('agent defaults sync', syncAgentDefaults);
+    await withBootLock(databaseUrl(), async () => {
+        await bootStep('migration', async () => {
+            await migrateLatest(undefined, (line) => console.log(`[db] ${line}`));
         });
-    } finally {
-        await bootKnex.destroy();
-    }
+        await bootStep('seed', runSeed);
+        // Replace the migration's one-shot tool_catalog seed with a per-boot
+        // re-sync from the canonical MCP tool list in services/tool-catalog-sync.ts.
+        // Keeps the Settings → Allowed Tools matrix in sync with what MCP actually
+        // exposes; updating that list is the only thing needed when MCP gains or
+        // loses a tool.
+        await bootStep('tool catalog sync', syncToolCatalog);
+        // Reapply seeded prompts (only when prompt_version === 1, i.e. owner
+        // hasn't edited). No generated mcp-config.json is needed: a FREEDOM run
+        // inherits the Owner's user-level MCP config (Atlas + Atlassian +
+        // Playwright + …), and an item-attached run is confined instead — Claude
+        // by a strict, Atlas-only MCP config, Copilot by `--deny-tool` per server.
+        // See `CLI_DIALECTS` in packages/shared/src/cli/dialects.ts.
+        await bootStep('agent defaults sync', syncAgentDefaults);
+    });
     // Before the first beat, which may claim a dead replica (this install's
     // previous process included): a hook registered later would miss it.
     // Dead hooks run in order. Releasing its runners must come before reaping its
@@ -165,12 +150,7 @@ async function main(): Promise<void> {
     // different one if env vars drift between steps; ping confirms the
     // runtime can actually talk to the DB before the port is bound.
     await bootStep('db connectivity check', async () => {
-        const knex = Knex(knexConfig);
-        try {
-            await knex.raw('select 1');
-        } finally {
-            await knex.destroy();
-        }
+        await sql`select 1`.execute(db);
     });
 
     // Use buildApp's default logger config (stdout + persistent log file via

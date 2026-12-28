@@ -8,7 +8,7 @@ import { writeAudit } from './audit.js';
 import { encrypt } from './crypto.js';
 import { getOrgSettings } from './org-settings.js';
 import { parseIdpMetadata, samlCertInfo } from './saml-metadata.js';
-import { hashPassword, verifyPassword } from './passwords.js';
+import { hashPassword, needsRehash, verifyPassword } from './passwords.js';
 import { createSession, deleteUserSessions } from './sessions.js';
 import { findUserByEmail, type UserRow } from './users.js';
 
@@ -105,6 +105,15 @@ export async function loginLocal(
         await recordFailure(keys);
         await writeAudit({ user_id: null, action: 'auth.login_failed', detail: { email: normalized, method: 'local' }, ip: meta.ip });
         throw new ApiError('unauthorized', INVALID_LOGIN, 401);
+    }
+    if (needsRehash(user.password_hash)) {
+        // Only if unchanged: a password reset may have landed meanwhile.
+        await db
+            .updateTable('users')
+            .set({ password_hash: await hashPassword(password) })
+            .where('id', '=', user.id)
+            .where('password_hash', '=', user.password_hash)
+            .execute();
     }
     // The address count stays: one good account must not reset a spray.
     await db.deleteFrom('login_failures').where('key', '=', keys.ip).execute();

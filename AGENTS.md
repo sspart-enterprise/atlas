@@ -66,7 +66,7 @@ Per-package coding patterns live in `packages/web/AGENTS.md`, `packages/api/AGEN
 ### API (`packages/api/src/`)
 - `routes/` — One file per resource (`agents.ts`, `projects.ts`, etc.). No inline business logic in routes.
 - `services/` — Business logic, CLI spawning, external-notification transport. Called from routes, not the other way.
-- `db/` — DB singleton, migrations (`001_baseline.sql`, then numbered Knex `.ts` files), seed data.
+- `db/` — DB singleton, migrations (`001_baseline.sql`, then numbered `.sql` files), seed data.
 - Route files register on the `App` from `packages/api/src/http/app.ts`. Validate inputs with Zod schemas from `@atlas/shared`.
 
 ### Web (`packages/web/src/`)

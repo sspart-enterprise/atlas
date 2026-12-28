@@ -1,7 +1,7 @@
 // Vitest globalSetup. Runs ONCE before any test file loads. Responsible for:
 //   1. Computing the test DATABASE_URL (default: atlas_test on the local PG).
 //   2. Ensuring the test DB exists (CREATE DATABASE if missing).
-//   3. Running Knex migrations against it.
+//   3. Running the migrations against it.
 //
 // The actual `DATABASE_URL` override is set by vitest.config.ts `test.env`
 // so it lands in the test process's `process.env` BEFORE any service module
@@ -9,12 +9,9 @@
 // end is ready.
 
 import pg from 'pg';
-import Knex from 'knex';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { migrateLatest } from '../src/db/migrate.js';
 
 const { Client } = pg;
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const DEFAULT_TEST_URL = 'postgres://atlas:atlas@localhost:5500/atlas_test';
 
@@ -42,33 +39,14 @@ async function ensureDatabase(testUrl: string): Promise<void> {
     }
 }
 
-async function runMigrations(testUrl: string): Promise<void> {
-    const knex = Knex({
-        client: 'pg',
-        connection: testUrl,
-        migrations: {
-            directory: path.join(__dirname, '..', 'src', 'db', 'migrations'),
-            extension: 'ts',
-            loadExtensions: ['.ts'],
-            tableName: '_knex_migrations',
-        },
-        pool: { min: 0, max: 2 },
-    });
-    try {
-        await knex.migrate.latest();
-    } finally {
-        await knex.destroy();
-    }
-}
-
 // The test DB persists between runs, so one migrated before a baseline squash
-// records migrations that no longer exist on disk and Knex refuses it as
-// "corrupt". Squashes are fresh installs by design: rebuild the DB.
+// records migrations that no longer exist on disk, or that changed on a branch,
+// and is refused. Squashes are fresh installs by design: rebuild the DB.
 async function migrateOrRebuild(testUrl: string): Promise<void> {
     try {
-        await runMigrations(testUrl);
+        await migrateLatest(testUrl, () => {});
     } catch (err) {
-        if (!/corrupt/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        if (!/does not have|was edited/.test(err instanceof Error ? err.message : String(err))) throw err;
         const { adminUrl, dbName } = parseDbName(testUrl);
         const admin = new Client({ connectionString: adminUrl });
         await admin.connect();
@@ -78,7 +56,7 @@ async function migrateOrRebuild(testUrl: string): Promise<void> {
             await admin.end();
         }
         await ensureDatabase(testUrl);
-        await runMigrations(testUrl);
+        await migrateLatest(testUrl, () => {});
     }
 }
 

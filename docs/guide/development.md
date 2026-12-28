@@ -399,7 +399,7 @@ be a one-liner.
    `atlas`/`atlas`/`atlas` defaults (matching `DATABASE_URL` in
    `.env.example`).
 2. **`pnpm db:wait`** — polls until Postgres accepts a connection (≤60 s).
-3. **`pnpm db:migrate`** — applies Knex migrations from
+3. **`pnpm db:migrate`** — applies the SQL migrations from
    `packages/api/src/db/migrations/`.
 4. **`pnpm --parallel -r dev`** — starts the API (Express on `:4001`) and
    the web UI (Vite on `:4000`) in parallel.

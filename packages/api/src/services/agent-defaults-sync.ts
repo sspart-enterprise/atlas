@@ -149,7 +149,7 @@ async function installAgentsWorkflowsNeed(): Promise<number> {
  *
  * `marketplaceService.install` adopts them for a fresh install; this is what
  * gives the Owner's EXISTING installs theirs, without a data migration that
- * would have to read catalog files from inside a `knex` transaction. Idempotent
+ * would have to read catalog files from inside a migration. Idempotent
  * and edit-preserving — `adoptStarterTests` decides — so running it every boot
  * costs one query per agent and changes nothing once it has caught up.
  */

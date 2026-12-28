@@ -10,7 +10,7 @@ Add a new ADR whenever a choice is expensive to undo: a database engine, a query
 |---|---|---|---|
 | 0001 | Postgres Migration | 2026-05 | Accepted — migrate from SQLite to Postgres 16 for cascades, GIN indexes, FTS, and concurrent access |
 | 0002 | Single Baseline Migration Squash | 2026-06-03 | Accepted — collapse 86+ legacy migrations into one `001_baseline.ts` + append-only rule |
-| 0003 | Kysely / Knex Split | 2026-05 | Accepted — Kysely for runtime queries, Knex for schema migrations only |
+| 0003 | Kysely / Knex Split | 2026-05 | Knex half superseded by 0065 — Kysely for runtime queries, Knex for schema migrations only |
 | 0004 | Unified Items Table with Polymorphic Projections | 2026-05 | Accepted — five issue types share one `items` table; per-type API contracts kept via projection layers |
 | 0005 | SSE-First Freshness | 2026-05 | Accepted — no periodic polling; SSE pushes mutations and React Query invalidates on receipt |
 | 0006 | MCP HTTP Shim over Stdio | 2026-06-04 | Accepted — MCP host serves at `127.0.0.1:4500/mcp`; clients configure via URL or `mcp-remote` shim |
@@ -66,3 +66,4 @@ Add a new ADR whenever a choice is expensive to undo: a database engine, a query
 | 0062 | MUI 9, and startup chunks by use | 2026-12-28 | Accepted — MUI 9 and `@xyflow/react` 13; MUI components and icons load with the pages that use them; the startup budget counts what `index.html` loads (197 KB gz, was 241) |
 | 0063 | The web app is built on @sspart/ui | 2026-12-28 | Accepted — components, theme, icons, charts and app shell come from `@sspart/ui`; from MUI only `Box` and types (ESLint); generic gaps go into sspart-lib; the workflow canvas and the focus ring stay Atlas's own |
 | 0064 | The API runs on Express | 2026-12-28 | Accepted — Express 5 and `@sspart/server` replace Fastify; one registration helper (`src/http/app.ts`) runs the same checks on every route; an unclassified route stops the boot; responses are unchanged; pino and Atlas's compression stay |
+| 0065 | Database, migrations and crypto from `@sspart/server` | 2026-12-29 | Accepted — SQL migrations in `schema_migrations`, Knex removed, a v3 history is adopted once; old passwords and secrets are still read; upgrading needs a backup |

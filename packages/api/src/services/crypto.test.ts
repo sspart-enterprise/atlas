@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { randomBytes } from 'node:crypto';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { assertMasterKey, dataDir, decrypt, deriveSubkey, encrypt, fingerprint } from './crypto.js';
 
@@ -16,6 +16,14 @@ describe('crypto', () => {
             const cipher = encrypt(plain);
             expect(cipher).not.toBe(plain);
             expect(decrypt(cipher)).toBe(plain);
+        });
+
+        it('reads a value sealed before v4, even one that starts like a current one', () => {
+            for (const iv of [randomBytes(12), Buffer.from([1, 1, ...randomBytes(10)])]) {
+                const c = createCipheriv('aes-256-gcm', Buffer.from(process.env['ATLAS_MASTER_KEY']!, 'base64'), iv);
+                const ct = Buffer.concat([c.update('old secret'), c.final()]);
+                expect(decrypt(Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64'))).toBe('old secret');
+            }
         });
 
         it('produces a different ciphertext each call (random IV)', () => {

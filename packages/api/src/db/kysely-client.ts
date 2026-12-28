@@ -1,25 +1,19 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import type { LogEvent as KyselyLogEvent } from 'kysely';
-import pg from 'pg';
+import type pg from 'pg';
+import { createPg } from '@sspart/server/pg';
 import { loadConfig } from '../config.js';
 import type { DB } from './types.js';
 
-const { Pool } = pg;
-
 function createPool(): pg.Pool {
     const config = loadConfig();
-    const p = new Pool({
-        connectionString: config.databaseUrl,
-        max: 10,
-        idleTimeoutMillis: 30_000,
+    const { pool: p } = createPg({
+        url: config.databaseUrl,
         application_name: 'atlas-api',
-    });
-    // A Postgres restart or failover kills idle pooled connections; pg-pool
-    // reports that as an 'error' event, which crashes the process unless
-    // something listens. The pool already drops the dead client and opens a
-    // new one on the next query, so logging is all that is needed.
-    p.on('error', (err) => {
-        process.stderr.write(`[db] idle connection lost: ${err.message}\n`);
+        // The library sends its settings as startup options, which a session-mode pooler refuses; they are SET below.
+        options: undefined,
+        // It would also fail a query that waits 5 s for a free connection.
+        connectionTimeoutMillis: 0,
     });
     // The work-scope predicates (`coalesce((select …))` in services/authz.ts)
     // inflate plan costs past jit_above_cost, so Postgres JIT-compiles ordinary
@@ -27,8 +21,8 @@ function createPool(): pg.Pool {
     // `options` startup parameter) so a session-mode pooler accepts it; it is
     // queued ahead of the client's first query.
     p.on('connect', (client) => {
-        client.query('SET jit = off').catch((err: Error) => {
-            process.stderr.write(`[db] SET jit = off failed: ${err.message}\n`);
+        client.query("SET TIME ZONE 'UTC'; SET jit = off").catch((err: Error) => {
+            process.stderr.write(`[db] session settings failed: ${err.message}\n`);
         });
     });
     return p;

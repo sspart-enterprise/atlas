@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 //
 // Stack-up is owned by `e2e/global-setup.ts`: it drops + creates
 // `atlas_e2e` (on the dev postgres container, host port 5500),
-// runs Knex migrations, seeds, then spawns the API on :6001 + the
+// runs the migrations, seeds, then spawns the API on :6001 + the
 // Web dev server on :6000 with `VITE_API_BASE_URL` pointing at the
 // test API. `global-teardown.ts` kills both processes and the e2e
 // DB (state lives on disk between runs only when the snapshot

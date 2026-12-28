@@ -110,7 +110,7 @@ describe('first-boot setup', () => {
         });
         expect(decrypt(org.oidc_client_secret_enc as string)).toBe('oidc-secret');
         const user = await testDb.selectFrom('users').select(['password_hash']).executeTakeFirstOrThrow();
-        expect(user.password_hash).toMatch(/^scrypt\$/);
+        expect(user.password_hash).toMatch(/^\$scrypt\$/);
 
         const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).execute();
         expect(audit).toHaveLength(1);

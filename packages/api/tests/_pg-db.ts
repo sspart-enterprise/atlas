@@ -1,5 +1,5 @@
 // Postgres test fixture. The whole api test suite shares ONE PG database
-// (`atlas_test` by default) — Knex migrations are applied once in the
+// (`atlas_test` by default) — migrations are applied once in the
 // vitest `globalSetup`, and each test calls `truncateAll()` in `beforeEach`
 // to wipe data without paying schema-rebuild cost.
 //

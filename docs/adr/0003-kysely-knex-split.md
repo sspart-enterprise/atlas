@@ -1,7 +1,7 @@
 # 0003. Kysely / Knex Split
 
 **Date:** 2026-05-01
-**Status:** Accepted
+**Status:** Knex half superseded by [0065](0065-sspart-server-data.md); Kysely stays
 
 ## Context
 

@@ -9,8 +9,8 @@
 #   scripts/docker-drill.sh                 # build both images, run every step
 #   DRILL_SKIP_BUILD=1 scripts/docker-drill.sh install   # one step, prebuilt images
 #
-# Env: DRILL_PORT (18090), DRILL_HA_PORT (18092), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
-# P3 commit: migrations 001-003, so the upgrade applies 004/005). Images build from `git archive <ref>`, so the
+# Env: DRILL_PORT (18090), DRILL_HA_PORT (18092), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (00c695ab, the
+# last v3 commit: Knex history with only 001, so the upgrade adopts it and applies the rest). Images build from `git archive <ref>`, so the
 # working tree (and its uncommitted changes) is never used or touched.
 # Works in Git Bash; needs docker, curl, openssl.
 set -u
@@ -20,7 +20,7 @@ PORT=${DRILL_PORT:-18090}
 TPORT=${DRILL_TRIAL_PORT:-18091}
 HAPORT=${DRILL_HA_PORT:-18092}
 NEW_REF=${DRILL_NEW_REF:-HEAD}
-OLD_REF=${DRILL_OLD_REF:-a75d720}
+OLD_REF=${DRILL_OLD_REF:-00c695ab}
 PROJECT=atlas-drill
 NEW_IMAGE=atlas-drill:new
 OLD_IMAGE=atlas-drill:old
@@ -205,7 +205,7 @@ drill_upgrade() {
     dc up -d >/dev/null 2>&1
     if wait_health 180; then pass "health 200 after the swap"; else fail "unhealthy after the swap"; dc logs atlas | tail -n 40; return; fi
     check "atlas runs $NEW_IMAGE" "$NEW_IMAGE" "$(docker inspect -f '{{.Config.Image}}' "$(dc ps -q atlas)")"
-    after=$(dc exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from _knex_migrations')
+    after=$(dc exec -T postgres psql -U atlas -d atlas -tAc 'select count(*) from schema_migrations')
     [ "$after" -gt "$before" ] && pass "migrations applied ($before → $after)" || fail "migrations: $before → $after"
     verify_data UPG
     json="{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}"
