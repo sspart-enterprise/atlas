@@ -8,24 +8,20 @@ import { readdirSync } from 'node:fs';
 
 const MIGRATIONS_DIR = new URL('./migrations/', import.meta.url);
 
-// The migration history is one squashed baseline, `001_baseline.{ts,sql}`
+// The migration history is one squashed baseline, `001_baseline.sql`
 // (fourth squash, 2026-12-10, ADR 0060). Fresh installs run only that file;
-// future schema changes start at 002_*.ts as small real deltas.
+// future schema changes start at 002_*.sql as small real deltas.
 //
 // The migration test asserts the baseline produces the canonical schema
 // (table set, key indexes, FK constraints) in a single step.
 
-describe('migrations (Knex, via globalSetup)', () => {
+describe('migrations (via globalSetup)', () => {
     it('history starts at the squashed baseline', async () => {
-        const rows = await testDb
-            .selectFrom('_knex_migrations')
-            .select('name')
-            .orderBy('name')
-            .execute();
-        // The baseline is always first; any real deltas (002_*.ts …) follow it.
-        expect(rows[0]?.name).toBe('001_baseline.ts');
+        const { rows } = await sql<{ name: string }>`SELECT name FROM schema_migrations ORDER BY name`.execute(testDb);
+        // The baseline is always first; any real deltas (002_*.sql …) follow it.
+        expect(rows[0]?.name).toBe('001_baseline.sql');
         expect(rows.map((r) => r.name)).toEqual(
-            readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{3}_.*\.ts$/.test(f)).sort(),
+            readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{3}_.*\.sql$/.test(f)).sort(),
         );
     });
 
@@ -62,7 +58,7 @@ describe('migrations (Knex, via globalSetup)', () => {
         const rows = await sql<{ tablename: string }>`
             SELECT tablename FROM pg_tables
             WHERE schemaname = 'public'
-              AND tablename NOT LIKE '_knex_migrations%'
+              AND tablename <> 'schema_migrations' AND tablename NOT LIKE '_knex_migrations%'
             ORDER BY tablename
         `.execute(testDb);
         const names = rows.rows.map((r) => r.tablename);

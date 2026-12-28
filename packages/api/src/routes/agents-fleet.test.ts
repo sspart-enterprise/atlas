@@ -95,7 +95,7 @@ async function fleet(query = ''): Promise<FleetPerformance> {
 }
 
 beforeAll(async () => {
-    await sql`UPDATE _knex_migrations SET migration_time = now() - interval '1 day' WHERE name = '001_baseline.ts'`.execute(testDb);
+    await sql`UPDATE schema_migrations SET applied_at = now() - interval '1 day' WHERE name = '001_baseline.sql'`.execute(testDb);
 });
 
 beforeEach(async () => {

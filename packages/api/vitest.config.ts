@@ -15,7 +15,7 @@ export default defineConfig({
         // Override DATABASE_URL to point at a separate test database. Set
         // BEFORE any service module imports `kysely-client.ts`, so the real
         // `db` singleton connects to the test DB. globalSetup creates it +
-        // runs Knex migrations once.
+        // runs the migrations once.
         env: {
             DATABASE_URL:
                 process.env['TEST_DATABASE_URL'] ??
@@ -131,10 +131,8 @@ export default defineConfig({
                 // createItem, getItem, getItemOfType, patchItem, deleteItem, searchItems.
                 // 'src/services/items.ts',
                 // DB infrastructure — startup-only code paths, not unit-test
-                // surface. Knex config lives on a boot path the test fixture
-                // replaces. `run-migrations.ts` is a CLI entrypoint invoked
+                // surface. `run-migrations.ts` is a CLI entrypoint invoked
                 // from `pnpm db:migrate`.
-                'src/db/knex-config.ts',
                 'src/db/types.ts',
                 'src/db/run-migrations.ts',
                 // W6 — route integration tests now cover all REST routes.

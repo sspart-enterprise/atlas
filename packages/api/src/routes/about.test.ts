@@ -42,10 +42,10 @@ describe('GET /api/about', () => {
     it('names the latest applied migration without its extension', async () => {
         const { schema_version } = (await about()).json() as { schema_version: string };
         const newest = readdirSync(new URL('../db/migrations/', import.meta.url))
-            .filter((f) => /^\d{3}_.*\.ts$/.test(f) && !f.endsWith('.test.ts'))
+            .filter((f) => /^\d{3}_.*\.sql$/.test(f))
             .sort()
             .at(-1);
-        expect(`${schema_version}.ts`).toBe(newest);
+        expect(`${schema_version}.sql`).toBe(newest);
     });
 
     it('answers null commit and build date when the image was built without them', async () => {

@@ -795,10 +795,10 @@ export async function fleetDelivery(card: Scorecard, perRunIn?: RunPrs[]): Promi
         if (run.s_to_pr !== null) toPr.push(run.s_to_pr);
     }
 
-    const migrated = await sql<{ migration_time: unknown }>`
-        SELECT migration_time FROM _knex_migrations WHERE name = '001_baseline.ts' LIMIT 1
+    const migrated = await sql<{ applied_at: unknown }>`
+        SELECT applied_at FROM schema_migrations WHERE name = '001_baseline.sql' LIMIT 1
     `.execute(db);
-    const since = iso(migrated.rows[0]?.migration_time);
+    const since = iso(migrated.rows[0]?.applied_at);
     // Only Task runs that started after recording began can be counted
     // honestly: an older run may have parked with nothing written down.
     const counted = live.filter(
