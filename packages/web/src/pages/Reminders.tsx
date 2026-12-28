@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import DialogContentText from '@mui/material/DialogContentText';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -321,13 +320,13 @@ function ConfirmDialog({
                     {confirm}
                 </SspartButton>
             </>}>
-            <DialogContentText sx={{ fontSize: 14 }}>
+            <Typography sx={{ fontSize: 14 }}>
                 <Box component="span" sx={{ fontWeight: 600, color: COLOR.text.primary }}>
                     {label}
                 </Box>
                 {' — '}
                 {body}
-            </DialogContentText>
+            </Typography>
         </SspartDialog>
     );
 }

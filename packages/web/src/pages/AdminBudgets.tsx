@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import LinearProgress from '@mui/material/LinearProgress';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -20,7 +19,7 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 const BudgetDialog = lazyNamed(() => import('./BudgetDialog.js'), 'BudgetDialog');
@@ -112,15 +111,11 @@ export function AdminBudgets() {
                                             )}
                                         </TableCell>
                                         <TableCell>
-                                            <LinearProgress
-                                                variant="determinate"
+                                            <SspartProgress
+                                                label={`${label(b)} spent`}
+                                                hideLabel
                                                 value={Math.min(pct, 100)}
-                                                aria-label={`${label(b)} spent`}
-                                                color={
-                                                    b.spent_usd >= b.monthly_usd
-                                                        ? 'error'
-                                                        : 'primary'
-                                                }
+                                                tone={b.spent_usd >= b.monthly_usd ? 'error' : 'brand'}
                                             />
                                         </TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>

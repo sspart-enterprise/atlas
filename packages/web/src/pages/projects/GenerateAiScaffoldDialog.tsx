@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { useEffect, useMemo, useState } from 'react';
-import DialogContentText from '@mui/material/DialogContentText';
+import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import type { IProject } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -95,7 +95,7 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                         ))} />
                 </Box>
             )}
-            <DialogContentText sx={{ mb: 1 }}>
+            <Typography sx={{ mb: 1 }}>
                 {selected ? (
                     <>
                         Atlas will analyze <code>{selected.name}</code> at{' '}
@@ -108,8 +108,8 @@ export function GenerateAiScaffoldDialog({ project, open, onClose }: Props) {
                 ) : (
                     <>This project has no repo ready to analyze.</>
                 )}
-            </DialogContentText>
-            <DialogContentText>Files that already exist on{' '}<code>main</code>{' '}will be skipped. The agent never overwrites existing files and never force-pushes.</DialogContentText>
+            </Typography>
+            <Typography>Files that already exist on{' '}<code>main</code>{' '}will be skipped. The agent never overwrites existing files and never force-pushes.</Typography>
         </SspartDialog>
     );
 }

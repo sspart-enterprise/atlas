@@ -3,12 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import LinearProgress from '@mui/material/LinearProgress';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import Accordion from '@mui/material/Accordion';
-import AccordionSummary from '@mui/material/AccordionSummary';
-import AccordionDetails from '@mui/material/AccordionDetails';
 import Link from '@mui/material/Link';
 import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
@@ -30,14 +24,13 @@ import { COLOR } from '../../theme/colors.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
 import { ConnectErrorDetails, CredentialSelect, LABEL_SX } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartAlert } from '@sspart/ui/feedback';
+import { SspartAlert, SspartProgress } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -100,6 +93,7 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
     const connectRepo = useConnectProjectRepo(projectId);
     const linkRepo = useLinkProjectRepo(projectId);
 
+    const [advanced, setAdvanced] = useState(false);
     const [mode, setMode] = useState<Mode>('link');
     // The picker lists the credential's repos; pasting keeps the old URL field.
     const [pasteUrl, setPasteUrl] = useState(false);
@@ -260,12 +254,13 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             </SspartAlert>
                         </Box>
                     ) : (
-                        <LinearProgress
-                            {...(percent !== null && job.status === 'cloning'
-                                ? { variant: 'determinate', value: percent }
-                                : {})}
-                            sx={{ mb: 1 }}
-                        />
+                        <Box sx={{ mb: 1 }}>
+                            <SspartProgress
+                                label="Clone progress"
+                                hideLabel
+                                {...(percent !== null && job.status === 'cloning' && { value: percent })}
+                            />
+                        </Box>
                     )}
                     <Typography
                         sx={{
@@ -413,48 +408,42 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                         )}
                     </Box>
 
-                    <Accordion
-                        disableGutters
-                        elevation={0}
-                        defaultExpanded={false}
-                        sx={{
-                            border: `1px solid ${COLOR.border.base}`,
-                            borderRadius: '8px',
-                            '&:before': { display: 'none' },
-                        }}
-                    >
-                        <AccordionSummary expandIcon={<SspartIcon name='down' size={24} />}>
-                            <Typography sx={{ fontSize: 13 }}>Advanced</Typography>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                            <ToggleButtonGroup
-                                exclusive
-                                fullWidth
-                                size="small"
-                                value={mode}
-                                onChange={(_, next: Mode | null) => next && setMode(next)}
-                                sx={{
-                                    mb: 0.5,
-                                    '& .MuiToggleButton-root': { textTransform: 'none' },
-                                }}
-                            >
-                                <ToggleButton value="link">Link only</ToggleButton>
-                                <ToggleButton value="clone">Clone on the server</ToggleButton>
-                                {isOrgAdmin && (
-                                    <ToggleButton value="connect">
-                                        Use existing folder
-                                    </ToggleButton>
-                                )}
-                            </ToggleButtonGroup>
-                            <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
-                                {mode === 'link'
-                                    ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
-                                    : mode === 'clone'
-                                      ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
-                                      : "Registers a clone already on the server's disk."}
-                            </Typography>
-                        </AccordionDetails>
-                    </Accordion>
+                    <Box>
+                        <SspartButton
+                            variant="ghost"
+                            tone="neutral"
+                            size="small"
+                            icon={advanced ? 'chev-up' : 'down'}
+                            aria-expanded={advanced}
+                            onClick={() => setAdvanced((v) => !v)}
+                        >
+                            Advanced
+                        </SspartButton>
+                        {advanced && (
+                            <Box sx={{ mt: 0.5 }}>
+                                <SspartSegmented
+                                    label="How to add it"
+                                    fullWidth
+                                    value={mode}
+                                    onChange={setMode}
+                                    options={[
+                                        { value: 'link', label: 'Link only' },
+                                        { value: 'clone', label: 'Clone on the server' },
+                                        ...(isOrgAdmin
+                                            ? [{ value: 'connect' as const, label: 'Use existing folder' }]
+                                            : []),
+                                    ]}
+                                />
+                                <Typography sx={{ mt: 0.5, fontSize: 12, color: COLOR.text.secondary }}>
+                                    {mode === 'link'
+                                        ? 'Atlas checks the credential can read the repo and clones nothing. Each runner clones it on its own machine.'
+                                        : mode === 'clone'
+                                          ? "Clones into the server's workspace, for ATLAS_EXECUTION=local."
+                                          : "Registers a clone already on the server's disk."}
+                                </Typography>
+                            </Box>
+                        )}
+                    </Box>
                 </>
             )}
 

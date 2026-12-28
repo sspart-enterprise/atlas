@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { GUARDRAIL_CATEGORIES, type GuardrailCategory, type IGuardrailRule } from '@atlas/shared';
 import {
     useGuardrails,
@@ -27,6 +25,8 @@ import { PageHeader } from '../components/PageHeader.js';
 import { RetryAlert } from '../components/ApiErrorAlert.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 export function Guardrails() {
     useSetPageTitle('Guard-rails');
@@ -181,20 +181,24 @@ export function Guardrails() {
                 }
             />
 
-            <Tabs
-                value={tab}
-                onChange={(_, v: 'rules' | 'scripts') => setTab(v)}
-                variant="scrollable"
-                scrollButtons="auto"
+            <Box
                 sx={{
-                    mb: 2,
-                    borderBottom: `1px solid ${COLOR.border.base}`,
-                    '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 },
-                }}
-            >
-                <Tab value="rules" label={`Rules  ${totalRules}`} />
-                <Tab value="scripts" label={`Scripts  ${scripts.length}`} />
-            </Tabs>
+                    mb: 2
+                }}>
+                <SspartTabs
+                    label='Guard-rail sections'
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'rules',
+                        label: 'Rules',
+                        count: totalRules
+                    }, {
+                        value: 'scripts',
+                        label: 'Scripts',
+                        count: scripts.length
+                    }]} />
+            </Box>
 
             {tab === 'rules' && (
                 <>

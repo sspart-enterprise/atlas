@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { BrandedFallback } from '../components/BrandedFallback.js';
-import { PAGE_TABS_SX, PageHeader, SectionHeaderContext } from '../components/PageHeader.js';
+import { PageHeader, SectionHeaderContext } from '../components/PageHeader.js';
 import { COLOR } from '../theme/colors.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
+
+import { RouterLink } from '../components/RouterLink.js';
+import { SspartTabs } from '@sspart/ui/layout';
 
 // Here, not in the sidenav, so the list loads with the hub and stays out of the startup bundle.
 const ADMIN_NAV_ITEMS = [
@@ -42,7 +42,7 @@ export function AdminLayout() {
     const { pathname } = useLocation();
     const active =
         ADMIN_NAV_ITEMS.find((i) => pathname === i.path || pathname.startsWith(`${i.path}/`))
-            ?.path ?? false;
+            ?.path ?? null;
 
     return (
         <Box>
@@ -53,27 +53,16 @@ export function AdminLayout() {
                     subtitle="Organisation-wide settings. Changes are audited."
                 />
                 <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}` }}>
-                    <Tabs
+                    <SspartTabs
+                        label='Admin sections'
                         value={active}
-                        variant="scrollable"
-                        scrollButtons={false}
-                        aria-label="Admin sections"
-                        sx={PAGE_TABS_SX}
-                    >
-                        {ADMIN_NAV_ITEMS.map((item) => (
-                            <Tab
-                                key={item.key}
-                                value={item.path}
-                                label={item.label}
-                                component={Link}
-                                to={item.path}
-                                iconPosition="start"
-                                icon={
-                                    <SspartIcon name={iconFor(item.icon)} size={18} />
-                                }
-                            />
-                        ))}
-                    </Tabs>
+                        LinkComponent={RouterLink}
+                        tabs={ADMIN_NAV_ITEMS.map(item => ({
+                            value: item.path,
+                            label: item.label,
+                            icon: iconFor(item.icon),
+                            href: item.path
+                        }))} />
                 </Box>
             </Box>
             <SectionHeaderContext.Provider value={true}>

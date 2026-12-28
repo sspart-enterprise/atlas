@@ -1,7 +1,5 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { useSettings } from '../hooks/useSettings.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
@@ -10,10 +8,11 @@ import { NotificationsTab } from './settings/NotificationsTab.js';
 import { JiraTab } from './settings/JiraTab.js';
 import { ConnectionsTab } from './settings/ConnectionsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { PAGE_TABS_SX, PageHeader } from '../components/PageHeader.js';
-import { SspartIcon } from '@sspart/ui/icon';
+import { PageHeader } from '../components/PageHeader.js';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 const TAB_KEYS = ['profile', 'notifications', 'connections', 'jira'] as const;
 // These org-level tabs moved under Admin; old links follow them.
@@ -72,38 +71,27 @@ export function Settings() {
 
             {/* Tab bar */}
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2.5 }}>
-                <Tabs
+                <SspartTabs
+                    label='Settings sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    sx={PAGE_TABS_SX}
-                >
-                    <Tab
-                        value="profile"
-                        label="Profile"
-                        iconPosition="start"
-                        icon={<SspartIcon name='user' size={18} />}
-                    />
-                    <Tab
-                        value="notifications"
-                        label="Notifications"
-                        iconPosition="start"
-                        icon={<SspartIcon name='bell' size={18} />}
-                    />
-                    <Tab
-                        value="connections"
-                        label="Connections"
-                        iconPosition="start"
-                        icon={<SspartIcon name='link' size={18} />}
-                    />
-                    <Tab
-                        value="jira"
-                        label="Jira"
-                        iconPosition="start"
-                        icon={<SspartIcon name='refresh' size={18} />}
-                    />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'profile',
+                        label: 'Profile',
+                        icon: 'user'
+                    }, {
+                        value: 'notifications',
+                        label: 'Notifications',
+                        icon: 'bell'
+                    }, {
+                        value: 'connections',
+                        label: 'Connections',
+                        icon: 'link'
+                    }, {
+                        value: 'jira',
+                        label: 'Jira',
+                        icon: 'refresh'
+                    }]} />
             </Box>
 
             {/* Tab body */}

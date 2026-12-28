@@ -1,9 +1,5 @@
 import { Suspense, useCallback } from 'react';
 import Box from '@mui/material/Box';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { useSearchParams } from 'react-router-dom';
 import { ANALYTICS_WINDOWS, type AnalyticsWindow } from '@atlas/shared';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -14,8 +10,10 @@ import { COLOR } from '../theme/colors.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { TabSkeleton, WINDOW_LABEL } from './analytics/_chrome.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../theme/icons.js';
+
+import { SspartTabs } from '@sspart/ui/layout';
+import { SspartSegmented } from '@sspart/ui/inputs';
 
 // /analytics — four URL-synced tabs (`?tab=`) over one window (`?window=`).
 // Every tab is its own chunk, and each fetches only what it shows, so the
@@ -86,34 +84,19 @@ export function Analytics() {
                 title="Analytics"
                 subtitle={`What shipped, how fast, how the workflows ran and what it cost, for ${span}. Times are in ${tz}.`}
                 actions={
-                    <ToggleButtonGroup
-                        size="small"
-                        exclusive
-                        value={window}
-                        aria-label="Window"
-                        // Phones: on its own line under the title, the four windows share it evenly.
+                    <Box
                         sx={{
-                            width: { xs: '100%', sm: 'auto' },
-                            '& > *': { flex: { xs: 1, sm: 'none' } },
-                        }}
-                        onChange={(_e, v: AnalyticsWindow | null) => {
-                            if (v !== null) setWindow(v);
-                        }}
-                    >
-                        {ANALYTICS_WINDOWS.map((w) => (
-                            <ToggleButton
-                                key={w}
-                                value={w}
-                                sx={{
-                                    textTransform: 'none',
-                                    px: { xs: 0.625, sm: 1 },
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {WINDOW_LABEL[w]}
-                            </ToggleButton>
-                        ))}
-                    </ToggleButtonGroup>
+                            width: { xs: '100%', sm: 'auto' }
+                        }}>
+                        <SspartSegmented
+                            label='Window'
+                            value={window}
+                            onChange={setWindow}
+                            options={ANALYTICS_WINDOWS.map(w => ({
+                                value: w,
+                                label: WINDOW_LABEL[w]
+                            }))} />
+                    </Box>
                 }
             />
 
@@ -124,40 +107,15 @@ export function Analytics() {
                     mt: -1.5,
                 }}
             >
-                <Tabs
+                <SspartTabs
+                    label='Analytics sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    aria-label="Analytics sections"
-                    // The app's tab style (Notifications): ink indicator and ink selected label.
-                    sx={{
-                        minHeight: 44,
-                        '& .MuiTabs-indicator': { backgroundColor: COLOR.text.primary, height: 2 },
-                        '& .MuiTab-root': {
-                            minHeight: 44,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13,
-                            color: COLOR.text.secondary,
-                            px: { xs: 0.75, md: 1 },
-                            '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
-                        },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
-                    }}
-                >
-                    {tabs.map((t) => (
-                        <Tab
-                            key={t.key}
-                            value={t.key}
-                            label={t.label}
-                            iconPosition="start"
-                            icon={
-                                <SspartIcon name={iconFor(t.icon)} size={16} />
-                            }
-                        />
-                    ))}
-                </Tabs>
+                    onChange={setTab}
+                    tabs={tabs.map(t => ({
+                        value: t.key,
+                        label: t.label,
+                        icon: iconFor(t.icon)
+                    }))} />
             </Box>
 
             <Suspense fallback={<TabSkeleton />}>

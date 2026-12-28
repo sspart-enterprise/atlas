@@ -3,7 +3,7 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import MuiPagination from '@mui/material/Pagination';
+import { SspartPagination } from '@sspart/ui/layout';
 import { BrandedFallback } from '../components/BrandedFallback.js';
 import { COLOR } from '../theme/colors.js';
 import { useProjects, useProjectsPaged, useProjectTaskSummary } from '../hooks/useProjects.js';
@@ -435,15 +435,7 @@ export function Projects() {
                                             })
                                         ))} />
                                 </Box>
-                                <MuiPagination
-                                    page={page}
-                                    count={pageCount}
-                                    onChange={(_e, v) => setPaging(v)}
-                                    color="primary"
-                                    shape="rounded"
-                                    showFirstButton
-                                    showLastButton
-                                />
+                                <SspartPagination page={page} pageCount={pageCount} onChange={(v) => setPaging(v)} />
                             </Box>
                         </Box>
                     )}

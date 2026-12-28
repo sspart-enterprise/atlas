@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CliDialect } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // Master-detail NDJSON viewer used by both the agent-run detail page and
 // the terminal-history page. The two pages emit slightly different NDJSON
@@ -433,28 +433,22 @@ export function RunEventViewer({
 
     return (
         <>
-            <Tabs
-                value={viewMode}
-                onChange={(_, v) => setViewMode(v as 'timeline' | 'text')}
+            <Box
                 sx={{
-                    mb: 0.75,
-                    borderBottom: 1,
-                    borderColor: COLOR.border.base,
-                    minHeight: 36,
-                    '& .MuiTab-root': {
-                        color: COLOR.text.secondary,
-                        textTransform: 'none',
-                        fontSize: 13,
-                        minHeight: 36,
-                        py: 0.25,
-                    },
-                    '& .Mui-selected': { color: COLOR.brand.fg },
-                    '& .MuiTabs-indicator': { backgroundColor: COLOR.brand.fill },
-                }}
-            >
-                <Tab label="Timeline" value="timeline" />
-                <Tab label="Raw text" value="text" />
-            </Tabs>
+                    mb: 0.75
+                }}>
+                <SspartTabs
+                    label='Run output'
+                    value={viewMode}
+                    onChange={setViewMode}
+                    tabs={[{
+                        value: 'timeline',
+                        label: 'Timeline'
+                    }, {
+                        value: 'text',
+                        label: 'Raw text'
+                    }]} />
+            </Box>
             {viewMode === 'timeline' && (
                 <Box
                     sx={{

@@ -126,7 +126,7 @@ describe('RunChangesSection', () => {
         expect(urls[0]?.searchParams.get('scope')).toBe('committed');
         expect(urls[0]?.searchParams.get('path')).toBe('src/done.ts');
         // Read-only: no staging checkboxes, even on the uncommitted scope.
-        fireEvent.click(screen.getByRole('tab', { name: /uncommitted \(1\)/i }));
+        fireEvent.click(screen.getByRole('tab', { name: /^uncommitted 1$/i }));
         await waitFor(() => expect(urls.some((u) => u.searchParams.get('path') === 'src/wip.ts')).toBe(true));
         expect(screen.queryByRole('checkbox', { name: /src\/wip\.ts/i })).not.toBeInTheDocument();
         expect(screen.queryByText(/selected/i)).not.toBeInTheDocument();

@@ -3,8 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { foreachChildState, type ForeachChildState, type IForeachProgress, type IWorkflowGraph, type IWorkflowRunSummary } from '@atlas/shared';
 import { useForeachCancelWaiting, useForeachRetryFailed } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -12,6 +10,8 @@ import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 /** The API's own classification, so a badge and a count never disagree. */
 type ChildState = ForeachChildState;
@@ -178,22 +178,20 @@ export function ForeachPanel({
                     </Box>
                 )}
             </Box>
-            <Tabs
-                value={filter}
-                onChange={(_e, v: Filter) => setFilter(v)}
-                variant="scrollable"
-                scrollButtons={false}
-                sx={{ px: 1, minHeight: 36 }}
-            >
-                {filters.map((f) => (
-                    <Tab
-                        key={f.id}
-                        value={f.id}
-                        label={`${f.label} · ${count(f.id)}`}
-                        sx={{ textTransform: 'none', minHeight: 36, fontSize: 13 }}
-                    />
-                ))}
-            </Tabs>
+            <Box
+                sx={{
+                    px: 1
+                }}>
+                <SspartTabs
+                    label='Filter repo runs'
+                    value={filter}
+                    onChange={setFilter}
+                    tabs={filters.map(f => ({
+                        value: f.id,
+                        label: f.label,
+                        count: count(f.id)
+                    }))} />
+            </Box>
             {shown.map((r) => {
                 const pr = r.child?.pr_url;
                 return (

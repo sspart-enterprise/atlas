@@ -4,8 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { SspartChipGroup, SspartTextField } from '@sspart/ui/inputs';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { api } from '../api/api.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { COLOR } from '../theme/colors.js';
@@ -20,6 +18,8 @@ import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflo
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 const TABS = ['agents', 'workflows'] as const;
 
@@ -150,28 +150,17 @@ export function Marketplace() {
             />
 
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
-                <Tabs
+                <SspartTabs
+                    label='Marketplace sections'
                     value={tab}
-                    onChange={(_, v: (typeof TABS)[number]) => setTab(v)}
-                    sx={{
-                        minHeight: 42,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: COLOR.brand.fill,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 42,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: COLOR.text.secondary,
-                            '&.Mui-selected': { color: COLOR.brand.fg, fontWeight: 600 },
-                        },
-                    }}
-                >
-                    <Tab value="agents" label="Agents" />
-                    <Tab value="workflows" label="Workflows" />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'agents',
+                        label: 'Agents'
+                    }, {
+                        value: 'workflows',
+                        label: 'Workflows'
+                    }]} />
             </Box>
 
             {tab === 'workflows' ? (

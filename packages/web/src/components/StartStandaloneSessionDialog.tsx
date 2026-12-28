@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { AgentCli, ICliSession } from '@atlas/shared';
 import { DEFAULT_MODEL_BY_CLI } from '@atlas/shared';
 import { CLI_OPTIONS } from '../utils/cliPresentation.js';
@@ -22,7 +20,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+import { SspartSelect, SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 
 // Standalone terminal — a PTY on a folder you pick, under a credential you
 // pick. Deliberately NOT a mode on `StartSessionDialog`: there is no project,
@@ -66,8 +64,8 @@ export function StartStandaloneSessionDialog({
     const modelsForCli = useMemo(() => cliModels.filter((m) => m.cli === cli), [cliModels, cli]);
     const defaultModelForCli = DEFAULT_MODEL_BY_CLI[cli];
 
-    function handleCliChange(_: unknown, next: AgentCli | null) {
-        if (!next || next === cli) return;
+    function handleCliChange(next: AgentCli) {
+        if (next === cli) return;
         setCli(next);
         // The previously selected model belongs to another CLI's registry, so
         // reset to this CLI's default (same reasoning as StartSessionDialog).
@@ -143,24 +141,16 @@ export function StartStandaloneSessionDialog({
                 >
                     CLI
                 </Typography>
-                <ToggleButtonGroup
+                <SspartSegmented
+                    label='CLI'
                     value={cli}
-                    exclusive
                     onChange={handleCliChange}
-                    disabled={isPending}
-                    size="small"
                     fullWidth
-                >
-                    {CLI_OPTIONS.map((opt) => (
-                        <ToggleButton
-                            key={opt.value}
-                            value={opt.value}
-                            sx={{ textTransform: 'none' }}
-                        >
-                            {opt.label}
-                        </ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
+                    disabled={isPending}
+                    options={CLI_OPTIONS.map(opt => ({
+                        value: opt.value,
+                        label: opt.label
+                    }))} />
             </Box>
 
             {runnerMode && (

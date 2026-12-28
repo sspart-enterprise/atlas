@@ -3,8 +3,6 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import {
     usePreferences,
     isExternalChannelConnected,
@@ -34,6 +32,8 @@ import type { SspartIconSlot } from '@sspart/ui/icon';
 
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -233,42 +233,19 @@ export function Notifications() {
 
             {/* Tab bar */}
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
-                <Tabs
+                <SspartTabs
+                    label='Notification sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    variant="scrollable"
-                    scrollButtons={false}
-                    sx={{
-                        minHeight: 44,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: COLOR.text.primary,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 44,
-                            fontSize: 13,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            color: COLOR.text.secondary,
-                            gap: 0.75,
-                            '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
-                        },
-                        '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
-                    }}
-                >
-                    <Tab
-                        value="external"
-                        iconPosition="start"
-                        icon={<SspartIcon name='send' size={16} />}
-                        label="Notification Log"
-                    />
-                    <Tab
-                        value="in-app"
-                        iconPosition="start"
-                        icon={<SspartIcon name='inbox' size={16} />}
-                        label="In-App Feed"
-                    />
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'external',
+                        label: 'Notification Log',
+                        icon: 'send'
+                    }, {
+                        value: 'in-app',
+                        label: 'In-App Feed',
+                        icon: 'inbox'
+                    }]} />
             </Box>
 
             {feed.error ? (

@@ -6,7 +6,6 @@ import Typography from '@mui/material/Typography';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import Pagination from '@mui/material/Pagination';
 import Chip from '@mui/material/Chip';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import type { IssueType } from '@atlas/shared';
@@ -30,6 +29,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartPagination } from '@sspart/ui/layout';
 
 // On a phone the table keeps title, runs and cost; the other two columns
 // (`PHONE_HIDDEN`) come back from sm up, so cost is never behind a sideways scroll.
@@ -519,12 +519,11 @@ export function AnalyticsTask() {
                             {children.data?.total ?? 0} total
                         </Typography>
                     </Box>
-                    <Pagination
-                        count={totalPages}
+                    <SspartPagination
                         page={page}
-                        onChange={(_e, p) => setPage(p)}
+                        pageCount={totalPages}
+                        onChange={setPage}
                         size="small"
-                        color="primary"
                     />
                 </Box>
             </Card>

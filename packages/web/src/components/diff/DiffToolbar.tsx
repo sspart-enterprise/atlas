@@ -1,14 +1,12 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 
 import type { DiffViewMode } from './diffViewPrefs.js';
 
-import { SspartSwitch } from '@sspart/ui/inputs';
+import { SspartSwitch, SspartSegmented } from '@sspart/ui/inputs';
 
 interface Props {
     viewMode: DiffViewMode;
@@ -56,39 +54,20 @@ export function DiffToolbar({
                 checked={wrap}
                 onChange={onWrapChange} />
 
-            <ToggleButtonGroup
-                size="small"
-                exclusive
+            <SspartSegmented
+                label='Diff layout'
                 value={viewMode}
-                onChange={(_e, next: DiffViewMode | null) => {
-                    // MUI emits null when the active button is clicked again;
-                    // ignore so the group can never end up with no selection.
-                    if (next) onViewModeChange(next);
-                }}
-            >
-                {/* aria-label on the BUTTON, not on the tooltip's child. MUI
-                    puts the tooltip title onto its child as `aria-label`, and
-                    the button's accessible name is computed from its contents
-                    — so a tooltip inside would silently rename the button to
-                    its own title text. */}
-                <ToggleButton
-                    value="split"
-                    aria-label="Split"
-                    disabled={splitDisabled}
-                    title={splitDisabled ? 'Split view needs a wider window' : 'Side by side'}
-                    sx={{ textTransform: 'none', px: 0.625 }}
-                >
-                    <Typography variant='caption2'>Split</Typography>
-                </ToggleButton>
-                <ToggleButton
-                    value="unified"
-                    aria-label="Unified"
-                    title="Unified"
-                    sx={{ textTransform: 'none', px: 0.625 }}
-                >
-                    <Typography variant='caption2'>Unified</Typography>
-                </ToggleButton>
-            </ToggleButtonGroup>
+                onChange={onViewModeChange}
+                options={[{
+                    value: 'split',
+                    label: 'Split',
+                    disabled: splitDisabled,
+                    description: splitDisabled ? 'Split view needs a wider window' : 'Side by side'
+                }, {
+                    value: 'unified',
+                    label: 'Unified',
+                    description: 'Unified'
+                }]} />
         </Stack>
     );
 }

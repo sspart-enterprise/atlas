@@ -5,8 +5,6 @@ import Link from '@mui/material/Link';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
@@ -14,7 +12,7 @@ import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 import { SspartListRow } from '@sspart/ui/list-row';
 // Mirrors REPO_LIST_CAP on the server.
 const LIST_CAP = 200;
@@ -81,21 +79,22 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
     return (
         <Box sx={{ mb: 1.5 }}>
             {githubConnected && (
-                <ToggleButtonGroup
-                    exclusive
-                    size="small"
-                    value={source}
-                    onChange={(_, v: 'credential' | 'mine' | null) => v && setSource(v)}
-                    aria-label="Browse repositories from"
-                    sx={{ mb: 0.5 }}
-                >
-                    <ToggleButton value="credential" sx={{ textTransform: 'none' }}>
-                        This credential
-                    </ToggleButton>
-                    <ToggleButton value="mine" sx={{ textTransform: 'none' }}>
-                        My GitHub
-                    </ToggleButton>
-                </ToggleButtonGroup>
+                <Box
+                    sx={{
+                        mb: 0.5
+                    }}>
+                    <SspartSegmented
+                        label='Browse repositories from'
+                        value={source}
+                        onChange={setSource}
+                        options={[{
+                            value: 'credential',
+                            label: 'This credential'
+                        }, {
+                            value: 'mine',
+                            label: 'My GitHub'
+                        }]} />
+                </Box>
             )}
             <Box sx={{ mb: 0.5 }}>
                 <SspartTextField label="Search repositories" value={text} onChange={setText} />

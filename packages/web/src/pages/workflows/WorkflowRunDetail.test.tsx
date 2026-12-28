@@ -424,9 +424,9 @@ describe('WorkflowRunDetail', () => {
             ).toBeInTheDocument();
             expect(screen.getByTestId('foreach-row-r1')).toHaveTextContent('cancelled');
             expect(screen.getByTestId('foreach-row-r3')).toHaveTextContent('not started');
-            await user.click(screen.getByRole('tab', { name: 'Cancelled · 1' }));
+            await user.click(screen.getByRole('tab', { name: 'Cancelled 1' }));
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(1);
-            await user.click(screen.getByRole('tab', { name: 'Not started · 2' }));
+            await user.click(screen.getByRole('tab', { name: 'Not started 2' }));
             expect(screen.getAllByTestId(/^foreach-row-/)).toHaveLength(2);
         });
 
@@ -438,7 +438,7 @@ describe('WorkflowRunDetail', () => {
                 )
             ).toBeInTheDocument();
             expect(screen.queryByRole('tab', { name: /^Cancelled/ })).not.toBeInTheDocument();
-            expect(screen.getByRole('tab', { name: 'Pending · 1' })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: 'Pending 1' })).toBeInTheDocument();
         });
 
         it('filters by tab', async () => {

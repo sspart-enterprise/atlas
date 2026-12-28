@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import type { IProjectGuardrail } from '@atlas/shared';
 import {
     useProjectGuardrails,
@@ -28,6 +26,8 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 function RuleCard({
     rule,
@@ -271,20 +271,24 @@ export function ProjectGuardrailsBody({
 
     return (
         <Box>
-            <Tabs
-                value={tab}
-                onChange={(_, v: 'rules' | 'scripts') => setTab(v)}
-                variant="scrollable"
-                scrollButtons="auto"
+            <Box
                 sx={{
-                    mb: 2,
-                    borderBottom: `1px solid ${COLOR.border.base}`,
-                    '& .MuiTab-root': { textTransform: 'none', fontWeight: 600 },
-                }}
-            >
-                <Tab value="rules" label={`Rules  ${rules.length}`} />
-                <Tab value="scripts" label={`Scripts  ${scripts.length}`} />
-            </Tabs>
+                    mb: 2
+                }}>
+                <SspartTabs
+                    label='Guard-rail sections'
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'rules',
+                        label: 'Rules',
+                        count: rules.length
+                    }, {
+                        value: 'scripts',
+                        label: 'Scripts',
+                        count: scripts.length
+                    }]} />
+            </Box>
 
             {tab === 'scripts' && <ProjectGuardrailScriptsTab projectId={projectId} />}
 

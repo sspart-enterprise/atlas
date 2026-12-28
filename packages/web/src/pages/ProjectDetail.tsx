@@ -5,8 +5,6 @@ import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import { useProject } from '../hooks/useProjects.js';
 import { useProjectRepos } from '../hooks/useProjectRepos.js';
 import { useAgents } from '../hooks/useAgents.js';
@@ -64,11 +62,12 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { relativeTime } from '../utils/time.js';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 type TabKey =
     'overview' | 'tasks' | 'guardrails' | 'repos' | 'jira' | 'setup' | 'members' | 'history';
@@ -310,96 +309,49 @@ export function ProjectDetail() {
                 aiScaffoldEnabled={repos.some((r) => r.clone_status === 'ready')}
             />
 
-            <Tabs
-                value={currentTab}
-                onChange={(_, v) => setTab(v as TabKey)}
-                variant="scrollable"
-                scrollButtons={false}
+            <Box
                 sx={{
-                    mb: 2.5,
-                    borderBottom: `1px solid ${COLOR.border.base}`,
-                    minHeight: 40,
-                    '& .MuiTab-root': {
-                        textTransform: 'none',
-                        fontFamily: '"Inter", system-ui, sans-serif',
-                        fontSize: 13,
-                        color: COLOR.text.secondary,
-                        minHeight: 40,
-                        px: 1,
-                        '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
-                    },
-                    '& .MuiTabs-indicator': { background: COLOR.text.primary },
-                }}
-            >
-                <Tab
-                    value="overview"
-                    icon={
-                        <SspartIcon name='grid' size={16} />
-                    }
-                    iconPosition="start"
-                    label="Overview"
-                />
-                <Tab
-                    value="tasks"
-                    icon={
-                        <SspartIcon name='flag' size={16} />
-                    }
-                    iconPosition="start"
-                    label={`Tasks  ${counts?.task_count ?? 0}`}
-                />
-                <Tab
-                    value="guardrails"
-                    icon={
-                        <SspartIcon name='shield' size={16} />
-                    }
-                    iconPosition="start"
-                    label="Guard-rails"
-                />
-                <Tab
-                    value="repos"
-                    icon={
-                        <SspartIcon name='code' size={16} />
-                    }
-                    iconPosition="start"
-                    label="Repos"
-                />
-                {canWrite && (
-                    <Tab
-                        value="jira"
-                        icon={
-                            <SspartIcon name='swap' size={16} />
-                        }
-                        iconPosition="start"
-                        label="Trackers"
-                    />
-                )}
-                {canAdmin && (
-                    <Tab
-                        value="setup"
-                        icon={
-                            <SspartIcon name='terminal' size={16} />
-                        }
-                        iconPosition="start"
-                        label="Setup"
-                    />
-                )}
-                <Tab
-                    value="members"
-                    icon={
-                        <SspartIcon name='users' size={16} />
-                    }
-                    iconPosition="start"
-                    label="Members"
-                />
-                <Tab
-                    value="history"
-                    icon={
-                        <SspartIcon name='history' size={16} />
-                    }
-                    iconPosition="start"
-                    label="History"
-                />
-            </Tabs>
+                    mb: 2.5
+                }}>
+                <SspartTabs
+                    label='Project sections'
+                    value={currentTab}
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'overview',
+                        label: 'Overview',
+                        icon: 'grid'
+                    }, {
+                        value: 'tasks',
+                        label: 'Tasks',
+                        icon: 'flag',
+                        count: counts?.task_count ?? 0
+                    }, {
+                        value: 'guardrails',
+                        label: 'Guard-rails',
+                        icon: 'shield'
+                    }, {
+                        value: 'repos',
+                        label: 'Repos',
+                        icon: 'code'
+                    }, ...(canWrite ? [{
+                        value: 'jira' as const,
+                        label: 'Trackers',
+                        icon: 'swap' as const
+                    }] : []), ...(canAdmin ? [{
+                        value: 'setup' as const,
+                        label: 'Setup',
+                        icon: 'terminal' as const
+                    }] : []), {
+                        value: 'members',
+                        label: 'Members',
+                        icon: 'users'
+                    }, {
+                        value: 'history',
+                        label: 'History',
+                        icon: 'history'
+                    }]} />
+            </Box>
 
             <Box
                 sx={{

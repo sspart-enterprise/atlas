@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { IOrgSettings, SsoProtocol } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -16,7 +14,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -119,17 +117,22 @@ function SsoBody({ org }: { org: IOrgSettings }) {
     const [protocol, setProtocol] = useState<SsoProtocol>(org.sso_protocol);
     return (
         <Stack spacing={1.5}>
-            <ToggleButtonGroup
-                exclusive
-                color="primary"
-                aria-label="Protocol"
-                value={protocol}
-                onChange={(_, v: SsoProtocol | null) => v && setProtocol(v)}
-                sx={{ alignSelf: 'flex-start' }}
-            >
-                <ToggleButton value="oidc">OpenID Connect</ToggleButton>
-                <ToggleButton value="saml">SAML 2.0</ToggleButton>
-            </ToggleButtonGroup>
+            <Box
+                sx={{
+                    alignSelf: 'flex-start'
+                }}>
+                <SspartSegmented
+                    label='Protocol'
+                    value={protocol}
+                    onChange={setProtocol}
+                    options={[{
+                        value: 'oidc',
+                        label: 'OpenID Connect'
+                    }, {
+                        value: 'saml',
+                        label: 'SAML 2.0'
+                    }]} />
+            </Box>
             {/* Both stay mounted so switching the toggle keeps unsaved input. */}
             <Box hidden={protocol !== 'saml'}>
                 <SamlForm org={org} />

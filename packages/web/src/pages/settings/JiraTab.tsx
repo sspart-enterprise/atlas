@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
-import DialogContentText from '@mui/material/DialogContentText';
 import Typography from '@mui/material/Typography';
 import type { IJiraConfig } from '@atlas/shared';
 import type { JiraConfigUpdate } from '../../api/api.js';
@@ -343,11 +342,11 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                         Disconnect
                     </SspartButton>
                 </>}>
-                <DialogContentText>
+                <Typography>
                     Atlas forgets your site, email and API token and stops syncing your sources.
                     Imported Tasks, your sources, the poll interval and extra fields stay, so
                     you can reconnect later.
-                </DialogContentText>
+                </Typography>
             </SspartDialog>
         </Box>
     );

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionDiffSummaryResponse } from '@atlas/shared';
@@ -13,6 +11,8 @@ import { DiffToolbar } from './diff/DiffToolbar.js';
 import type { DiffViewMode } from './diff/diffViewPrefs.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, the two-pane body of the Stop modal.
 //
@@ -110,23 +110,19 @@ export function StopSessionReviewPanel({
                     flexShrink: 0,
                 }}
             >
-                <Tabs
+                <SspartTabs
+                    label='Changes to show'
                     value={scope}
-                    onChange={(_e, v: CliSessionDiffScopeName) => onScopeChange(v)}
-                    sx={{
-                        minHeight: 40,
-                        '& .MuiTab-root': { minHeight: 40, textTransform: 'none' },
-                    }}
-                >
-                    <Tab
-                        value="uncommitted"
-                        label={`Uncommitted (${summary.uncommitted.total_files})`}
-                    />
-                    <Tab
-                        value="committed"
-                        label={`Committed on branch (${summary.committed.total_files})`}
-                    />
-                </Tabs>
+                    onChange={onScopeChange}
+                    tabs={[{
+                        value: 'uncommitted',
+                        label: 'Uncommitted',
+                        count: summary.uncommitted.total_files
+                    }, {
+                        value: 'committed',
+                        label: 'Committed on branch',
+                        count: summary.committed.total_files
+                    }]} />
                 <DiffToolbar
                     viewMode={viewMode}
                     onViewModeChange={onViewModeChange}

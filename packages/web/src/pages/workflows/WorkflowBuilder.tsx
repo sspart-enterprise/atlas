@@ -20,8 +20,6 @@ import {
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -67,6 +65,8 @@ import {
 import { tidyGraph } from './layout.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // Org admins only, behind a tab: keeps its code out of the builder's first load.
 const WorkflowRunsTab = lazy(() =>
@@ -425,29 +425,20 @@ function WorkflowEditor({ initial }: { initial: IWorkflow }) {
             />
 
             <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 1.5 }}>
-                <Tabs
+                <SspartTabs
+                    label='Workflow sections'
                     value={tab}
-                    onChange={(_, v: TabKey) => setTab(v)}
-                    sx={{
-                        minHeight: 42,
-                        '& .MuiTabs-indicator': {
-                            backgroundColor: COLOR.brand.fill,
-                            height: 2,
-                        },
-                        '& .MuiTab-root': {
-                            minHeight: 42,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: COLOR.text.secondary,
-                            '&.Mui-selected': { color: COLOR.brand.fg, fontWeight: 600 },
-                        },
-                    }}
-                >
-                    <Tab value="builder" label="Builder" />
-                    <Tab value="runs" label="Runs" />
-                    {canEvals && <Tab value="evals" label="Evals" />}
-                </Tabs>
+                    onChange={setTab}
+                    tabs={[{
+                        value: 'builder',
+                        label: 'Builder'
+                    }, {
+                        value: 'runs',
+                        label: 'Runs'
+                    }, ...(canEvals ? [{
+                        value: 'evals' as const,
+                        label: 'Evals'
+                    }] : [])]} />
             </Box>
 
             {tab === 'runs' ? (

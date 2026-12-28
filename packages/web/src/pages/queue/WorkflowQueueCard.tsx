@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
@@ -17,6 +16,7 @@ import type { AgentSummary } from '../../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSwitch } from '@sspart/ui/inputs';
+import { SspartProgress } from '@sspart/ui/feedback';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -241,11 +241,10 @@ export function WorkflowQueueCard({
                         {running.length} / {wf.max_parallel_runs}
                     </Typography>
                 </Box>
-                <LinearProgress
-                    variant="determinate"
+                <SspartProgress
+                    label={`${wf.name} running slots`}
+                    hideLabel
                     value={Math.min(100, (running.length / wf.max_parallel_runs) * 100)}
-                    aria-label={`${wf.name} running slots`}
-                    sx={{ height: 6, borderRadius: 3, bgcolor: COLOR.neutral.bg }}
                 />
             </Box>
 

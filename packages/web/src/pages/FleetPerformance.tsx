@@ -4,8 +4,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { Suspense } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -30,6 +28,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSegmented } from '@sspart/ui/inputs';
 
 const GoldenSetSection = lazyNamed(() => import('./fleet/GoldenSetSection.js'), 'GoldenSetSection');
 
@@ -195,21 +195,14 @@ function FleetPerformanceBody() {
                     </>
                 }
                 actions={
-            <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={days}
-                aria-label="Window"
-                onChange={(_e, v: FleetWindowDays | null) => {
-                    if (v !== null) setParams(v === 90 ? {} : { days: String(v) }, { replace: true });
-                }}
-            >
-                {WINDOWS.map((w) => (
-                    <ToggleButton key={w} value={w} sx={{ textTransform: 'none', px: 1 }}>
-                        {w} days
-                    </ToggleButton>
-                ))}
-            </ToggleButtonGroup>
+            <SspartSegmented
+                label='Window'
+                value={String(days)}
+                onChange={(v) => setParams(v === '90' ? {} : { days: v }, { replace: true })}
+                options={WINDOWS.map(w => ({
+                    value: String(w),
+                    label: `${w} days`
+                }))} />
                 }
             />
 

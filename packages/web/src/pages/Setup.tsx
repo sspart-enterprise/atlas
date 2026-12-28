@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
-import Step from '@mui/material/Step';
-import StepLabel from '@mui/material/StepLabel';
-import Stepper from '@mui/material/Stepper';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
+import { COLOR } from '../theme/colors.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
@@ -83,13 +82,9 @@ export function Setup() {
 
     return (
         <AuthCard title="Set up Atlas" width={560}>
-            <Stepper activeStep={step} alternativeLabel sx={{ mb: 1.5 }}>
-                {STEPS.map((label) => (
-                    <Step key={label}>
-                        <StepLabel>{label}</StepLabel>
-                    </Step>
-                ))}
-            </Stepper>
+            <Typography sx={{ mb: 1.5, fontSize: 13, color: COLOR.text.secondary, textAlign: 'center' }}>
+                Step {step + 1} of {STEPS.length}: {STEPS[step]}
+            </Typography>
             <Stack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
                     <SspartTextField

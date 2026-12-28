@@ -18,22 +18,6 @@ export const PAGE_TITLE_SX = {
 /** A section page inside a tabbed hub (Admin): its header is one size down, under the hub's own. */
 export const SectionHeaderContext = createContext(false);
 
-/** The tab row under a tabbed page's header (Preferences, Admin). */
-export const PAGE_TABS_SX = {
-    minHeight: 44,
-    '& .MuiTabs-indicator': { backgroundColor: COLOR.brand.fill, height: 2 },
-    '& .MuiTab-root': {
-        minHeight: 44,
-        fontSize: 13,
-        textTransform: 'none',
-        fontWeight: 500,
-        color: COLOR.text.secondary,
-        gap: 0.75,
-        '&.Mui-selected': { color: COLOR.text.primary, fontWeight: 600 },
-    },
-    '& .MuiTab-icon': { mb: '0 !important', mr: 0.5 },
-} as const;
-
 /** The line under a page title. */
 const PAGE_SUBTITLE_SX = {
     mt: 0.75,

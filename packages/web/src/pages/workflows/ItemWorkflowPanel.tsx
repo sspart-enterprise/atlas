@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Link from '@mui/material/Link';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { api } from '../../api/api.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
@@ -24,6 +23,7 @@ import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartTooltip } from '@sspart/ui/feedback';
 
 interface Props {
     itemId: string;
@@ -178,8 +178,8 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                         {restartsReview ? 'Restart' : 'Start now'}
                     </SspartButton>
                     {canContinue && (
-                        <Tooltip
-                            describeChild
+                        <SspartTooltip
+                            describe
                             title="Runs the open sub-tasks on the same branch and updates the pull request"
                         >
                             <SspartButton
@@ -193,7 +193,7 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                                 }>
                                 Continue · {openSubtasks} open
                             </SspartButton>
-                        </Tooltip>
+                        </SspartTooltip>
                     )}
                 </InfoRow>
             )}

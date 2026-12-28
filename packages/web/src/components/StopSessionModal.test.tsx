@@ -285,9 +285,9 @@ describe('StopSessionModal — reviewing changes', () => {
 
     it('renders both scope tabs with counts', async () => {
         renderModal();
-        expect(await screen.findByRole('tab', { name: /uncommitted \(2\)/i })).toBeInTheDocument();
+        expect(await screen.findByRole('tab', { name: /^uncommitted 2$/i })).toBeInTheDocument();
         expect(
-            await screen.findByRole('tab', { name: /committed on branch \(1\)/i })
+            await screen.findByRole('tab', { name: /^committed on branch 1$/i })
         ).toBeInTheDocument();
     });
 

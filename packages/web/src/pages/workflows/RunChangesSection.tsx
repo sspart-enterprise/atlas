@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import type { CliSessionDiffScopeName, WorkflowRunRepoDiff } from '@atlas/shared';
 import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
@@ -12,6 +10,8 @@ import { loadDiffPrefs, saveDiffPrefs, type DiffPrefs } from '../../components/d
 import { COLOR } from '../../theme/colors.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -122,21 +122,19 @@ export function RunChangesSection({ runId }: { runId: string }) {
         body = (
             <>
                 {repos.length > 1 && (
-                    <Tabs
-                        value={active.repo_id}
-                        onChange={(_e, v: string) => setRepoId(v)}
-                        aria-label="Repository"
+                    <Box
                         sx={{
-                            px: 0.75,
-                            minHeight: 40,
-                            borderBottom: `1px solid ${COLOR.border.base}`,
-                            '& .MuiTab-root': { minHeight: 40, textTransform: 'none' },
-                        }}
-                    >
-                        {repos.map((r) => (
-                            <Tab key={r.repo_id} value={r.repo_id} label={r.repo_name} />
-                        ))}
-                    </Tabs>
+                            px: 0.75
+                        }}>
+                        <SspartTabs
+                            label='Repository'
+                            value={active.repo_id}
+                            onChange={setRepoId}
+                            tabs={repos.map(r => ({
+                                value: r.repo_id,
+                                label: r.repo_name
+                            }))} />
+                    </Box>
                 )}
                 {/* Keyed so scope and file selection reset per repo. */}
                 <RepoBody key={active.repo_id} runId={runId} repo={active} />

@@ -122,8 +122,8 @@ describe('StopSessionReviewPanel', () => {
     it('renders both tabs with their counts', () => {
         stubPatch();
         renderPanel();
-        expect(screen.getByRole('tab', { name: /uncommitted \(2\)/i })).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: /committed on branch \(1\)/i })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /^uncommitted 2$/i })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /^committed on branch 1$/i })).toBeInTheDocument();
     });
 
     it('fires onScopeChange when the other tab is clicked', () => {

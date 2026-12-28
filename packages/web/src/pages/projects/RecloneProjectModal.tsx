@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import LinearProgress from '@mui/material/LinearProgress';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IProject, IProjectRepo } from '@atlas/shared';
@@ -14,7 +13,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+import { SspartAlert, SspartSpinner, SspartProgress } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
@@ -431,17 +430,10 @@ export function RecloneProjectModal({ open, project, repo, displayId, onClose }:
                                 {Math.floor(elapsedMs / 1000)}s
                             </Typography>
                         </Box>
-                        <LinearProgress
-                            variant="determinate"
+                        <SspartProgress
+                            label="Pull progress"
+                            hideLabel
                             value={(stepIndex / STEPS.length) * 100}
-                            sx={{
-                                height: 6,
-                                borderRadius: 3,
-                                bgcolor: COLOR.neutral.bg,
-                                '& .MuiLinearProgress-bar': {
-                                    bgcolor: COLOR.brand.fill,
-                                },
-                            }}
                         />
                     </Box>
 

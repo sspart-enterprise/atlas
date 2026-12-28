@@ -1,8 +1,6 @@
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { COLOR } from '../theme/colors.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartSegmented } from '@sspart/ui/inputs';
 
 export type ViewMode = 'table' | 'kanban';
 
@@ -13,42 +11,19 @@ interface Props {
 
 export function ViewModeToggle({ value, onChange }: Props) {
     return (
-        <ToggleButtonGroup
-            exclusive
-            size="small"
+        <SspartSegmented
+            label='View'
             value={value}
-            onChange={(_e, next: ViewMode | null) => {
-                if (next) onChange(next);
-            }}
-            sx={{
-                '& .MuiToggleButton-root': {
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    fontSize: 13,
-                    color: COLOR.text.primary,
-                    borderColor: COLOR.border.base,
-                    backgroundColor: COLOR.bg.elevated,
-                    px: 1.5,
-                    py: 0.75,
-                    gap: 0.75,
-                    '&:hover': { backgroundColor: COLOR.neutral.bg },
-                    '&.Mui-selected': {
-                        backgroundColor: COLOR.text.primary,
-                        color: COLOR.text.inverse,
-                        '&:hover': { backgroundColor: COLOR.text.primary },
-                    },
-                },
-            }}
-        >
-            <ToggleButton value="table">
-                <SspartIcon name='table' size={16} />
-                Table
-            </ToggleButton>
-            <ToggleButton value="kanban">
-                <SspartIcon name='columns' size={16} />
-                Kanban
-            </ToggleButton>
-        </ToggleButtonGroup>
+            onChange={onChange}
+            options={[{
+                value: 'table',
+                label: 'Table',
+                icon: 'table'
+            }, {
+                value: 'kanban',
+                label: 'Kanban',
+                icon: 'columns'
+            }]} />
     );
 }
 

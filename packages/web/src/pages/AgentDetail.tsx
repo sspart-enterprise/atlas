@@ -2,8 +2,6 @@ import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTabParam } from '../hooks/useTabParam.js';
 import Box from '@mui/material/Box';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import Typography from '@mui/material/Typography';
 import { useQueryClient, useIsFetching } from '@tanstack/react-query';
 import { COLOR } from '../theme/colors.js';
@@ -27,10 +25,11 @@ import { OverviewTab } from './agents/OverviewTab.js';
 import { MarketplaceUpgradeBanner } from './agents/MarketplaceUpgradeBanner.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTabs } from '@sspart/ui/layout';
 
 // Only the default tab (Overview) loads with the page; the other tabs and
 // every dialog load when opened. The Performance tab alone pulled in the
@@ -239,85 +238,35 @@ export function AgentDetail() {
             >
                 <Box>
                     <Box sx={{ borderBottom: `1px solid ${COLOR.border.base}`, mb: 2 }}>
-                        <Tabs
+                        <SspartTabs
+                            label='Agent sections'
                             value={tab}
-                            onChange={(_, v: TabKey) => setTab(v)}
-                            variant="scrollable"
-                            scrollButtons={false}
-                            allowScrollButtonsMobile
-                            sx={{
-                                minHeight: 42,
-                                '& .MuiTabs-indicator': {
-                                    backgroundColor: COLOR.brand.fill,
-                                    height: 2,
-                                },
-                                '& .MuiTab-root': {
-                                    minHeight: 42,
-                                    textTransform: 'none',
-                                    fontWeight: 500,
-                                    fontSize: 13.5,
-                                    color: COLOR.text.secondary,
-                                    px: 1,
-                                    '&.Mui-selected': {
-                                        color: COLOR.brand.fg,
-                                        fontWeight: 600,
-                                    },
-                                },
-                            }}
-                        >
-                            <Tab
-                                value="overview"
-                                label="Overview"
-                                icon={
-                                    <SspartIcon name='info' size={16} />
-                                }
-                                iconPosition="start"
-                            />
-                            <Tab
-                                value="prompt"
-                                label="Prompt"
-                                icon={
-                                    <SspartIcon name='file' size={16} />
-                                }
-                                iconPosition="start"
-                            />
-                            {isAdmin && (
-                                <Tab
-                                    value="tests"
-                                    label="Tests"
-                                    icon={
-                                        <SspartIcon name='verified' size={16} />
-                                    }
-                                    iconPosition="start"
-                                />
-                            )}
-                            {isAdmin && (
-                                <Tab
-                                    value="performance"
-                                    label="Performance"
-                                    icon={
-                                        <SspartIcon name='activity' size={16} />
-                                    }
-                                    iconPosition="start"
-                                />
-                            )}
-                            <Tab
-                                value="runs"
-                                label="Runs"
-                                icon={
-                                    <SspartIcon name='history' size={16} />
-                                }
-                                iconPosition="start"
-                            />
-                            <Tab
-                                value="memory"
-                                label="Memory"
-                                icon={
-                                    <SspartIcon name='bulb' size={16} />
-                                }
-                                iconPosition="start"
-                            />
-                        </Tabs>
+                            onChange={setTab}
+                            tabs={[{
+                                value: 'overview',
+                                label: 'Overview',
+                                icon: 'info'
+                            }, {
+                                value: 'prompt',
+                                label: 'Prompt',
+                                icon: 'file'
+                            }, ...(isAdmin ? [{
+                                value: 'tests' as const,
+                                label: 'Tests',
+                                icon: 'verified' as const
+                            }] : []), ...(isAdmin ? [{
+                                value: 'performance' as const,
+                                label: 'Performance',
+                                icon: 'activity' as const
+                            }] : []), {
+                                value: 'runs',
+                                label: 'Runs',
+                                icon: 'history'
+                            }, {
+                                value: 'memory',
+                                label: 'Memory',
+                                icon: 'bulb'
+                            }]} />
                     </Box>
 
                     {tab === 'overview' && <OverviewTab agent={agent} view={view} />}
