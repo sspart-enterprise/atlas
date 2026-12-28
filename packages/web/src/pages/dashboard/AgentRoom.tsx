@@ -1,9 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useMediaQuery } from '@sspart/ui/hooks';
 import { LABEL_COLORS } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
@@ -13,7 +11,9 @@ import { CATEGORIES } from './categories.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartIconButton } from '@sspart/ui/button';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface IAgentRoomProps {
     agents: AgentSummary[];
@@ -574,7 +574,7 @@ export function coffeeQueue(n: number, hall: Hall2D): Spot[] {
 export function AgentRoom({ agents }: IAgentRoomProps) {
     const { mode } = useSspartMode();
     const { agentIds: busy } = useActiveRuns();
-    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
+    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const roomRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [spots, setSpots] = useState<Record<string, Spot>>({});
@@ -729,18 +729,14 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
     const caption = ACTIONS.find((a) => a.key === action)?.caption;
 
     return (
-        <Paper
-            elevation={0}
-            component="section"
+        <SspartCard
+            as="section"
             id="agent-roster"
             aria-labelledby="roster-heading"
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
-                p: { xs: 2, sm: 2.5 },
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             {/* Title on the left, its two icon actions on the right; the count below. */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -769,9 +765,9 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         mt: 2
                     }}>
                     No active agents.{' '}
-                    <Link component={RouterLink} to="/agents/marketplace" underline="hover">
+                    <TextLink to="/agents/marketplace" underline="hover">
                         Install agents from the Marketplace
-                    </Link>
+                    </TextLink>
                     .
                 </SspartText>
             ) : (
@@ -926,14 +922,13 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         // Moonwalk: walk one way, face the other.
                         const left = action === 'moonwalk' ? !spot.left : spot.left;
                         return (
-                            <Link
+                            <TextLink
                                 key={agent.id}
                                 className={performer ? 'bot-perform' : undefined}
                                 ref={(el: HTMLAnchorElement | null) => {
                                     if (el) robotEls.current.set(agent.id, el);
                                     else robotEls.current.delete(agent.id);
                                 }}
-                                component={RouterLink}
                                 to={`/agents/${agent.id}`}
                                 aria-label={`${agent.name}${busy.has(agent.id) ? ' (working)' : ''}`}
                                 title={agent.name}
@@ -975,8 +970,7 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                     '&:hover .bot-name, &:focus-visible .bot-name': {
                                         opacity: 1,
                                     },
-                                }}
-                            >
+                                }}>
                                 <Box
                                     className="bot-body"
                                     sx={{
@@ -1036,15 +1030,14 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                                     className="bot-name">
                                     {agent.name}
                                 </SspartText>
-                            </Link>
+                            </TextLink>
                         );
                     })}
                 </Box>
             )}
 
             {active.length > MAX_ROBOTS && (
-                <Link
-                    component={RouterLink}
+                <TextLink
                     to="/agents"
                     underline="hover"
                     sx={{
@@ -1052,12 +1045,11 @@ export function AgentRoom({ agents }: IAgentRoomProps) {
                         mt: 1,
                         fontSize: 12,
                         color: COLOR.text.secondary,
-                    }}
-                >
+                    }}>
                     +{active.length - MAX_ROBOTS} more
-                </Link>
+                </TextLink>
             )}
-        </Paper>
+        </SspartCard>
     );
 }
 

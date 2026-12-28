@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import {
@@ -19,7 +17,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -53,15 +51,15 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                 </>
             )}>
             {secret ? (
-                <Stack spacing={1} sx={{ pt: 0.5 }}>
+                <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                     <CopyField label="Token" value={secret} />
                     <SspartAlert tone="warning">Copy this token into your identity provider now. You won't see it again.
                                                     To rotate, create a new token, update your identity provider, then
                                                     revoke the old one.
                                                 </SspartAlert>
-                </Stack>
+                </SspartStack>
             ) : (
-                <Stack
+                <SspartStack
                     component="form"
                     id="scim-token-form"
                     spacing={1}
@@ -79,7 +77,7 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                         onChange={setLabel}
                         maxLength={100} />
                     {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
-                </Stack>
+                </SspartStack>
             )}
         </SspartDialog>
     );
@@ -93,8 +91,8 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
     const [revoking, setRevoking] = useState<IScimToken | null>(null);
 
     return (
-        <Paper variant="outlined" sx={{ p: 1.5 }}>
-            <Stack spacing={1}>
+        <SspartCard>
+            <SspartStack spacing={1}>
                 <SspartText variant='h6' as='h2'>
                     SCIM provisioning
                 </SspartText>
@@ -138,7 +136,7 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                         New token
                     </SspartButton>
                 </Box>
-            </Stack>
+            </SspartStack>
             <NewTokenDialog open={creating} onClose={() => setCreating(false)} />
             <ConfirmActionModal
                 open={revoking !== null}
@@ -153,6 +151,6 @@ export function ScimTokens({ org }: { org: IOrgSettings }) {
                         revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) });
                 }}
             />
-        </Paper>
+        </SspartCard>
     );
 }

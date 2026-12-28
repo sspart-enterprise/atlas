@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import { PROJECT_ROLES, type ProjectRole } from '@atlas/shared';
 import {
     useAddMember,
@@ -22,7 +21,7 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSelect, SspartSwitch } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -51,7 +50,7 @@ export function MembersTab({ projectId }: { projectId: string }) {
     const teamId = project?.team_id ?? '';
 
     return (
-        <Stack spacing={1.5}>
+        <SspartStack spacing={1.5}>
             <SspartText variant='body3' tone='secondary'>
                 Org admins can open every project, so they are not listed here. Viewers and members see their own
                 Tasks and runs; members also create and work Tasks; admins see everyone's work and also change project
@@ -206,6 +205,6 @@ export function MembersTab({ projectId }: { projectId: string }) {
                     }
                 />
             )}
-        </Stack>
+        </SspartStack>
     );
 }

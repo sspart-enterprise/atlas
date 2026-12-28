@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IOrgSettings } from '@atlas/shared';
 import type { UpdateOrgSettingsInput } from '../api/api.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -10,10 +9,11 @@ import { useSettings, useUpdateOrgSettings } from '../hooks/useSettings.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
@@ -33,7 +33,7 @@ function OrgForm({ org }: { org: IOrgSettings }) {
     const dirty = Object.keys(patch).length > 0;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
             spacing={1.5}
             onSubmit={(e) => {
@@ -67,7 +67,7 @@ function OrgForm({ org }: { org: IOrgSettings }) {
                     Save
                 </SspartButton>
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }
 

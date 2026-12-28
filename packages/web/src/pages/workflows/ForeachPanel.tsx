@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { foreachChildState, type ForeachChildState, type IForeachProgress, type IWorkflowGraph, type IWorkflowRunSummary } from '@atlas/shared';
 import { useForeachCancelWaiting, useForeachRetryFailed } from '../../hooks/useWorkflows.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartTabs, SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 /** The API's own classification, so a badge and a count never disagree. */
 type ChildState = ForeachChildState;
@@ -219,20 +218,18 @@ export function ForeachPanel({
                             {stateLabel(r.state)}
                         </SspartText>
                         {pr && isSafeHref(pr) ? (
-                            <Link href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>
+                            <TextLink href={safeHref(pr)} target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>
                                 PR
-                            </Link>
+                            </TextLink>
                         ) : (
                             <span />
                         )}
                         {r.child ? (
-                            <Link
-                                component={RouterLink}
+                            <TextLink
                                 to={`/workflows/${r.child.workflow_id}/runs/${r.child.id}`}
-                                sx={{ fontSize: 12 }}
-                            >
+                                sx={{ fontSize: 12 }}>
                                 Open run
-                            </Link>
+                            </TextLink>
                         ) : (
                             <span />
                         )}

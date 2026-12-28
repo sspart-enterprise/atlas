@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { COLOR } from '../theme/colors.js';
 import { useCurrentUser, useLogout } from '../hooks/useAuth.js';
 import { InitialAvatar } from './InitialAvatar.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     /** How Preferences navigates; the Sidenav passes its draft-guarded `go`. */
@@ -31,7 +30,7 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
 
     return (
         <>
-            <ButtonBase
+            <SspartPressable
                 onClick={(e) => setAnchor(e.currentTarget)}
                 aria-haspopup="menu"
                 aria-expanded={anchor ? true : undefined}
@@ -79,7 +78,7 @@ export function UserMenu({ onNavigate, compact = false }: Props) {
                         </SspartText>
                     </Box>
                 )}
-            </ButtonBase>
+            </SspartPressable>
             <Menu
                 anchorEl={anchor}
                 open={anchor !== null}

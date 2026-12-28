@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { CliSessionDiffFile } from '@atlas/shared';
 import { MOTION } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
@@ -8,7 +7,7 @@ import { keyActivate } from '../../utils/keyActivate.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartCheckbox } from '@sspart/ui/inputs';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, left panel. Deliberately a flat list
 // rather than a tree: agent sessions touch a handful of files across unrelated
@@ -62,9 +61,9 @@ export function DiffFileList({
     }
 
     return (
-        <Stack sx={{ minHeight: 0, height: '100%' }}>
+        <SspartStack sx={{ minHeight: 0, height: '100%' }}>
             {selectable && (
-                <Stack
+                <SspartStack
                     direction="row"
                     sx={{
                         alignItems: 'center',
@@ -85,7 +84,7 @@ export function DiffFileList({
                         onClick={() => onToggleAll(!allChecked)}>
                         {allChecked ? 'Uncheck all' : 'Check all'}
                     </SspartButton>
-                </Stack>
+                </SspartStack>
             )}
 
             <Box sx={{ overflowY: 'auto', minHeight: 0, flex: 1 }}>
@@ -93,7 +92,7 @@ export function DiffFileList({
                     const { dir, base } = splitPath(f.path);
                     const isActive = f.path === activePath;
                     return (
-                        <Stack
+                        <SspartStack
                             key={f.path}
                             direction="row"
                             spacing={0.25}
@@ -207,7 +206,7 @@ export function DiffFileList({
                                     </>
                                 )}
                             </SspartText>
-                        </Stack>
+                        </SspartStack>
                     );
                 })}
 
@@ -223,6 +222,6 @@ export function DiffFileList({
                     </SspartText>
                 )}
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }

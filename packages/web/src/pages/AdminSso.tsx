@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IOrgSettings, SsoProtocol } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -11,10 +10,11 @@ import { ScimTokens } from './admin-sso/ScimTokens.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -39,7 +39,7 @@ function OidcForm({ org }: { org: IOrgSettings }) {
         domainList.length > 0;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
             spacing={1.5}
             onSubmit={(e) => {
@@ -109,14 +109,14 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                     Save
                 </SspartButton>
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }
 
 function SsoBody({ org }: { org: IOrgSettings }) {
     const [protocol, setProtocol] = useState<SsoProtocol>(org.sso_protocol);
     return (
-        <Stack spacing={1.5}>
+        <SspartStack spacing={1.5}>
             <Box
                 sx={{
                     alignSelf: 'flex-start'
@@ -141,7 +141,7 @@ function SsoBody({ org }: { org: IOrgSettings }) {
                 <OidcForm org={org} />
             </Box>
             <ScimTokens org={org} />
-        </Stack>
+        </SspartStack>
     );
 }
 

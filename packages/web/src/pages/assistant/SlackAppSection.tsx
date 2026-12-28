@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Stack from '@mui/material/Stack';
 import { useClearSlackApp, useSaveSlackApp, useSlackApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
@@ -9,7 +8,7 @@ import Box from '@mui/material/Box';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // ADR 0052 — the org's Slack app: people DM it to talk to the assistant.
 // Socket Mode, so Atlas needs no public URL.
@@ -53,7 +52,7 @@ export function SlackAppSection() {
                     : 'Let people DM the assistant in Slack. Create a Slack app from the manifest below, install it, then paste its two tokens.'
             }
         >
-            <Stack
+            <SspartStack
                 component="form"
                 spacing={1.5}
                 onSubmit={(e) => {
@@ -87,7 +86,7 @@ export function SlackAppSection() {
                     onChange={setApp}
                     placeholder={data?.configured ? 'Stored. Type to replace.' : ''} />
                 {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
-                <Stack direction="row" spacing={1}>
+                <SspartStack direction="row" spacing={1}>
                     <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Slack app'}
                     </SspartButton>
@@ -104,7 +103,7 @@ export function SlackAppSection() {
                             Disconnect
                         </SspartButton>
                     )}
-                </Stack>
+                </SspartStack>
                 <SspartText variant='subtitle2' as='h6'>App manifest</SspartText>
                 <SspartTextField
                     multiline
@@ -130,7 +129,7 @@ export function SlackAppSection() {
                         Copy manifest
                     </SspartButton>
                 </Box>
-            </Stack>
+            </SspartStack>
         </SettingsSection>
     );
 }

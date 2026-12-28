@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useMediaQuery } from '@sspart/ui/hooks';
 import { COLOR } from '../../theme/colors.js';
 import { FormHeading } from '../../components/FormHeading.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import type { DashboardPipelines } from '../../api/types.js';
 import { pipelineView } from './pipeline.js';
 import type { AgentSummary } from '../../api/types.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface ILivePipelinesProps {
     pipelines: DashboardPipelines | undefined;
@@ -57,21 +56,21 @@ function RunLine({
             sx={{ py: 2.5, '& + &': { borderTop: `1px solid ${COLOR.border.base}` } }}
         >
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, minWidth: 0 }}>
-                <Link
-                    component={RouterLink}
+                <TextLink
                     to={`/workflows/${run.workflow_id}/runs/${run.id}`}
                     underline="hover"
-                    noWrap
                     sx={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                         flex: 1,
                         minWidth: 0,
                         fontSize: 15,
                         fontWeight: 600,
                         color: COLOR.text.primary,
-                    }}
-                >
+                    }}>
                     {run.item_title ?? run.workflow_name}
-                </Link>
+                </TextLink>
                 <SspartText
                     variant='caption'
                     tone='secondary'
@@ -358,7 +357,7 @@ function IdleLine({ animate }: { animate: boolean }) {
 // line with the current step lit. Data rides on GET /api/dashboard, which
 // SSE refreshes as runs move (`workflow_run_updated`).
 export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
-    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
+    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -371,17 +370,7 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
     const unassigned = pipelines?.unassigned ?? 0;
 
     return (
-        <Paper
-            elevation={0}
-            component="section"
-            aria-labelledby="running-heading"
-            sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
-                p: 2.5,
-            }}
-        >
+        <SspartCard as="section" aria-labelledby="running-heading" padding={3}>
             <Box
                 sx={{
                     display: 'flex',
@@ -400,14 +389,12 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                         </SspartText>
                     )}
                 </Box>
-                <Link
-                    component={RouterLink}
+                <TextLink
                     to="/queue"
                     underline="hover"
-                    sx={{ fontSize: 13, color: COLOR.text.secondary, py: '6px', my: '-6px' }}
-                >
+                    sx={{ fontSize: 13, color: COLOR.text.secondary, py: '6px', my: '-6px' }}>
                     Open queue
-                </Link>
+                </TextLink>
             </Box>
 
             {live.length === 0 ? (
@@ -476,6 +463,6 @@ export function LivePipelines({ pipelines, agents }: ILivePipelinesProps) {
                         `${unassigned} ${unassigned === 1 ? 'task has' : 'tasks have'} no workflow.`}
                 </SspartText>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type {
     CreateLogSinkInput,
     ILogSink,
@@ -30,7 +29,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartSelect, SspartTextField, SspartRadioGroup } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -124,7 +123,7 @@ function SinkDialog({
                     {enabling ? 'Turn on' : 'Save'}
                 </SspartButton>
             </>}>
-            <Stack spacing={1} sx={{ pt: 0.5 }}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                 <SspartTextField label="Name" value={name} required onChange={setName} />
                 <SspartSelect
                     label="Kind"
@@ -168,7 +167,7 @@ function SinkDialog({
                         )}
                     </>
                 ) : (
-                    <Stack direction="row" spacing={1}>
+                    <SspartStack direction="row" spacing={1}>
                         <SspartTextField
                             label="Host"
                             value={host}
@@ -185,7 +184,7 @@ function SinkDialog({
                                 min={1}
                                 max={65535} />
                         </Box>
-                    </Stack>
+                    </SspartStack>
                 )}
                 <SspartTextField
                     label="CA certificate (PEM, optional)"
@@ -226,7 +225,7 @@ function SinkDialog({
                     )}
                 </Box>
                 {mutation.error && <SspartAlert tone="error">{mutation.error.message}</SspartAlert>}
-            </Stack>
+            </SspartStack>
         </SspartDialog>
     );
 }
@@ -311,7 +310,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                 />
             )}
             {hasNextPage && (
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={1}
                     sx={{ alignItems: 'center', justifyContent: 'center', mt: 1 }}
@@ -334,7 +333,7 @@ function DeadLettersDialog({ sink, onClose }: { sink: ILogSink; onClose: () => v
                         disabled={isFetchingNextPage}>
                         Load more
                     </SspartButton>
-                </Stack>
+                </SspartStack>
             )}
             {act.error && (
                 <Box

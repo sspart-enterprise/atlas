@@ -1,6 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
@@ -21,7 +20,7 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartCheckbox } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -135,7 +134,7 @@ const TaskRow = memo(function TaskRow({
                 ) : (
                     <Box />
                 ))}
-            <ButtonBase
+            <SspartPressable
                 component="div"
                 disableRipple
                 onClick={() => onOpen(row.id)}
@@ -211,7 +210,7 @@ const TaskRow = memo(function TaskRow({
                 <SspartText variant='caption' tone='secondary' mono align='right' as='p'>
                     {relativeTime(row.updated_at)}
                 </SspartText>
-            </ButtonBase>
+            </SspartPressable>
         </Box>
     );
 });

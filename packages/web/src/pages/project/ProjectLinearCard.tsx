@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type { ILinearSource, IProject } from '@atlas/shared';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -29,13 +28,14 @@ import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
 import { MyTrackerQueryForm, type TrackerWorkflowOption } from '../../components/MyTrackerQueryForm.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
 import { SspartText } from '@sspart/ui/layout';
+import { TextLink } from '../../components/RouterLink.js';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -333,9 +333,9 @@ function MyFilterRow({ sourceId, teamWorkflow, options }: { sourceId: number; te
             helperText={
                 <>
                     A Linear{' '}
-                    <Link href={FILTER_DOCS} target="_blank" rel="noreferrer">
+                    <TextLink href={FILTER_DOCS} target="_blank" rel="noreferrer">
                         IssueFilter
-                    </Link>{' '}
+                    </TextLink>{' '}
                     as JSON, ANDed with the source&apos;s team and labels and run as you. You own the Tasks it imports.
                 </>
             }

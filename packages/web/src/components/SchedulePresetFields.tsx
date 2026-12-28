@@ -1,10 +1,9 @@
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { SchedulePreset } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const PRESETS: Array<{ value: SchedulePreset; label: string; sub: string }> = [
     { value: 'hourly', label: 'Every hour', sub: 'on the hour' },
@@ -27,7 +26,7 @@ export function SelectableCard({ title, sub, selected, onClick }: SelectableCard
     return (
         // A real <button>: Tab reaches it, Enter / Space press it, and the
         // theme's focus ring shows on keyboard focus.
-        <ButtonBase
+        <SspartPressable
             aria-pressed={selected}
             onClick={onClick}
             sx={{
@@ -66,7 +65,7 @@ export function SelectableCard({ title, sub, selected, onClick }: SelectableCard
                 }}>
                 {sub}
             </SspartText>
-        </ButtonBase>
+        </SspartPressable>
     );
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { CliSessionDiffScopeName, WorkflowRunRepoDiff } from '@atlas/shared';
 import { useWorkflowRunDiff } from '../../hooks/useWorkflows.js';
 import { StopSessionReviewPanel } from '../../components/StopSessionReviewPanel.js';
@@ -10,7 +9,7 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTabs, SspartText } from '@sspart/ui/layout';
+import { SspartTabs, SspartText, SspartStack } from '@sspart/ui/layout';
 
 // The run's code changes, reviewed here instead of on GitHub. The two-pane
 // body is the terminal Stop modal's panel in read-only mode; this section only
@@ -107,10 +106,10 @@ export function RunChangesSection({ runId }: { runId: string }) {
     let body: React.ReactNode;
     if (!near || isLoading) {
         body = (
-            <Stack spacing={0.5} sx={{ p: 1 }}>
+            <SspartStack spacing={0.5} sx={{ p: 1 }}>
                 <SspartSkeleton variant='rect' height={24} />
                 <SspartSkeleton variant='rect' height={200} />
-            </Stack>
+            </SspartStack>
         );
     } else if (error) {
         body = (

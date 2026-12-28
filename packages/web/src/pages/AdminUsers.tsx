@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -17,7 +16,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -61,7 +60,7 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     Add user
                 </SspartButton>
             </>}>
-            <Stack spacing={1} sx={{ pt: 0.5 }}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                 <SspartTextField label="Email" type="email" value={email} required onChange={setEmail} />
                 <SspartTextField label="Name" value={name} required onChange={setName} />
                 <SspartSelect
@@ -82,7 +81,7 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     hint={"Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."}
                     onChange={setPassword} />
                 {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
-            </Stack>
+            </SspartStack>
         </SspartDialog>
     );
 }

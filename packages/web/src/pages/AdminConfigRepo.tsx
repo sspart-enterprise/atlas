@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IConfigRepo } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -21,7 +20,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -46,7 +45,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const configured = !!saved.repo_url;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
             spacing={1.5}
             onSubmit={(e) => {
@@ -95,7 +94,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                     {saved.last_message}{' '}·{' '}{new Date(saved.last_sync_at).toLocaleString()}
                 </SspartAlert>
             )}
-            <Stack
+            <SspartStack
                 direction="row"
                 spacing={1}
                 sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
@@ -136,7 +135,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                         )}
                     </>
                 )}
-            </Stack>
+            </SspartStack>
             <ConfirmActionModal
                 open={confirming}
                 title="Restore configuration?"
@@ -156,7 +155,7 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                     })
                 }
             />
-        </Stack>
+        </SspartStack>
     );
 }
 

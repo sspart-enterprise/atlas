@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
 import type { IJiraConfig } from '@atlas/shared';
 import type { JiraConfigUpdate } from '../../api/api.js';
@@ -18,7 +16,6 @@ import { useToast } from '../../hooks/useToast.js';
 import { font } from '@sspart/core/tokens';
 import { SettingsSection } from './SettingsSection.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
@@ -26,6 +23,8 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 export function JiraTab() {
     const { data: cfg } = useJiraConfig();
@@ -161,9 +160,9 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     {atlassian?.connected
                         ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
                         : 'Connect Atlassian with one click instead of pasting an API token. '}
-                    <Link component={RouterLink} to="/settings?tab=connections" underline="always">
+                    <TextLink to="/settings?tab=connections" underline="always">
                         Open Connections
-                    </Link>
+                    </TextLink>
                 </SspartAlert>
             </Box>
             {/* The Atlassian connection replaces the token, so the form only shows without it. */}

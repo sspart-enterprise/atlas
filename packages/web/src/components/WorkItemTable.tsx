@@ -1,6 +1,5 @@
 import { memo, useCallback, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IssueStatus, IssueType, SubTaskStatus } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
@@ -13,7 +12,7 @@ import { MobileWorkItemList } from './MobileWorkItemList.js';
 import { useShellVirtualizer } from '../hooks/useShellVirtualizer.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // Fixed column widths so virtualised rows (which fall outside the parent
 // grid context) align with the header. The previous design used
@@ -124,7 +123,7 @@ const WorkItemRow = memo(function WorkItemRow({
     const isChild = row.isChild === true;
     // ButtonBase: the row opens from the keyboard (Tab, Enter/Space) too.
     return (
-        <ButtonBase
+        <SspartPressable
             component="div"
             disableRipple
             onClick={() => onClick(row)}
@@ -240,7 +239,7 @@ const WorkItemRow = memo(function WorkItemRow({
                     {rowAction(row)}
                 </Box>
             ) : null}
-        </ButtonBase>
+        </SspartPressable>
     );
 });
 

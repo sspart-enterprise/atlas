@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useMediaQuery } from '@sspart/ui/hooks';
 import { COLOR } from '../../theme/colors.js';
 import { LiveDot } from '../../components/LiveDot.js';
 import { useActiveRuns } from '../../hooks/useActiveRuns.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import type { ICostTotals } from './costTotals.js';
 import type { AgentSummary } from '../../api/types.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IFleetStripProps {
     /** Active agents only. */
@@ -64,7 +63,7 @@ function Cell({
 // agent, green while working), what's live, and what this month cost.
 export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
     const { agentIds: busy } = useActiveRuns();
-    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
+    const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     // Working agents first so they're visible even when the row is capped.
     const ordered = [...agents].sort((a, b) => Number(busy.has(b.id)) - Number(busy.has(a.id)));
     const dots = ordered.slice(0, MAX_DOTS);
@@ -74,21 +73,17 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
     const divider = `1px solid ${COLOR.border.base}`;
 
     return (
-        <Paper
-            elevation={0}
-            component="section"
+        <SspartCard
+            as="section"
             aria-label="Fleet at a glance"
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
                 display: 'grid',
+
                 gridTemplateColumns: {
                     xs: 'minmax(0, 1fr) minmax(0, 1fr)',
                     md: 'minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr)',
-                },
-            }}
-        >
+                }
+            }}>
             <Cell
                 value={String(agents.length)}
                 unit={agents.length === 1 ? 'agent' : 'agents'}
@@ -171,6 +166,6 @@ export function FleetStrip({ agents, liveCount, spend }: IFleetStripProps) {
                         : 'No spend yet this month'}
                 </SspartText>
             </Cell>
-        </Paper>
+        </SspartCard>
     );
 }

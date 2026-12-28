@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Divider from '@mui/material/Divider';
 import { COLOR } from '../theme/colors.js';
 import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
 import { prefetchRoute } from '../utils/prefetchRoute.js';
@@ -15,7 +14,7 @@ import { iconFor } from '../theme/icons.js';
 import { SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartDivider } from '@sspart/ui/layout';
 
 // The artwork is 11 kB: loads after the shell paints.
 const SspartAttribution = lazy(async () => ({ default: (await import('@sspart/ui/brand')).SspartAttribution }));
@@ -264,7 +263,9 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                     <Box key={group.group} sx={{ px: collapsed ? 1 : 1.5, mb: 0.5 }}>
                         {collapsed ? (
                             groupIndex > 0 && (
-                                <Divider sx={{ borderColor: COLOR.border.base, my: 1 }} />
+                                <Box sx={{ my: 1 }}>
+                                    <SspartDivider />
+                                </Box>
                             )
                         ) : (
                             <SspartText
@@ -459,7 +460,7 @@ export function Sidenav({ onNavigate }: SidenavProps = {}) {
                 </Box>
             )}
 
-            <Divider sx={{ borderColor: COLOR.border.base }} />
+            <SspartDivider />
 
             {/* Account and the collapse toggle share the bottom row; stacked on the rail. */}
             <Box

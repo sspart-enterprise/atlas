@@ -1,14 +1,13 @@
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type { ITask, IWorkflow } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { itemPath } from '../../utils/itemPath.js';
 import { ShowMoreButton, usePaged } from '../../components/ShowMore.js';
 import { SspartSelect } from '@sspart/ui/inputs';
-
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     tasks: ITask[];
@@ -68,8 +67,7 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                 borderTop: i === 0 ? 'none' : `1px solid ${COLOR.border.base}`,
                             }}
                         >
-                            <Link
-                                component={RouterLink}
+                            <TextLink
                                 to={itemPath('task', t.id)}
                                 underline="hover"
                                 sx={{
@@ -78,8 +76,7 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                     minWidth: 0,
                                     flex: 1,
                                     color: COLOR.text.primary,
-                                }}
-                            >
+                                }}>
                                 <Box
                                     component="span"
                                     sx={{
@@ -102,7 +99,7 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                 >
                                     {t.title}
                                 </Box>
-                            </Link>
+                            </TextLink>
                             <SspartText variant='caption' tone='secondary' as='p'>
                                 {projectName(t.project_id)}
                                 {/* A Jira source with no workflow imports its Task as a
@@ -110,9 +107,9 @@ export function UnassignedTasks({ tasks, workflows, projectName, onPick, mayPick
                                 {t.status === 'draft' ? ' · Draft' : ''}
                             </SspartText>
                             {!mayPick(t) ? null : options.length === 0 ? (
-                                <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12 }}>
+                                <TextLink to="/workflows" sx={{ fontSize: 12 }}>
                                     Create a workflow
-                                </Link>
+                                </TextLink>
                             ) : (
                                 <Box
                                     sx={{

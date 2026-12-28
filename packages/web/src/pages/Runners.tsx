@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import type { IRunner } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -22,7 +20,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable, type SspartSimpleColumn } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
@@ -54,7 +52,7 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
                     Save
                 </SspartButton>
             </>}>
-            <Stack spacing={1} sx={{ pt: 0.5 }}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                 {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
                 <SspartTextField
                     label="Labels"
@@ -72,7 +70,7 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
                     min={1}
                     max={32}
                     step={1} />
-            </Stack>
+            </SspartStack>
         </SspartDialog>
     );
 }
@@ -208,7 +206,10 @@ function ClisFound({ caps }: { caps: IRunner['capabilities'] }) {
 
 function AddRunner() {
     return (
-        <Paper variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
+        <SspartCard
+            sx={{
+                mb: 1.5
+            }}>
             <SspartText
                 weight={600}
                 sx={{
@@ -236,7 +237,7 @@ function AddRunner() {
                 <Box component="code">atlas-runner run --name &lt;name&gt;</Box>. Agent steps run your real AI CLIs;
                 start it with <Box component="code">ATLAS_AI_ENABLED=false</Box> only for a simulated dry run.
             </SspartText>
-        </Paper>
+        </SspartCard>
     );
 }
 
@@ -244,7 +245,11 @@ const ADD_SHARED_RUNNER_ID = 'add-shared-runner';
 
 function AddSharedRunner() {
     return (
-        <Paper id={ADD_SHARED_RUNNER_ID} variant="outlined" sx={{ p: 1.25, mb: 1.5 }}>
+        <SspartCard
+            id={ADD_SHARED_RUNNER_ID}
+            sx={{
+                mb: 1.5
+            }}>
             <SspartText
                 weight={600}
                 sx={{
@@ -255,7 +260,7 @@ function AddSharedRunner() {
                 see the install guide, section 6), then open the link it prints and tick “Shared runner”. Turn it on per project under
                 Project → Members.
             </SspartText>
-        </Paper>
+        </SspartCard>
     );
 }
 

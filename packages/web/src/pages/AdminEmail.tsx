@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IEmailSettings, SmtpSecurity } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -18,7 +17,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -54,7 +53,7 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
     };
 
     return (
-        <Stack
+        <SspartStack
             component="form"
             spacing={1.5}
             onSubmit={(e) => {
@@ -126,7 +125,7 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 hint="Notifications are sent from this address."
                 onChange={setFrom} />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
                 </SspartButton>
@@ -156,8 +155,8 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                         )}
                     </>
                 )}
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 

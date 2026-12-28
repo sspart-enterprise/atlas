@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IAgent } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { InfoPanel, InfoRow } from '../../components/InfoPanel.js';
@@ -8,7 +7,7 @@ import type { AgentRuntimeStats } from './agentViewModel.js';
 import { formatCostUsd, formatTokenCount } from '../../utils/formatCost.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     agent: IAgent;
@@ -71,7 +70,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                 </InfoRow>
                 <InfoRow label="Color">
                     {onEditColor ? (
-                        <ButtonBase
+                        <SspartPressable
                             onClick={onEditColor}
                             aria-label="Edit accent color"
                             sx={{
@@ -84,7 +83,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                             }}
                         >
                             {swatch}
-                        </ButtonBase>
+                        </SspartPressable>
                     ) : (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375 }}>
                             {swatch}
@@ -93,7 +92,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                 </InfoRow>
                 {onReplaceGlyph && (
                     <InfoRow label="Glyph">
-                        <ButtonBase
+                        <SspartPressable
                             onClick={onReplaceGlyph}
                             aria-label="Replace glyph"
                             sx={{
@@ -114,7 +113,7 @@ export const AgentSidebar = memo(function AgentSidebar({
                             <Box component="span" className="icon-link-text">
                                 Replace…
                             </Box>
-                        </ButtonBase>
+                        </SspartPressable>
                     </InfoRow>
                 )}
             </InfoPanel>

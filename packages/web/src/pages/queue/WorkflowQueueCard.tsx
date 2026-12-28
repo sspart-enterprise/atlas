@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { FixHint } from '../../components/FixHint.js';
 import { COLOR } from '../../theme/colors.js';
@@ -14,9 +12,10 @@ import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSwitch } from '@sspart/ui/inputs';
-
 import { SspartProgress } from '@sspart/ui/feedback';
+
 import { SspartText } from '@sspart/ui/layout';
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -69,12 +68,10 @@ function TaskRef({ id, title }: { id: string | null; title: string | null }) {
         );
     }
     return (
-        <Link
-            component={RouterLink}
+        <TextLink
             to={itemPath('task', id)}
             underline="hover"
-            sx={{ display: 'flex', gap: 0.75, minWidth: 0, flex: 1, color: COLOR.text.primary }}
-        >
+            sx={{ display: 'flex', gap: 0.75, minWidth: 0, flex: 1, color: COLOR.text.primary }}>
             <Box
                 component="span"
                 sx={{
@@ -97,20 +94,17 @@ function TaskRef({ id, title }: { id: string | null; title: string | null }) {
             >
                 {title}
             </Box>
-        </Link>
+        </TextLink>
     );
 }
 
 function RunLink({ run }: { run: IWorkflowRunSummary }) {
     return (
-        <Link
-            component={RouterLink}
+        <TextLink
             to={`/workflows/${run.workflow_id}/runs/${run.id}`}
             underline="hover"
-            sx={{ fontSize: 12, flexShrink: 0 }}
-        >
-            Open run
-        </Link>
+            sx={{ fontSize: 12, flexShrink: 0 }}>Open run
+                    </TextLink>
     );
 }
 
@@ -199,14 +193,12 @@ export function WorkflowQueueCard({
         >
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${wf.id}`}
                         underline="hover"
-                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}
-                    >
+                        sx={{ fontSize: 15, fontWeight: 600, color: COLOR.text.primary }}>
                         {wf.name}
-                    </Link>
+                    </TextLink>
                     <SspartText variant='caption' tone='secondary' as='p'>
                         {projectName} · {trigger}
                     </SspartText>

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Card from '@mui/material/Card';
-import CardActionArea from '@mui/material/CardActionArea';
-import CardContent from '@mui/material/CardContent';
 import { cliIcon } from '../utils/cliIcons.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
@@ -27,7 +23,7 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartCard, SspartText, SspartStack } from '@sspart/ui/layout';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -251,25 +247,12 @@ interface SessionCardProps {
 function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
     const cliGlyph = cliIcon(session.cli);
     return (
-        <Card
-            sx={{
-                height: 200,
-                display: 'flex',
-                transition: 'transform 150ms ease, box-shadow 150ms ease',
-                '&:hover': { transform: 'translateY(-2px)' },
-            }}
+        <SspartCard
+            onClick={onOpen}
+            sx={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 0.75 }}
         >
-            <CardActionArea onClick={onOpen} sx={{ height: '100%', alignItems: 'stretch' }}>
-                <CardContent
-                    sx={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.75,
-                    }}
-                >
                     {/* Row 1 — CLI icon + title */}
-                    <Stack
+                    <SspartStack
                         direction="row"
                         spacing={0.75}
                         sx={{
@@ -298,10 +281,10 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                         }}>
                             {session.title}
                         </SspartText>
-                    </Stack>
+                    </SspartStack>
 
                     {/* Row 2 — status + cli + item chips */}
-                    <Stack
+                    <SspartStack
                         direction="row"
                         spacing={0.5}
                         sx={{
@@ -314,7 +297,7 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                         {session.item_id ? (
                             <SspartBadge variant='outline'>{session.item_id}</SspartBadge>
                         ) : null}
-                    </Stack>
+                    </SspartStack>
 
                     {/* Row 3 — project + branch */}
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
@@ -342,8 +325,6 @@ function SessionCard({ session, projectName, onOpen }: SessionCardProps) {
                             last active {relativeAgo(session.last_active_at)}
                         </SspartText>
                     </Box>
-                </CardContent>
-            </CardActionArea>
-        </Card>
+        </SspartCard>
     );
 }

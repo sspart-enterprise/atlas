@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import { AGENT_CLIS, type ICliModel, type AgentCli } from '@atlas/shared';
 import { useCliModels, useRemoveCliModel } from '../../hooks/useCliModels.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -15,7 +14,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -212,7 +211,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                             {/* The name + note is the edit button; the row itself is a
                                 plain container so Remove isn't a button inside a button
                                 (axe nested-interactive) and Edit is reachable by Tab. */}
-                            <ButtonBase
+                            <SspartPressable
                                 onClick={() => openEdit(m)}
                                 aria-label={`Edit ${m.model_name}`}
                                 sx={{
@@ -239,7 +238,7 @@ function CliCard({ cli, models }: { cli: AgentCli; models: ICliModel[] }) {
                                         {m.note}
                                     </SspartText>
                                 )}
-                            </ButtonBase>
+                            </SspartPressable>
                             <Box
                                 sx={{
                                     flexShrink: 0

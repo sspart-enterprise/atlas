@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type {
     IWorkflowGraph,
     IWorkflowRunDetail,
@@ -42,10 +41,11 @@ import { durationLabel, itemPathIn } from './labels.js';
 import { agentRunPath } from '../../utils/itemPath.js';
 import { isSafeHref, safeHref } from '../../utils/safeHref.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 /**
  * How a gate verdict reads at a glance.
@@ -362,8 +362,8 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
                             {itemPath && (
                                 <>
                                     {' — '}
-                                    <Link component={RouterLink} to={itemPath}>open{' '}{run.item_id}
-                                    </Link>
+                                    <TextLink to={itemPath}>open{' '}{run.item_id}
+                                    </TextLink>
                                 </>
                             )}
                             .
@@ -382,9 +382,9 @@ function RunBanner({ run, itemPath }: { run: IWorkflowRunDetail; itemPath: strin
                     mb: 1.5
                 }}>
                 <SspartAlert tone="success">Delivered —{' '}
-                    <Link href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
+                    <TextLink href={safeHref(run.pr_url)} target="_blank" rel="noreferrer">
                         open the pull request
-                    </Link>
+                    </TextLink>
                 </SspartAlert>
             </Box>
         );
@@ -511,14 +511,12 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                         after={
                             run.parent_workflow_run_id && (
                                 // The run page reads only :runId, so any workflow id in the path resolves.
-                                <Link
-                                    component={RouterLink}
+                                <TextLink
                                     to={`/workflows/${run.workflow_id}/runs/${run.parent_workflow_run_id}`}
                                     underline="hover"
-                                    sx={{ fontSize: 13 }}
-                                >
+                                    sx={{ fontSize: 13 }}>
                                     {run.repo_id ? 'part of the For-each run' : 'part of the Task run'}
-                                </Link>
+                                </TextLink>
                             )
                         }
                     />
@@ -535,13 +533,9 @@ function RunView({ run }: { run: IWorkflowRunDetail }) {
                             mt: 0.5
                         }}>
                         {run.item_id && itemPath ? (
-                            <Link
-                                component={RouterLink}
-                                to={itemPath}
-                                sx={{ fontFamily: font.mono }}
-                            >
+                            <TextLink to={itemPath} sx={{ fontFamily: font.mono }}>
                                 {run.item_id}
-                            </Link>
+                            </TextLink>
                         ) : (
                             <Box component="span" sx={{ fontFamily: font.mono }}>
                                 {run.item_id ?? run.id.slice(0, 8)}

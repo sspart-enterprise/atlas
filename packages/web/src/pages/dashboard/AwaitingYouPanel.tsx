@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { IssueType } from '@atlas/shared';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
 import { COLOR } from '../../theme/colors.js';
 import type { AwaitingItem } from '../../api/types.js';
 import { AwaitingYouRow } from './AwaitingYouRow.js';
@@ -11,7 +10,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IAwaitingYouPanelProps {
     rows: AwaitingItem[];
@@ -34,17 +33,13 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
     }, [rows, filter]);
 
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
-                p: 2.5,
                 display: 'flex',
                 flexDirection: 'column',
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             <Box
                 sx={{
@@ -156,6 +151,6 @@ export function AwaitingYouPanel({ rows, isLoading, total }: IAwaitingYouPanelPr
                     )}
                 </Box>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

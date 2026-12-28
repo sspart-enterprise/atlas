@@ -1,7 +1,6 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
 import type { IOnboardingStatus, OnboardingStepId } from '@atlas/shared';
 import { RunnerInstallCommands } from '../../components/RunnerInstallCommands.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
@@ -14,7 +13,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 const NewProjectModal = lazyNamed(() => import('../projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -161,7 +160,12 @@ export function GetStartedCard() {
     const orgSteps = data.steps.filter((s) => ORG_STEPS.has(s.id));
 
     return (
-        <Paper variant="outlined" component="section" aria-labelledby="get-started-title" sx={{ p: 1.5, mb: 2 }}>
+        <SspartCard
+            as="section"
+            aria-labelledby="get-started-title"
+            sx={{
+                mb: 2
+            }}>
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                     <SspartText variant='h5' as='h2' id="get-started-title">
@@ -220,6 +224,6 @@ export function GetStartedCard() {
                     <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
                 </Suspense>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

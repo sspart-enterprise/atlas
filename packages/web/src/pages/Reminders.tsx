@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
     useReminders,
@@ -34,7 +33,7 @@ import { SspartDialog, SspartRowMenu, type SspartMenuItem } from '@sspart/ui/ove
 
 import { SspartSwitch } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -476,7 +475,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
             {/* The ⋮ button is pinned to the row itself, never over the fire log below it. */}
             <Box sx={{ position: 'relative' }}>
                 {history ? (
-                    <ButtonBase
+                    <SspartPressable
                         onClick={() => setOpen((o) => !o)}
                         aria-expanded={open}
                         aria-controls={logId}
@@ -494,7 +493,7 @@ function ReminderRow({ reminder, actions }: { reminder: IReminder; actions: RowA
                         }}
                     >
                         {content}
-                    </ButtonBase>
+                    </SspartPressable>
                 ) : (
                     <Box sx={{ ...pad, display: 'flex' }}>{content}</Box>
                 )}
@@ -677,7 +676,7 @@ function DeliveryChip({ channel, status }: { channel: string; status: IReminderF
 function FailureReason({ reason }: { reason: string }) {
     const [full, setFull] = useState(false);
     return (
-        <ButtonBase
+        <SspartPressable
             onClick={() => setFull((v) => !v)}
             aria-expanded={full}
             sx={{
@@ -706,7 +705,7 @@ function FailureReason({ reason }: { reason: string }) {
                 }}>
                 {reason}
             </SspartText>
-        </ButtonBase>
+        </SspartPressable>
     );
 }
 

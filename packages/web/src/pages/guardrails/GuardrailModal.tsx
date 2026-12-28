@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -22,7 +21,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     open: boolean;
@@ -140,7 +139,7 @@ export function GuardrailModal({
                     const meta = GUARDRAIL_CATEGORY_META[cat];
                     const selected = cat === category;
                     return (
-                        <ButtonBase
+                        <SspartPressable
                             key={cat}
                             aria-pressed={selected}
                             onClick={() => setCategory(cat)}
@@ -173,7 +172,7 @@ export function GuardrailModal({
                                 }}>
                                 {meta.label}
                             </SspartText>
-                        </ButtonBase>
+                        </SspartPressable>
                     );
                 })}
             </Box>
@@ -212,7 +211,7 @@ export function GuardrailModal({
                 {GUARDRAIL_SEVERITIES.map((sev) => {
                     const selected = severity === sev;
                     return (
-                        <ButtonBase
+                        <SspartPressable
                             key={sev}
                             aria-pressed={selected}
                             onClick={() => setSeverity(sev)}
@@ -237,7 +236,7 @@ export function GuardrailModal({
                                 }}>
                                 {GUARDRAIL_SEVERITY_META[sev].description}
                             </SspartText>
-                        </ButtonBase>
+                        </SspartPressable>
                     );
                 })}
             </Box>

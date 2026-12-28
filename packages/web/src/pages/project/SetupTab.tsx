@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
 import { useProject } from '../../hooks/useProjects.js';
@@ -21,7 +20,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -119,7 +118,7 @@ export function SetupTab({ projectId }: Props) {
                             alignItems: 'center',
                         }}
                     >
-                        <ButtonBase
+                        <SspartPressable
                             onClick={() => setOpenId(r.id)}
                             aria-label={`Edit setup scripts for ${r.name}`}
                             sx={{
@@ -155,7 +154,7 @@ export function SetupTab({ projectId }: Props) {
                                 style={{
                                     color: COLOR.text.secondary
                                 }} />
-                        </ButtonBase>
+                        </SspartPressable>
                         {canAdmin && (
                             <Box
                                 sx={{

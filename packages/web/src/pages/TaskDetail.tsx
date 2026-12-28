@@ -2,8 +2,6 @@ import { useProjectRole, useUsers } from '../hooks/useTeam.js';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Link from '@mui/material/Link';
 import {
     AddRelatedMenu,
     DetailsRailCard,
@@ -46,7 +44,9 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -440,14 +440,14 @@ export function TaskDetail() {
 
                 {task.pr_url && (
                     <ReadOnlyCard title="Pull request">
-                        <Link
+                        <TextLink
                             href={safeHref(task.pr_url)}
                             target="_blank"
                             rel="noreferrer"
                             sx={{ fontSize: 13 }}
                         >
                             {task.pr_url}
-                        </Link>
+                        </TextLink>
                     </ReadOnlyCard>
                 )}
 
@@ -473,7 +473,7 @@ export function TaskDetail() {
                     onRowClick={(row) => navigate(`/sub-tasks/${row.id}`)}
                     headerRight={
                         adding || !canWrite ? null : (
-                            <Stack direction="row" spacing={0.5}>
+                            <SspartStack direction="row" spacing={0.5}>
                                 {subTasks.length > 1 && (
                                     <SspartButton
                                         tone='neutral'
@@ -490,7 +490,7 @@ export function TaskDetail() {
                                     onClick={() => setAdding(true)}>
                                     Add sub-task
                                 </SspartButton>
-                            </Stack>
+                            </SspartStack>
                         )
                     }
                 />

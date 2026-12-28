@@ -1,11 +1,10 @@
 import { memo } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IGuardrailRule } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { GuardrailSeverityChip } from './GuardrailSeverityChip.js';
 import { InlineRuleText } from './InlineRuleText.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     rule: IGuardrailRule;
@@ -17,7 +16,7 @@ interface Props {
 // every rule row when the rule prop is referentially stable.
 export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }: Props) {
     return (
-        <ButtonBase
+        <SspartPressable
             onClick={onEdit}
             sx={{
                 display: 'flex',
@@ -63,6 +62,6 @@ export const GuardrailRuleRow = memo(function GuardrailRuleRow({ rule, onEdit }:
                     <InlineRuleText text={rule.detail} />
                 </SspartText>
             )}
-        </ButtonBase>
+        </SspartPressable>
     );
 });

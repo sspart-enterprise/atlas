@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { CliSessionDiffFile, CliSessionDiffScopeName } from '@atlas/shared';
 import { useCliSessionFilePatch } from '../../hooks/useCliSessions.js';
 import { useWorkflowRunFilePatch } from '../../hooks/useWorkflows.js';
@@ -12,7 +11,7 @@ import type { DiffViewMode } from './diffViewPrefs.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, right pane. Owns the per-file patch
 // query and every pane-level state (loading / error / binary / too-large /
@@ -86,7 +85,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     }, [parsed, viewMode]);
 
     const header = (
-        <Stack
+        <SspartStack
             direction="row"
             spacing={0.5}
             sx={{
@@ -104,12 +103,12 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
             <SspartText variant='caption2' mono truncate>
                 {file ? (file.old_path ? `${file.old_path} → ${file.path}` : file.path) : ''}
             </SspartText>
-        </Stack>
+        </SspartStack>
     );
 
     if (!file) {
         return (
-            <Stack
+            <SspartStack
                 sx={{
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -120,7 +119,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                 <SspartText variant='caption' tone='secondary' as='p'>
                     Select a file to see its changes.
                 </SspartText>
-            </Stack>
+            </SspartStack>
         );
     }
 
@@ -140,7 +139,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
         );
     } else if (gated) {
         body = (
-            <Stack
+            <SspartStack
                 spacing={0.75}
                 sx={{
                     alignItems: 'center',
@@ -160,7 +159,7 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
                 >
                     Show anyway
                 </SspartButton>
-            </Stack>
+            </SspartStack>
         );
     } else if (query.isPending) {
         body = (
@@ -231,9 +230,9 @@ export function DiffFilePane({ sessionId, scope, file, viewMode, wrap, onBack, r
     }
 
     return (
-        <Stack sx={{ height: '100%', minHeight: 0 }}>
+        <SspartStack sx={{ height: '100%', minHeight: 0 }}>
             {header}
             <Box sx={{ flex: 1, minHeight: 0 }}>{body}</Box>
-        </Stack>
+        </SspartStack>
     );
 }

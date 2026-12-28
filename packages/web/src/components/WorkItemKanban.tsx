@@ -1,6 +1,5 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import {
     ISSUE_STATUSES,
     STATUS_LABELS,
@@ -17,7 +16,7 @@ import { STATUS_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import type { AgentSummary } from '../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export interface KanbanItem {
     id: string;
@@ -117,7 +116,7 @@ function Card({
     const assignee = item.assignee_agent_id ? agentsById.get(item.assignee_agent_id) : null;
     // ButtonBase: a card opens from the keyboard (Tab, Enter/Space) too.
     return (
-        <ButtonBase
+        <SspartPressable
             component="div"
             disableRipple
             draggable={draggable}
@@ -191,7 +190,7 @@ function Card({
                     <AgentChip agent={{ name: ownerName, accent_color: ownerAccent }} size="sm" />
                 )}
             </Box>
-        </ButtonBase>
+        </SspartPressable>
     );
 }
 

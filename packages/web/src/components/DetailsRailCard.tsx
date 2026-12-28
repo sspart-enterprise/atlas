@@ -1,7 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import { Link as RouterLink } from 'react-router-dom';
-import Link from '@mui/material/Link';
 import type {
     GitProviderId,
     IProject,
@@ -28,8 +26,9 @@ import { ItemWorkflowPanel } from '../pages/workflows/ItemWorkflowPanel.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
-
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from './RouterLink.js';
 
 // The pickers open on a click: kept out of the detail pages' first-visit bundle.
 const AssigneePickerPopover = lazyNamed(() => import('./AssigneePickerPopover.js'), 'AssigneePickerPopover');
@@ -237,8 +236,7 @@ export function DetailsRailCard({
         <InfoPanel label="Details">
             <InfoRow label="Project">
                 {project ? (
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/projects/${project.id}`}
                         underline="hover"
                         sx={{
@@ -246,10 +244,9 @@ export function DetailsRailCard({
                             fontWeight: 500,
                             color: COLOR.brand.fg,
                             fontFamily: MONO,
-                        }}
-                    >
+                        }}>
                         {project.name}
-                    </Link>
+                    </TextLink>
                 ) : (
                     <SspartText variant='caption' tone='secondary' as='p'>—</SspartText>
                 )}
@@ -261,8 +258,7 @@ export function DetailsRailCard({
 
             {parents?.map((p) => (
                 <InfoRow key={`${p.label}-${p.href}`} label={p.label}>
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={p.href}
                         underline="hover"
                         sx={{
@@ -270,10 +266,9 @@ export function DetailsRailCard({
                             fontWeight: 500,
                             color: COLOR.brand.fg,
                             fontFamily: MONO,
-                        }}
-                    >
+                        }}>
                         {p.text}
-                    </Link>
+                    </TextLink>
                 </InfoRow>
             ))}
 
@@ -419,14 +414,14 @@ export function DetailsRailCard({
                 <InfoRow label="Branch pushed">
                     <Box sx={{ minWidth: 0, maxWidth: { md: '70%' }, textAlign: { md: 'right' } }}>
                         {pushedHref ? (
-                            <Link
+                            <TextLink
                                 href={pushedHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 sx={{ fontSize: 12.5, fontFamily: MONO, overflowWrap: 'anywhere' }}
                             >
                                 {pushedBranch}
-                            </Link>
+                            </TextLink>
                         ) : (
                             <SspartText
                                 variant='caption'

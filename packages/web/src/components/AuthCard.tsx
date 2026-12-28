@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 /** The centred card /login and /setup render in, outside the app shell. */
 export function AuthCard({
@@ -31,8 +29,12 @@ export function AuthCard({
                 py: 2,
             }}
         >
-            <Paper variant="outlined" sx={{ width: '100%', maxWidth: width, p: { xs: 1.5, sm: 2 } }}>
-                <Stack spacing={0.5} sx={{ mb: 1.5 }}>
+            <SspartCard
+                sx={{
+                    width: '100%',
+                    maxWidth: width
+                }}>
+                <SspartStack spacing={0.5} sx={{ mb: 1.5 }}>
                     <AtlasLogo size={32} />
                     <SspartText variant='h4' as='h1'>
                         {title}
@@ -45,9 +47,9 @@ export function AuthCard({
                             {subtitle}
                         </SspartText>
                     )}
-                </Stack>
+                </SspartStack>
                 {children}
-            </Paper>
+            </SspartCard>
         </Box>
     );
 }

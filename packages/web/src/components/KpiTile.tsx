@@ -1,7 +1,5 @@
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import { COLOR } from '../theme/colors.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IKpiTileProps {
     label: string;
@@ -18,15 +16,11 @@ interface IKpiTileProps {
 // silhouette regardless of column width.
 export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiTileProps) {
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
-                borderTop: `3px solid ${dotColor}`,
-                p: { xs: 1.25, sm: 1.75, md: 2.5 },
+                borderTop: `3px solid ${dotColor}`
             }}
+            padding={3}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
                 <Box
@@ -78,6 +72,6 @@ export function KpiTile({ label, dotColor, value, caption, captionTitle }: IKpiT
                 {...(captionTitle ? { title: captionTitle } : {})}>
                 {caption}
             </SspartText>
-        </Paper>
+        </SspartCard>
     );
 }

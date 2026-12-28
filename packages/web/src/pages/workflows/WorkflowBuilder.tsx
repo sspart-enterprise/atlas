@@ -20,8 +20,7 @@ import {
     type OnSelectionChangeFunc,
 } from '@xyflow/react';
 import Box from '@mui/material/Box';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useMediaQuery } from '@sspart/ui/hooks';
 import {
     validateWorkflowGraph,
     type IWorkflow,
@@ -165,8 +164,7 @@ function GraphErrors({ errors }: { errors: IWorkflowGraphError[] }) {
 function WorkflowEditor({ initial }: { initial: IWorkflow }) {
     const navigate = useNavigate();
     const toast = useToast();
-    const theme = useTheme();
-    const phone = useMediaQuery(theme.breakpoints.down('sm'));
+    const phone = useMediaQuery('(max-width: 599.95px)');
     const me = useCurrentUser();
     // The workflow's project admins edit it (org admins: every one,
     // and the only editors of an org workflow); members run it; viewers read.

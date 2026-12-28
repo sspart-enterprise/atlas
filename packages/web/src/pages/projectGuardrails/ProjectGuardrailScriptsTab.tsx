@@ -1,7 +1,5 @@
 import { useState, memo } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Stack from '@mui/material/Stack';
 import type { IProjectGuardrailScript } from '@atlas/shared';
 import {
     useProjectGuardrailScripts,
@@ -18,7 +16,7 @@ import { useProjectRole } from '../../hooks/useTeam.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartPressable } from '@sspart/ui/layout';
 
 // Phase 1.5b — Per-project Scripts tab. Same shape as the Atlas-level
 // tab but scoped to a single project. The orchestrator merges
@@ -34,7 +32,7 @@ const ScriptCard = memo(function ScriptCard({
     onClick?: (() => void) | undefined;
 }) {
     return (
-        <ButtonBase
+        <SspartPressable
             onClick={onClick}
             disabled={!onClick}
             sx={{
@@ -105,7 +103,7 @@ const ScriptCard = memo(function ScriptCard({
                     </SspartText>
                 ) : null}
             </Box>
-        </ButtonBase>
+        </SspartPressable>
     );
 });
 
@@ -169,7 +167,7 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
 
     return (
         <Box>
-            <Stack
+            <SspartStack
                 direction={{ xs: 'column', sm: 'row' }}
                 sx={{
                     alignItems: { xs: 'stretch', sm: 'center' },
@@ -192,7 +190,7 @@ export function ProjectGuardrailScriptsTab({ projectId }: { projectId: string })
                                                 </SspartButton>
                     </Box>
                 )}
-            </Stack>
+            </SspartStack>
             {isError ? (
                 <RetryAlert
                     error={error}

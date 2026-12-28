@@ -1,8 +1,7 @@
 import { type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import { COLOR } from '../theme/colors.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface InfoPanelProps {
     label: string;
@@ -113,7 +112,7 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
     // ButtonBase gives a clickable row a role, a tab stop and Enter/Space.
     if (clickable) {
         return (
-            <ButtonBase
+            <SspartPressable
                 component="div"
                 disableRipple
                 onClick={onClick}
@@ -128,7 +127,7 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
                 }}
             >
                 {content}
-            </ButtonBase>
+            </SspartPressable>
         );
     }
     return (

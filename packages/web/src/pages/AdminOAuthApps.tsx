@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IOAuthApps, OAuthProvider } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -10,10 +9,11 @@ import { useToast } from '../hooks/useToast.js';
 import { NotFound } from './NotFound.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -57,7 +57,7 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
 
     return (
         <SettingsSection title={copy.title} subtitle={copy.subtitle}>
-            <Stack
+            <SspartStack
                 component="form"
                 spacing={1.5}
                 onSubmit={(e) => {
@@ -107,7 +107,7 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                         Save
                     </SspartButton>
                 </Box>
-            </Stack>
+            </SspartStack>
         </SettingsSection>
     );
 }

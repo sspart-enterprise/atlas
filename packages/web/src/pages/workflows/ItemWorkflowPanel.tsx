@@ -2,9 +2,7 @@ import Box from '@mui/material/Box';
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import Link from '@mui/material/Link';
 import { api } from '../../api/api.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { InfoRow } from '../../components/InfoPanel.js';
@@ -20,9 +18,10 @@ import { relativeTime } from '../../utils/time.js';
 import { WorkflowRunStatusChip } from './WorkflowRunStatusChip.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSelect } from '@sspart/ui/inputs';
-
 import { SspartTooltip } from '@sspart/ui/feedback';
+
 import { SspartText } from '@sspart/ui/layout';
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     itemId: string;
@@ -100,9 +99,9 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                         {assigned?.name ?? (workflowId ? 'Current workflow' : 'None')}
                     </SspartText>
                 ) : options.length === 0 && !workflowId ? (
-                    <Link component={RouterLink} to="/workflows" sx={{ fontSize: 12.5 }}>
+                    <TextLink to="/workflows" sx={{ fontSize: 12.5 }}>
                         Create a workflow
-                    </Link>
+                    </TextLink>
                 ) : (
                     <Box
                         sx={{
@@ -134,12 +133,10 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
             </InfoRow>
             {latest && (
                 <InfoRow label="Workflow run">
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${latest.workflow_id}/runs/${latest.id}`}
                         underline="none"
-                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
-                    >
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                         <WorkflowRunStatusChip status={latest.status} />
                         <SspartText
                             variant='caption2'
@@ -149,18 +146,16 @@ export function ItemWorkflowPanel({ itemId, projectId }: Props) {
                             }}>
                             {relativeTime(latest.started_at)}
                         </SspartText>
-                    </Link>
+                    </TextLink>
                 </InfoRow>
             )}
             {latest?.branch && (
                 <InfoRow label="Changes">
-                    <Link
-                        component={RouterLink}
+                    <TextLink
                         to={`/workflows/${latest.workflow_id}/runs/${latest.id}#changes`}
-                        sx={{ fontSize: 12 }}
-                    >
+                        sx={{ fontSize: 12 }}>
                         View changes
-                    </Link>
+                    </TextLink>
                 </InfoRow>
             )}
             {workflowId && canStart && (

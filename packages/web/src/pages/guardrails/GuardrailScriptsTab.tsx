@@ -1,7 +1,5 @@
 import { useState, memo } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Stack from '@mui/material/Stack';
 import type { IGuardrailScript } from '@atlas/shared';
 import {
     useGuardrailScripts,
@@ -16,7 +14,7 @@ import { ScriptModal, type ScriptModalValues } from '../../components/ScriptModa
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartPressable } from '@sspart/ui/layout';
 
 // Phase 1.5b — Atlas-level Scripts tab. Scripts are independent of
 // Articles: this tab shows a flat list of script cards (name +
@@ -32,7 +30,7 @@ const ScriptCard = memo(function ScriptCard({
     onClick: () => void;
 }) {
     return (
-        <ButtonBase
+        <SspartPressable
             onClick={onClick}
             sx={{
                 display: 'flex',
@@ -102,7 +100,7 @@ const ScriptCard = memo(function ScriptCard({
                     </SspartText>
                 ) : null}
             </Box>
-        </ButtonBase>
+        </SspartPressable>
     );
 });
 
@@ -154,7 +152,7 @@ export function GuardrailScriptsTab() {
 
     return (
         <Box>
-            <Stack
+            <SspartStack
                 direction={{ xs: 'column', sm: 'row' }}
                 sx={{
                     alignItems: { xs: 'stretch', sm: 'center' },
@@ -176,7 +174,7 @@ export function GuardrailScriptsTab() {
                         Add script
                     </SspartButton>
                 </Box>
-            </Stack>
+            </SspartStack>
             {isError ? (
                 <RetryAlert
                     error={error}

@@ -1,8 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { RUNNER_PROBED_TOOLS, type IRunnerCapabilities } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
 import type { CliFixCommands, RunnerDetail as IRunnerDetailView } from '../api/runner-env.js';
@@ -26,7 +24,7 @@ import { SspartBadge } from '@sspart/ui/data';
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
@@ -44,7 +42,11 @@ const CLIS: Array<{ id: keyof CliFixCommands; label: string }> = [
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
+        <SspartCard
+            as="section"
+            sx={{
+                mb: 1.5
+            }}>
             <SspartText
                 variant='h6'
                 as='h2'
@@ -54,7 +56,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
                 {title}
             </SspartText>
             {children}
-        </Paper>
+        </SspartCard>
     );
 }
 
@@ -97,7 +99,7 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
     const labels = parseRunnerLabels(text);
     const bad = !runnerLabelsValid(labels);
     return (
-        <Stack spacing={0.75} sx={{ maxWidth: 420 }}>
+        <SspartStack spacing={0.75} sx={{ maxWidth: 420 }}>
             {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
             <SspartTextField
                 label="Labels"
@@ -106,7 +108,7 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
                 error={bad ? RUNNER_LABELS_RULE : null}
                 hint={RUNNER_LABELS_HELP}
                 onChange={setText} />
-            <Stack direction="row" spacing={0.5}>
+            <SspartStack direction="row" spacing={0.5}>
                 <SspartButton
                     size="small"
                     disabled={bad || update.isPending}
@@ -116,8 +118,8 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
                 <SspartButton tone='neutral' variant='ghost' size="small" onClick={onDone}>
                     Cancel
                 </SspartButton>
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 
@@ -167,7 +169,7 @@ export function RunnerDetail() {
     return (
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <Breadcrumb items={[isOwner ? { label: 'My runners', to: '/runners' } : { label: 'All runners', to: '/admin/runners' }, { label: r.name }]} />
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75, mb: 2 }}>
+            <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75, mb: 2 }}>
                 <SspartText variant='h3' as='h1' sx={{
                     ...PAGE_TITLE_SX,
                     mr: 'auto'
@@ -193,7 +195,7 @@ export function RunnerDetail() {
                         Edit labels
                     </SspartButton>
                 )}
-            </Stack>
+            </SspartStack>
             {timedOut && (
                 <Box
                     sx={{
@@ -292,11 +294,11 @@ export function RunnerDetail() {
                 )}
                 {caps && caps.env_keys.length > 0 ? (
                     <>
-                        <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.5 }}>
+                        <SspartStack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.5 }}>
                             {caps.env_keys.map((k) => (
                                 <SspartBadge key={k} variant='outline'>{k}</SspartBadge>
                             ))}
-                        </Stack>
+                        </SspartStack>
                         <SspartText
                             variant='caption'
                             as='p'
@@ -319,11 +321,11 @@ export function RunnerDetail() {
                 {editing ? (
                     <LabelsEditor r={r} onDone={() => setEditing(false)} />
                 ) : r.labels.length > 0 ? (
-                    <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    <SspartStack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap' }}>
                         {r.labels.map((l) => (
                             <SspartBadge key={l} variant='outline'>{l}</SspartBadge>
                         ))}
-                    </Stack>
+                    </SspartStack>
                 ) : (
                     <SspartText sx={MUTED}>No labels.</SspartText>
                 )}

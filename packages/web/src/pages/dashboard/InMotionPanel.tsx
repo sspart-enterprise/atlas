@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
 import type { IssueType } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import type { QueueItem } from '../../api/types.js';
@@ -12,7 +11,7 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartCard } from '@sspart/ui/layout';
 
 interface IInMotionPanelProps {
     rows: QueueItem[];
@@ -34,17 +33,13 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
     }, [rows, filter]);
 
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.xs,
-                p: 2.5,
                 display: 'flex',
                 flexDirection: 'column',
-                width: '100%',
+                width: '100%'
             }}
+            padding={3}
         >
             <Box
                 sx={{
@@ -156,6 +151,6 @@ export function InMotionPanel({ rows, agents, isLoading }: IInMotionPanelProps) 
                     ))}
                 </Box>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

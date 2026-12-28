@@ -1,7 +1,5 @@
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import type { IProject, IProjectRepo } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import { ProjectRowMenu } from './ProjectRowMenu.js';
@@ -37,11 +35,11 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 function Counter({ value, label }: { value: number | null; label: string }) {
     return (
-        <Stack
+        <SspartStack
             direction="row"
             spacing={0.5}
             sx={{
@@ -52,7 +50,7 @@ function Counter({ value, label }: { value: number | null; label: string }) {
                 {value === null ? '—' : value}
             </SspartText>
             <SspartText variant='caption' tone='secondary' as='p'>{label}</SspartText>
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -65,17 +63,13 @@ export function ProjectCard({
     onDelete,
 }: IProjectCardProps) {
     return (
-        <Paper
-            elevation={0}
+        <SspartCard
             sx={{
-                bgcolor: 'background.paper',
-                borderRadius: '12px',
-                border: `1px solid ${COLOR.border.base}`,
-                p: 3,
                 display: 'flex',
                 flexDirection: 'column',
-                height: '100%',
+                height: '100%'
             }}
+            padding={3}
         >
             {/* Header row */}
             <Box
@@ -147,7 +141,7 @@ export function ProjectCard({
             </SspartTooltip>
 
             {/* Counters */}
-            <Stack
+            <SspartStack
                 direction="row"
                 spacing={2}
                 sx={{
@@ -162,7 +156,7 @@ export function ProjectCard({
                         <SspartBadge>{project.team_name}</SspartBadge>
                     </Box>
                 )}
-            </Stack>
+            </SspartStack>
 
             {/* Divider */}
             <Box sx={{ borderTop: `1px solid ${COLOR.border.base}`, mt: 2, mb: 2 }} />
@@ -193,6 +187,6 @@ export function ProjectCard({
                     Open →
                 </Box>
             </Box>
-        </Paper>
+        </SspartCard>
     );
 }

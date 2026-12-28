@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { GIT_PROVIDER_LABELS, type IRepoListing } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { useCredentials } from '../../hooks/useCredentials.js';
@@ -22,14 +21,14 @@ import { CODE_COLOR } from '../../theme/tokens.js';
 import { FolderPicker } from '../../components/FolderPicker.js';
 import { ConnectErrorDetails, CredentialSelect, LABEL_SX } from '../projects/RepoFormParts.js';
 import { RepoPicker } from './RepoPicker.js';
-import { SspartButton } from '@sspart/ui/button';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
 import { SspartAlert, SspartProgress } from '@sspart/ui/feedback';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 
 import { SspartText } from '@sspart/ui/layout';
+
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -348,17 +347,15 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             )}
 
                             {mode !== 'connect' && (
-                                <Link
-                                    component="button"
-                                    type="button"
+                                <Box sx={{ mb: 1.5 }}>
+                                    <SspartLinkButton size='small'
                                     onClick={() => {
                                         setPasteUrl(false);
                                         setRepoUrl('');
-                                    }}
-                                    sx={{ fontSize: 12, mb: 1.5, display: 'block' }}
-                                >
+                                    }}>
                                     Pick from the list instead
-                                </Link>
+                                    </SspartLinkButton>
+                                </Box>
                             )}
                         </>
                     ) : (

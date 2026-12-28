@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import {
     CONDITION_OPS,
     WORKFLOW_EXTRACT_MODES,
@@ -19,10 +17,11 @@ import { SectionLabel, StartInspector } from './StartInspector.js';
 import type { IWfNodeData, WfNode } from './graph.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
-
 import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
 
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 interface Props {
     workflow: IWorkflow;
@@ -139,9 +138,9 @@ function AgentPanel({
                     <Row label="CLI">{agent.cli}</Row>
                     <Row label="Model">{agent.model}</Row>
                     <Row label="Effort">{agent.effort}</Row>
-                    <Link component={RouterLink} to={`/agents/${agent.id}`} sx={{ fontSize: 13 }}>
+                    <TextLink to={`/agents/${agent.id}`} sx={{ fontSize: 13 }}>
                         Open agent — prompt, memory, checklists
-                    </Link>
+                    </TextLink>
                 </Box>
             ) : (
                 <Explain>
@@ -229,9 +228,9 @@ function SubtasksPanel({
                 onChange={(v) => onNodeData({ label: v || undefined })}
                 maxLength={40} />
             {picked && (
-                <Link component={RouterLink} to={`/workflows/${picked.id}`} sx={{ fontSize: 13 }}>
+                <TextLink to={`/workflows/${picked.id}`} sx={{ fontSize: 13 }}>
                     Open {picked.name}
-                </Link>
+                </TextLink>
             )}
             <Explain>
                 The run works this Task&apos;s open sub-tasks one at a time, oldest first, on the
@@ -333,17 +332,13 @@ function ForeachPanel({
                         label: w.name
                     })
                 ))} />
-            <Link
-                component={RouterLink}
-                to="/workflows?new=repo"
-                sx={{ fontSize: 13 }}
-            >
+            <TextLink to="/workflows?new=repo" sx={{ fontSize: 13 }}>
                 New loop workflow
-            </Link>
+            </TextLink>
             {picked && (
-                <Link component={RouterLink} to={`/workflows/${picked.id}`} sx={{ fontSize: 13 }}>
+                <TextLink to={`/workflows/${picked.id}`} sx={{ fontSize: 13 }}>
                     Open {picked.name}
-                </Link>
+                </TextLink>
             )}
             <SspartMultiSelect
                 label="Repos"

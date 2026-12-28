@@ -1,12 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from './RouterLink.js';
 
 export interface BreadcrumbItem {
     label: string;
@@ -47,18 +46,16 @@ export function Breadcrumb({ items, after }: Props) {
                             </Box>
                         )}
                         {item.to && !isLast ? (
-                            <Link
-                                component={RouterLink}
+                            <TextLink
                                 to={item.to}
                                 underline="hover"
                                 sx={{
                                     fontSize: 13,
                                     fontFamily: family,
                                     color: COLOR.text.secondary,
-                                }}
-                            >
+                                }}>
                                 {item.label}
-                            </Link>
+                            </TextLink>
                         ) : (
                             <SspartText
                                 variant='body3'

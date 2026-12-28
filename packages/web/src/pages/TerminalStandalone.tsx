@@ -1,10 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Card from '@mui/material/Card';
-import CardActionArea from '@mui/material/CardActionArea';
-import CardContent from '@mui/material/CardContent';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { cliIcon } from '../utils/cliIcons.js';
 import { useCliSessions } from '../hooks/useCliSessions.js';
@@ -22,7 +18,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartCard, SspartText, SspartStack } from '@sspart/ui/layout';
 
 // Standalone terminals — PTYs the Owner opened directly on a folder, with no
 // project, no worktree and no Atlas scaffolding. Deliberately its own page
@@ -168,24 +164,11 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
     const cliGlyph = cliIcon(session.cli);
     const folder = session.worktree_path ?? '';
     return (
-        <Card
-            sx={{
-                height: 200,
-                display: 'flex',
-                transition: 'transform 150ms ease, box-shadow 150ms ease',
-                '&:hover': { transform: 'translateY(-2px)' },
-            }}
+        <SspartCard
+            onClick={onOpen}
+            sx={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 0.75 }}
         >
-            <CardActionArea onClick={onOpen} sx={{ height: '100%', alignItems: 'stretch' }}>
-                <CardContent
-                    sx={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.75,
-                    }}
-                >
-                    <Stack
+                    <SspartStack
                         direction="row"
                         spacing={0.75}
                         sx={{
@@ -214,9 +197,9 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         }}>
                             {session.title}
                         </SspartText>
-                    </Stack>
+                    </SspartStack>
 
-                    <Stack
+                    <SspartStack
                         direction="row"
                         spacing={0.5}
                         sx={{
@@ -227,7 +210,7 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                         <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
                         <SspartBadge variant='outline'>{session.cli}</SspartBadge>
                         <SspartBadge variant='outline' icon='key'>{credentialLabel ?? 'machine git config'}</SspartBadge>
-                    </Stack>
+                    </SspartStack>
 
                     <Box sx={{ mt: 'auto', minWidth: 0 }}>
                         {/* The folder is the identity of a standalone session, and
@@ -271,8 +254,6 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                             last active {relativeAgo(session.last_active_at)}
                         </SspartText>
                     </Box>
-                </CardContent>
-            </CardActionArea>
-        </Card>
+        </SspartCard>
     );
 }

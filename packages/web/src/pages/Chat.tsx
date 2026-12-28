@@ -1,8 +1,6 @@
-import Link from '@mui/material/Link';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { HeroEmptyState } from '../components/HeroEmptyState.js';
@@ -33,7 +31,9 @@ import { SspartBadge } from '@sspart/ui/data';
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartListRow } from '@sspart/ui/list-row';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -71,14 +71,14 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                 bgcolor: COLOR.bg.elevated,
             }}
         >
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+            <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
                 <SspartText variant='subtitle2' as='h6'>
                     {command !== null
                         ? 'Run a script on your runner'
                         : `Allow ${approval.tool_name}`}
                 </SspartText>
                 <SspartBadge>{APPROVAL_LABEL[approval.status]}</SspartBadge>
-            </Stack>
+            </SspartStack>
             <Box
                 component="pre"
                 sx={{
@@ -92,7 +92,7 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                 {command ?? JSON.stringify(approval.args, null, 2)}
             </Box>
             {approval.status === 'pending' && (
-                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                <SspartStack direction="row" spacing={1} sx={{ mt: 1 }}>
                     <SspartButton size="small" disabled={decide.isPending} onClick={() => act('approve')}>
                         Approve
                     </SspartButton>
@@ -104,7 +104,7 @@ function ApprovalCard({ approval }: { approval: IChatApproval }) {
                         onClick={() => act('reject')}>
                         Reject
                     </SspartButton>
-                </Stack>
+                </SspartStack>
             )}
             {approval.result && (
                 <Box
@@ -148,9 +148,9 @@ function AttachmentView({ file }: { file: IChatAttachment }) {
         );
     }
     return (
-        <Link href={url} underline="none">
+        <TextLink href={url} underline="none">
             <SspartBadge variant="outline" icon="attach">{file.filename}</SspartBadge>
-        </Link>
+        </TextLink>
     );
 }
 
@@ -158,9 +158,9 @@ function Bubble({ message }: { message: IChatMessage }) {
     if (message.role === 'tool') return null;
     const mine = message.role === 'user';
     return (
-        <Stack spacing={0.5} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+        <SspartStack spacing={0.5} sx={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {message.attachments && message.attachments.length > 0 && (
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={0.5}
                     sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
@@ -168,7 +168,7 @@ function Bubble({ message }: { message: IChatMessage }) {
                     {message.attachments.map((f) => (
                         <AttachmentView key={f.id} file={f} />
                     ))}
-                </Stack>
+                </SspartStack>
             )}
             {message.content && (
                 <Box
@@ -204,13 +204,13 @@ function Bubble({ message }: { message: IChatMessage }) {
                 </Box>
             )}
             {message.tool_calls && message.tool_calls.length > 0 && (
-                <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
+                <SspartStack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
                     {message.tool_calls.map((t) => (
                         <SspartBadge key={t.id} variant='outline' icon='wrench'>{t.name}</SspartBadge>
                     ))}
-                </Stack>
+                </SspartStack>
             )}
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -284,8 +284,8 @@ function Thread({ id }: { id: string }) {
     ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 
     return (
-        <Stack sx={{ height: '100%', minHeight: 0 }}>
-            <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', p: { xs: 1, md: 2 } }}>
+        <SspartStack sx={{ height: '100%', minHeight: 0 }}>
+            <SspartStack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', p: { xs: 1, md: 2 } }}>
                 {data.messages.length === 0 && (
                     <SspartText
                         tone='secondary'
@@ -313,10 +313,10 @@ function Thread({ id }: { id: string }) {
                     <SspartSpinner size='small' label="Assistant is thinking" inline />
                 )}
                 <div ref={end} />
-            </Stack>
+            </SspartStack>
             {sendMessage.error && <SspartAlert tone="error">{sendMessage.error.message}</SspartAlert>}
             {files.length > 0 && (
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={0.5}
                     sx={{ px: { xs: 1, md: 1.5 }, pt: 1, flexWrap: 'wrap' }}
@@ -327,9 +327,9 @@ function Thread({ id }: { id: string }) {
                             icon='attach'
                             onDelete={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>{f.filename}</SspartBadge>
                     ))}
-                </Stack>
+                </SspartStack>
             )}
-            <Stack
+            <SspartStack
                 direction="row"
                 spacing={1}
                 sx={{
@@ -385,8 +385,8 @@ function Thread({ id }: { id: string }) {
                     label="Send"
                     onClick={submit}
                     disabled={(!text.trim() && !files.length) || waiting || upload.isPending} />
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 

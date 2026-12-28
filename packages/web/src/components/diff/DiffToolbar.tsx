@@ -1,11 +1,10 @@
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import { COLOR } from '../../theme/colors.js';
 import type { DiffViewMode } from './diffViewPrefs.js';
 
 import { SspartSwitch, SspartSegmented } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 interface Props {
     viewMode: DiffViewMode;
@@ -26,7 +25,7 @@ export function DiffToolbar({
     stats,
 }: Props) {
     return (
-        <Stack
+        <SspartStack
             direction="row"
             spacing={0.75}
             sx={{
@@ -64,6 +63,6 @@ export function DiffToolbar({
                     label: 'Unified',
                     description: 'Unified'
                 }]} />
-        </Stack>
+        </SspartStack>
     );
 }

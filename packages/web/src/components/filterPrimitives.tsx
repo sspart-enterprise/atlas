@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartMenu } from '@sspart/ui/overlays';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -253,7 +252,7 @@ export function SortableHeader<K extends string>({
     const active = current === sortKey;
     // A button, so the sort is reachable by keyboard; its name says the order.
     return (
-        <ButtonBase
+        <SspartPressable
             disabled={!sortKey}
             onClick={() => sortKey && onChange(sortKey)}
             aria-label={
@@ -282,6 +281,6 @@ export function SortableHeader<K extends string>({
                         color: active ? COLOR.text.secondary : COLOR.text.tertiary
                     }} />
             )}
-        </ButtonBase>
+        </SspartPressable>
     );
 }

@@ -8,12 +8,11 @@ import {
     type ReactElement,
 } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import { COLOR } from '../theme/colors.js';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
 import { SspartPopover } from '@sspart/ui/overlays';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -341,7 +340,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                     const selected = kind === value;
                                     return (
                                         <SspartTooltip key={kind} title={LAYOUT_LABELS[kind]}>
-                                            <ButtonBase
+                                            <SspartPressable
                                                 ref={(el: HTMLButtonElement | null) => {
                                                     itemRefs.current[idx] = el;
                                                 }}
@@ -376,7 +375,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                                                         size={40}
                                                     />
                                                 </Box>
-                                            </ButtonBase>
+                                            </SspartPressable>
                                         </SspartTooltip>
                                     );
                                 })}

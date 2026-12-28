@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-import { SspartButton } from '@sspart/ui/button';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
-
 import { SspartTextField, SspartSegmented } from '@sspart/ui/inputs';
 
 import { SspartListRow } from '@sspart/ui/list-row';
+
 import { SspartText } from '@sspart/ui/layout';
 // Mirrors REPO_LIST_CAP on the server.
 const LIST_CAP = 200;
@@ -197,14 +196,9 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                         ? `Showing the first ${LIST_CAP}. Search to narrow the list.`
                         : ''}
                 </SspartText>
-                <Link
-                    component="button"
-                    type="button"
-                    onClick={onPaste}
-                    sx={{ fontSize: 12, whiteSpace: 'nowrap' }}
-                >
+                <SspartLinkButton size='small' onClick={onPaste}>
                     Paste URL instead
-                </Link>
+                </SspartLinkButton>
             </Box>
         </Box>
     );

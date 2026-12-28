@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import Stack from '@mui/material/Stack';
 import { AtlasApiError, type SetupInput } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useCompleteSetup } from '../hooks/useAuth.js';
@@ -8,7 +7,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTextField, SspartAutocomplete } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
@@ -90,7 +89,7 @@ export function Setup() {
                 }}>
                 Step {step + 1} of {STEPS.length}: {STEPS[step]}
             </SspartText>
-            <Stack component="form" spacing={1} onSubmit={onSubmit} noValidate>
+            <SspartStack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
                     <SspartTextField
                         label="Setup token"
@@ -167,13 +166,13 @@ export function Setup() {
                     </SspartAlert>
                 )}
 
-                <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                <SspartStack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
                     {step > 0 && <SspartButton tone='neutral' variant='ghost' onClick={back}>Back</SspartButton>}
                     <SspartButton type="submit" disabled={!canAdvance}>
                         {step === 2 ? 'Finish setup' : 'Next'}
                     </SspartButton>
-                </Stack>
-            </Stack>
+                </SspartStack>
+            </SspartStack>
         </AuthCard>
     );
 }

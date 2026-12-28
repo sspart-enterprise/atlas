@@ -1,7 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import Divider from '@mui/material/Divider';
-import Stack from '@mui/material/Stack';
 import { AtlasApiError } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
@@ -9,6 +7,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack, SspartDivider } from '@sspart/ui/layout';
 
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
@@ -42,7 +42,7 @@ export function Login() {
 
     return (
         <AuthCard title={config ? `Sign in to ${config.org_name}` : 'Sign in'}>
-            <Stack spacing={1}>
+            <SspartStack spacing={1}>
                 {urlError && <SspartAlert tone="error">{urlError}</SspartAlert>}
                 {loginError && <SspartAlert tone="error">{loginError}</SspartAlert>}
                 {sso && (
@@ -52,9 +52,9 @@ export function Login() {
                         Sign in with SSO
                     </SspartButton>
                 )}
-                {sso && config?.local_login_enabled && <Divider>or</Divider>}
+                {sso && config?.local_login_enabled && <SspartDivider label='or' />}
                 {config?.local_login_enabled && (
-                    <Stack component="form" spacing={1} onSubmit={submit} noValidate>
+                    <SspartStack component="form" spacing={1} onSubmit={submit} noValidate>
                         <SspartTextField
                             label="Email"
                             type="email"
@@ -78,9 +78,9 @@ export function Login() {
                             disabled={login.isPending || !email || !password}>
                             Sign in
                         </SspartButton>
-                    </Stack>
+                    </SspartStack>
                 )}
-            </Stack>
+            </SspartStack>
         </AuthCard>
     );
 }

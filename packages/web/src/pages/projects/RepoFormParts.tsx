@@ -1,13 +1,12 @@
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { GIT_PROVIDER_LABELS, type ICredential } from '@atlas/shared';
 import type { ConnectError } from '../../api/api.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-import { SspartButton } from '@sspart/ui/button';
+import { SspartButton, SspartLinkButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSelect } from '@sspart/ui/inputs';
+
 import { SspartText } from '@sspart/ui/layout';
 
 // Form parts shared by the two ways a git repo enters Atlas: a new project
@@ -59,18 +58,9 @@ export function CredentialSelect({
                 <Box component="span" sx={HINT_SX}>
                     {credentials.length} saved ·{' '}
                     {/* A button, not an href-less <a>: Tab reaches it and Enter follows it. */}
-                    <Link
-                        component="button"
-                        type="button"
-                        onClick={onManage}
-                        sx={{
-                            color: COLOR.brand.fg,
-                            fontSize: 'inherit',
-                            verticalAlign: 'baseline',
-                        }}
-                    >
+                    <SspartLinkButton size='small' onClick={onManage}>
                         manage in Settings
-                    </Link>
+                    </SspartLinkButton>
                 </Box>
             </SspartText>
             {credentials.length === 0 ? (

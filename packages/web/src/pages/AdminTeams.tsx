@@ -1,9 +1,5 @@
-import Link from '@mui/material/Link';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -29,7 +25,9 @@ import { SspartDialog } from '@sspart/ui/overlays';
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartSimpleTable } from '@sspart/ui/simple-table';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -63,7 +61,7 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
                     {team ? 'Save' : 'Create team'}
                 </SspartButton>
             </>}>
-            <Stack spacing={1} sx={{ pt: 0.5 }}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                 <SspartTextField label="Team name" value={name} autoFocus required onChange={setName} />
                 <SspartTextField
                     label="IdP group"
@@ -71,7 +69,7 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
                     hint={"People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."}
                     onChange={setIdpGroup} />
                 {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
-            </Stack>
+            </SspartStack>
         </SspartDialog>
     );
 }
@@ -88,7 +86,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
     const error = setMember.error ?? removeMember.error ?? del.error;
 
     return (
-        <Paper variant="outlined" sx={{ p: 1.5 }} data-testid={`team-${team.name}`}>
+        <SspartCard data-testid={`team-${team.name}`}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                 <Box sx={{ flex: 1 }}>
                     <SspartText variant='h6' as='h2'>
@@ -234,9 +232,9 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
             ) : (
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {team.projects.map((p) => (
-                        <Link key={p.id} component={RouterLink} to={`/projects/${p.id}?tab=members`} underline="none">
+                        <TextLink key={p.id} to={`/projects/${p.id}?tab=members`} underline="none">
                             <SspartBadge>{p.name}</SspartBadge>
-                        </Link>
+                        </TextLink>
                     ))}
                 </Box>
             )}
@@ -252,7 +250,7 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 onConfirm={() => del.mutate(team.id, { onSettled: () => setDeleting(false) })}
                 onCancel={() => setDeleting(false)}
             />
-        </Paper>
+        </SspartCard>
     );
 }
 
@@ -296,11 +294,11 @@ export function AdminTeams() {
                     }
                 />
             ) : (
-                <Stack spacing={1.5}>
+                <SspartStack spacing={1.5}>
                     {teams.map((t) => (
                         <TeamCard key={t.id} team={t} users={users} />
                     ))}
-                </Stack>
+                </SspartStack>
             )}
             {creating && <TeamNameDialog team={null} open onClose={() => setCreating(false)} />}
         </Box>

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Stack from '@mui/material/Stack';
 import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
@@ -7,7 +6,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -34,7 +33,7 @@ export function TeamsAppSection() {
                     : 'Let people chat with the assistant in Teams. Create an Azure Bot (single tenant), turn on its Microsoft Teams channel, set its messaging endpoint to the URL below, then paste its app ID, a client secret and the tenant ID.'
             }
         >
-            <Stack
+            <SspartStack
                 component="form"
                 spacing={1.5}
                 onSubmit={(e) => {
@@ -82,7 +81,7 @@ export function TeamsAppSection() {
                     onChange={setTenant}
                     placeholder={data?.tenant_id ?? ''} />
                 {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <SspartButton type="submit" disabled={!valid || save.isPending}>
                         {save.isPending ? 'Checking…' : 'Save Teams bot'}
                     </SspartButton>
@@ -105,8 +104,8 @@ export function TeamsAppSection() {
                         as='p'>
                         Save checks the secret with Microsoft.
                     </SspartText>
-                </Stack>
-            </Stack>
+                </SspartStack>
+            </SspartStack>
         </SettingsSection>
     );
 }

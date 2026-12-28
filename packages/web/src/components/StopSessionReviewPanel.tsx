@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useIsMobile } from '../hooks/useIsMobile.js';
 import type { CliSessionDiffScopeName, CliSessionDiffSummaryResponse } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 import { DiffFileList } from './diff/DiffFileList.js';
@@ -12,7 +10,7 @@ import type { DiffViewMode } from './diff/diffViewPrefs.js';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
-import { SspartTabs } from '@sspart/ui/layout';
+import { SspartTabs, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, the two-pane body of the Stop modal.
 //
@@ -58,8 +56,7 @@ export function StopSessionReviewPanel({
     onWrapChange,
     runRepo,
 }: Props) {
-    const theme = useTheme();
-    const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+    const isNarrow = useIsMobile();
     const [activePath, setActivePath] = useState<string | null>(null);
 
     const current = scope === 'uncommitted' ? summary?.uncommitted : summary?.committed;
@@ -90,16 +87,16 @@ export function StopSessionReviewPanel({
 
     if (isLoading || !summary) {
         return (
-            <Stack spacing={0.5} sx={{ p: 1, width: '100%' }}>
+            <SspartStack spacing={0.5} sx={{ p: 1, width: '100%' }}>
                 <SspartSkeleton variant='rect' height={24} />
                 <SspartSkeleton variant='rect' height={200} />
-            </Stack>
+            </SspartStack>
         );
     }
 
     return (
-        <Stack sx={{ width: '100%', minHeight: 0, flex: 1 }}>
-            <Stack
+        <SspartStack sx={{ width: '100%', minHeight: 0, flex: 1 }}>
+            <SspartStack
                 direction="row"
                 sx={{
                     alignItems: 'center',
@@ -139,7 +136,7 @@ export function StopSessionReviewPanel({
                     }}
                     /* v8 ignore stop */
                 />
-            </Stack>
+            </SspartStack>
 
             <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
                 <Box
@@ -190,6 +187,6 @@ export function StopSessionReviewPanel({
                     />
                 </Box>
             </Box>
-        </Stack>
+        </SspartStack>
     );
 }

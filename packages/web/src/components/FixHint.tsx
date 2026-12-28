@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import type { IFailureHint } from '@atlas/shared';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SspartIcon } from '@sspart/ui/icon';
-
 import { SspartIconButton } from '@sspart/ui/button';
+
+import { TextLink } from './RouterLink.js';
 
 /**
  * The fix for a failure (ADR 0049): what is wrong, what to do, the command to run and where to go.
@@ -39,9 +38,9 @@ export function FixHint({ hint }: { hint: IFailureHint | null | undefined }) {
                 {link && (
                     <>
                         {' '}
-                        <Link component={RouterLink} to={link.href} underline="always">
+                        <TextLink to={link.href} underline="always">
                             {link.label}
-                        </Link>
+                        </TextLink>
                     </>
                 )}
             </Box>

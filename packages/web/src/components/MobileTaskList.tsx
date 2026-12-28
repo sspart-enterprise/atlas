@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
 import { AgentChip } from './AgentChip.js';
@@ -15,7 +14,7 @@ import type { AgentSummary } from '../api/types.js';
 import { useUserChips } from '../hooks/useTeam.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 interface Props {
     rows: ITaskListItem[];
@@ -67,7 +66,7 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                         : null;
                     const isLive = row.status === 'in_progress';
                     return (
-                        <ButtonBase
+                        <SspartPressable
                             key={row.id}
                             component="div"
                             onClick={() => navigate(`/tasks/${row.id}`)}
@@ -221,7 +220,7 @@ export function MobileTaskList({ rows, projects, agents, ownerName, ownerAccent 
                                     </Box>
                                 )}
                             </Box>
-                        </ButtonBase>
+                        </SspartPressable>
                     );
                 })}
             </Box>

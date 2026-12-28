@@ -5,7 +5,6 @@ import Box from '@mui/material/Box';
 import { Breadcrumb } from '../components/Breadcrumb.js';
 import { PAGE_TITLE_SX } from '../components/PageHeader.js';
 import { PageTitleIcon } from '../components/PageTitleIcon.js';
-import Chip from '@mui/material/Chip';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import type { IssueType } from '@atlas/shared';
 import { api } from '../api/api.js';
@@ -314,19 +313,14 @@ export function AnalyticsTask() {
                 />
                 <Box sx={{ display: 'flex', gap: 0.5, mb: 1, flexWrap: 'wrap' }}>
                     {typeFilter ? (
-                        <Chip
-                            label={`Showing only: ${ITEM_TYPE_LABEL[typeFilter]}`}
+                        <SspartBadge
+                            size='medium'
                             onDelete={() => {
                                 setTypeFilter(null);
                                 setPage(1);
-                            }}
-                            sx={{
-                                background: COLOR.neutral.bg,
-                                color: CHART_PALETTE.cost,
-                                fontFamily: MONO,
-                                fontSize: 11,
-                            }}
-                        />
+                            }}>
+                            {`Showing only: ${ITEM_TYPE_LABEL[typeFilter]}`}
+                        </SspartBadge>
                     ) : (
                         <SspartBadge size='medium'>Showing all kinds</SspartBadge>
                     )}

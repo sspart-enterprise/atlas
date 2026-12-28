@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Link from '@mui/material/Link';
 import type { CliSessionStatus } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { useCliSession, useCliSessionTranscript } from '../hooks/useCliSessions.js';
@@ -17,7 +15,9 @@ import { safeHref } from '../utils/safeHref.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -92,7 +92,7 @@ export function TerminalHistory() {
                 <Breadcrumb
                     items={[{ label: 'Terminal', to: '/terminal' }, { label: session.title }]}
                 />
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={0.75}
                     sx={{
@@ -119,15 +119,15 @@ export function TerminalHistory() {
                     <SspartBadge variant='outline'>{session.cli}</SspartBadge>
                     <SspartBadge tone={STATUS_COLOUR[session.status]}>{session.status}</SspartBadge>
                     {transcriptQuery.data?.jsonl_content ? (
-                        <Link
+                        <TextLink
                             href={api.cli.sessions.transcriptDownloadUrl(id)}
                             download
-                            variant='caption'
+                            sx={{ fontSize: 12 }}
                         >
                             Download
-                        </Link>
+                        </TextLink>
                     ) : null}
-                </Stack>
+                </SspartStack>
             </Box>
 
             <Box
@@ -215,7 +215,7 @@ export function TerminalHistory() {
 
 function MetaField({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
     return (
-        <Stack spacing={0}>
+        <SspartStack spacing={0}>
             <SspartText
                 variant='caption2'
                 tone='secondary'
@@ -225,6 +225,6 @@ function MetaField({ label, value, mono }: { label: string; value: string; mono?
             <SspartText variant='caption' weight={500} mono={!!mono} as='p'>
                 {value}
             </SspartText>
-        </Stack>
+        </SspartStack>
     );
 }

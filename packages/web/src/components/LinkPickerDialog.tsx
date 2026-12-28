@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import type { IIssueLinkRow, IssueType } from '@atlas/shared';
 import { useIssueLinks, useCreateIssueLink } from '../hooks/useIssueLinks.js';
 import { useTasks } from '../hooks/useTasks.js';
@@ -14,7 +13,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartPressable } from '@sspart/ui/layout';
 
 export interface PickerCandidate {
     type: IssueType;
@@ -220,7 +219,7 @@ export function LinkPickerDialog({
                     </SspartText>
                 ) : (
                     matches.map((m) => (
-                        <ButtonBase
+                        <SspartPressable
                             key={`${m.type}:${m.id}`}
                             onClick={() => void handlePick(m)}
                             sx={{
@@ -251,7 +250,7 @@ export function LinkPickerDialog({
                             <SspartText variant='body3' weight={500} truncate as='span'>
                                 {m.title}
                             </SspartText>
-                        </ButtonBase>
+                        </SspartPressable>
                     ))
                 )}
             </Box>

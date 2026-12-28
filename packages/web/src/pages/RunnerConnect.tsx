@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Divider from '@mui/material/Divider';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { FormHeading } from '../components/FormHeading.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -20,7 +17,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartDivider, SspartCard } from '@sspart/ui/layout';
 
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
 function ReplacesShared({ name }: { name: string }) {
@@ -44,7 +41,7 @@ function Glyph({ name, size = 18, color = COLOR.text.secondary }: { name: string
 
 function StepTitle({ n, title, done }: { n: number; title: string; done?: boolean }) {
     return (
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+        <SspartStack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
             <Box
                 sx={{
                     width: 24,
@@ -62,13 +59,13 @@ function StepTitle({ n, title, done }: { n: number; title: string; done?: boolea
                 {done ? <Glyph name="check" size={16} color="inherit" /> : n}
             </Box>
             <FormHeading>{title}</FormHeading>
-        </Stack>
+        </SspartStack>
     );
 }
 
 function Fact({ icon, label, value, mono = false }: { icon: string; label: string; value: string; mono?: boolean }) {
     return (
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+        <SspartStack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
             <Glyph name={icon} />
             <SspartText
                 variant='body3'
@@ -86,7 +83,7 @@ function Fact({ icon, label, value, mono = false }: { icon: string; label: strin
                 }}>
                 {value}
             </SspartText>
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -122,11 +119,8 @@ export function RunnerConnect() {
         <Box sx={{ px: { xs: 1.5, md: 4 }, py: 2 }}>
             <PageHeader icon="dns" title="Connect runner" subtitle="Approve a runner you are configuring on your machine." />
             <Box sx={{ maxWidth: 560, mx: 'auto' }}>
-                <Paper
-                    variant="outlined"
-                    sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '12px', borderColor: COLOR.border.base }}
-                >
-                    <Stack spacing={1.5}>
+                <SspartCard padding={3}>
+                    <SspartStack spacing={1.5}>
                         <StepTitle n={1} title="Enter the code from your terminal" done={!!found} />
                         <SspartTextField
                             label="Code"
@@ -148,27 +142,27 @@ export function RunnerConnect() {
 
                         {found && (
                             <>
-                                <Divider />
+                                <SspartDivider />
                                 <StepTitle n={2} title="Check the machine and connect it" />
                                 <SspartText>
                                     Connect runner <Box component="strong">“{found.name}”</Box>
                                     {found.hostname ? ` on ${found.hostname}` : ''}
                                     {shared ? ' as a shared runner?' : ` to ${me?.display_name ?? 'your account'}?`}
                                 </SspartText>
-                                <Stack spacing={0.625} sx={{ p: 1.25, borderRadius: '10px', bgcolor: COLOR.neutral.bg }}>
+                                <SspartStack spacing={0.625} sx={{ p: 1.25, borderRadius: '10px', bgcolor: COLOR.neutral.bg }}>
                                     <Fact icon="dns" label="Runner" value={found.name} />
                                     <Fact icon="terminal" label="Machine" value={found.hostname ?? 'unknown'} mono={!!found.hostname} />
                                     <Fact icon="memory" label="System" value={found.os ? (OS_LABELS[found.os] ?? found.os) : 'unknown OS'} />
                                     <Fact icon="key" label="Code" value={found.user_code} mono />
-                                </Stack>
-                                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
+                                </SspartStack>
+                                <SspartStack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
                                     <Glyph name="shield" color={COLOR.warning.fg} />
                                     <SspartText variant='body3' tone='secondary'>
                                         {shared
                                             ? 'It will run Tasks from every project that allows shared runners, with this machine’s git, GitHub and AI logins. Pull requests it opens are authored by the account logged in there. Only approve a code you just saw in that machine’s log.'
                                             : 'It will run the Tasks you own with this machine’s git, GitHub and AI logins. Only approve a code you just saw in your own terminal.'}
                                     </SspartText>
-                                </Stack>
+                                </SspartStack>
                                 {me?.org_role === 'admin' && (
                                     <SspartCheckbox
                                         size='small'
@@ -186,28 +180,28 @@ export function RunnerConnect() {
                                 )}
                                 {shared && <ReplacesShared name={found.name} />}
                                 {approve.error && <SspartAlert tone="error">{approve.error.message}</SspartAlert>}
-                                <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
+                                <SspartStack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
                                     <SspartButton tone='neutral' variant='outline' disabled={approve.isPending} onClick={() => decide(false)}>
                                         Deny
                                     </SspartButton>
                                     <SspartButton disabled={approve.isPending || labelsBad} onClick={() => decide(true)}>
                                         Connect runner
                                     </SspartButton>
-                                </Stack>
+                                </SspartStack>
                             </>
                         )}
-                    </Stack>
-                </Paper>
+                    </SspartStack>
+                </SspartCard>
 
                 {!found && (
-                    <Stack component="ol" spacing={1} sx={{ listStyle: 'none', p: 0, mt: 2, mb: 0 }}>
+                    <SspartStack component="ol" spacing={1} sx={{ listStyle: 'none', p: 0, mt: 2, mb: 0 }}>
                         {HOW_IT_WORKS.map(([icon, text]) => (
-                            <Stack component="li" key={icon} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                            <SspartStack component="li" key={icon} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                                 <Glyph name={icon} />
                                 <SspartText variant='body3' tone='secondary'>{text}</SspartText>
-                            </Stack>
+                            </SspartStack>
                         ))}
-                    </Stack>
+                    </SspartStack>
                 )}
             </Box>
         </Box>

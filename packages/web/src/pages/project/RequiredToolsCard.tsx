@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import { RUNNER_PROBED_TOOLS, RunnerToolNameSchema } from '@atlas/shared';
 import { useProject, useUpdateProject } from '../../hooks/useProjects.js';
 import { useRunners } from '../../hooks/useRunners.js';
@@ -12,7 +8,9 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartTagsInput } from '@sspart/ui/inputs';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
+
+import { TextLink } from '../../components/RouterLink.js';
 
 const TOOL_RULE = 'Lowercase letters, digits and . _ + - (up to 40 characters).';
 
@@ -32,7 +30,11 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
     const dirty = tools.join(',') !== saved.join(',');
     const mine = (runners ?? []).filter((r) => !r.revoked_at);
     return (
-        <Paper variant="outlined" component="section" sx={{ p: 1.25, mb: 1.5 }}>
+        <SspartCard
+            as="section"
+            sx={{
+                mb: 1.5
+            }}>
             <SspartText variant='h6' as='h2'>
                 Required tools
             </SspartText>
@@ -55,7 +57,7 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                     </SspartAlert>
                 </Box>
             )}
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
+            <SspartStack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
                 <Box sx={{ flex: 1, maxWidth: 520 }}>
                     <SspartTagsInput
                         label="Required tools"
@@ -71,16 +73,16 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                     onClick={() => update.mutate({ id: projectId, data: { required_tools: tools } })}>
                     Save
                 </SspartButton>
-            </Stack>
+            </SspartStack>
             {saved.length > 0 && mine.length > 0 && (
                 <Box component="ul" aria-label="My runners" sx={{ listStyle: 'none', m: 0, mt: 1, p: 0 }}>
                     {mine.map((r) => {
                         const missing = saved.filter((t) => !r.capabilities?.tools || !Object.hasOwn(r.capabilities.tools, t));
                         return (
                             <Box component="li" key={r.id} sx={{ fontSize: 13, py: 0.125 }}>
-                                <Link component={RouterLink} to={`/runners/${r.id}`} underline="hover">
+                                <TextLink to={`/runners/${r.id}`} underline="hover">
                                     {r.name}
-                                </Link>
+                                </TextLink>
                                 {': '}
                                 {missing.length === 0 ? (
                                     'has all'
@@ -94,6 +96,6 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
                     })}
                 </Box>
             )}
-        </Paper>
+        </SspartCard>
     );
 }

@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { AssistantProvider, IAssistantSettings } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -20,7 +19,7 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
@@ -67,7 +66,7 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
     const valid = model.trim() !== '' && (!needsKey || apiKey.trim() !== '') && limitOk;
 
     return (
-        <Stack
+        <SspartStack
             component="form"
             spacing={1.5}
             onSubmit={(e) => {
@@ -140,7 +139,7 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
             {test.data && (
                 <SspartAlert tone={test.data.ok ? 'success' : 'error'}>{test.data.message}</SspartAlert>
             )}
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <SspartStack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>
                     Save
                 </SspartButton>
@@ -177,8 +176,8 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                         )}
                     </>
                 )}
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 
@@ -201,7 +200,7 @@ export function AdminAssistant() {
                     <SspartSpinner inline />
                 </Box>
             ) : (
-                <Stack spacing={2}>
+                <SspartStack spacing={2}>
                     <SettingsSection>
                         <AssistantForm
                             key={`${data.provider}:${data.model}:${data.configured}`}
@@ -213,7 +212,7 @@ export function AdminAssistant() {
                         <SlackAppSection />
                         <TeamsAppSection />
                     </Suspense>
-                </Stack>
+                </SspartStack>
             )}
         </Box>
     );

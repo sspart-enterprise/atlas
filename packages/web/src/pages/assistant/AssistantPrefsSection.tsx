@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import Stack from '@mui/material/Stack';
 import {
     useAssistantDigest,
     useAssistantMemory,
@@ -10,8 +9,9 @@ import {
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
-
 import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 // ADR 0052 — a person's assistant settings: the morning digest (a daily
 // assistant reminder) and the notes it remembers about them.
@@ -30,7 +30,7 @@ function Digest() {
             { onError: (e: Error) => toast.show({ message: 'Could not save the digest', detail: e.message }) }
         );
     return (
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <SspartStack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <SspartSwitch
                 size='small'
                 label="Morning digest"
@@ -44,7 +44,7 @@ function Digest() {
                 onChange={setTime}
                 onBlur={() => data?.enabled && time !== data.time_of_day && apply(true)}
                 aria-label='Digest time' />
-        </Stack>
+        </SspartStack>
     );
 }
 
@@ -58,7 +58,7 @@ function Memory() {
     }, [data]);
     const dirty = !!data && body !== data.body_md;
     return (
-        <Stack spacing={1}>
+        <SspartStack spacing={1}>
             <SspartTextField
                 label="What the assistant remembers about you"
                 multiline
@@ -68,7 +68,7 @@ function Memory() {
                 error={body.length > 4000 ? `${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.` : null}
                 hint={`${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.`}
                 onChange={setBody} />
-            <Stack direction="row" spacing={1}>
+            <SspartStack direction="row" spacing={1}>
                 <SspartButton
                     disabled={!dirty || body.length > 4000 || save.isPending}
                     onClick={() => save.mutate(body, { onSuccess: () => toast.show({ message: 'Memory saved' }) })}>
@@ -81,8 +81,8 @@ function Memory() {
                     onClick={() => save.mutate('', { onSuccess: () => toast.show({ message: 'Memory cleared' }) })}>
                     Clear
                 </SspartButton>
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
 
@@ -95,10 +95,10 @@ export function AssistantPrefsSection() {
             title="Atlas Assistant"
             subtitle="The digest is a short morning summary from the assistant (what needs you, failed runs, reminders due), sent to your Telegram or Slack, or to Chat. It runs in your timezone and uses your daily allowance."
         >
-            <Stack spacing={2}>
+            <SspartStack spacing={2}>
                 <Digest />
                 <Memory />
-            </Stack>
+            </SspartStack>
         </SettingsSection>
     );
 }

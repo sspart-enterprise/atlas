@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Stack from '@mui/material/Stack';
 import type { BudgetScope, IBudget } from '@atlas/shared';
 import { useSetBudget } from '../hooks/useBudgets.js';
 import { useProjects } from '../hooks/useProjects.js';
@@ -7,10 +6,11 @@ import { useAdminUsers } from '../hooks/useTeam.js';
 import { useToast } from '../hooks/useToast.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
+import { SspartStack } from '@sspart/ui/layout';
 
 const SCOPE_LABEL: Record<BudgetScope, string> = { org: 'Organisation', project: 'Project', user: 'User' };
 
@@ -49,7 +49,7 @@ export function BudgetDialog({ budget, onClose }: { budget: IBudget | null; onCl
                     Save
                 </SspartButton>
             </>}>
-            <Stack spacing={1} sx={{ pt: 0.5 }}>
+            <SspartStack spacing={1} sx={{ pt: 0.5 }}>
                 <SspartSelect
                     label="For"
                     value={scope}
@@ -98,7 +98,7 @@ export function BudgetDialog({ budget, onClose }: { budget: IBudget | null; onCl
                     min={0}
                     step='any' />
                 {set.error && <SspartAlert tone="error">{set.error.message}</SspartAlert>}
-            </Stack>
+            </SspartStack>
         </SspartDialog>
     );
 }

@@ -1,6 +1,5 @@
 import { useRef, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CODE_COLOR } from '../../theme/tokens.js';
 import { COLOR } from '../../theme/colors.js';
@@ -8,7 +7,7 @@ import { font } from '@sspart/core/tokens';
 import { DiffLineText } from './DiffLineText.js';
 import { rowKey, type SplitViewRow, type UnifiedViewRow } from './diffRows.js';
 import { keyActivate } from '../../utils/keyActivate.js';
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-08-04 — Terminal finalize diff, the two row renderers.
 //
@@ -78,7 +77,7 @@ interface HunkRowProps {
 
 function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
     return (
-        <Stack
+        <SspartStack
             direction="row"
             spacing={0.5}
             onClick={canExpand ? onExpand : undefined}
@@ -101,7 +100,7 @@ function HunkSeparator({ label, skipped, onExpand, canExpand }: HunkRowProps) {
                     ? `${canExpand ? '⌄ ' : '⋯ '}${skipped} unchanged line${skipped === 1 ? '' : 's'}`
                     : label}
             </SspartText>
-        </Stack>
+        </SspartStack>
     );
 }
 

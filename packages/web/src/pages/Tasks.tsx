@@ -1,8 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { useToast } from '../hooks/useToast.js';
 import { useQueueItems, useWorkflows } from '../hooks/useWorkflows.js';
 import {
@@ -31,8 +30,9 @@ import { EmptyState } from '../components/EmptyState.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
-
 import { SspartText } from '@sspart/ui/layout';
+
+import { TextLink } from '../components/RouterLink.js';
 
 const NewProjectModal = lazyNamed(() => import('./projects/NewProjectModal.js'), 'NewProjectModal');
 
@@ -48,9 +48,9 @@ function OlderDoneHint() {
             sx={{
                 mt: 1
             }}>Older done Tasks are in{' '}
-            <Link component={RouterLink} to="/search" underline="always">
+            <TextLink to="/search" underline="always">
                 Search
-            </Link>
+            </TextLink>
         </SspartText>
     );
 }

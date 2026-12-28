@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AtlasApiError } from '../../api/api.js';
 import { useRevealCredentialToken } from '../../hooks/useCredentials.js';
@@ -16,7 +15,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartTextField, SspartRadioGroup, SspartSelect } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -526,7 +525,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     }}>
                                     App files{mode.kind === 'edit' ? '' : ' *'}
                                 </SspartText>
-                                <Stack
+                                <SspartStack
                                     direction="row"
                                     spacing={1}
                                     sx={{ alignItems: 'center', flexWrap: 'wrap' }}
@@ -567,7 +566,7 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                             {botInfo.names.join(' · ')}
                                         </SspartText>
                                     )}
-                                </Stack>
+                                </SspartStack>
                                 {botInfoError && (
                                     <SspartText
                                         variant='caption'

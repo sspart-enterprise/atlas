@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import { useAgents } from '../hooks/useAgents.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useToast } from '../hooks/useToast.js';
@@ -24,10 +23,11 @@ import { PageHeader } from '../components/PageHeader.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+
+import { TextLink } from '../components/RouterLink.js';
 
 const GRID_SX = {
     display: 'grid',
@@ -131,9 +131,9 @@ export function Queue() {
                             </Box>
                         ))}Their queued Tasks start when one of their runners, or a shared runner the project allows, is
                                             online and free (
-                                            <Link component={RouterLink} to="/runners">
+                                            <TextLink to="/runners">
                             My runners
-                        </Link>).
+                        </TextLink>).
                                         </SspartAlert>
                 </Box>
             )}

@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useIsMobile } from '../hooks/useIsMobile.js';
 import type { CliSessionDiffScopeName, CliSessionStopResponse } from '@atlas/shared';
 import {
     useCliSessionDiff,
@@ -26,7 +24,7 @@ import { SspartDialog } from '@sspart/ui/overlays';
 
 import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -67,8 +65,7 @@ interface Props {
 
 export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly = false }: Props) {
     const toast = useToast();
-    const theme = useTheme();
-    const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+    const isNarrow = useIsMobile();
     const preflight = usePreflightStopCliSession();
     const stop = useStopCliSession();
     const diff = useCliSessionDiff(sessionId, open);
@@ -172,7 +169,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
             title="Stop session — review & finalize"
             size="xl"
             sx={{ '& .MuiDialog-paper': { maxWidth: 1500, height: '90vh' } }}
-            subtitle={(branch || ahead > 0) && <Stack
+            subtitle={(branch || ahead > 0) && <SspartStack
                     direction="row"
                     spacing={0.5}
                     sx={{
@@ -186,7 +183,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         <SspartText variant='caption2' tone='secondary'>
                             {ahead}{' '}commit{ahead === 1 ? '' : 's'}{' '}ahead of origin</SspartText>
                     )}
-                </Stack>}
+                </SspartStack>}
             fullScreen={isNarrow}
             dividers
             contentSx={{
@@ -206,7 +203,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         maxRows={3}
                         onChange={setCommitMessage} />
                 )}
-                <Stack
+                <SspartStack
                     direction="row"
                     sx={{
                         alignItems: 'center',
@@ -235,7 +232,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                             disabled={!prPossible}
                             onChange={(on) => setPref('openPr', on)} />
                     )}
-                    <Stack direction="row" spacing={0.5}>
+                    <SspartStack direction="row" spacing={0.5}>
                         <SspartButton
                             tone='neutral'
                             variant='ghost'
@@ -261,8 +258,8 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                                   ? 'Stop & open PR'
                                   : 'Stop session'}
                         </SspartButton>
-                    </Stack>
-                </Stack>
+                    </SspartStack>
+                </SspartStack>
                 <SspartText variant='caption2' tone='secondary'>
                     {pushOnly && prPossible
                         ? 'The branch is pushed and the worktree is deleted on close. This git host has no pull-request support in Atlas: open the PR on the host.'
@@ -272,7 +269,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 </SspartText>
             </>}>
             {isLoading ? (
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={0.5}
                     sx={{
@@ -282,7 +279,7 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                 >
                     <SspartSpinner size='small' inline />
                     <SspartText variant='caption' as='p'>Inspecting worktree…</SspartText>
-                </Stack>
+                </SspartStack>
             ) : unstaged.length === 0 && totalFiles === 0 && !diff.isPending ? (
                 <Box sx={{ p: 1.5, width: '100%' }}>
                     <SspartAlert>No changes to review, so nothing will be pushed. The local worktree is

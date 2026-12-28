@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import type { CliSessionStatus } from '@atlas/shared';
 import { useCliSession } from '../hooks/useCliSessions.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -16,7 +15,7 @@ import { SspartIconButton } from '@sspart/ui/button';
 import { SspartBadge } from '@sspart/ui/data';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
-import { SspartText } from '@sspart/ui/layout';
+import { SspartText, SspartStack } from '@sspart/ui/layout';
 
 const STATUS_COLOUR: Record<CliSessionStatus, 'success' | 'warning' | 'neutral' | 'error'> = {
     active: 'success',
@@ -104,7 +103,7 @@ export function TerminalSession() {
                 <Breadcrumb
                     items={[{ label: 'Terminal', to: '/terminal' }, { label: session.title }]}
                 />
-                <Stack
+                <SspartStack
                     direction="row"
                     spacing={0.75}
                     sx={{
@@ -127,10 +126,10 @@ export function TerminalSession() {
                     {session.item_id ? (
                         <Box component="span" data-testid="session-item-chip"><SspartBadge variant="outline">{session.item_id}</SspartBadge></Box>
                     ) : null}
-                </Stack>
+                </SspartStack>
             </Box>
 
-            <Stack
+            <SspartStack
                 direction="row"
                 spacing={1.5}
                 sx={{
@@ -160,7 +159,7 @@ export function TerminalSession() {
                  * pushed" toast; we used to fire it from this page too, which
                  * produced a duplicate toast on every Stop. */}
                 <TerminalSessionControls session={session} />
-            </Stack>
+            </SspartStack>
 
             <TerminalXterm sessionId={id} sessionLive={sessionLive} />
         </Box>
@@ -179,14 +178,14 @@ function HeaderField({
     monospace?: boolean;
 }) {
     return (
-        <Stack spacing={0} sx={{ minWidth: 0, maxWidth: 260 }}>
+        <SspartStack spacing={0} sx={{ minWidth: 0, maxWidth: 260 }}>
             <SspartText
                 variant='caption2'
                 tone='secondary'
             >
                 {label}
             </SspartText>
-            <Stack
+            <SspartStack
                 direction="row"
                 spacing={0.25}
                 sx={{
@@ -199,7 +198,7 @@ function HeaderField({
                 {onCopy && (
                     <SspartIconButton icon='copy' label="Copy" size="small" onClick={onCopy} />
                 )}
-            </Stack>
-        </Stack>
+            </SspartStack>
+        </SspartStack>
     );
 }
