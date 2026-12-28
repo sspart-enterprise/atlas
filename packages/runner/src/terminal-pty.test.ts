@@ -45,6 +45,9 @@ for (const f of ['claude', 'copilot', 'claude.cmd', 'claude.exe']) writeFileSync
 const realPlatform = process.platform;
 const saved = { ...process.env };
 
+beforeEach(() => {
+    process.env['PATH'] = bin;
+});
 afterEach(() => {
     Object.defineProperty(process, 'platform', { value: realPlatform });
     process.env = { ...saved };
@@ -109,10 +112,6 @@ describe('terminal host idle detection', () => {
 });
 
 describe('terminal host on other platforms', () => {
-    beforeEach(() => {
-        process.env['PATH'] = bin;
-    });
-
     it('spawns the CLI directly off Windows and reports no windowsPty', async () => {
         delete process.env['ATLAS_CLAUDE_BINARY'];
         delete process.env['ATLAS_COPILOT_BINARY'];
