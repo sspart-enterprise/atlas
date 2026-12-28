@@ -29,7 +29,7 @@ for (const tag of ['@mobile', '@ipad']) {
 
 test('New reminder is a floating button on phones @mobile', async ({ page }) => {
     await goto(page, '/reminders');
-    const fab = page.locator('.MuiFab-root');
+    const fab = page.getByTestId('page-fab').getByRole('button');
     await expect(fab).toHaveAccessibleName('New reminder');
     await fab.click();
     await expect(page.getByRole('dialog').first()).toBeVisible();

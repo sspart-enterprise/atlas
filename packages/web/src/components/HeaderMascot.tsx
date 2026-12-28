@@ -8,7 +8,7 @@ import { useSspartMode } from '@sspart/ui/theme';
 import { MOTION } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 import type { Mode as ThemeMode } from '@sspart/core/tokens';
-import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartTooltip } from '@sspart/ui/tooltip';
 
 // 2026-06-12 — lottie-web is ~116 KB gzipped; the mascot is decorative.
 // Defer the import so the shell paints immediately with the fallback

@@ -76,13 +76,6 @@ async function unclip(page: Page): Promise<void> {
                 el.style.position = pos === 'sticky' ? 'static' : 'absolute';
             }
         }
-        // The sidenav is pinned at 100vh; let it stretch with the page so the
-        // image shows one continuous window rather than a sidebar that stops.
-        const aside = document.querySelector<HTMLElement>('aside');
-        if (aside) {
-            saved.push([aside, aside.style.cssText]);
-            aside.style.height = 'auto';
-        }
         (window as unknown as { __guideUndo: () => void }).__guideUndo = () => {
             for (const [el, css] of saved) el.style.cssText = css;
         };

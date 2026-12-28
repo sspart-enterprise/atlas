@@ -16,7 +16,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartSelect, SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
 import { SspartText } from '@sspart/ui/layout';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -311,7 +312,7 @@ function SourceDialog({
                                 })
                             ))} />
                     )}
-                    <SspartTagsInput
+                    <TagsInput
                         label="Labels"
                         value={labels}
                         onChange={setLabels}

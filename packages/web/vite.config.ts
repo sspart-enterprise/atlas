@@ -92,7 +92,7 @@ function vendorChunk(id: string): string | null {
     // Only what every page draws is grouped. The rest of MUI and its icons go
     // with the pages that use them, not into the startup chunks.
     if (
-      /[\\/]@mui[\\/](?:system|styled-engine|utils|private-theming|material[\\/](?:esm[\\/])?(?:styles|utils|ButtonBase|Button|IconButton|Paper|Typography|Box|Stack|SvgIcon|Divider|Tabs?|Chip)[\\/])/.test(id)
+      /[\\/]@mui[\\/](?:system|styled-engine|utils|private-theming|material[\\/](?:esm[\\/])?(?:styles|utils|ButtonBase|Button|IconButton|Paper|Typography|Box|Stack|SvgIcon|Divider|Chip)[\\/])/.test(id)
     ) return 'mui-core';
     if (id.includes('@tanstack/react-query')) return 'query';
   }

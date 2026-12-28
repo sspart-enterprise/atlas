@@ -6,7 +6,7 @@ import { goto } from '../helpers/nav.js';
 
 // The pill's accessible name comes from its "Ctrl + K" tooltip.
 const pillOf = (page: Page) =>
-    page.getByRole('button', { name: 'Ctrl + K' }).filter({ hasText: 'Shortcuts' });
+    page.getByRole('button', { name: 'Shortcuts' });
 
 const dialogOf = (page: Page) =>
     page.getByRole('dialog').filter({ hasText: 'Keyboard Shortcuts' });

@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
-import { SspartSpinner } from '@sspart/ui/feedback';
+import { SspartSpinner } from '@sspart/ui/loading';
 
 // Loading-fallback rule: show the Atlas logo with a spinner. No
 // extra wordmark text here — the Atlas mark is the only branding.

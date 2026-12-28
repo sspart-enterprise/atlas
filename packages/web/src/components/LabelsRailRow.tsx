@@ -5,7 +5,7 @@ import { COLOR } from '../theme/colors.js';
 import { useSspartMode } from '@sspart/ui/theme';
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartTagsInput } from '@sspart/ui/inputs';
+import { TagsInput } from './TagsInput.js';
 import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
@@ -160,7 +160,7 @@ export function LabelsRailRow({ labels, onChange, suggestions }: Props) {
                     </Box>
                 )
             ) : editing ? (
-                <SspartTagsInput
+                <TagsInput
                     aria-label="Labels"
                     autoFocus
                     mono

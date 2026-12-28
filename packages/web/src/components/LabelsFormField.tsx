@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
-import { SspartTagsInput } from '@sspart/ui/inputs';
+import { TagsInput } from './TagsInput.js';
 import { SspartText } from '@sspart/ui/layout';
 
 interface Props {
@@ -27,7 +27,7 @@ export function LabelsFormField({ labels, onChange, suggestions, helperText }: P
                     — optional, press Enter to add
                 </Box>
             </SspartText>
-            <SspartTagsInput
+            <TagsInput
                 aria-label="Labels"
                 mono
                 value={labels}

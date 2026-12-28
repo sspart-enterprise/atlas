@@ -12,15 +12,6 @@ import { SspartText } from '@sspart/ui/layout';
 // Form parts shared by the two ways a git repo enters Atlas: a new project
 // (NewProjectModal) and a repo added to a project (AddRepoDialog).
 
-const inputSx = {
-    '& .MuiOutlinedInput-root': {
-        fontSize: 14,
-        '& fieldset': { borderColor: COLOR.border.base },
-        '&:hover fieldset': { borderColor: COLOR.border.control },
-        '&.Mui-focused fieldset': { borderColor: COLOR.brand.mark },
-    },
-};
-
 export const LABEL_SX = {
     fontSize: 12,
     fontWeight: 500,

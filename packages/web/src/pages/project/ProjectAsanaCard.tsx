@@ -35,7 +35,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
 
 
 import { SspartText } from '@sspart/ui/layout';
@@ -388,7 +389,7 @@ function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; qu
                 label="Assigned to me"
                 checked={f.assignee === 'me'}
                 onChange={(on) => change({ assignee: on ? 'me' : null })} />
-            <SspartTagsInput
+            <TagsInput
                 label="Tags"
                 hint="Optional: a task must carry all of these."
                 value={f.tags}
@@ -580,7 +581,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         ))]} />
                 </>
             )}
-            <SspartTagsInput
+            <TagsInput
                 label="Tags"
                 value={tags}
                 onChange={setTags}

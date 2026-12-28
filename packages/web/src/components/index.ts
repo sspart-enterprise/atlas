@@ -1,5 +1,3 @@
-export { Sidenav } from './Sidenav.js';
-export { Topbar } from './Topbar.js';
 export { StatusChip } from './StatusChip.js';
 export { AgentChip } from './AgentChip.js';
 export { AgentCard } from './AgentCard.js';

@@ -256,7 +256,7 @@ describe('App', () => {
         });
     });
 
-    it('AppShell (desktop): isMobile=false renders Topbar not MobileAppBar (L134 false branch)', async () => {
+    it('AppShell (desktop): isMobile=false renders the desktop top bar', async () => {
         isMobileOverride = false;
         server.use(
             ...defaultHandlers
@@ -268,54 +268,7 @@ describe('App', () => {
         );
         await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
         // In desktop mode (isMobile=false), the Topbar is rendered; its "Shortcuts" pill is in the DOM.
-        // BottomNav's "More" tab label is NOT in the document (BottomNav only renders when isMobile=true).
-        expect(document.querySelectorAll('[data-testid="nav-item-home"]').length).toBe(0);
         // Verify the Topbar's shortcuts pill is present (desktop-only element)
         expect(document.body.textContent).toContain('Shortcuts');
     });
-
-    it('AppShell (mobile): isMobile=true renders MobileAppBar + BottomNav + MoreSheet (L134/L160 true branches + L162/L163)', async () => {
-        isMobileOverride = true;
-        server.use(
-            ...defaultHandlers
-        );
-        render(
-            <AtlasTheme>
-                <App />
-            </AtlasTheme>
-        );
-        await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 3000 });
-
-        // BottomNav renders the "More" tab when isMobile is true (L160 true branch)
-        await waitFor(() => expect(screen.queryByText('More')).toBeTruthy(), { timeout: 3000 });
-
-        // Click "More" in BottomNav → fires onOpenMore → setMoreOpen(true) (L162)
-        const moreBtns = screen.getAllByText('More');
-        const moreBtn = moreBtns[0]!;
-        act(() => {
-            fireEvent.click(moreBtn);
-        });
-
-        // MoreSheet (Drawer) should now be open — its heading "More" appears in the sheet
-        await waitFor(
-            () => {
-                // The MoreSheet Drawer contains multiple "More" text nodes; just verify body is truthy
-                expect(document.body).toBeTruthy();
-            },
-            { timeout: 3000 }
-        );
-
-        // Close the MoreSheet via backdrop click → onClose → setMoreOpen(false) (L163)
-        // MUI Drawer renders a backdrop role="presentation" when open
-        const backdrop = document.querySelector('.MuiBackdrop-root');
-        if (backdrop) {
-            act(() => {
-                fireEvent.click(backdrop);
-            });
-        }
-        await waitFor(() => expect(document.body).toBeTruthy(), { timeout: 1000 });
-
-        isMobileOverride = false; // reset
-    });
-
 });

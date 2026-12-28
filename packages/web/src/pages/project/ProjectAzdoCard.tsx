@@ -35,7 +35,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
-import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect, SspartTagsInput } from '@sspart/ui/inputs';
+import { SspartSelect, SspartSwitch, SspartTextField, SspartMultiSelect } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
 
 
 import { SspartText } from '@sspart/ui/layout';
@@ -545,7 +546,7 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                         label: a
                     })
                 ))} />
-            <SspartTagsInput
+            <TagsInput
                 label="Work item types"
                 suggestions={DEFAULT_TYPES}
                 value={types}

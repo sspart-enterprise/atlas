@@ -69,7 +69,7 @@ test('PAT: add, edit twice, replace and reveal the token, delete', async ({ page
 
 test('Add credential is a floating button on phones @mobile', async ({ page }) => {
     await goto(page, '/admin/credentials');
-    const fab = page.locator('.MuiFab-root');
+    const fab = page.getByTestId('page-fab').getByRole('button');
     await expect(fab).toBeVisible();
     await expect(fab).toHaveAccessibleName('Add credential');
     await fab.click();

@@ -1,5 +1,6 @@
 import {
     createContext,
+    Suspense,
     useContext,
     useEffect,
     useId,
@@ -8,7 +9,9 @@ import {
     useState,
     type ReactNode,
 } from 'react';
-import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
+
+const ConfirmActionModal = lazyNamed(() => import('../components/ConfirmActionModal.js'), 'ConfirmActionModal');
 
 type ConfirmLeave = (proceed: () => void) => void;
 
@@ -43,19 +46,23 @@ export function DraftGuardProvider({ children }: { children: ReactNode }) {
     return (
         <DraftGuardContext.Provider value={value}>
             {children}
-            <ConfirmActionModal
-                open={pending !== null}
-                title="Discard draft?"
-                body="You have unsaved changes. Leaving this page throws them away."
-                confirmLabel="Discard"
-                tone="destructive"
-                onCancel={() => setPending(null)}
-                onConfirm={() => {
-                    dirtyIds.clear();
-                    setPending(null);
-                    pending?.();
-                }}
-            />
+            {pending !== null && (
+                <Suspense fallback={null}>
+                    <ConfirmActionModal
+                        open
+                        title="Discard draft?"
+                        body="You have unsaved changes. Leaving this page throws them away."
+                        confirmLabel="Discard"
+                        tone="destructive"
+                        onCancel={() => setPending(null)}
+                        onConfirm={() => {
+                            dirtyIds.clear();
+                            setPending(null);
+                            pending();
+                        }}
+                    />
+                </Suspense>
+            )}
         </DraftGuardContext.Provider>
     );
 }

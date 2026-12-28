@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import Box from '@mui/material/Box';
@@ -9,7 +9,7 @@ import { useToast } from '../hooks/useToast.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { TerminalXterm } from '../components/TerminalXterm.js';
 import { PaneChrome } from '../components/PaneChrome.js';
-import { StartSessionDialog } from '../components/StartSessionDialog.js';
+import { lazyNamed } from '../utils/lazyNamed.js';
 import {
     LayoutPickerMenu,
     LAYOUT_PANE_COUNT,
@@ -24,6 +24,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartMenu } from '@sspart/ui/overlays';
 import { SspartText } from '@sspart/ui/layout';
+
+const StartSessionDialog = lazyNamed(() => import('../components/StartSessionDialog.js'), 'StartSessionDialog');
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -500,17 +502,19 @@ export function TerminalLayout() {
 
             <Box sx={{ flex: 1, minHeight: 0 }}>{renderTree(state.kind)}</Box>
 
-            <StartSessionDialog
-                open={newDialogPaneIdx !== null}
-                onClose={() => setNewDialogPaneIdx(null)}
-                onCreated={(created) => {
-                    // The dialog is only open (and can only create) while a pane index is set.
-                    /* v8 ignore else */
-                    if (newDialogPaneIdx !== null) setPane(newDialogPaneIdx, created.id);
-                    setNewDialogPaneIdx(null);
-                    toast.show({ message: `Session "${created.title}" attached to pane` });
-                }}
-            />
+            {newDialogPaneIdx !== null && (
+                <Suspense fallback={null}>
+                    <StartSessionDialog
+                        open
+                        onClose={() => setNewDialogPaneIdx(null)}
+                        onCreated={(created) => {
+                            setPane(newDialogPaneIdx, created.id);
+                            setNewDialogPaneIdx(null);
+                            toast.show({ message: `Session "${created.title}" attached to pane` });
+                        }}
+                    />
+                </Suspense>
+            )}
         </Box>
     );
 }

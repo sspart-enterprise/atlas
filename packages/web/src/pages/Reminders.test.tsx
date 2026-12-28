@@ -382,7 +382,7 @@ describe('Reminders page — mobile card', () => {
         serveLists([]);
         renderWithProviders(<Reminders />);
         await screen.findByText('No active reminders');
-        const fab = document.querySelector('.MuiFab-root') as HTMLElement;
+        const fab = within(screen.getByTestId('page-fab')).getByRole('button');
         expect(fab).toHaveAccessibleName('New reminder');
         fireEvent.click(fab);
         await waitFor(() => expect(screen.getAllByRole('dialog').length).toBeGreaterThan(0));

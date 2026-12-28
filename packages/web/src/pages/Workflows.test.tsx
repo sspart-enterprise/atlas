@@ -243,14 +243,8 @@ describe('Workflows page', () => {
         isMobile = true;
         mount([makeWorkflow()]);
         await screen.findByText('Development');
-        // Both the header button and the FAB are named "New workflow" — the
-        // header one used to be "addNew workflow" only because its icon
-        // ligature leaked into the name (G-015), which is not something to
-        // rely on. jsdom applies no media query, so the header button is
-        // still in the tree here even though a phone hides it with CSS.
-        // `getByLabelText` matches the FAB's explicit aria-label and not the
-        // header button, which is named by its text content.
-        const fab = screen.getByLabelText('New workflow');
+        // jsdom applies no media query, so the header button of the same name is in the tree too.
+        const fab = within(screen.getByTestId('page-fab')).getByRole('button', { name: 'New workflow' });
         await userEvent.click(fab);
         expect(
             within(await screen.findByRole('dialog')).getByRole('button', {

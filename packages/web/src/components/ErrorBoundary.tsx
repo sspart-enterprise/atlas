@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { SspartErrorState } from '@sspart/ui/feedback';
-import { SspartErrorBoundary } from '@sspart/ui/layout';
+import { SspartErrorState } from '@sspart/ui/empty-state';
+import { SspartErrorBoundary } from '@sspart/ui/error-boundary';
 
 export function ErrorBoundary({ children, pageName }: { children: ReactNode; pageName?: string }) {
     return (

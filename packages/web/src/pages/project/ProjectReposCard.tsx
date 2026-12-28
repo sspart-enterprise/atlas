@@ -17,11 +17,11 @@ import { COLOR } from '../../theme/colors.js';
 import { CloneStatusChip } from '../../components/CloneStatusChip.js';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
 import { SspartDialog, SspartRowMenu } from '@sspart/ui/overlays';
-import { RecloneProjectModal } from '../projects/RecloneProjectModal.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 
 // Lazy: the dialog and its folder picker load when someone adds a repo.
 const AddRepoDialog = lazyNamed(() => import('./AddRepoDialog.js'), 'AddRepoDialog');
+const RecloneProjectModal = lazyNamed(() => import('../projects/RecloneProjectModal.js'), 'RecloneProjectModal');
 import { useProjectRole } from '../../hooks/useTeam.js';
 import { CredentialSelect } from '../projects/RepoFormParts.js';
 import { safeHref } from '../../utils/safeHref.js';
@@ -275,13 +275,15 @@ export function ProjectReposCard({ project, displayId }: Props) {
                 />
             )}
             {recloning && (
-                <RecloneProjectModal
-                    open
-                    project={project}
-                    repo={recloning}
-                    displayId={displayId}
-                    onClose={() => setRecloning(null)}
-                />
+                <Suspense fallback={null}>
+                    <RecloneProjectModal
+                        open
+                        project={project}
+                        repo={recloning}
+                        displayId={displayId}
+                        onClose={() => setRecloning(null)}
+                    />
+                </Suspense>
             )}
             <ConfirmActionModal
                 open={removing !== null}

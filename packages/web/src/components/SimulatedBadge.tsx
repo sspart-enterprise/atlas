@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
-import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartTooltip } from '@sspart/ui/tooltip';
 
 import { SspartText } from '@sspart/ui/layout';
 

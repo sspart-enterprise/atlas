@@ -195,17 +195,11 @@ test.describe('state transitions — non-destructive', () => {
         }
     });
 
-    // 4. Sidebar link → route change. Atlas's Sidenav uses
-    // `<Box onClick>` (not `<a href>`), so we locate by visible text
-    // within the sidebar `<aside>` and click.
+    // 4. Sidebar link → route change.
     test('sidebar nav: clicking Agents row navigates to /agents', async ({ page }) => {
         await page.goto('/settings');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
-        // Atlas's sidebar is the <aside> on the left. There are TWO
-        // "Agents" text nodes — the group header (no onClick) and the
-        // row (clickable Box). The row appears AFTER the header in
-        // DOM order, so `.nth(1)` picks the navigable one.
-        const agentsRow = page.locator('aside').getByText('Agents', { exact: true }).nth(1);
+        const agentsRow = page.getByTestId('nav-item-agents');
         const exists = (await agentsRow.count()) > 0;
         if (!exists) {
             record({
@@ -463,10 +457,6 @@ test.describe('state transitions — non-destructive', () => {
     test('modal: Shortcuts in top bar opens + closes', async ({ page }) => {
         await page.goto('/');
         await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
-        // Topbar Shortcuts is a `<Box tabIndex={0} role="button">` with
-        // a Typography child showing "Shortcuts". Locate by visible
-        // text within the topbar / page chrome — getByText with
-        // exact match is the most resilient option.
         const trigger = page.getByText('Shortcuts', { exact: true }).first();
         const exists = (await trigger.count()) > 0;
         if (!exists) {

@@ -19,10 +19,10 @@ import { AtlasApiError } from '../api/api.js';
 import { ProjectHeader } from './project/ProjectHeader.js';
 import { ProjectRightRail } from './project/ProjectRightRail.js';
 import { OverviewTab } from './project/OverviewTab.js';
-import { TasksTab } from './project/TasksTab.js';
 import { GuardrailsTab } from './project/GuardrailsTab.js';
 import { ProjectReposCard } from './project/ProjectReposCard.js';
 // Non-default tabs and dialogs: kept out of the page's first-visit bundle.
+const TasksTab = lazyNamed(() => import('./project/TasksTab.js'), 'TasksTab');
 const HistoryTab = lazyNamed(() => import('./project/HistoryTab.js'), 'HistoryTab');
 const MembersTab = lazyNamed(() => import('./project/MembersTab.js'), 'MembersTab');
 const SetupTab = lazyNamed(() => import('./project/SetupTab.js'), 'SetupTab');
@@ -375,16 +375,18 @@ export function ProjectDetail() {
                         />
                     )}
                     {currentTab === 'tasks' && (
-                        <TasksTab
-                            projectId={id}
-                            tasks={issueTree ? tasks : undefined}
-                            error={issueTree ? null : issueTreeError}
-                            onRetry={() => void refetchIssueTree()}
-                            projects={project ? [project] : []}
-                            agents={agents}
-                            ownerName={ownerName}
-                            ownerAccent={ownerAccent}
-                        />
+                        <Suspense fallback={<SspartSkeleton variant='rect' height={240} />}>
+                            <TasksTab
+                                projectId={id}
+                                tasks={issueTree ? tasks : undefined}
+                                error={issueTree ? null : issueTreeError}
+                                onRetry={() => void refetchIssueTree()}
+                                projects={project ? [project] : []}
+                                agents={agents}
+                                ownerName={ownerName}
+                                ownerAccent={ownerAccent}
+                            />
+                        </Suspense>
                     )}
                     {currentTab === 'guardrails' && <GuardrailsTab project={project} />}
                     {currentTab === 'repos' && (

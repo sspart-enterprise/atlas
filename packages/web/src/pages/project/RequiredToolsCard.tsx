@@ -7,7 +7,7 @@ import { useProjectRole } from '../../hooks/useTeam.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
-import { SspartTagsInput } from '@sspart/ui/inputs';
+import { TagsInput } from '../../components/TagsInput.js';
 import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
 import { TextLink } from '../../components/RouterLink.js';
@@ -59,7 +59,7 @@ function RequiredToolsForm({ projectId, saved }: { projectId: string; saved: str
             )}
             <SspartStack direction={{ xs: 'column', sm: 'row' }} spacing={0.75} sx={{ alignItems: { sm: 'flex-start' } }}>
                 <Box sx={{ flex: 1, maxWidth: 520 }}>
-                    <SspartTagsInput
+                    <TagsInput
                         label="Required tools"
                         suggestions={[...RUNNER_PROBED_TOOLS]}
                         value={tools}
